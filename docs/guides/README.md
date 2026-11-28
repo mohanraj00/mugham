@@ -9,6 +9,8 @@ Each guide states facts that the code proves. The code of each guide is in [exam
 - [Theme the kit](theme.md): each token, the light and dark themes, forced colors, reduced motion, a second theme, and what a page must not change.
 - [For coding agents](agents.md): the rules, the file to read for each task, and a checklist to verify a page.
 
+The [compatibility statement](../COMPATIBILITY.md) gives what stays compatible from release 1.0.0. The [upgrade guide](../UPGRADE.md) gives the steps from release 0.9.0 to release 1.0.0.
+
 ## Operations
 
 Each page gives the purpose, the API call, a minimal example, the result and the errors of one public operation. Each example is an exact part of an example page or a test that `make check` runs.

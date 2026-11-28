@@ -254,7 +254,7 @@ The runner uses only the Python standard library and runs no code from the cases
 
 ## 4. Upgrade guide outline, 0.7.0 to 1.0.0
 
-Implementation issue I8 writes `docs/guides/upgrade-1.0.md` from this outline.
+Implementation issue I8 writes the guide from this outline. The guide is `docs/UPGRADE.md` ([#228](https://github.com/mohanraj00/mugham/pull/228)). It is not in `docs/guides/`, because a test permits only the four guides there. The guide starts from release 0.9.0, the last 0.x release. For the changes from release 0.7.0 to release 0.9.0, it links to the upgrade paragraphs of the changelog.
 
 1. Pin release 1.0.0 with its tag, commit and SHA-256.
 2. Read the compatibility statement and the list of stable items.
@@ -320,7 +320,7 @@ The items have no separate issues. Each item is a part of #17, and each done lin
 
 - [x] `docs/COMPATIBILITY.md` has the statement of section 2, with each rule of #17 about parts ([#220](https://github.com/mohanraj00/mugham/pull/220)).
 - [x] The file lists the stable items of section 1, or links to this note for them ([#220](https://github.com/mohanraj00/mugham/pull/220)).
-- [ ] The README, `docs/contracts/envelope.md`, `docs/contracts/data-source.md`, `docs/contracts/offline-queue.md` and `catalog/schema/README.md` link to the statement. The contract documents and the schema guide have the link ([#222](https://github.com/mohanraj00/mugham/pull/222)). The README link comes with I8.
+- [x] The README, `docs/contracts/envelope.md`, `docs/contracts/data-source.md`, `docs/contracts/offline-queue.md` and `catalog/schema/README.md` link to the statement. The contract documents and the schema guide have the link ([#222](https://github.com/mohanraj00/mugham/pull/222)). The README has the link ([#228](https://github.com/mohanraj00/mugham/pull/228)).
 - [x] `make check` passes ([#220](https://github.com/mohanraj00/mugham/pull/220)).
 
 ### I2. Version the conformance set
@@ -338,7 +338,7 @@ The items have no separate issues. Each item is a part of #17, and each done lin
 - [x] `tools/catalog.py` and `src/render/validate.js` accept a fill with the same major version and a minor version that is not larger. Major version 0 keeps the exact match ([#224](https://github.com/mohanraj00/mugham/pull/224)).
 - [x] Shared vectors cover an equal version, an older minor, a newer minor, a different major and major version 0 ([#224](https://github.com/mohanraj00/mugham/pull/224)).
 - [x] `toolSchema` gives the current version. The `fill` helper sets it ([#224](https://github.com/mohanraj00/mugham/pull/224)). `describe` gives the data schema of a component, which has no version.
-- [ ] The changelog and the upgrade guide give the change of each fill. The changelog has the change ([#224](https://github.com/mohanraj00/mugham/pull/224)). The upgrade guide comes with I8.
+- [x] The changelog and the upgrade guide give the change of each fill. The changelog has the change ([#224](https://github.com/mohanraj00/mugham/pull/224)). The upgrade guide has the change ([#228](https://github.com/mohanraj00/mugham/pull/228)).
 
 A rich text value has the same version rule. The offline queue also accepts the exact version `0.1.0` in a stored record, so that a pending action of release 0.9.0 goes out after an upgrade. `conformance/v1/queue/records.json` has the cases ([#224](https://github.com/mohanraj00/mugham/pull/224)).
 
@@ -371,8 +371,8 @@ A rich text value has the same version rule. The offline queue also accepts the 
 
 ### I8. Write the upgrade guide and prepare release 1.0.0
 
-- [ ] `docs/guides/upgrade-1.0.md` follows the outline of section 4, with the answers of the owner.
-- [ ] `CHANGELOG.md` has a 1.0.0 entry with the upgrade steps first.
-- [ ] `docs/STATUS.md` gives the v1.0 scope as complete.
-- [ ] This note links to the PR of each implementation issue.
+- [x] `docs/UPGRADE.md` follows the outline of section 4, with the answers of the owner ([#228](https://github.com/mohanraj00/mugham/pull/228)).
+- [ ] `CHANGELOG.md` has a 1.0.0 entry with the upgrade steps first. The changes are under "Unreleased" now. The 1.0.0 heading comes with the release preparation, which is not part of the implementation PRs.
+- [ ] `docs/STATUS.md` gives the v1.0 scope as complete. This comes with the release preparation.
+- [x] This note links to the PR of each implementation issue ([#228](https://github.com/mohanraj00/mugham/pull/228)).
 - [ ] The tag and the release need a separate owner approval.
