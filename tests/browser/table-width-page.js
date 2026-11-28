@@ -4,12 +4,12 @@ import { define } from '../../src/components/index.js';
 define();
 const AUTHOR = { type: 'agent', id: 'agent-width-check' };
 const columns = ['Area', 'Name', 'Phase', 'Kind', 'Budget', 'Spend', 'Left', 'Start', 'End'];
-const row = (cells) => ({ component: 'table-row', version: '0.1.0', data: { cells } });
+const row = (cells) => ({ component: 'table-row', version: '1.0.0', data: { cells } });
 const table = document.createElement('mu-table');
 table.actor = AUTHOR;
 document.getElementById('stage').append(table);
 table.fill = {
-  component: 'table', version: '0.1.0', slots: { authorship: AUTHOR },
+  component: 'table', version: '1.0.0', slots: { authorship: AUTHOR },
   data: {
     label: 'Synthetic runs', columns,
     rows: [

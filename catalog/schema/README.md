@@ -20,7 +20,7 @@ A contract is one JSON file in `catalog/`, for example `catalog/card.json`. The 
 |---|---|
 | `format` | `2` in the full form. |
 | `name` | The component name, in lower case with hyphens. |
-| `version` | A version with three numbers, for example `0.1.0`. |
+| `version` | A version with three numbers, for example `1.0.0`. |
 | `kind` | `primitive` or `component`. |
 | `description` | One sentence about the component. |
 | `field` | Optional. Use `true` if the component follows the [field protocol](../../docs/guides/contracts.md#field-protocol). An absent flag or `false` leaves the component out of an editable form. |
@@ -112,7 +112,7 @@ The resolvers are `resolve` in `tools/catalog.py` and `resolveContract` in `src/
 
 | Key | Default | Override |
 |---|---|---|
-| `version` | `0.1.0` | A stated value replaces the default. |
+| `version` | `1.0.0` | A stated value replaces the default. |
 | `kind` | `component` | A stated value replaces the default. |
 | `ai_content` | `true` | A stated value replaces the default. |
 | `slots` | The `authorship` slot with `required` set to `true`. | Only a contract with `ai_content` set to `true` gets the default slot. A stated slot adds to the default slot. A stated `authorship` slot replaces it. |
@@ -158,7 +158,7 @@ This is its full form:
 {
   "format": 2,
   "name": "seed-tray",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "kind": "component",
   "description": "A tray of seedlings with its label and a note about its stage.",
   "ai_content": true,
@@ -197,12 +197,28 @@ A test also refuses a catalog file that states a default.
 A fill has the keys `component`, `version` and `data`, and the optional key `slots`. It has no other key.
 
 - `component` names a contract in the catalog. If no contract has that name, the kit refuses the fill and shows the refusal.
-- `version` is equal to the version of the contract.
+- `version` agrees with the version of the contract. [The fill version](#the-fill-version) gives the rule.
 - `data` has only declared fields. Each required field is present. Each value agrees with its field.
 - `slots` has only the slots that the contract declares. If the fill is the outer fill, each required slot is present. A nested fill has no `slots` key.
 - A fill never contains markup, style or script. The validator does not read a string as markup. The kit shows each text value as text.
 
 The validator gives each error with a path, for example `data.title`. It does not change a fill.
+
+### The fill version
+
+A version has three numbers: the major version, the minor version and the patch number. These rules match the `version` of a fill to the `version` of its contract:
+
+- For a contract of major version 1 or more, the major version of the fill must be equal to the major version of the contract. The minor version of the fill must not be larger than the minor version of the contract. The patch number does not count.
+- For a contract of major version 0, the fill version must be equal to the contract version.
+
+| Contract version | Valid fill versions | Refused fill versions |
+|---|---|---|
+| `1.2.0` | `1.0.0`, `1.1.4`, `1.2.0`, `1.2.9` | `1.3.0`, `2.0.0`, `0.1.0` |
+| `0.1.0` | `0.1.0` | `0.1.1`, `0.2.0`, `1.0.0` |
+
+A contract increases its minor version when it gets a new optional field. Thus a fill that was valid stays valid. The rule also applies to each nested fill. Each catalog contract of the kit has the version `1.0.0`, which is the default of the short form.
+
+The `fill` helper of `src/kit.js` sets the version from the contract. `toolSchema` gives the current version of the contract as the only value of `version`, so a model sends the current version. The error of a refused version has the path `version`.
 
 ### Error paths
 

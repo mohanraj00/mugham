@@ -685,7 +685,7 @@ test('an editable form sends a rich text field as a frozen rich text fill', () =
   form.addEventListener('mu-action', ({ detail }) => requests.push(detail));
   form.action = { tool: 'library.save_note', title: 'Library note', label: 'Save', editable: { note: 'Note' } };
   const setFields = (...fields) => {
-    form.fill = { component: 'editable-form', version: '0.1.0',
+    form.fill = { component: 'editable-form', version: '1.0.0',
       data: { title: 'Library note', submit_label: 'Save', fields },
       slots: { authorship: { type: 'human', id: 'reader' } } };
   };

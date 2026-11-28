@@ -315,7 +315,7 @@ async function wizardChecks(session, sessionId, width, view, { page, tab, press,
     });
     const unknown = document.createElement('mu-progress');
     unknown.id = 'unknown-progress';
-    unknown.fill = { component: 'progress', version: '0.1.0', data: { label: 'Loading loans', maximum: 3 } };
+    unknown.fill = { component: 'progress', version: '1.0.0', data: { label: 'Loading loans', maximum: 3 } };
     wizard.append(unknown);
     document.getElementById('member-details-title')?.focus();
   })()`);

@@ -47,13 +47,13 @@ async function browserChecks() {
   const stage = document.getElementById('stage');
   const author = { type: 'agent', id: 'agent-notes' };
   const long = 'Synthetic notes describe the east path and the small gate. '.repeat(16) + 'Last searchable sentence.';
-  const fill = (component, data) => ({ component, version: '0.1.0', data,
+  const fill = (component, data) => ({ component, version: '1.0.0', data,
     ...(['text', 'button'].includes(component) ? {} : { slots: { authorship: author, ...(component === 'excerpt'
       ? { citation: { source: 'Synthetic path notes', locator: 'https://example.org/notes' } } : {}) } }) });
   const values = (component, text, clamp) => ({ ...(component === 'text' ? { text }
     : component === 'excerpt' ? { passage: text, span_start: 0, span_end: 1 }
-      : { blocks: [{ component: 'rich-paragraph', version: '0.1.0', data: {
-        content: [{ component: 'rich-span', version: '0.1.0', data: { text } }] } }] }),
+      : { blocks: [{ component: 'rich-paragraph', version: '1.0.0', data: {
+        content: [{ component: 'rich-span', version: '1.0.0', data: { text } }] } }] }),
     ...(clamp === undefined ? {} : { clamp }) });
   function mount(component, text, clamp) {
     const node = document.createElement(`mu-${component}`);
@@ -159,8 +159,8 @@ async function browserChecks() {
   const rich = mount('rich-text', long, 2);
   rich.fill = fill('rich-text', { clamp: 2, blocks: [
     ...values('rich-text', long).blocks,
-    { component: 'rich-paragraph', version: '0.1.0', data: { content: [
-      { component: 'rich-link', version: '0.1.0', data: { text: 'Synthetic detail', url: 'https://example.org/detail' } }] } }] });
+    { component: 'rich-paragraph', version: '1.0.0', data: { content: [
+      { component: 'rich-link', version: '1.0.0', data: { text: 'Synthetic detail', url: 'https://example.org/detail' } }] } }] });
   await wait();
   rich.shadowRoot.querySelector('[part="link"]').focus();
   check('rich text: focus on a clipped link opens the full text', toggle(rich).getAttribute('aria-expanded') === 'true');

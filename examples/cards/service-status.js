@@ -11,7 +11,7 @@ const strip = document.querySelector('mu-service-status');
 const next = document.querySelector('#next-check');
 
 function show(queue) {
-  strip.fill = { component: 'service-status', version: '0.1.0', data: { services: [services[0], services[1], queue] } };
+  strip.fill = { component: 'service-status', version: '1.0.0', data: { services: [services[0], services[1], queue] } };
 }
 
 show(services[2]);

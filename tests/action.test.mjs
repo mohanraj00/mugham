@@ -2,7 +2,16 @@
 // the kit shows an action as done only after the receipt of the API comes back.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ActionState, bindingErrors, deliverReceipt, outcomeText } from '../src/actions/action.js';
+import { ActionState, bindingErrors, deliverReceipt, isActionValue, outcomeText } from '../src/actions/action.js';
+
+test('a new rich text value needs the current contract version', () => {
+  // Decision 0008, owner answer 2. Only a stored record of the offline queue can hold the version 0.1.0.
+  const note = (version) => ({ component: 'rich-text', version, data: { blocks: [{ component: 'rich-paragraph', version,
+    data: { content: [{ component: 'rich-span', version, data: { text: 'A note.' } }] } }] } });
+  assert.equal(isActionValue(note('1.0.0')), true);
+  assert.equal(isActionValue(note('0.1.0')), false);
+  assert.equal(isActionValue(note('1.1.0')), false);
+});
 
 test('a binding needs a valid tool name and supported arguments', () => {
   assert.deepEqual(bindingErrors({ tool: 'library.renew', arguments: { loan_id: 'L-0001' } }), []);

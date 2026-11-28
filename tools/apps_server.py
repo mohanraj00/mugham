@@ -118,7 +118,7 @@ def part(message_id, actor, fill):
 
 
 def fill(component, data, **slots):
-    return {'component': component, 'version': '0.1.0', 'data': data, **({'slots': slots} if slots else {})}
+    return {'component': component, 'version': '1.0.0', 'data': data, **({'slots': slots} if slots else {})}
 
 
 def facts(pairs):

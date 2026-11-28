@@ -334,11 +334,13 @@ The items have no separate issues. Each item is a part of #17, and each done lin
 
 ### I3. Match the fill version by the major version (Q2, option A)
 
-- [ ] `catalog/schema/defaults.json` and each catalog contract give the version `1.0.0`.
-- [ ] `tools/catalog.py` and `src/render/validate.js` accept a fill with the same major version and a minor version that is not larger. Major version 0 keeps the exact match.
-- [ ] Shared vectors cover an equal version, an older minor, a newer minor, a different major and major version 0.
-- [ ] `toolSchema` and `describe` give the current version. The `fill` helper sets it.
-- [ ] The changelog and the upgrade guide give the change of each fill.
+- [x] `catalog/schema/defaults.json` and each catalog contract give the version `1.0.0` ([#224](https://github.com/mohanraj00/mugham/pull/224)).
+- [x] `tools/catalog.py` and `src/render/validate.js` accept a fill with the same major version and a minor version that is not larger. Major version 0 keeps the exact match ([#224](https://github.com/mohanraj00/mugham/pull/224)).
+- [x] Shared vectors cover an equal version, an older minor, a newer minor, a different major and major version 0 ([#224](https://github.com/mohanraj00/mugham/pull/224)).
+- [x] `toolSchema` gives the current version. The `fill` helper sets it ([#224](https://github.com/mohanraj00/mugham/pull/224)). `describe` gives the data schema of a component, which has no version.
+- [ ] The changelog and the upgrade guide give the change of each fill. The changelog has the change ([#224](https://github.com/mohanraj00/mugham/pull/224)). The upgrade guide comes with I8.
+
+A rich text value has the same version rule. The offline queue also accepts the exact version `0.1.0` in a stored record, so that a pending action of release 0.9.0 goes out after an upgrade. `conformance/v1/queue/records.json` has the cases ([#224](https://github.com/mohanraj00/mugham/pull/224)).
 
 ### I4. Make the error paths stable (Q3, option A)
 

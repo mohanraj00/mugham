@@ -803,7 +803,7 @@ export class MuApprovalQueue extends MuElement {
         },
         changed: (state, words) => this.#changed(entry, kind, state, words),
       };
-      child.fill = { component: 'action-button', version: '0.1.0', data: { label } };
+      child.fill = { component: 'action-button', version: '1.0.0', data: { label } };
       entry.actions[kind] = child;
       entry.names.push(name);
       controls.append(child);

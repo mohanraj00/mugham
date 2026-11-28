@@ -136,7 +136,7 @@ test('the reader keeps the refused component name for display', () => {
   const metadata = { mugham: { actor: { type: 'agent', id: 'agent-plan' } } };
   const snapshot = (component, format, data = { text: 'Note' }, replace = true) => ({
     type: 'ACTIVITY_SNAPSHOT', activityType: 'mugham.fill', messageId: 'm-1', metadata, replace,
-    content: { format, fill: { component, version: '0.1.0', data } },
+    content: { format, fill: { component, version: '1.0.0', data } },
   });
   reader.push(snapshot('text', 1));
   assert.equal(reader.refusedComponent('m-1'), 'text');
@@ -208,7 +208,7 @@ test('repeated run errors with no run add no status part', () => {
 
 test('the fills of snapshots count in the data of the stream', () => {
   const actor = { type: 'agent', id: 'agent-plan' };
-  const fill = { component: 'text', version: '0.1.0', data: { text: 'a'.repeat(10000) } };
+  const fill = { component: 'text', version: '1.0.0', data: { text: 'a'.repeat(10000) } };
   const snapshot = (id) => ({ type: 'ACTIVITY_SNAPSHOT', messageId: id, activityType: 'mugham.fill',
     content: { format: 2, fill }, metadata: { mugham: { actor } } });
   const fit = Math.floor(1000000 / JSON.stringify(fill).length);

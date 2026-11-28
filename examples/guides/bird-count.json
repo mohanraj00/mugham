@@ -1,7 +1,7 @@
 {
   "format": 2,
   "name": "bird-count",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "kind": "component",
   "description": "A count of birds at one survey site on one day.",
   "ai_content": true,

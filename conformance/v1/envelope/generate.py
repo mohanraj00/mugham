@@ -27,7 +27,7 @@ def env(**k):
     e=dict(H); e.update(k); return e
 FALLBACK='The kit does not know this part type, so it does not show the part.'
 # The contract of fact has ai_content, so its fill names the actor that wrote it (catalog/schema/README.md).
-fact=lambda v:{'component':'fact','version':'0.1.0','data':{'label':'Due','value':v},'slots':{'authorship':{'type':'agent','id':'agent-check'}}}
+fact=lambda v:{'component':'fact','version':'1.0.0','data':{'label':'Due','value':v},'slots':{'authorship':{'type':'agent','id':'agent-check'}}}
 PA=actor('human','person-a','Person A'); PB=actor('human','person-b','Person B')
 AP=actor('agent','agent-plan','Planner'); AC=actor('agent','agent-check','Checker')
 
@@ -51,7 +51,7 @@ envelopes=[
    envelope=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'component','format':2,'fill':fact('2026-11-20')}]),
    result=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'component','format':2,'fill':fact('2026-11-20')}])),
  dict(name='an undeclared component shows as a refusal', schema=True,
-   envelope=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'component','format':2,'fill':{'component':'unknown-chart','version':'0.1.0','data':{}}}]),
+   envelope=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'component','format':2,'fill':{'component':'unknown-chart','version':'1.0.0','data':{}}}]),
    result=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'refusal','errors':['component: no contract has the name unknown-chart']}])),
  dict(name='a component part of fill format 1 shows as a refusal', schema=False,
    envelope=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'component','format':1,'fill':fact('2026-11-20')}]),
@@ -149,7 +149,7 @@ streams=[
     refused('m-3',['metadata.mugham.actor: a required field is missing'])],
    'ignored':2,'errors':[]}),
  dict(name='an undeclared component shows as a refusal', events=[
-   ev('ACTIVITY_SNAPSHOT',messageId='m-1',activityType='mugham.fill',content={'format':2,'fill':{'component':'unknown-chart','version':'0.1.0','data':{}}},metadata=meta(AC)),
+   ev('ACTIVITY_SNAPSHOT',messageId='m-1',activityType='mugham.fill',content={'format':2,'fill':{'component':'unknown-chart','version':'1.0.0','data':{}}},metadata=meta(AC)),
    ev('ACTIVITY_SNAPSHOT',messageId='m-2',activityType='mugham.fill',content={'format':1,'fill':fact('2026-11-20')},metadata=meta(AC)),
    ev('ACTIVITY_SNAPSHOT',messageId='m-3',activityType='other.progress',content={'html':'<b>50%</b>'},metadata=meta(AC)),
    ev('ACTIVITY_DELTA',messageId='m-1',activityType='mugham.fill',patch=[{'op':'replace','path':'/fill/component','value':'fact'}])],

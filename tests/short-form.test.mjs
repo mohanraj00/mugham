@@ -66,7 +66,7 @@ test('register accepts a contract in the short form and keeps its full form', ()
   assert.equal(register(contract, Tray, elements), 'mu-app-short-tray');
   assert.equal(CONTRACTS['short-tray'].format, 2);
   assert.deepEqual(CONTRACTS['short-tray'].data.label, { type: 'text', label: 'Label', required: true, max_length: 80 });
-  const fill = { component: 'short-tray', version: '0.1.0', data: { label: 'Tray A' },
+  const fill = { component: 'short-tray', version: '1.0.0', data: { label: 'Tray A' },
     slots: { authorship: { type: 'agent', id: 'check' } } };
   assert.deepEqual(fillErrors(fill, CONTRACTS), []);
   assert.deepEqual(fillErrors({ ...fill, slots: undefined }, CONTRACTS).length > 0, true);

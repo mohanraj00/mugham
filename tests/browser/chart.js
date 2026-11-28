@@ -7,10 +7,10 @@ defineThread();
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail: String(detail) });
 const AUTHOR = { type: 'agent', id: 'agent-check' };
-const series = (label, values) => ({ component: 'chart-series', version: '0.1.0', data: { label, values } });
+const series = (label, values) => ({ component: 'chart-series', version: '1.0.0', data: { label, values } });
 const DATA = { title: 'Weekly tickets', type: 'bar', units: 'tickets', x_label: 'Week', y_label: 'Count',
   categories: ['Week 1', 'Week 2', 'Week 3'], series: [series('Received', [12, 8, 0]), series('Closed', [4, -2, 6])] };
-const fill = (data) => ({ component: 'chart', version: '0.1.0', data, slots: { authorship: AUTHOR } });
+const fill = (data) => ({ component: 'chart', version: '1.0.0', data, slots: { authorship: AUTHOR } });
 function mount(data = DATA) {
   const node = document.createElement('mu-chart');
   node.actor = AUTHOR;
@@ -154,7 +154,7 @@ top.focus();
 top.blur();
 const keyboard = document.getElementById('keyboard');
 const target = document.createElement('mu-button');
-target.fill = { component: 'button', version: '0.1.0', data: { label: 'Keyboard target' } };
+target.fill = { component: 'button', version: '1.0.0', data: { label: 'Keyboard target' } };
 let presses = 0;
 target.addEventListener('mu-press', () => { presses += 1; });
 keyboard.append(target);

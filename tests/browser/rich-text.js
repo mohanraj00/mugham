@@ -44,7 +44,7 @@ async function browserChecks() {
   const AUTHOR = { type: 'agent', id: 'agent-garden', name: 'Garden helper' };
   const MARKUP = '<img src=x onerror="window.muUnsafe=1"><script>window.muUnsafe=1</script><a href="https://example.org/">x</a>';
   const BLOCKS = 'rich-paragraph or rich-heading or rich-list or rich-code or rich-quote';
-  const node = (component, data) => ({ component, version: '0.1.0', data });
+  const node = (component, data) => ({ component, version: '1.0.0', data });
   const span = (text, mark) => node('rich-span', mark ? { text, mark } : { text });
   const link = (text, url) => node('rich-link', { text, url });
   const paragraph = (...content) => node('rich-paragraph', { content });
@@ -52,7 +52,7 @@ async function browserChecks() {
   const list = (ordered, ...items) => node('rich-list', { ordered, items });
   const code = (text) => node('rich-code', { text });
   const quote = (...paragraphs) => node('rich-quote', { paragraphs });
-  const fill = (...blocks) => ({ component: 'rich-text', version: '0.1.0', data: { blocks }, slots: { authorship: AUTHOR } });
+  const fill = (...blocks) => ({ component: 'rich-text', version: '1.0.0', data: { blocks }, slots: { authorship: AUTHOR } });
   const stage = document.getElementById('stage');
   const root = (element) => element.shadowRoot;
   const tags = (element, selector) => [...root(element).querySelectorAll(selector)].map((item) => item.localName).join(' ');
@@ -282,7 +282,7 @@ async function browserChecks() {
   // A card and a thread show rich text. The thread binds the actor of the envelope.
   const card = document.createElement('mu-card');
   card.actor = AUTHOR;
-  card.fill = { component: 'card', version: '0.1.0', data: { title: 'Tray A1' }, slots: { authorship: AUTHOR } };
+  card.fill = { component: 'card', version: '1.0.0', data: { title: 'Tray A1' }, slots: { authorship: AUTHOR } };
   const inCard = mount(fill(paragraph(span('The tray is dry.'))), card);
   inCard.slot = 'actions';
   stage.append(card);
@@ -309,7 +309,7 @@ async function browserChecks() {
   keyboard.append(start);
   start.focus();
   const target0 = document.createElement('mu-button');
-  target0.fill = { component: 'button', version: '0.1.0', data: { label: 'Keyboard target' } };
+  target0.fill = { component: 'button', version: '1.0.0', data: { label: 'Keyboard target' } };
   let presses = 0;
   target0.addEventListener('mu-press', () => { presses += 1; });
   keyboard.append(target0);

@@ -16,7 +16,7 @@ const STATES = [
   ['failed', 'Failed', 'double', 'Synthetic check C.'],
   ['unknown', 'Unknown', 'dotted', 'Synthetic check D.'],
 ];
-const fill = (state, text) => ({ component: 'status', version: '0.1.0', data: { state, text }, slots: { authorship: AUTHOR } });
+const fill = (state, text) => ({ component: 'status', version: '1.0.0', data: { state, text }, slots: { authorship: AUTHOR } });
 const stage = document.getElementById('stage');
 function mount(state, text) {
   const node = new MuStatus();
@@ -111,7 +111,7 @@ for (const [index, [state, label]] of STATES.entries()) {
 // The status has no keyboard action. The shared runner checks this button.
 const keyboard = document.getElementById('keyboard');
 const target = document.createElement('mu-button');
-target.fill = { component: 'button', version: '0.1.0', data: { label: 'Keyboard target' } };
+target.fill = { component: 'button', version: '1.0.0', data: { label: 'Keyboard target' } };
 let presses = 0;
 target.addEventListener('mu-press', () => { presses += 1; });
 keyboard.append(target);

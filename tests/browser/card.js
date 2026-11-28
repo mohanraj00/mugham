@@ -47,8 +47,8 @@ async function browserChecks() {
   const AUTHOR = { type: 'agent', id: 'agent-cards' };
   const CITATION = { source: 'Synthetic card record', locator: 'https://example.org/cards/1' };
   const data = { title: 'Synthetic card', summary: 'Body text.', status: 'Ready', collapsed_summary: 'Short text.',
-    collapsible: true, facts: [{ component: 'fact', version: '0.1.0', data: { label: 'Shelf', value: 'A-1' } }] };
-  const fill = (component, data, citation) => ({ component, version: '0.1.0', data,
+    collapsible: true, facts: [{ component: 'fact', version: '1.0.0', data: { label: 'Shelf', value: 'A-1' } }] };
+  const fill = (component, data, citation) => ({ component, version: '1.0.0', data,
     slots: { authorship: AUTHOR, ...(citation ? { citation } : {}) } });
   const stage = document.getElementById('stage');
   function mount(values = data, component = 'card', citation) {
@@ -75,7 +75,7 @@ async function browserChecks() {
     node.slot = 'actions';
     node.action = { tool: 'library.renew', label: 'Renew', ...(confirm
       ? { confirm: { message: 'Renew the loan?', label: 'Yes, renew' } } : {}) };
-    node.fill = { component: 'action-button', version: '0.1.0', data: { label: 'Renew' } };
+    node.fill = { component: 'action-button', version: '1.0.0', data: { label: 'Renew' } };
     card.append(node);
     return node;
   }
@@ -250,7 +250,7 @@ async function browserChecks() {
     && unsafe.shadowRoot.querySelector('[part="status"]').textContent === markup);
 
   const items = [data, { ...data, title: 'Second card', collapsed: true }, { title: 'Fixed card' }]
-    .map((data) => ({ component: 'card', version: '0.1.0', data }));
+    .map((data) => ({ component: 'card', version: '1.0.0', data }));
   const grid = mount({ label: 'Cards', cards: items, collapse_controls: true }, 'card-grid');
   const cards = [...grid.shadowRoot.querySelectorAll('mu-card')];
   const gridEvents = [];
@@ -302,7 +302,7 @@ async function browserChecks() {
   start.tabIndex = -1;
   keyboard.append(start);
   const target = document.createElement('mu-button');
-  target.fill = { component: 'button', version: '0.1.0', data: { label: 'Keyboard target' } };
+  target.fill = { component: 'button', version: '1.0.0', data: { label: 'Keyboard target' } };
   let presses = 0;
   target.addEventListener('mu-press', () => { presses += 1; });
   keyboard.append(target);

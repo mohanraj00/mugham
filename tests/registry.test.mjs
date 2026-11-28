@@ -40,7 +40,7 @@ test('a script cannot write the registry', () => {
 });
 
 test('an undeclared component is refused through the registry', () => {
-  const fill = { component: 'banner', version: '0.1.0', data: {} };
+  const fill = { component: 'banner', version: '1.0.0', data: {} };
   assert.deepEqual(fillErrors(fill, CONTRACTS), ['component: no contract has the name banner']);
 });
 

@@ -71,7 +71,7 @@ function rows() {
 async function fillChecks() {
   const host = document.createElement('mu-service-status');
   document.querySelector('main').append(host);
-  const apply = (services) => { host.fill = { component: 'service-status', version: '0.1.0', data: { services } }; };
+  const apply = (services) => { host.fill = { component: 'service-status', version: '1.0.0', data: { services } }; };
   const search = { label: 'Search', state: 'up', group: 'North' };
   const second = { label: 'Search', state: 'refused', group: 'South' };
   const store = { label: 'Store', state: 'unreachable' };

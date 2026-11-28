@@ -184,9 +184,9 @@ export class MuChart extends MuElement {
     if (!(table instanceof MuTable)) throw new TypeError('chart: define mu-table before the chart');
     table.id = 'chart-table';
     table.actor = this.actor;
-    table.fill = { component: 'table', version: '0.1.0', slots: this.fill.slots, data: {
+    table.fill = { component: 'table', version: '1.0.0', slots: this.fill.slots, data: {
       label: data.title, columns: [data.x_label, ...series.map((item) => item.label)],
-      rows: data.categories.map((category, index) => ({ component: 'table-row', version: '0.1.0',
+      rows: data.categories.map((category, index) => ({ component: 'table-row', version: '1.0.0',
         data: { cells: [category, ...series.map((item) => `${item.values[index]} ${data.units}`)] } })),
     } };
     table.hidden = true;

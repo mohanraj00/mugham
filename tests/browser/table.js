@@ -7,12 +7,12 @@ defineThread();
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail: String(detail) });
 const AUTHOR = { type: 'agent', id: 'agent-check' };
-const row = (cells, status) => ({ component: 'table-row', version: '0.1.0',
+const row = (cells, status) => ({ component: 'table-row', version: '1.0.0',
   data: { cells, ...(status === undefined ? {} : { status }) } });
 const DATA = { label: 'Sample rows', columns: ['Name', 'Area'],
   rows: [row(['Plot B', 'West'], 'Waiting'), row(['Plot A', 'North'], 'Ready'), row(['Plot A', 'East'])],
   status_values: ['Ready', 'Waiting'] };
-const fill = (data) => ({ component: 'table', version: '0.1.0', data, slots: { authorship: AUTHOR } });
+const fill = (data) => ({ component: 'table', version: '1.0.0', data, slots: { authorship: AUTHOR } });
 function mount(data = DATA) {
   const node = document.createElement('mu-table');
   node.actor = AUTHOR;
@@ -135,7 +135,7 @@ top.blur();
 // The runner sends real Tab, Enter and Space keys to these targets.
 const keyboard = document.getElementById('keyboard');
 const target = document.createElement('mu-button');
-target.fill = { component: 'button', version: '0.1.0', data: { label: 'Keyboard target' } };
+target.fill = { component: 'button', version: '1.0.0', data: { label: 'Keyboard target' } };
 let presses = 0;
 target.addEventListener('mu-press', () => { presses += 1; });
 keyboard.append(target);

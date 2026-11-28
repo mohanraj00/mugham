@@ -10,7 +10,7 @@ CATALOG, ERRORS = catalog.load_catalog(catalog.ROOT / 'catalog')
 
 
 def fill(component, data):
-    return {'component': component, 'version': '0.1.0', 'data': data}
+    return {'component': component, 'version': '1.0.0', 'data': data}
 
 
 FACT = fill('fact', {'label': 'Shelf', 'value': 'B-14'})

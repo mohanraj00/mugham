@@ -19,7 +19,7 @@ const refusedAction = (node, error, detail) => node.dataset.state === 'refused' 
   && !node.shadowRoot.querySelector('button:not([part="copy"])')
   && showsRefusal(node.shadowRoot, 'action-button', error)
   && JSON.stringify(detail) === JSON.stringify({ errors: [error] });
-const fill = (component, data) => ({ component, version: '0.1.0', data });
+const fill = (component, data) => ({ component, version: '1.0.0', data });
 // An outer fill. Only the outer fill has slots, and a contract with ai_content requires the authorship slot.
 const AUTHOR = { type: 'agent', id: 'agent-check', name: 'Checker' };
 const outer = (component, data) => ({ ...fill(component, data), ...(CATALOG[component].slots?.authorship ? { slots: { authorship: AUTHOR } } : {}) });

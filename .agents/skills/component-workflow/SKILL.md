@@ -27,7 +27,7 @@ A contract that uses the defaults of the catalog needs only its name, its descri
 }
 ```
 
-The defaults give the other values: the version `0.1.0`, the kind `component`, AI content with a required authorship slot, the state `default`, the base tokens and the role `none`. A field is not required, and its label comes from its key. `catalog/schema/README.md` gives each default, the size names and the override rules.
+The defaults give the other values: the version `1.0.0`, the kind `component`, AI content with a required authorship slot, the state `default`, the base tokens and the role `none`. A field is not required, and its label comes from its key. `catalog/schema/README.md` gives each default, the size names and the override rules.
 
 After a change to a contract, write the full form of the catalog again, and read the diff of that file:
 

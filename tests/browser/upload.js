@@ -146,7 +146,7 @@ async function browserChecks() {
   const AUTHOR = { type: 'agent', id: 'agent-desk', name: 'Desk helper' };
   const MARKUP = '<img src=x onerror="window.muUnsafe=1"><script>window.muUnsafe=1</script>';
   const BINDING = { tool: 'ticket.attach', arguments: { ticket_id: 'T-2041' }, label: 'Attach receipts', accept: ['application/pdf', '.pdf'], max_size: 1000, max_files: 3 };
-  const fill = (data = {}) => ({ component: 'upload', version: '0.1.0', slots: { authorship: AUTHOR },
+  const fill = (data = {}) => ({ component: 'upload', version: '1.0.0', slots: { authorship: AUTHOR },
     data: { label: 'Attach receipts', help: 'Add the receipts of the ticket.', ...data } });
   const pdf = (name, size = 400, type = 'application/pdf') => new File([new Uint8Array(size)], name, { type, lastModified: 1 });
   const stage = document.getElementById('stage');
@@ -534,7 +534,7 @@ async function browserChecks() {
   keyboard.append(start);
   start.focus();
   const target = document.createElement('mu-button');
-  target.fill = { component: 'button', version: '0.1.0', data: { label: 'Keyboard target' } };
+  target.fill = { component: 'button', version: '1.0.0', data: { label: 'Keyboard target' } };
   let presses = 0;
   target.addEventListener('mu-press', () => { presses += 1; });
   keyboard.append(target);

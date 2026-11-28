@@ -7,7 +7,7 @@ import { readRichTree, readRichTransfer } from '../src/primitives/rich-text-fiel
 import { richTextLinkSchemes, richTextValueErrors, setRichTextLinkSchemes } from '../src/render/rich-text.js';
 import { isPlannedPolicyReport, richTextFieldChecks } from './browser/rich-text-field.js';
 
-const fill = (component, data) => ({ component, version: '0.1.0', data });
+const fill = (component, data) => ({ component, version: '1.0.0', data });
 const span = (text, mark) => fill('rich-span', mark ? { text, mark } : { text });
 const paragraph = (...content) => fill('rich-paragraph', { content });
 const rich = (...blocks) => fill('rich-text', { blocks });

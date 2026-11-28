@@ -7,7 +7,7 @@ import { contractErrors, fillErrors } from '../src/render/validate.js';
 const author = { type: 'agent', id: 'agent-notes' };
 const data = { text: { text: 'A short note.' }, excerpt: { passage: 'A short note.', span_start: 0, span_end: 1 },
   'rich-text': { blocks: [] } };
-const fill = (name, values) => ({ component: name, version: '0.1.0', data: values,
+const fill = (name, values) => ({ component: name, version: '1.0.0', data: values,
   ...(name === 'text' ? {} : { slots: { authorship: author, ...(name === 'excerpt'
     ? { citation: { source: 'Synthetic notes', locator: 'https://example.org/notes' } } : {}) } }) });
 

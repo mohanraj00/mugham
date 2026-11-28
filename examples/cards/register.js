@@ -72,6 +72,6 @@ thread.read([
   { type: 'ACTIVITY_SNAPSHOT', messageId: 'p1', activityType: 'mugham.fill', metadata,
     content: { format: 2, fill: outer('seed-tray', { label: 'Tray B2', sown: '2026-02-20', seedlings: 18, stage: 'ready', note }) } },
   { type: 'ACTIVITY_SNAPSHOT', messageId: 'p2', activityType: 'mugham.fill', metadata,
-    content: { format: 2, fill: { component: 'banner', version: '0.1.0', data: { text: 'Sale' } } } },
+    content: { format: 2, fill: { component: 'banner', version: '1.0.0', data: { text: 'Sale' } } } },
   { type: 'RUN_FINISHED', threadId: 'garden', runId: 'r1' },
 ]);

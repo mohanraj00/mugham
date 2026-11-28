@@ -190,7 +190,7 @@ async function browserChecks() {
   const media = (query) => matchMedia(query).matches;
   const AUTHOR = { type: 'agent', id: 'agent-check' };
   const SLOTS = { authorship: AUTHOR };
-  const node = (component, data) => ({ component, version: '0.1.0', data });
+  const node = (component, data) => ({ component, version: '1.0.0', data });
   const fill = (component, data, slots) => ({ ...node(component, data), ...(slots ? { slots } : {}) });
   const stage = document.getElementById('stage');
   const probe = document.createElement('span');

@@ -1,7 +1,7 @@
 {
   "format": 2,
   "name": "check-item",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "kind": "component",
   "description": "One item of an inspection checklist, with its label, its result and a short detail.",
   "ai_content": true,
