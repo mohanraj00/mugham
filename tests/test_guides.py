@@ -19,6 +19,8 @@ NAMES = ['contracts.md', 'assemble.md', 'theme.md', 'agents.md']
 BLOCK = re.compile(r'(?:^<!-- source: (?P<source>\S+) -->\n)?^```(?P<lang>\w*)\n(?P<code>.*?)^```$', re.M | re.S)
 # A source of a guide block is a file that a check runs or reads.
 SOURCES = ('examples/guides/', 'catalog/')
+# A source of an operation page block is an example that a browser check opens, or a test.
+OPERATION_SOURCES = ('examples/', 'tests/')
 # A shell block can only hold these commands. Each one runs in the README quickstart or in make check.
 COMMANDS = {'python3 tools/serve.py', 'make check', 'node tools/browser_check.mjs', 'python3 -B -m unittest tests.test_guides'}
 THEME_CSS = ROOT / 'examples' / 'guides' / 'theme.css'
@@ -54,6 +56,17 @@ class GuidesTest(unittest.TestCase):
                         continue
                     self.assertIsNotNone(source, 'a code block needs a source comment')
                     self.assertTrue(source.startswith(SOURCES), source)
+                    self.assertIn(code, (ROOT / source).read_text(encoding='utf-8'))
+
+    def test_each_operation_block_is_part_of_a_checked_file(self):
+        pages = sorted((GUIDES / 'operations').glob('*.md'))
+        self.assertTrue(pages)
+        for page in pages:
+            for match in BLOCK.finditer(page.read_text(encoding='utf-8')):
+                code, source = match['code'], match['source']
+                with self.subTest(page=page.name, block=code[:60]):
+                    self.assertIsNotNone(source, 'a code block needs a source comment')
+                    self.assertTrue(source.startswith(OPERATION_SOURCES), source)
                     self.assertIn(code, (ROOT / source).read_text(encoding='utf-8'))
 
     def test_each_guide_page_has_a_browser_check(self):
