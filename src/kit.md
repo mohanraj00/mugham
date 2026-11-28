@@ -1,5 +1,7 @@
 # Kit helpers
 
+Release: v0.9.0
+
 Import the helpers from `src/kit.js`. Call `define()` from `src/components/index.js` before you mount a catalog element. Call `register()` before you use a contract of your application. You can build, describe and check fills in Node.js or in a browser.
 
 ## `fill(name, data, options)`

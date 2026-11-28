@@ -8,12 +8,13 @@ Show the steps and tool calls of an agent run in a thread, from the AG-UI step a
 
 ## API call
 
-`createRunSteps({ actor, label, toolText })` from `src/kit.js`. Give the actor from trusted page data. `steps.push(event)` gives an empty list or one `ACTIVITY_SNAPSHOT` with a `run-steps` fill. Push each original event to the thread, then each snapshot.
+`createRunSteps({ actor, label, toolText })` from `src/kit.js`. Give the actor from trusted page data. `steps.push(event)` gives an empty list or one `ACTIVITY_SNAPSHOT` with a `run-steps` fill. Before the loop, set `thread.actorFor` to give the same trusted actor. Then push each original event to the thread, and then each snapshot.
 
 ## Example
 
 <!-- source: examples/thread/run-steps.js -->
 ```js
+thread.actorFor = () => actor;
 const steps = createRunSteps({ actor, label: 'Tray check', toolText: true });
 ```
 
@@ -32,7 +33,7 @@ Open `http://localhost:8000/examples/thread/run-steps.html` after `python3 tools
 
 ## Security
 
-Give `createRunSteps` the actor from trusted page data, not from the events. The tool text shows as plain text only. [SECURITY.md](../../../SECURITY.md#what-the-application-must-do) gives the actor duty.
+Give `createRunSteps` the actor from trusted page data, not from the events. `createRunSteps` binds only its snapshots to this actor. It does not change the original events. Thus set `thread.actorFor`, or let your transport write `metadata.mugham.actor` from authenticated context, before you push the original events. Without one of these controls, an agent can claim `type: human` in an original event. The tool text shows as plain text only. [SECURITY.md](../../../SECURITY.md#what-the-application-must-do) gives the actor duty.
 
 ## Errors
 
