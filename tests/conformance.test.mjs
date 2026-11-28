@@ -11,7 +11,7 @@ const run = (...args) => {
     { cwd: ROOT, encoding: 'utf8', timeout: 120000 });
   return { code: result.status, report: JSON.parse(result.stdout) };
 };
-const KINDS = ['fill', 'contract', 'short', 'resolve', 'envelope', 'stream'];
+const KINDS = ['fill', 'contract', 'short', 'resolve', 'envelope', 'stream', 'record'];
 
 for (const mode of [[], ['--full-text']]) {
   test(`the kit passes each case of the set ${mode.length ? 'with full error texts' : 'with error paths'}`, () => {

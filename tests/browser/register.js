@@ -19,7 +19,7 @@ const stage = document.getElementById('stage');
 const settle = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
 const AGENT = { type: 'agent', id: 'a-garden', name: 'Garden agent' };
 const CONTRACT = {
-  format: 2, name: 'plot-note', version: '0.1.0', kind: 'component', description: 'A note about one garden plot.',
+  format: 2, name: 'plot-note', version: '1.0.0', kind: 'component', description: 'A note about one garden plot.',
   ai_content: true, slots: { authorship: { required: true } },
   data: {
     title: { type: 'text', label: 'Title', required: true, max_length: 80 },
@@ -29,7 +29,7 @@ const CONTRACT = {
   states: ['default', 'refused'], tokens: ['color.text', 'type.body'],
   accessibility: { role: 'article', name: { field: 'title' }, keyboard: [], forced_colors: true, reduced_motion: true },
 };
-const note = (data) => ({ component: 'plot-note', version: '0.1.0', data, slots: { authorship: AGENT } });
+const note = (data) => ({ component: 'plot-note', version: '1.0.0', data, slots: { authorship: AGENT } });
 const throws = (call) => {
   try {
     call();
@@ -62,7 +62,7 @@ class EarlyNote extends PlotNote {
 
   connectedCallback() {
     this.actor = AGENT;
-    this.fill = { component: 'early-note', version: '0.1.0', data: { title: 'Plot 9', rows: 2 }, slots: { authorship: AGENT } };
+    this.fill = { component: 'early-note', version: '1.0.0', data: { title: 'Plot 9', rows: 2 }, slots: { authorship: AGENT } };
   }
 }
 
@@ -81,7 +81,7 @@ class ConnectNote extends PlotNote {
   static component = 'connect-note';
 
   connectedCallback() {
-    this.fill = { component: 'connect-note', version: '0.1.0', data: { title: 'Plot 2', rows: 1 }, slots: { authorship: AGENT } };
+    this.fill = { component: 'connect-note', version: '1.0.0', data: { title: 'Plot 2', rows: 1 }, slots: { authorship: AGENT } };
   }
 }
 
@@ -96,20 +96,20 @@ async function run() {
   check('an actor before the upgrade: a fill in connectedCallback renders', bound.dataset.state === 'default'
     && bound.actor?.id === AGENT.id && bound.shadowRoot.textContent.includes('Plot 2'), bound.shadowRoot?.textContent);
   customElements.upgrade(later);
-  later.fill = { component: 'connect-note', version: '0.1.0', data: { title: 'Plot 1', rows: 1 }, slots: { authorship: AGENT } };
+  later.fill = { component: 'connect-note', version: '1.0.0', data: { title: 'Plot 1', rows: 1 }, slots: { authorship: AGENT } };
   check('an actor before the upgrade: a fill after the registration renders', later.dataset.state === 'default'
     && later.shadowRoot.textContent.includes('Plot 1'), later.shadowRoot?.textContent);
 
   // A value before the upgrade goes through the setter after the constructor of the subclass.
   const waiting = document.createElement('mu-app-private-note');
   waiting.actor = AGENT;
-  waiting.fill = { component: 'private-note', version: '0.1.0', data: { title: 'Plot 3', rows: 3 }, slots: { authorship: AGENT } };
+  waiting.fill = { component: 'private-note', version: '1.0.0', data: { title: 'Plot 3', rows: 3 }, slots: { authorship: AGENT } };
   stage.append(waiting);
   register({ ...structuredClone(CONTRACT), name: 'private-note' }, PrivateNote);
   await Promise.resolve();
   check('a fill before the upgrade: renders after the constructor', waiting instanceof PrivateNote
     && waiting.dataset.state === 'default' && waiting.shadowRoot.textContent.includes('Plot 3'), waiting.shadowRoot?.textContent);
-  waiting.fill = { component: 'private-note', version: '0.1.0', data: { title: 'Plot 3', rows: 6 }, slots: { authorship: AGENT } };
+  waiting.fill = { component: 'private-note', version: '1.0.0', data: { title: 'Plot 3', rows: 6 }, slots: { authorship: AGENT } };
   check('a fill before the upgrade: the check of the subclass runs', waiting.dataset.state === 'refused'
     && refusedText(waiting).includes('more than 4 for this application'), waiting.shadowRoot.textContent);
 
@@ -137,7 +137,7 @@ async function run() {
   register({ ...structuredClone(CONTRACT), name: 'early-note' }, EarlyNote);
   check('an element of the page: its upgrade reads the registered contract', early instanceof EarlyNote
     && early.dataset.state === 'default' && early.shadowRoot.textContent.includes('Plot 9'), early.shadowRoot?.textContent);
-  const value = { component: 'early-note', version: '0.1.0', data: { title: 'Plot 9', rows: 99 }, slots: { authorship: AGENT } };
+  const value = { component: 'early-note', version: '1.0.0', data: { title: 'Plot 9', rows: 99 }, slots: { authorship: AGENT } };
   early.fill = value;
   check('an element of the page: a later invalid fill is refused', early.dataset.state === 'refused', early.dataset.state);
 
@@ -184,10 +184,10 @@ async function run() {
   node.fill = note({ title: 'Plot 4', rows: 6, script: 'x' });
   check('an undeclared field: refused', node.dataset.state === 'refused'
     && refusedText(node).includes('data.script: the contract does not declare this field'), node.shadowRoot.textContent);
-  node.fill = { component: 'plot-note', version: '0.1.0', data: { title: 'Plot 4', rows: 6 } };
+  node.fill = { component: 'plot-note', version: '1.0.0', data: { title: 'Plot 4', rows: 6 } };
   check('a fill with no authorship: refused', node.dataset.state === 'refused'
     && refusedText(node).includes('slots.authorship: a required slot is missing'), node.shadowRoot.textContent);
-  node.fill = { component: 'banner', version: '0.1.0', data: {} };
+  node.fill = { component: 'banner', version: '1.0.0', data: {} };
   check('an undeclared component: refused', node.dataset.state === 'refused', node.shadowRoot.textContent);
   node.fill = note({ title: 'Plot 4', rows: 6, body: MARKUP.slice(0, 200) });
   const body = node.shadowRoot.querySelector('[part="body"]');
@@ -203,7 +203,7 @@ async function run() {
   thread.push({ type: 'RUN_STARTED', threadId: 't1', runId: 'r1' });
   thread.push(snapshot('p1', note({ title: 'Plot 7', rows: 3, body: MARKUP.slice(0, 120) })));
   thread.push(snapshot('p2', note({ title: 'Plot 8', rows: 99 })));
-  thread.push(snapshot('p3', { component: 'banner', version: '0.1.0', data: { text: 'Sale' } }));
+  thread.push(snapshot('p3', { component: 'banner', version: '1.0.0', data: { text: 'Sale' } }));
   thread.push({ type: 'RUN_FINISHED', threadId: 't1', runId: 'r1' });
   await settle();
   const messages = [...thread.shadowRoot.querySelectorAll('li.message')];
@@ -223,7 +223,7 @@ async function run() {
 // The keyboard part of the check: the runner sends real key events to this target.
 const keyboard = document.getElementById('keyboard');
 const target = document.createElement('mu-button');
-target.fill = { component: 'button', version: '0.1.0', data: { label: 'Keyboard target' } };
+target.fill = { component: 'button', version: '1.0.0', data: { label: 'Keyboard target' } };
 let presses = 0;
 target.addEventListener('mu-press', () => { presses += 1; });
 keyboard.append(target);

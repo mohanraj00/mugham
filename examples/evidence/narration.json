@@ -2,13 +2,13 @@
   "actor": { "type": "system", "id": "fixture", "name": "Synthetic source" },
   "fill": {
     "component": "card",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "data": {
       "title": "Tray A1",
       "date": "2026-11-15",
       "facts": [
-        { "component": "fact", "version": "0.1.0", "data": { "label": "Count", "value": "12" } },
-        { "component": "fact", "version": "0.1.0", "data": { "label": "Status", "value": "ready" } }
+        { "component": "fact", "version": "1.0.0", "data": { "label": "Count", "value": "12" } },
+        { "component": "fact", "version": "1.0.0", "data": { "label": "Status", "value": "ready" } }
       ]
     },
     "slots": { "authorship": { "type": "system", "id": "fixture", "name": "Synthetic source" } }

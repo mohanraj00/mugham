@@ -6,12 +6,12 @@ import { CATALOG } from '../src/render/catalog.js';
 import { contractErrors, fillErrors } from '../src/render/validate.js';
 
 const CELLS = ['text-cell', 'number-cell', 'date-cell', 'choice-cell'];
-const node = (component, data) => ({ component, version: '0.1.0', data });
+const node = (component, data) => ({ component, version: '1.0.0', data });
 const COLUMNS = [node('data-grid-column', { key: 'kind', label: 'Kind', type: 'choice', choices: ['Fixed', 'Variable'] }),
   node('data-grid-column', { key: 'jan', label: 'January', type: 'number' })];
 const row = (...cells) => node('data-grid-row', { key: 'rent', label: 'Rent', cells });
 const ROW = row(node('choice-cell', { value: 'Fixed' }), node('number-cell', { value: 900 }));
-const errors = (change = {}) => fillErrors({ component: 'data-grid', version: '0.1.0',
+const errors = (change = {}) => fillErrors({ component: 'data-grid', version: '1.0.0',
   data: { label: 'Synthetic budget', columns: COLUMNS, rows: [ROW], ...change }, slots: { authorship: { type: 'agent', id: 'agent-check' } } }, CATALOG);
 
 test('each data grid contract is valid', () => {

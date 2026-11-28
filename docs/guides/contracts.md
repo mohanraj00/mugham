@@ -27,7 +27,7 @@ This is a contract of an application. It declares a count of birds at one site:
 {
   "format": 2,
   "name": "bird-count",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "kind": "component",
   "description": "A count of birds at one survey site on one day.",
   "ai_content": true,
@@ -84,6 +84,8 @@ Expected result:
 
 A nested fill, for example the fact, has no `slots` key. It takes the slots of its outer fill.
 
+The `fill` helper sets the `version` of a fill from the contract. A fill agrees with a contract of major version 1 or more if it has the same major version and a minor version that is not larger. A contract of major version 0 needs the exact version. [The schema guide](../../catalog/schema/README.md#the-fill-version) gives the rule.
+
 ## The check and the refusal
 
 Use `validateFill` from `src/kit.js` to check a fill and get a list of errors with paths. Each element uses the same catalog checks before it renders. `tools/catalog.py` gives the same errors for each case in `conformance/v1/catalog/fills.json`.
@@ -91,7 +93,7 @@ Use `validateFill` from `src/kit.js` to check a fill and get a list of errors wi
 <!-- source: examples/guides/contracts.js -->
 ```js
 const bad = {
-  'an undeclared component': { component: 'banner', version: '0.1.0', data: {} },
+  'an undeclared component': { component: 'banner', version: '1.0.0', data: {} },
   'an undeclared field': outer('card', { title: 'Tide table', style: 'color: red' }),
   'an actions key of format 1': { ...outer('card', { title: 'Tide table' }), actions: [] },
   'no authorship slot': fill('card', { title: 'Tide table' }),

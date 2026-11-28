@@ -11,7 +11,7 @@ AUTHOR = {'type': 'agent', 'id': 'agent-check'}
 
 
 def fill(data):
-    return {'component': 'status', 'version': '0.1.0', 'data': data, 'slots': {'authorship': AUTHOR}}
+    return {'component': 'status', 'version': '1.0.0', 'data': data, 'slots': {'authorship': AUTHOR}}
 
 
 class StatusContractTest(unittest.TestCase):

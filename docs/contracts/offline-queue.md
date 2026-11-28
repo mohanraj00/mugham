@@ -98,6 +98,8 @@ The queue stores no secret and no token:
 
 A queue takes a record from the store only if its version is supported and its keys, types and limits agree with the rules for that version. If a record has no `version`, the queue applies the version 1 rules. An invalid record or a record of an unknown version stays in the store. If it has this queue's principal, the queue shows it as `unreadable` and leaves it for dismissal. A record of a different principal or with no valid principal stays hidden. The queue never sends or retries these records. If the store has more than 100 valid records of the principal, the queue takes the oldest 100 and takes the others when it has room.
 
+A `rich-text` value in a record has a contract version in each of its nodes. Before release 1.0.0, that version was `0.1.0`. From release 1.0.0, a node needs the major version of the rich text contracts and a minor version that is not larger, as [the fill version rule](../../catalog/schema/README.md#the-fill-version) says. The queue also accepts the exact version `0.1.0` in the arguments and the edits of a record. Thus an action that a device queued with an earlier kit stays pending after an upgrade, and the queue sends it with its stored values. The action elements do not accept `0.1.0` in a new value. `conformance/v1/queue/records.json` holds the cases.
+
 The service worker does not keep an action and does not send one. It keeps only the files that the application lists.
 
 ## The principal

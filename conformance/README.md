@@ -22,6 +22,8 @@ conformance/
       envelopes.json   envelopes, with the result of the reader
       streams.json     event streams, with the result of the reader
       generate.py      the script that writes the two envelope files
+    queue/
+      records.json     stored records of the offline queue, with the state that the queue shows
 ```
 
 Each major version of the contract has one folder. A major release starts a new folder, for example `v2/`. The old folder stays in the tree for one major release.
@@ -91,6 +93,7 @@ The runner makes one request for each case. The `kind` of the request tells what
 | `resolve` | `catalog/resolved.json` and the kit catalog | `contract` | `resolved`, `errors` |
 | `envelope` | `envelope/envelopes.json` | `envelope` | `result` |
 | `stream` | `envelope/streams.json` | `events` | `result` |
+| `record` | `queue/records.json` | `record` | `state` |
 
 - `fill`: validate `fill` against the contracts in `catalog`. `errors` is the list of the errors.
 - `contract`: validate `contract` as a contract in the full form. `catalog` holds the contracts that it can refer to.
@@ -98,6 +101,7 @@ The runner makes one request for each case. The `kind` of the request tells what
 - `resolve`: get the full form of `contract`, which is one contract file of the kit catalog. `errors` holds only the errors of the short form. This kind needs `--kit`.
 - `envelope`: read `envelope` with the catalog of the kit. `result` is the envelope that the reader gives.
 - `stream`: read `events` with the catalog of the kit. `result` has the keys `runs`, `messages`, `ignored` and `errors`.
+- `record`: open an offline queue on a store that holds only `record`, for the principal of the record and with no connection. `state` is the state of the entry that the queue shows: `queued` for a record that stays a pending action, and `unreadable` for a record that the queue does not send. A record with rich text of the contract version `0.1.0` stays `queued`, because an earlier kit stored that version.
 
 A validator that does not have a reader for a kind cannot pass that kind. Select the kinds that it has with `--kind`.
 

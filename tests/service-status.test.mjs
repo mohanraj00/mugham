@@ -4,7 +4,7 @@ import { CATALOG } from '../src/render/catalog.js';
 import { fillErrors } from '../src/render/validate.js';
 
 const service = { label: 'Search', state: 'up' };
-const fill = (data) => ({ component: 'service-status', version: '0.1.0', data });
+const fill = (data) => ({ component: 'service-status', version: '1.0.0', data });
 const errors = (services) => fillErrors(fill({ services }), CATALOG);
 
 test('service-status accepts each declared state and optional details', () => {

@@ -107,11 +107,11 @@ async function browserChecks() {
   const BINDING = { tool: 'budget.set_cell', arguments: { budget_id: 'B-7' }, title: 'Synthetic budget', rows: { rent: 'Rent', food: 'Food' },
     columns: { kind: { label: 'Kind', type: 'choice', choices: ['Fixed', 'Variable'] }, jan: { label: 'January', type: 'number' },
       due: { label: 'Due date', type: 'date' }, note: { label: 'Note', type: 'text' } } };
-  const node = (component, data) => ({ component, version: '0.1.0', data });
+  const node = (component, data) => ({ component, version: '1.0.0', data });
   const column = (key, label, type, more = {}) => node('data-grid-column', { key, label, type, ...more });
   const cell = (type, value, more = {}) => node(`${type}-cell`, value === undefined ? more : { value, ...more });
   const row = (key, label, ...cells) => node('data-grid-row', { key, label, cells });
-  const fill = (data) => ({ component: 'data-grid', version: '0.1.0', data, slots: { authorship: AUTHOR } });
+  const fill = (data) => ({ component: 'data-grid', version: '1.0.0', data, slots: { authorship: AUTHOR } });
   const COLUMNS = [column('kind', 'Kind', 'choice', { choices: ['Fixed', 'Variable'] }), column('jan', 'January', 'number'),
     column('due', 'Due date', 'date'), column('note', 'Note', 'text'), column('total', 'Total', 'number', { read_only: true })];
   const locked = { read_only: true };
@@ -767,7 +767,7 @@ async function browserChecks() {
   keyboard.append(start);
   start.focus();
   const target = document.createElement('mu-button');
-  target.fill = { component: 'button', version: '0.1.0', data: { label: 'Keyboard target' } };
+  target.fill = { component: 'button', version: '1.0.0', data: { label: 'Keyboard target' } };
   let presses = 0;
   target.addEventListener('mu-press', () => { presses += 1; });
   keyboard.append(target);

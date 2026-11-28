@@ -5,7 +5,7 @@ import { CATALOG } from '../src/render/catalog.js';
 import { fillErrors } from '../src/render/validate.js';
 
 const fill = (state, text = 'Synthetic check A.') => ({
-  component: 'status', version: '0.1.0', data: { state, text },
+  component: 'status', version: '1.0.0', data: { state, text },
   slots: { authorship: { type: 'agent', id: 'agent-check' } },
 });
 

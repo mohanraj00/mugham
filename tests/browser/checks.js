@@ -9,7 +9,7 @@ const MARKUP = '<img src=x onerror="window.muUnsafe=1"><script>window.muUnsafe=1
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail: String(detail) });
 const refusedText = (node) => node.shadowRoot.querySelector('[part="details"] > div')?.textContent ?? '';
-const fill = (component, data) => ({ component, version: '0.1.0', data });
+const fill = (component, data) => ({ component, version: '1.0.0', data });
 const VALID = {
   text: { text: 'Weather at sea' },
   button: { label: 'Renew' },

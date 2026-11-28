@@ -19,7 +19,7 @@ import run  # noqa: E402
 
 SET = ROOT / 'conformance' / 'v1'
 VALIDATOR = [sys.executable, '-B', str(ROOT / 'tests' / 'conformance_validator.py')]
-# The Python validator has no envelope reader.
+# The Python validator has no envelope reader and no offline queue.
 KINDS = ['fill', 'contract', 'short', 'resolve']
 # The grammar of an error path in catalog/schema/README.md. A key that a contract does not declare can have
 # other characters. The cases of the set have no such key.
@@ -43,7 +43,8 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual((manifest['format'], manifest['set']), (1, 1))
         self.assertEqual(sorted(manifest['files']),
                          ['catalog/contracts.json', 'catalog/fills.json', 'catalog/resolved.json', 'catalog/short.json',
-                          'envelope/envelopes.json', 'envelope/generate.py', 'envelope/streams.json'])
+                          'envelope/envelopes.json', 'envelope/generate.py', 'envelope/streams.json',
+                          'queue/records.json'])
         self.assertEqual(run.read_manifest(SET), manifest)
 
     def test_the_committed_manifest_is_the_output_of_the_runner(self):
@@ -70,7 +71,7 @@ class ManifestTest(unittest.TestCase):
             with self.subTest(case=case['id']):
                 self.assertLessEqual(run.version(case['since']), run.version(manifest['kit']))
         for name in ('catalog/fills.json', 'catalog/contracts.json', 'catalog/short.json',
-                     'envelope/envelopes.json', 'envelope/streams.json'):
+                     'envelope/envelopes.json', 'envelope/streams.json', 'queue/records.json'):
             for item in json.loads((SET / name).read_text(encoding='utf-8'))['cases']:
                 with self.subTest(file=name, case=item['name']):
                     self.assertEqual(list(item)[:2], ['name', 'since'])

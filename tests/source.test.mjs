@@ -155,7 +155,7 @@ test('the kit checks the request before it calls the source', async () => {
 
 test('the status fill gives the state, the time and the reason as data', () => {
   assert.deepEqual(statusFill('Tool library', { state: 'stale', records: [LADDER], checked: CHECKED, reason: 'The device is offline.' }),
-    { component: 'source-status', version: '0.1.0', data: { label: 'Tool library', state: 'stale', checked: CHECKED, reason: 'The device is offline.' } });
+    { component: 'source-status', version: '1.0.0', data: { label: 'Tool library', state: 'stale', checked: CHECKED, reason: 'The device is offline.' } });
   assert.deepEqual(statusFill('Tool library', { state: 'empty', records: [], checked: CHECKED, reason: null }),
-    { component: 'source-status', version: '0.1.0', data: { label: 'Tool library', state: 'empty', checked: CHECKED } });
+    { component: 'source-status', version: '1.0.0', data: { label: 'Tool library', state: 'empty', checked: CHECKED } });
 });

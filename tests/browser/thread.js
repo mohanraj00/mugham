@@ -21,7 +21,7 @@ async function waitFor(test) {
   }
   return false;
 }
-const fill = (component, data) => ({ component, version: '0.1.0', data });
+const fill = (component, data) => ({ component, version: '1.0.0', data });
 const actor = (type, id, name) => ({ mugham: { actor: name ? { type, id, name } : { type, id } } });
 const ROBIN = actor('human', 'u-robin', 'Robin');
 const SAM = actor('human', 'u-sam', 'Sam');
@@ -357,7 +357,7 @@ async function run() {
   kept.bind = (value) => (value.component === 'action-button' ? RENEW : undefined);
   kept.perform = (request) => new Promise((done) => keptCalls.push({ request, done }));
   const renewFill = fill('action-button', { label: 'Renew' });
-  const reordered = { data: { label: 'Renew' }, version: '0.1.0', component: 'action-button' };
+  const reordered = { data: { label: 'Renew' }, version: '1.0.0', component: 'action-button' };
   kept.push(snapshot('p1', RENEW_AGENT, { format: 2, fill: renewFill }));
   await settle();
   const keptButton = item(kept, 0).querySelector('mu-action-button');

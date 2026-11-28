@@ -8,9 +8,9 @@ const { chart, 'chart-series': series } = CATALOG;
 
 test('each chart type accepts numbers and refuses non-finite or non-number values', () => {
   for (const type of ['bar', 'line', 'stacked_bar']) {
-    const fill = (values) => ({ component: 'chart', version: '0.1.0', slots: { authorship: { type: 'agent', id: 'check' } },
+    const fill = (values) => ({ component: 'chart', version: '1.0.0', slots: { authorship: { type: 'agent', id: 'check' } },
       data: { title: 'Weekly count', type, units: 'tickets', x_label: 'Week', y_label: 'Count', categories: ['Week 1'],
-        series: [{ component: 'chart-series', version: '0.1.0', data: { label: 'Received', values } }] } });
+        series: [{ component: 'chart-series', version: '1.0.0', data: { label: 'Received', values } }] } });
     for (const value of [0, -1, 0.25, 1e12, -1e12, Number.MIN_VALUE]) {
       assert.deepEqual(fillErrors(fill([value]), { chart, 'chart-series': series }), []);
     }

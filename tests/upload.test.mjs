@@ -7,7 +7,7 @@ import { contractErrors, fillErrors } from '../src/render/validate.js';
 
 const DATA = { label: 'Attach receipts', help: 'Add the receipts of the ticket.', accept: ['application/pdf', '.pdf'], max_size: 2000000, max_files: 3 };
 const errors = (change = {}, slots = { authorship: { type: 'agent', id: 'agent-check' } }) => fillErrors(
-  { component: 'upload', version: '0.1.0', data: { ...DATA, ...change }, ...(slots ? { slots } : {}) }, CATALOG);
+  { component: 'upload', version: '1.0.0', data: { ...DATA, ...change }, ...(slots ? { slots } : {}) }, CATALOG);
 
 test('the upload contract is valid and declares the label, the limits and the states', () => {
   assert.deepEqual(contractErrors(CATALOG.upload, CATALOG), []);
@@ -18,7 +18,7 @@ test('the upload contract is valid and declares the label, the limits and the st
 
 test('a fill gives the label and the help text, and it needs a named author', () => {
   assert.deepEqual(errors(), []);
-  assert.deepEqual(fillErrors({ component: 'upload', version: '0.1.0', data: { label: 'Attach receipts' },
+  assert.deepEqual(fillErrors({ component: 'upload', version: '1.0.0', data: { label: 'Attach receipts' },
     slots: { authorship: { type: 'agent', id: 'agent-check' } } }, CATALOG), []);
   assert.deepEqual(errors({}, null), ['slots.authorship: a required slot is missing']);
 });

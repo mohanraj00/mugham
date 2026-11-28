@@ -27,7 +27,7 @@ test('an unknown schema keyword is refused', () => {
 });
 
 test('a catalog key from the object prototype is not a contract', () => {
-  const fill = { component: 'constructor', version: '0.1.0', data: {} };
+  const fill = { component: 'constructor', version: '1.0.0', data: {} };
   assert.deepEqual(fillErrors(fill, vectors.catalog), ['component: no contract has the name constructor']);
 });
 
@@ -35,10 +35,10 @@ test('a catalog key from the object prototype is not a contract', () => {
 test('a very long text gets its error with no copy of the text', () => {
   const code = `
     const { fillErrors } = await import(${JSON.stringify(new URL('../src/render/validate.js', import.meta.url).href)});
-    const contract = { format: 2, name: 'note', version: '0.1.0', kind: 'primitive', description: 'A note.', ai_content: true,
+    const contract = { format: 2, name: 'note', version: '1.0.0', kind: 'primitive', description: 'A note.', ai_content: true,
       data: { text: { type: 'text', label: 'Text', required: true, max_length: 10 } }, states: ['default'], tokens: [],
       accessibility: { role: 'none', keyboard: [], forced_colors: true, reduced_motion: true } };
-    const fill = (text) => ({ component: 'note', version: '0.1.0', data: { text } });
+    const fill = (text) => ({ component: 'note', version: '1.0.0', data: { text } });
     console.log(JSON.stringify([fillErrors(fill('\\u{1F600}'.repeat(5000000)), { note: contract }),
       fillErrors(fill('\\u{1F600}'.repeat(10)), { note: contract })]));`;
   const run = spawnSync(process.execPath, ['--max-old-space-size=64', '--input-type=module', '-e', code], { encoding: 'utf8' });
@@ -50,10 +50,10 @@ test('a very long text gets its error with no copy of the text', () => {
 test('a very long list of actions gets one error and no error for each item', () => {
   const code = `
     const { fillErrors } = await import(${JSON.stringify(new URL('../src/render/validate.js', import.meta.url).href)});
-    const contract = { format: 2, name: 'note', version: '0.1.0', kind: 'primitive', description: 'A note.', ai_content: true,
+    const contract = { format: 2, name: 'note', version: '1.0.0', kind: 'primitive', description: 'A note.', ai_content: true,
       data: { text: { type: 'text', label: 'Text', required: true, max_length: 10 } }, states: ['default'], tokens: [],
       accessibility: { role: 'none', keyboard: [], forced_colors: true, reduced_motion: true } };
-    const fill = { component: 'note', version: '0.1.0', data: { text: 'A' }, actions: new Array(1000000).fill(null) };
+    const fill = { component: 'note', version: '1.0.0', data: { text: 'A' }, actions: new Array(1000000).fill(null) };
     console.log(JSON.stringify(fillErrors(fill, { note: contract })));`;
   const run = spawnSync(process.execPath, ['--max-old-space-size=64', '--input-type=module', '-e', code], { encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr.slice(0, 400));
@@ -66,10 +66,10 @@ for (const [where, expected] of [['a fill', '(fill): more than 10 unknown keys']
   test(`${where} with very many unknown keys gets one error and no error for each key`, () => {
     const code = `
       const { fillErrors } = await import(${JSON.stringify(new URL('../src/render/validate.js', import.meta.url).href)});
-      const contract = { format: 2, name: 'note', version: '0.1.0', kind: 'primitive', description: 'A note.', ai_content: true,
+      const contract = { format: 2, name: 'note', version: '1.0.0', kind: 'primitive', description: 'A note.', ai_content: true,
         data: { text: { type: 'text', label: 'Text', required: true, max_length: 10 } }, states: ['default'], tokens: [],
         accessibility: { role: 'none', keyboard: [], forced_colors: true, reduced_motion: true } };
-      const fill = { component: 'note', version: '0.1.0', data: { text: 'A' } };
+      const fill = { component: 'note', version: '1.0.0', data: { text: 'A' } };
       for (let index = 0; index < 500000; index += 1) fill['key_' + index] = 1;
       console.log(JSON.stringify(fillErrors(fill, { note: contract })));`;
     const run = spawnSync(process.execPath, ['--max-old-space-size=64', '--input-type=module', '-e', code], { encoding: 'utf8' });
@@ -91,7 +91,7 @@ test('a very long key name gets a short error', () => {
 // The author in a fill must be the actor that the application or the thread gives.
 test('the author of a fill must be the bound actor', () => {
   const agent = { type: 'agent', id: 'agent-check' };
-  const fill = { component: 'card', version: '0.1.0', data: {}, slots: { authorship: agent } };
+  const fill = { component: 'card', version: '1.0.0', data: {}, slots: { authorship: agent } };
   assert.deepEqual(authorErrors(fill, agent), []);
   assert.deepEqual(authorErrors({ ...fill, slots: {} }, null), []);
   assert.deepEqual(authorErrors(fill, null), ['slots.authorship: no actor is bound, so the author cannot be checked']);

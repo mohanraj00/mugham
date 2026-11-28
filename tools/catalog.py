@@ -472,6 +472,22 @@ def data_errors(data, fields, prefix, catalog, depth):
     return errors
 
 
+def version_problem(fill_version, contract_version):
+    """Return the problem of a fill version for a contract version, or None.
+
+    A contract of major version 0 needs the exact version. From major version 1, the fill needs the same major
+    version and a minor version that is not larger. Thus a fill stays valid after a contract gets a new optional
+    field. The patch number does not count.
+    """
+    major, minor = [int(part) for part in contract_version.split('.')][:2]
+    if major == 0:
+        return None if fill_version == contract_version else 'must be %s' % contract_version
+    fill_major, fill_minor = [int(part) for part in fill_version.split('.')][:2]
+    if fill_major == major and fill_minor <= minor:
+        return None
+    return 'must have the major version %d and a minor version of %d maximum' % (major, minor)
+
+
 def fill_errors(fill, catalog, path='', depth=0):
     """Return the errors of a fill. A fill with an error is refused. The fill does not change."""
     prefix = path + '.' if path else ''
@@ -483,8 +499,9 @@ def fill_errors(fill, catalog, path='', depth=0):
     contract = catalog.get(fill['component'])
     if contract is None:
         return ['%scomponent: no contract has the name %s' % (prefix, fill['component'])]
-    if fill['version'] != contract['version']:
-        return ['%sversion: must be %s' % (prefix, contract['version'])]
+    version = version_problem(fill['version'], contract['version'])
+    if version:
+        return ['%sversion: %s' % (prefix, version)]
     data = fill['data']
     errors = data_errors(data, contract['data'], prefix + 'data.', catalog, depth)
     if (not errors and fill['component'] == 'range-field' and contract['data'].get('value', {}).get('type') == 'number-or-pair'

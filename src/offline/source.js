@@ -138,5 +138,5 @@ export function statusFill(label, result) {
   const data = { label, state: result.state };
   if (result.checked) data.checked = result.checked;
   if (result.reason) data.reason = result.reason;
-  return { component: 'source-status', version: '0.1.0', data };
+  return { component: 'source-status', version: '1.0.0', data };
 }

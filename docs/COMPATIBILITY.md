@@ -66,6 +66,8 @@ Each catalog contract has the version `1.0.0` in release 1.0.0. These rules matc
 
 A new optional data field increases the minor version of its contract. Thus a fill that was valid stays valid after a minor release.
 
+The same rule applies to each nested fill, for example each node of a rich text value. One exception keeps the pending actions of a device: the offline queue also accepts the exact version `0.1.0` in the rich text of a stored record. An earlier kit stored that version. The queue sends such an action with its stored values, so an API must accept the two versions in a queued action. Each new fill and each new value needs the version rule above.
+
 ## The validator errors
 
 Each validator error starts with a path, for example `data.title`, then `: `, then words for a person. The path is stable. The words after the path are provisional. Match the path in a test, not the full text. [The schema guide](../catalog/schema/README.md#error-paths) gives the grammar of a path.
@@ -182,6 +184,7 @@ The number value of a revision is provisional. Compare two revisions only for eq
 ### The offline queue
 
 - The record version `1` and its required fields.
+- The rule that a stored record can hold rich text with the contract version `0.1.0`.
 - The rule for a new record version: the kit also reads each earlier record version of the same major version.
 - The send function `send(request, { signal, principal })` and its results.
 - The `openQueue` options, the queue methods, the store methods, `memoryStore` and `indexedDbStore`.

@@ -18,7 +18,7 @@ mount('card', {
 
 // 2. The validator gives each error with a path. It does not change the fill.
 const bad = {
-  'an undeclared component': { component: 'banner', version: '0.1.0', data: {} },
+  'an undeclared component': { component: 'banner', version: '1.0.0', data: {} },
   'an undeclared field': outer('card', { title: 'Tide table', style: 'color: red' }),
   'an actions key of format 1': { ...outer('card', { title: 'Tide table' }), actions: [] },
   'no authorship slot': fill('card', { title: 'Tide table' }),

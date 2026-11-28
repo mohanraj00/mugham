@@ -23,16 +23,20 @@ function useDocument(t, customElements, createElement) {
 test('fill uses the contract version and retains stated versions and slots', () => {
   const data = { label: 'Renew' };
   assert.deepEqual(fill('button', data), { component: 'button', version: CATALOG.button.version, data });
-  const value = fill('card', { title: 'Loan' }, { version: '1.0.0', slots: { citation: CITATION } });
+  const value = fill('card', { title: 'Loan' }, { version: '2.0.0', slots: { citation: CITATION } });
+  assert.equal(value.version, '2.0.0');
   assert.deepEqual(value.slots, { citation: CITATION });
-  assert.deepEqual(validateFill(value), [`version: must be ${CATALOG.card.version}`]);
+  assert.equal(CATALOG.card.version, '1.0.0');
+  assert.equal(toolSchema('card').properties.version.const, '1.0.0');
+  assert.equal(toolSchema('card-grid').$defs.card.properties.version.const, '1.0.0');
+  assert.deepEqual(validateFill(value), ['version: must have the major version 1 and a minor version of 0 maximum']);
 });
 
 test('validateFill returns readable errors for missing data, slots and unknown names', () => {
   assert.deepEqual(validateFill(fill('button', { label: 'Renew' })), []);
   assert.deepEqual(validateFill(fill('button', {})), ['data.label: a required field is missing']);
   assert.deepEqual(validateFill(fill('card', { title: 'Loan' })), ['slots.authorship: a required slot is missing']);
-  assert.deepEqual(validateFill({ component: 'banner', version: '0.1.0', data: {} }), ['component: no contract has the name banner']);
+  assert.deepEqual(validateFill({ component: 'banner', version: '1.0.0', data: {} }), ['component: no contract has the name banner']);
   assert.deepEqual(validateFill(null), ['(fill): must be an object']);
   for (const helper of [fill, mount, describe, toolSchema]) assert.throws(() => helper('banner', {}), /no contract has the name banner/);
 });
@@ -100,15 +104,15 @@ test('the helpers use the resolved contract and tag of a registered component', 
   class Tray extends Base { static component = 'seed-tray'; }
   const elements = new Map();
   elements.define = elements.set;
-  register({ name: 'seed-tray', description: 'A tray label.', version: '1.0.0',
+  register({ name: 'seed-tray', description: 'A tray label.', version: '1.2.0',
     data: { label: { type: 'text', size: 'line', required: true } } }, Tray, elements);
   useDocument(t, elements, (tag) => ({ tag }));
   const tray = mount('seed-tray', { label: 'Tray A1' }, { actor: ACTOR });
   assert.equal(tray.tag, 'mu-app-seed-tray');
-  assert.equal(tray.fill.version, '1.0.0');
+  assert.equal(tray.fill.version, '1.2.0');
   assert.deepEqual(tray.fill.slots, { authorship: ACTOR });
   assert.equal(describe('seed-tray').properties.label.maxLength, 80);
-  assert.equal(toolSchema('seed-tray').properties.version.const, '1.0.0');
+  assert.equal(toolSchema('seed-tray').properties.version.const, '1.2.0');
   assert.deepEqual(validateFill(tray.fill), []);
 });
 
@@ -553,7 +557,7 @@ test('schemas give resolved limits, enums and nested fill rules', () => {
   assert.deepEqual(instanceErrors(value, schema), []);
   const invalid = [
     { ...value, slots: {} },
-    { ...value, version: '1.0.0' },
+    { ...value, version: '2.0.0' },
     { ...value, data: { ...value.data, cards: [{ ...nested, slots: { authorship: ACTOR } }] } },
     { ...value, data: { ...value.data, cards: [kit.fill('button', { label: 'Renew' })] } },
   ];

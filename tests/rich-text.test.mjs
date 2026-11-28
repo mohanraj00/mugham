@@ -8,15 +8,35 @@ import { parseLinkURL, RICH_TEXT_SCHEMES, richTextRules, richTextValueErrors } f
 import { contractErrors, fillErrors } from '../src/render/validate.js';
 
 const BLOCKS = ['rich-paragraph', 'rich-heading', 'rich-list', 'rich-code', 'rich-quote'];
-const node = (component, data) => ({ component, version: '0.1.0', data });
+const node = (component, data) => ({ component, version: '1.0.0', data });
 const SPAN = node('rich-span', { text: 'Keep the tray dry.' });
 const LINK = node('rich-link', { text: 'Synthetic rules', url: 'https://example.org/rules' });
 const PARAGRAPH = node('rich-paragraph', { content: [SPAN, LINK] });
-const errors = (blocks) => fillErrors({ component: 'rich-text', version: '0.1.0', data: { blocks },
+const errors = (blocks) => fillErrors({ component: 'rich-text', version: '1.0.0', data: { blocks },
   slots: { authorship: { type: 'agent', id: 'agent-check' } } }, CATALOG);
 
 test('each rich text contract is valid', () => {
   for (const name of ['rich-text', ...BLOCKS, 'rich-span', 'rich-link']) assert.deepEqual(contractErrors(CATALOG[name], CATALOG), [], name);
+});
+
+test('only the offline queue option accepts the version of the contracts before release 1.0.0', () => {
+  // The expected result comes from decision 0008: a stored record of the offline queue stays valid after an upgrade.
+  const earlier = (component, data) => ({ component, version: '0.1.0', data });
+  const stored = earlier('rich-text', { blocks: [earlier('rich-paragraph', { content: [earlier('rich-span', { text: 'A note.' })] })] });
+  assert.deepEqual(richTextValueErrors(stored, RICH_TEXT_SCHEMES),
+    ['value.version: must have the major version 1 and a minor version of 0 maximum']);
+  assert.deepEqual(richTextValueErrors(stored, RICH_TEXT_SCHEMES, { earlierVersion: true }), []);
+  const mixed = { ...stored, version: '1.0.0' };
+  assert.deepEqual(richTextValueErrors(mixed, RICH_TEXT_SCHEMES),
+    ['value.data.blocks[0].version: must have the major version 1 and a minor version of 0 maximum']);
+  assert.deepEqual(richTextValueErrors(mixed, RICH_TEXT_SCHEMES, { earlierVersion: true }), []);
+  // The option accepts only that one version, and each other rule stays.
+  for (const version of ['0.2.0', '0.1.1', '2.0.0', '1.1.0', 1, null]) {
+    assert.equal(richTextValueErrors({ ...stored, version }, RICH_TEXT_SCHEMES, { earlierVersion: true }).length, 1, String(version));
+  }
+  const badLink = earlier('rich-text', { blocks: [earlier('rich-paragraph',
+    { content: [earlier('rich-link', { text: 'File', url: 'javascript:ignored' })] })] });
+  assert.equal(richTextValueErrors(badLink, RICH_TEXT_SCHEMES, { earlierVersion: true }).length, 1);
 });
 
 test('a tree with each node type is valid', () => {
@@ -75,6 +95,12 @@ test('the queue value check agrees with the nested catalog check and the shared 
     ['list over its item limit', value([node('rich-list', { items: Array(51).fill(PARAGRAPH) })]), false],
     ['clamp over the limit', value([], { clamp: 21 }), false],
     ['unknown value version', { ...value([]), version: '0.2.0' }, false],
+    // Decision 0008, owner answer 2: the same major version and a minor version that is not larger.
+    ['value version with a different patch number', { ...value([]), version: '1.0.7' }, true, true],
+    ['value version with a newer minor version', { ...value([]), version: '1.1.0' }, false],
+    ['value version with a different major version', { ...value([]), version: '2.0.0' }, false],
+    ['value version of the contracts before release 1.0.0', { ...value([]), version: '0.1.0' }, false],
+    ['node version with a newer minor version', value([{ ...PARAGRAPH, version: '1.1.0' }]), false],
     ['slots on a nested value', { ...value([]), slots: {} }, false],
     ['sparse inline list', value([paragraph(Array(1))]), false],
   ]) {

@@ -36,7 +36,7 @@ async function browserChecks() {
   const stage = document.getElementById('stage');
   const AUTHOR = { type: 'agent', id: 'agent-plan' };
   const DATA = { url: '/examples/media/floor-plan.svg', alt: 'Two rooms with a door.', width: 480, height: 320 };
-  const fill = (data = DATA) => ({ component: 'image', version: '0.1.0', data, slots: { authorship: AUTHOR } });
+  const fill = (data = DATA) => ({ component: 'image', version: '1.0.0', data, slots: { authorship: AUTHOR } });
   const mount = (data = DATA, author = AUTHOR) => {
     const node = document.createElement('mu-image');
     node.actor = author;
@@ -153,7 +153,7 @@ async function browserChecks() {
 
   const card = document.createElement('mu-card');
   card.actor = AUTHOR;
-  card.fill = { component: 'card', version: '0.1.0', data: { title: 'Synthetic plan' }, slots: { authorship: AUTHOR } };
+  card.fill = { component: 'card', version: '1.0.0', data: { title: 'Synthetic plan' }, slots: { authorship: AUTHOR } };
   const inCard = mount();
   inCard.slot = 'actions';
   card.append(inCard);
@@ -188,7 +188,7 @@ async function browserChecks() {
   keyboard.append(start);
   start.focus();
   const target = document.createElement('mu-button');
-  target.fill = { component: 'button', version: '0.1.0', data: { label: 'Keyboard target' } };
+  target.fill = { component: 'button', version: '1.0.0', data: { label: 'Keyboard target' } };
   let presses = 0;
   target.addEventListener('mu-press', () => { presses += 1; });
   keyboard.append(target);

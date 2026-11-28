@@ -12,7 +12,7 @@ globalThis.location = { origin: 'https://example.org' };
 const { MuImage } = await import('../src/components/image.js');
 const DATA = { url: '/plan.svg', alt: 'Two rooms with a door.', width: 480, height: 320 };
 const errors = (data = DATA) => MuImage.prototype.check(data);
-const fill = (data) => ({ component: 'image', version: '0.1.0', data,
+const fill = (data) => ({ component: 'image', version: '1.0.0', data,
   slots: { authorship: { type: 'agent', id: 'agent-plan' } } });
 
 test('image: the guide sets matching same-origin policies before it loads images', () => {

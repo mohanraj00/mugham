@@ -20,7 +20,7 @@ async function until(condition, what) {
 
 const request = (toolId = 'T-01', extra = {}) => ({ id: crypto.randomUUID(), key: crypto.randomUUID(), tool: 'tool.reserve',
   arguments: { tool_id: toolId }, ...extra });
-const fill = (component, data) => ({ component, version: '0.1.0', data });
+const fill = (component, data) => ({ component, version: '1.0.0', data });
 const paragraph = (...content) => fill('rich-paragraph', { content });
 const note = (...blocks) => fill('rich-text', { blocks });
 const link = (url) => fill('rich-link', { text: 'Reading list', url });
@@ -168,6 +168,32 @@ test('the queue keeps a frozen copy of a rich text argument after the link polic
   assert.equal(net.sent[0].key, save.key);
   assert.deepEqual(net.sent[0].arguments.note, original);
   assertFrozenTree(net.sent[0].arguments.note);
+  reopened.close();
+});
+
+test('a pending action with rich text of the contract version before release 1.0.0 goes out after an upgrade', async () => {
+  // Decision 0008: version 1 records stay valid, and a pending action must not disappear after an upgrade of the kit.
+  // An earlier kit stored each rich text node with the version 0.1.0.
+  const earlier = (component, data) => ({ component, version: '0.1.0', data });
+  const stored = (text) => earlier('rich-text', { blocks: [earlier('rich-paragraph', { content: [earlier('rich-span', { text })] })] });
+  const net = device();
+  net.online = false;
+  const queue = await net.open();
+  const save = request('T-01', { tool: 'note.save', arguments: { note: stored('A new note.') },
+    edits: [edit(stored('An old note.'), stored('A new note.'))] });
+  void queue.perform(save);
+  await until(() => queue.entries.length === 1, 'the stored save');
+  assert.equal(queue.entries[0].state, 'queued');
+  queue.close();
+
+  const reopened = await net.open();
+  assert.deepEqual(reopened.entries.map((entry) => [entry.key, entry.state]), [[save.key, 'queued']]);
+  net.online = true;
+  await reopened.flush();
+  assert.equal(net.sent.length, 1);
+  assert.equal(net.sent[0].key, save.key);
+  assert.deepEqual(net.sent[0].arguments.note, stored('A new note.'));
+  assert.deepEqual(net.sent[0].edits[0].old_value, stored('An old note.'));
   reopened.close();
 });
 
@@ -464,7 +490,7 @@ test('the queue refuses invalid rich text and a rich text record over the size l
   const queue = await net.open();
   const safe = note(paragraph(span('A note.')));
   const refusedLink = note(paragraph(link('javascript:ignored')));
-  const malformed = { component: 'rich-text', version: '0.1.0' };
+  const malformed = { component: 'rich-text', version: '1.0.0' };
   const large = note(...Array.from({ length: 100 }, () => paragraph(span('x'.repeat(2000)))));
   const refusedMail = note(paragraph(link('mailto:reader@example.org,other@example.org')));
   for (const value of [refusedLink, refusedMail, malformed]) {
@@ -1127,9 +1153,9 @@ test('queueFill gives a fill of the action-queue component', async () => {
   const first = request();
   queue.perform(first, element());
   await until(() => queue.entries.length === 1, 'the entry');
-  assert.deepEqual(queueFill('Pending actions', queue.entries), { component: 'action-queue', version: '0.1.0', data: { label: 'Pending actions',
-    actions: [{ component: 'queued-action', version: '0.1.0', data: { key: first.key, label: 'Reserve Ladder', state: 'queued', tries: 0,
+  assert.deepEqual(queueFill('Pending actions', queue.entries), { component: 'action-queue', version: '1.0.0', data: { label: 'Pending actions',
+    actions: [{ component: 'queued-action', version: '1.0.0', data: { key: first.key, label: 'Reserve Ladder', state: 'queued', tries: 0,
       queued: '2026-11-24T10:00:00.000Z', message: 'Waiting for a connection.' } }] } });
-  assert.deepEqual(queueFill('Pending actions', []), { component: 'action-queue', version: '0.1.0', data: { label: 'Pending actions', actions: [] } });
+  assert.deepEqual(queueFill('Pending actions', []), { component: 'action-queue', version: '1.0.0', data: { label: 'Pending actions', actions: [] } });
   queue.close();
 });

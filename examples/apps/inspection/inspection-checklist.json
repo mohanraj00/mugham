@@ -1,7 +1,7 @@
 {
   "format": 2,
   "name": "inspection-checklist",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "kind": "component",
   "description": "The checklist of one site inspection, with the site and up to 20 items with their results.",
   "ai_content": true,
