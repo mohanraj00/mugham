@@ -350,24 +350,24 @@ A rich text value has the same version rule. The offline queue also accepts the 
 
 ### I5. Add deprecation marks
 
-- [ ] The contract format accepts an optional `deprecated` text on a contract, a data field and a part. The two validators accept it, with shared vectors.
+- [x] The contract format accepts an optional `deprecated` text on a contract, a data field and a part. The two validators accept it, with shared vectors ([#226](https://github.com/mohanraj00/mugham/pull/226)).
 - [x] The `renamed` object in `tokens.json` maps each old name to its replacement in `tokens`. Each replacement can have one old name. `tools/tokens.py` writes the default and preset values under the old name. The component uses the fallback in step 3. Run `node tests/browser/token-alias.mjs` to check the page overrides.
-- [ ] `tools/theme_parts.py` warns about a deprecated part and a deprecated token.
-- [ ] The changelog template has a `Deprecated` section.
+- [x] `tools/theme_parts.py` warns about a deprecated part and a deprecated token ([#226](https://github.com/mohanraj00/mugham/pull/226)).
+- [x] The changelog template has a `Deprecated` section ([#226](https://github.com/mohanraj00/mugham/pull/226)).
 
 ### I6. Make the token names stable (Q1, option A)
 
-- [ ] `conformance/v1/surface/tokens.json` lists each token name and each page attribute value.
-- [ ] A test fails if a listed name disappears or gets a new name with no alias.
-- [ ] The theme guide says that the names are stable and the values are provisional.
+- [x] `conformance/v1/surface/tokens.json` lists each token name and each page attribute value ([#226](https://github.com/mohanraj00/mugham/pull/226)). The file does not list the value `neutral` of `data-mu-theme`. No stylesheet selector uses that value, because the neutral preset is the default.
+- [x] A test fails if a listed name disappears or gets a new name with no alias ([#226](https://github.com/mohanraj00/mugham/pull/226)).
+- [x] The theme guide says that the names are stable and the values are provisional ([#226](https://github.com/mohanraj00/mugham/pull/226)).
 
 ### I7. Add snapshot tests of the stable surface
 
-- [ ] `conformance/v1/surface/parts.json` lists each element, each declared part, its guardrail value and each exported part, with `card-tooltip`.
-- [ ] `conformance/v1/surface/refusal.json` holds the refusal sentence, the next step and the label `Technical details`.
-- [ ] A test fails if a part disappears, gets a new name or gets a new guardrail value. A new part needs an update of the snapshot.
-- [ ] A test checks the list of exported names of `src/kit.js` and of the stable functions in section 1.
-- [ ] No test or accessibility check is removed.
+- [x] `conformance/v1/surface/parts.json` lists each element, each declared part, its guardrail value and each exported part, with `card-tooltip` ([#226](https://github.com/mohanraj00/mugham/pull/226)).
+- [x] `conformance/v1/surface/refusal.json` holds the refusal sentence, the next step and the label `Technical details` ([#226](https://github.com/mohanraj00/mugham/pull/226)).
+- [x] A test fails if a part disappears, gets a new name or gets a new guardrail value. A new part needs an update of the snapshot ([#226](https://github.com/mohanraj00/mugham/pull/226)).
+- [x] A test checks the list of exported names of `src/kit.js` and of the stable functions in section 1 ([#226](https://github.com/mohanraj00/mugham/pull/226)). The fourth file `conformance/v1/surface/exports.json` holds the names.
+- [x] No test or accessibility check is removed ([#226](https://github.com/mohanraj00/mugham/pull/226)).
 
 ### I8. Write the upgrade guide and prepare release 1.0.0
 

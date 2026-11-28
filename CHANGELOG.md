@@ -1,6 +1,6 @@
 # Changelog
 
-Each release has an entry. The newest entry is first.
+Each release has an entry. The newest entry is first. From release 1.0.0, an entry lists each deprecated item under `Deprecated`, with its replacement, and each security fix under `Security`, with the steps for a consumer. The [compatibility statement](docs/COMPATIBILITY.md) gives the rules.
 
 ## Unreleased
 
@@ -10,6 +10,8 @@ When you upgrade from 0.9.0, change the `version` of each fill of a catalog comp
 - The offline queue still accepts rich text with the contract version `0.1.0` in a stored record, so a pending action goes out after the upgrade. A new value needs the current version. The conformance set has cases for stored queue records in `conformance/v1/queue/records.json` (#17).
 - Add the compatibility statement for release 1.0.0. `docs/COMPATIBILITY.md` lists the stable items and tells which changes a patch release, a minor release and a major release can make (#17).
 - Add the versioned conformance set in `conformance/`. The shared cases of `tests/vectors/` are now in `conformance/v1/`, each with a `since` key, and a manifest gives the SHA-256 of each file. `conformance/run.py` runs the set against a kit or against the command of a second validator. It compares the error paths by default. A release gets the second asset `mugham-conformance-<version>.tar` with its SHA-256 file, and the byte check covers it. `conformance/README.md` gives the steps for a pinned release (#17).
+- A contract, a part and a data field can have the optional key `deprecated`, a text that names the replacement. The mark changes no behavior. `tools/theme_parts.py` warns about a deprecated part and about the old name of a renamed token in a style sheet (#17).
+- Add snapshots of the stable surface in `conformance/v1/surface/`: each declared part with its guardrail value, each exported part, each token name, each page attribute value, the refusal text and the stable exports. `tools/surface.py` compares them with the kit. A removed or renamed item fails the check, and a new item needs an update of the snapshot (#17).
 - The schema guide gives the grammar of an error path. The path of a validator error is stable from release 1.0.0, and the words after it can change (#17).
 
 ## 0.9.0, 2026-11-28

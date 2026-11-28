@@ -1,0 +1,7 @@
+{
+ "note": "The stable text of a refusal. A change needs a major release. A component can give a more specific reason. tools/surface.py compares this file with src/render/dom.js.",
+ "reason": "This content did not show because it did not match the rules of the application.",
+ "next": "Ask for this content again. If the refusal shows again, tell the owner of the application.",
+ "details_label": "Technical details",
+ "event": "mu-refused"
+}

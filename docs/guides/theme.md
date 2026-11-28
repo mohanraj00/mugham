@@ -14,6 +14,8 @@ The shadow root of each element keeps its own rules. A page style can select its
 
 Each token has a light value and a dark value. The table gives the CSS property, the kit values and the use.
 
+From release 1.0.0, the names of the CSS properties are stable. A minor release can add a name. The removal or the new name of a property needs a major release, and a renamed token keeps its old name until then. The values are provisional: a minor release can change a value. The page attributes `data-mu-theme`, `data-mu-mode`, `data-mu-density`, `data-mu-page` and `control-display` are stable with their values. The [compatibility statement](../COMPATIBILITY.md#the-tokens) gives the rules. `conformance/v1/surface/tokens.json` lists the stable names.
+
 | CSS property | Light | Dark | Use |
 |---|---|---|---|
 | `--mu-color-surface` | `#ffffff` | `#171b21` | The ground of a standalone card, a form, a message and a secondary button. |
@@ -231,7 +233,9 @@ Keep the icon buttons at the target size and keep their focus rings visible. Let
 
 Use a selector such as `mu-card::part(title)` to style a part. Each contract in [the catalog](../../catalog/) gives the descriptions and the guardrail flags for its parts. A catalog entry with no element has an empty list. The thread renders message envelopes and has its own row below.
 
-An asterisk marks a guardrail part. Keep it visible when the kit shows it. Run `python3 -B tools/theme_parts.py path/to/theme.css` to check a style sheet. The check warns about direct `::part()` rules that set `display: none`, `visibility: hidden`, `visibility: collapse` or zero opacity on a catalog guardrail. Check the rest of the visibility rules on the page.
+An asterisk marks a guardrail part. Keep it visible when the kit shows it. Run `python3 -B tools/theme_parts.py path/to/theme.css` to check a style sheet. The check warns about direct `::part()` rules that set `display: none`, `visibility: hidden`, `visibility: collapse` or zero opacity on a catalog guardrail. Check the rest of the visibility rules on the page. The check also warns about a deprecated part and about the old name of a renamed token.
+
+From release 1.0.0, the declared parts and the exported parts are stable. A minor release can add a part. The removal or the new name of a part, or a change of its guardrail value, needs a major release. `conformance/v1/surface/parts.json` lists each part with its guardrail value.
 
 | Element | Parts |
 |---|---|

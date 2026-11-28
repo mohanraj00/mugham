@@ -1,11 +1,15 @@
-"""Check warnings for page rules that hide guardrail parts."""
+"""Check warnings for page rules that hide guardrail parts, and for deprecated parts and tokens.
+
+The expected results of the deprecation warnings come from docs/decisions/0008-stable-contract.md, item I5.
+"""
+import copy
 from pathlib import Path
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from catalog import ROOT, load_catalog  # noqa: E402
-from theme_parts import hiding_rules  # noqa: E402
+from theme_parts import deprecated_items, hiding_rules  # noqa: E402
 
 
 class ThemePartsTest(unittest.TestCase):
@@ -44,3 +48,27 @@ class ThemePartsTest(unittest.TestCase):
     def test_checks_a_selector_without_a_type(self):
         css = '.compact::part(status) { DISPLAY: none }'
         self.assertEqual(list(hiding_rules(css, self.contracts)), [('.compact::part(status)', 'status')])
+
+    def test_warns_for_a_deprecated_part_and_a_deprecated_token(self):
+        contracts = copy.deepcopy(self.contracts)
+        title = next(part for part in contracts['card']['parts'] if part['name'] == 'title')
+        title['deprecated'] = 'Use the part heading.'
+        renamed = {'space.1': 'space.new-name'}
+        css = """
+          /* mu-card::part(title) { color: red; } */
+          mu-card::part(title), mu-card::part(summary) { margin: var(--mu-space-1); }
+          .wide::part(title) { padding: var(--mu-space-10); }
+          mu-table::part(title) { color: var(--mu-color-text); }
+        """
+        self.assertEqual(list(deprecated_items(css, contracts, renamed)), [
+            'mu-card::part(title) uses the deprecated part title. Use the part heading.',
+            '.wide::part(title) uses the deprecated part title. Use the part heading.',
+            'the style sheet uses the deprecated token --mu-space-1. Use --mu-space-new-name.',
+        ])
+
+    def test_gives_no_deprecation_warning_for_the_catalog_and_the_tokens_of_the_kit(self):
+        # Release 1.0.0 deprecates no part and no token.
+        css = 'mu-card::part(title) { margin: var(--mu-space-1); }'
+        self.assertEqual(list(deprecated_items(css, self.contracts, {})), [])
+        self.assertFalse([part for contract in self.contracts.values() for part in contract.get('parts', [])
+                          if 'deprecated' in part])

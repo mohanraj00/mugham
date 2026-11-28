@@ -66,6 +66,7 @@ export function resolveContract(contract, { defaults = DEFAULTS, checked = true 
     version: stated(contract, 'version', base.version),
     kind: stated(contract, 'kind', base.kind),
     description: contract.description,
+    ...(own(contract, 'deprecated') ? { deprecated: contract.deprecated } : {}),
     ai_content: aiContent,
     ...(own(contract, 'field') ? { field: contract.field } : {}),
     slots: { ...(aiContent ? base.slots : {}), ...stated(contract, 'slots', {}) },

@@ -8,6 +8,7 @@ import io
 import json
 from pathlib import Path
 import re
+import shlex
 import shutil
 import sys
 import tempfile
@@ -44,7 +45,8 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(sorted(manifest['files']),
                          ['catalog/contracts.json', 'catalog/fills.json', 'catalog/resolved.json', 'catalog/short.json',
                           'envelope/envelopes.json', 'envelope/generate.py', 'envelope/streams.json',
-                          'queue/records.json'])
+                          'queue/records.json', 'surface/exports.json', 'surface/parts.json',
+                          'surface/refusal.json', 'surface/tokens.json'])
         self.assertEqual(run.read_manifest(SET), manifest)
 
     def test_the_committed_manifest_is_the_output_of_the_runner(self):
@@ -197,10 +199,12 @@ class RunTest(unittest.TestCase):
             run.run(SET, [str(ROOT / 'no-such-command')], kinds=['contract'])
 
     def test_the_command_line(self):
-        validator = ' '.join(VALIDATOR[1:])
-        code, report = call('--validator', sys.executable + ' ' + validator, '--kind', 'contract')
-        self.assertEqual((code, report['passed'], report['cases']), (0, True, {'contract': 20}))
-        code, report = call('--validator', sys.executable + ' ' + validator + ' --empty', '--kind', 'contract')
+        # The runner splits the command with shlex, so the test quotes a path that has a space.
+        validator = shlex.join(VALIDATOR)
+        code, report = call('--validator', validator, '--kind', 'contract')
+        count = len(json.loads((SET / 'catalog/contracts.json').read_text(encoding='utf-8'))['cases'])
+        self.assertEqual((code, report['passed'], report['cases']), (0, True, {'contract': count}))
+        code, report = call('--validator', validator + ' --empty', '--kind', 'contract')
         self.assertEqual((code, report['passed']), (1, False))
         for args, message in ((['--kind', 'fill'], 'give --kit, --validator or the two'),
                               (['--validator', ' '], 'the validator command is empty'),
