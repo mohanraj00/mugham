@@ -1,6 +1,6 @@
 # Assemble a page
 
-Release: v0.9.0
+Release: v1.0.0
 
 This guide builds one page with a stack, a grid of two cards, an action with a receipt and a thread for people and agents. The page is [examples/guides/assemble.html](../../examples/guides/assemble.html), and its code is [examples/guides/assemble.js](../../examples/guides/assemble.js). `tools/browser_check.mjs` opens the page and checks each expected result of this guide.
 

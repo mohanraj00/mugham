@@ -1,6 +1,6 @@
 # Theme a page
 
-Release: v0.9.0
+Release: v1.0.0
 
 ## Purpose
 
