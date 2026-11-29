@@ -107,6 +107,10 @@ jobs:
       - name: Run the offline queue check on a phone width
         timeout-minutes: 3
         run: CHROME="$RUNNER_TEMP/chrome-linux64/chrome" node tests/browser/phone-queue.mjs
+      # Each catalog component in forced colors and with reduced motion (issue 206). The check takes about 8 s, and it fails after 120 s.
+      - name: Run the forced colors and reduced motion check of each component
+        timeout-minutes: 4
+        run: CHROME="$RUNNER_TEMP/chrome-linux64/chrome" node tests/browser/media-modes.mjs
       - name: Keep the gallery screenshots
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
