@@ -1,6 +1,7 @@
 // The rules of the forced colors and reduced motion check (issue 206). Each rule must fail for its defect: a catalog
 // component with no entry, a lost border, a lost mark, a control with no edge, a lost SVG shape, a lost pseudo mark,
-// a state that only a color shows, a lost focus ring, a motion that stays, a page error and a slow run.
+// a hidden element, a state that only a color shows, a lost focus ring, a focus ring with the color of its background,
+// a motion that stays, a page error and a slow run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COVERAGE, catalogNames, forcedDefects, mediaSteps, motionDefects, ringDefects } from './browser/media-modes.mjs';
@@ -14,7 +15,7 @@ function good() {
   const catalog = Object.keys(COVERAGE).sort();
   const own = catalog.filter((name) => COVERAGE[name] === 'own');
   const forced = view([item('button', { control: true }, { border: 'top right bottom left' })]);
-  forced.rings = [{ where: 'button#1: button "Save"', visible: true, ring: true }];
+  forced.rings = [{ where: 'button#1: button "Save"', visible: true, ring: true, blends: false }];
   return {
     catalog, coverage: COVERAGE,
     gallery: { components: own, fills: catalog, overlays: ['dialog', 'drawer', 'menu popup 1', 'tooltip', 'toast', 'select-field popup 1', 'drawer'],
@@ -79,6 +80,12 @@ test('each forced colors defect has its message', () => {
   ]);
 });
 
+test('an element that a forced colors rule hides fails', () => {
+  const base = view([item('label', { leaf: true }, { fill: true }), item('kept')]);
+  const forced = view([item('kept')]);
+  assert.deepEqual(forcedDefects(base, forced), ['label: the element is not visible in forced colors']);
+});
+
 test('a state that changes a border, a native control and an underlined link pass', () => {
   const base = view([item('box', { control: true, native: true }, { fill: true }), item('link', { control: true, link: true }, { fill: true })]);
   const forced = view([
@@ -93,6 +100,11 @@ test('a state that changes a border, a native control and an underlined link pas
 test('a lost focus ring and a focus that is not visible fail', () => {
   assert.deepEqual(ringDefects([{ where: 'a', visible: true, ring: true }, { where: 'b', visible: true, ring: false },
     { where: 'c', visible: false, ring: true }]), ['b: no visible focus ring in forced colors', 'c: the focus is not visible in forced colors']);
+});
+
+test('a focus ring with the color of its background fails', () => {
+  assert.deepEqual(ringDefects([{ where: 'a', visible: true, ring: true, blends: false },
+    { where: 'b', visible: true, ring: true, blends: true }]), ['b: the focus ring has the color of its background in forced colors']);
 });
 
 test('a motion that stays with reduced motion fails', () => {

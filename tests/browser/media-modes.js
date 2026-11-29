@@ -15,6 +15,8 @@ sheet.replaceSync(`
   [part="slide"] { transition: transform 300ms ease; }
   @media (forced-colors: active) {
     [part="framed"] { border: 0; }
+    [part="gone"] { display: none; }
+    [part="blend-ring"]:focus-visible { outline-color: Canvas; }
     [part="good-fill"] { background: CanvasText; forced-color-adjust: none; }
   }
 `);
@@ -43,6 +45,8 @@ class MediaFixture extends HTMLElement {
       tabs.append(tab);
     }
     add('span', { part: 'framed' }, 'Framed text');
+    add('span', { part: 'gone' }, 'Gone text');
+    add('button', { type: 'button', part: 'blend-ring' }, 'Blend ring');
     add('button', { type: 'button', part: 'slide' }, 'Slide');
   }
 }
@@ -50,7 +54,8 @@ customElements.define('mu-media-fixture', MediaFixture);
 window.muWanted = {
   forced: ['[part="flat"]: the control has no visible edge', '[part="shadow-ring"] "Shadow ring": no visible focus ring',
     '[part="fill"]: the mark is not visible', '[part="tab"][role="tab"]: aria-selected looks the same',
-    '[part="framed"]: the top, right, bottom, left border is not visible'],
+    '[part="framed"]: the top, right, bottom, left border is not visible', '[part="gone"]: the element is not visible',
+    '[part="blend-ring"] "Blend ring": the focus ring has the color of its background'],
   motion: ['[part="slide"]: motion of 0.3 s'],
 };
 window.muFixtureReady = true;

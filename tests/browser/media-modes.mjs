@@ -6,8 +6,9 @@
 // Expected results:
 // - COVERAGE has an entry for each contract in catalog/, and no other entry. Each entry with its own element shows in the
 //   gallery, and each other entry shows in the fill of its parent.
-// - Forced colors: each border of the default mode stays visible. A mark with no text (a fill, a dot, an SVG shape) stays
-//   visible. Each control has a visible edge, and a visible focus ring when it has the focus. An element with an ARIA state
+// - Forced colors: each element and each border of the default mode stays visible. A mark with no text (a fill, a dot, an
+//   SVG shape) stays visible. Each control has a visible edge, and a focus ring with a color that is not the color of its
+//   background when it has the focus. An element with an ARIA state
 //   (selected, current, pressed or checked) looks different from a sibling with no state, not only by a color that the
 //   system replaces.
 // - Reduced motion: no element and no pseudo element has a transition or an animation longer than 0.01 s, and no scroll
@@ -184,6 +185,18 @@ function measure(scope) {
 // In the page: the focus ring of each control. The check gives the focus to each control with a key, and reads its outline.
 function rings(scope) {
   const parse = (value) => /rgba?\(([^)]+)\)/.exec(value || '')?.[1].split(/[\s,/]+/).filter(Boolean);
+  const alpha = (value) => parseFloat(value?.[3] ?? '1');
+  const key = (value) => value.slice(0, 3).map((item) => Math.round(item)).join(',');
+  // The color behind the ring: the background of the control for an outline inside it, if not the background around it.
+  const parent = (node) => node.parentElement ?? node.parentNode?.host ?? null;
+  const backdrop = (node) => {
+    for (let item = node; item; item = parent(item)) {
+      const value = parse(getComputedStyle(item).backgroundColor);
+      if (value && alpha(value) > 0.5) return key(value);
+    }
+    const page = parse(getComputedStyle(document.documentElement).backgroundColor);
+    return page && alpha(page) > 0.5 ? key(page) : '255,255,255';
+  };
   const CONTROL = 'button, input:not([type="hidden"]), select, textarea, summary, a[href], [tabindex="0"]';
   const results = [];
   const counts = new Map();
@@ -208,10 +221,11 @@ function rings(scope) {
           if (deep() !== control) continue;
           const style = getComputedStyle(control);
           const color = parse(style.outlineColor);
+          const ring = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1 && Boolean(color) && alpha(color) > 0.1;
+          const behind = backdrop(parseFloat(style.outlineOffset) < 0 ? control : parent(control) ?? control);
           results.push({ where: `${name}#${number}: ${control.tagName.toLowerCase()}${control.getAttribute('part') ? `[part="${control.getAttribute('part')}"]` : ''}`
             + ` "${(control.getAttribute('aria-label') || control.textContent).trim().slice(0, 30)}"`,
-            visible: control.matches(':focus-visible'), ring: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1
-              && Boolean(color) && parseFloat(color[3] ?? '1') > 0.1 });
+            visible: control.matches(':focus-visible'), ring, blends: ring && key(color) === behind });
           control.blur();
         }
       }
@@ -309,6 +323,11 @@ export function forcedDefects(base, forced) {
     if (!groups.has(item.group)) groups.set(item.group, []);
     groups.get(item.group).push(item);
   }
+  // An element that shows in the default mode and that a forced colors rule hides has no record in forced colors.
+  const after = new Set(forced.records.map((item) => item.key));
+  for (const old of base.records) {
+    if (!after.has(old.key)) defects.push(`${old.key}: the element is not visible in forced colors`);
+  }
   for (const items of groups.values()) {
     const plain = items.filter((item) => !item.state);
     for (const item of items.filter((entry) => entry.state)) {
@@ -321,8 +340,12 @@ export function forcedDefects(base, forced) {
 }
 
 export function ringDefects(found) {
-  return found.filter((item) => !item.visible || !item.ring)
-    .map((item) => `${item.where}: ${item.visible ? 'no visible focus ring' : 'the focus is not visible'} in forced colors`);
+  const problem = (item) => {
+    if (!item.visible) return 'the focus is not visible';
+    if (!item.ring) return 'no visible focus ring';
+    return item.blends ? 'the focus ring has the color of its background' : null;
+  };
+  return found.filter(problem).map((item) => `${item.where}: ${problem(item)} in forced colors`);
 }
 
 export function motionDefects(found) {
