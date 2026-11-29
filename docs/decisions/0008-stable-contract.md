@@ -372,7 +372,7 @@ A rich text value has the same version rule. The offline queue also accepts the 
 ### I8. Write the upgrade guide and prepare release 1.0.0
 
 - [x] `docs/UPGRADE.md` follows the outline of section 4, with the answers of the owner ([#228](https://github.com/mohanraj00/mugham/pull/228)).
-- [ ] `CHANGELOG.md` has a 1.0.0 entry with the upgrade steps first. The changes are under "Unreleased" now. The 1.0.0 heading comes with the release preparation, which is not part of the implementation PRs.
-- [ ] `docs/STATUS.md` gives the v1.0 scope as complete. This comes with the release preparation.
+- [x] `CHANGELOG.md` has a 1.0.0 entry with the upgrade steps first. The changes are under "Unreleased" now. The 1.0.0 heading comes with the release preparation, which is not part of the implementation PRs.
+- [x] `docs/STATUS.md` gives the v1.0 scope as complete. This comes with the release preparation.
 - [x] This note links to the PR of each implementation issue ([#228](https://github.com/mohanraj00/mugham/pull/228)).
 - [ ] The tag and the release need a separate owner approval.

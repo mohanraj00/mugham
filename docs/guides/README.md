@@ -1,6 +1,6 @@
 # Guides
 
-Release: v0.9.0
+Release: v1.0.0
 
 Each guide states facts that the code proves. The code of each guide is in [examples/guides/](../../examples/guides/). `tools/browser_check.mjs` runs each guide page and checks the expected results. `tests/test_guides.py` checks that each code block is part of a checked file.
 

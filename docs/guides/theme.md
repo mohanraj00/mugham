@@ -1,6 +1,6 @@
 # Theme the kit
 
-Release: v0.9.0
+Release: v1.0.0
 
 Set a preset on the page, then change individual tokens in a style sheet if necessary. The [component gallery](../../examples/guides/gallery.html) shows all three presets in light and dark mode.
 

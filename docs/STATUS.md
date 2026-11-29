@@ -1,6 +1,16 @@
 # Status
 
-2026-11-28. Release 0.9.0 is ready for the owner to tag. The v0.9 scope is complete. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
+2026-11-29. Release 1.0.0 is ready for the owner to tag. The v1.0 scope is complete. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 0.9.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
+
+## In release 1.0.0
+
+- The compatibility statement `docs/COMPATIBILITY.md` and the upgrade guide `docs/UPGRADE.md` (#17).
+- A fill agrees with a contract of the same major version and a minor version that is not larger. Each catalog contract has the version `1.0.0` (#17).
+- The versioned conformance set in `conformance/v1/`, with its own release asset, and snapshots of the stable surface (#17).
+- An optional `deprecated` mark for a contract, a part and a data field. The error path of a validator is stable (#17).
+- A phone check of the offline queue with a service worker (#205). A check of each component in forced colors and with reduced motion (#206, #232).
+- A security review record of the release candidate (#207). The stream reader checks the actor of each event that changes an open message (#237).
+- Short and current docs, with one page for each operation (#208).
 
 ## In release 0.9.0
 
@@ -75,13 +85,8 @@ The GitHub milestones hold the issues of each release.
 | v0.7 | Compact icon controls with floating tooltips, action and queue checks, link and image rules, a run steps helper and waits in browser checks. Complete, in release 0.7.0 |
 | v0.8 | Service names and reason codes in refusals, a service handler, a service status strip, a page with one region for each service and page width rules. Complete, in release 0.8.0 |
 | v0.9 | A compact visual design with icon controls, a lighter table and data grid, table column widths from the text, an icon approve and reject with a confirm step, and old token names after a rename. Complete, in release 0.9.0 |
-| v1.0 | A stable envelope and catalog contract, with a compatibility statement |
+| v1.0 | A stable envelope and catalog contract, with a compatibility statement, a conformance set and an upgrade guide. Complete, in release 1.0.0 |
 
 ## Next
 
-1. The owner tags release 0.9.0 after this PR merges.
-2. Make the envelope and the catalog contract stable for v1.0 (#17).
-3. Run the offline queue check on a phone width with a service worker (#205).
-4. Check each component with forced colors and reduced motion (#206).
-5. Review the security of the kit on the release candidate (#207).
-6. Make the docs short, current and complete for a new user (#208).
+1. The owner tags release 1.0.0 after this PR merges.
