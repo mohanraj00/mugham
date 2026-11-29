@@ -67,6 +67,7 @@ The [guides](docs/guides/README.md) show how to build a page. A check runs the c
 - [Operations](docs/guides/README.md#operations): one short page for each public operation, with its API call, an example and its errors.
 - [Catalog](catalog/README.md): each component and its contract.
 - [Kit helpers](src/kit.md) for fills, actions and tool schemas.
+- [Compatibility](docs/COMPATIBILITY.md) and the [upgrade guide](docs/UPGRADE.md): what stays compatible from release 1.0.0, and the steps to upgrade from release 0.9.0.
 - [Changelog](CHANGELOG.md) and [status](docs/STATUS.md): the changes of each release and the release plan.
 
 ## The thread
@@ -166,7 +167,7 @@ The checks of the project run in one pinned version of Chrome. They do not test 
 
 ## Stability
 
-Before v1.0, the element API, the events (`mu-press`, `mu-edit`, `mu-action` and `mu-refused`) and contract format 2 are **experimental**. Each of them can change in a minor release. The [changelog](CHANGELOG.md) lists each change. v1.0 gives a compatibility statement.
+Before v1.0, the element API, the events (`mu-press`, `mu-edit`, `mu-action` and `mu-refused`) and contract format 2 are **experimental**. Each of them can change in a minor release. The [changelog](CHANGELOG.md) lists each change. The [compatibility statement](docs/COMPATIBILITY.md) gives the rules that apply from release 1.0.0.
 
 ## Brand, contributions and license
 

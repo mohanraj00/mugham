@@ -1,6 +1,6 @@
 # Compatibility statement
 
-This statement applies from release 1.0.0. It tells you which changes a patch release, a minor release and a major release can make. Before release 1.0.0, a 0.x release can change each item. The [changelog](../CHANGELOG.md) gives the upgrade steps of each 0.x release.
+This statement applies from release 1.0.0. It tells you which changes a patch release, a minor release and a major release can make. Before release 1.0.0, a 0.x release can change each item. The [changelog](../CHANGELOG.md) gives the upgrade steps of each 0.x release. The [upgrade guide](UPGRADE.md) gives the steps from release 0.9.0 to release 1.0.0.
 
 [Decision 0008](decisions/0008-stable-contract.md) gives the design, the reason for each item and the owner answers.
 
