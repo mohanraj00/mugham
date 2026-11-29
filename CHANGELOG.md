@@ -19,7 +19,7 @@ The [upgrade guide](docs/UPGRADE.md) gives each step of the upgrade from 0.9.0. 
 
 ### Security
 
-- With `actorFor` set, the stream reader now checks each event that can change an open text message, not only `TEXT_MESSAGE_START`. It calls the hook for each `TEXT_MESSAGE_CONTENT`, each `TEXT_MESSAGE_END`, and each partial message of the run of a `RUN_ERROR`. If the check fails, the message stays as it is, and the stream result gets an error. Before this fix, a second writer in one stream could add text to the open message of a different actor, or end it (#237). Steps for a consumer: make sure that `actorFor` gives the trusted actor of the writer of each event, not only of the start event. If your hook reads only the message, it gives the same result for each event of a message, and you need no change.
+- With `actorFor` set, the stream reader now checks each event that can change an open text message, not only `TEXT_MESSAGE_START`. It calls the hook for each `TEXT_MESSAGE_CONTENT`, each `TEXT_MESSAGE_END`, and each partial message of the run of a `RUN_ERROR`. For these events, the hook takes a copy of the open message with no `parts` key, and the reader calls it for a delta only after the delta passes its other checks. If the check fails, the message stays as it is, and the stream result gets an error. Before this fix, a second writer in one stream could add text to the open message of a different actor, or end it (#237). Steps for a consumer: make sure that `actorFor` gives the trusted actor of the writer of each event, not only of the start event. If your hook reads the `parts` of the message, read the ids and the `actor` instead.
 
 ## 0.9.0, 2026-11-28
 

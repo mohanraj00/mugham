@@ -115,6 +115,50 @@ test('the stream actor check keeps a run error out of a message of a different a
   assert.deepEqual(errors, ['events[3]: the actor check failed for a message of the run']);
 });
 
+test('the stream actor check of a delta takes no parts and comes after the checks of the event (#237)', () => {
+  const reader = createReader();
+  const person = { type: 'human', id: 'person-1' };
+  const inputs = [];
+  const options = { actorFor: (message) => {
+    inputs.push(message);
+    return person;
+  } };
+  const text = 'a'.repeat(100000);
+  for (let i = 0; i < 10; i += 1) {
+    reader.push({ type: 'TEXT_MESSAGE_START', messageId: `m-${i}`, metadata: { mugham: { actor: person } } }, options);
+    reader.push({ type: 'TEXT_MESSAGE_CONTENT', messageId: `m-${i}`, delta: text }, options);
+  }
+  // Each start and each delta calls the hook one time. The hook of a delta takes no parts.
+  assert.equal(inputs.length, 20);
+  for (const input of inputs.filter((_, at) => at % 2 === 1)) {
+    assert.equal(Object.hasOwn(input, 'parts'), false);
+    assert.deepEqual(input.actor, person);
+  }
+  // The data of the stream is full. A refused delta and an empty delta do not call the hook.
+  reader.push({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'm-0', delta: 'b' }, options);
+  reader.push({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'm-0', delta: '' }, options);
+  assert.equal(inputs.length, 20);
+  const { messages, errors } = reader.result();
+  assert.equal(messages[0].parts[0].text, text);
+  assert.deepEqual(errors, ['events[20].delta: the stream has 1000000 characters of data',
+    'events[21].delta: must be a text of 1 character minimum']);
+});
+
+test('a run error gives a change when the error list of the stream is full (#237)', () => {
+  const reader = createReader();
+  const person = { type: 'human', id: 'person-1' };
+  const agent = { type: 'agent', id: 'agent-plan' };
+  reader.push({ type: 'RUN_STARTED', threadId: 't-1', runId: 'r-1' });
+  reader.push({ type: 'TEXT_MESSAGE_START', messageId: 'm-1', metadata: { mugham: { actor: person } } });
+  for (let i = 0; i < 100; i += 1) reader.push({ type: 'TEXT_MESSAGE_END', messageId: 'none' });
+  assert.equal(reader.result().errors.length, 100);
+  assert.equal(reader.push({ type: 'RUN_ERROR', message: 'The run stopped.' }, { actorFor: () => agent }), true);
+  const { runs, messages, errors } = reader.result();
+  assert.equal(runs[0].state, 'error');
+  assert.deepEqual(messages[0].parts, [{ type: 'text', text: '' }]);
+  assert.equal(errors.length, 100);
+});
+
 test('the fallback text of the vectors is the text of the kit', () => {
   assert.equal(ENVELOPES.fallback, FALLBACK_TEXT);
 });

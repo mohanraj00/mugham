@@ -230,8 +230,7 @@ export function createReader(catalog = CONTRACTS) {
     messages.push(message);
   };
   // Find the open text message of an event. If the event cannot change the message, give null.
-  // An event of a different actor cannot change the message (#237).
-  const openText = (event, at, actorFor) => {
+  const openText = (event, at) => {
     if (!isId(event.messageId)) {
       fail(`${at}.messageId: ${ID_ERROR}`);
       return null;
@@ -254,11 +253,14 @@ export function createReader(catalog = CONTRACTS) {
       fail(`${at}.messageId: the message has ended`);
       return null;
     }
-    if (!actorMatches(message, actorFor)) {
-      fail(`${at}: the actor check failed`);
-      return null;
-    }
     return { entry, message };
+  };
+  // An event of a different actor cannot change an open message (#237). The hook takes a copy of the
+  // message with no parts, so the cost of the check does not grow with the text of the message.
+  const sameWriter = (message, actorFor) => {
+    const copy = { ...message };
+    delete copy.parts;
+    return actorMatches(copy, actorFor);
   };
 
   const handlers = {
@@ -291,14 +293,15 @@ export function createReader(catalog = CONTRACTS) {
       if (own(event, 'code')) status.code = event.code;
       for (const message of messages) {
         if (message.state !== 'partial' || message.runId !== active.runId || message.parts.length >= MAX_PARTS) continue;
-        // A run error of a different actor cannot change the message (#237).
-        if (actorMatches(message, actorFor)) message.parts.push({ ...status });
+        if (sameWriter(message, actorFor)) message.parts.push({ ...status });
         else fail(`${at}: the actor check failed for a message of the run`);
       }
       active.state = 'error';
       active.error = { message: event.message };
       if (own(event, 'code')) active.error.code = event.code;
       active = null;
+      // The run changed, also if the error list is full.
+      changed = true;
     },
     TEXT_MESSAGE_START(event, at, actorFor) {
       if (!isId(event.messageId)) return fail(`${at}.messageId: ${ID_ERROR}`);
@@ -315,7 +318,7 @@ export function createReader(catalog = CONTRACTS) {
       add(event.messageId, 'text', checkActor(message, head, actorFor));
     },
     TEXT_MESSAGE_CONTENT(event, at, actorFor) {
-      const open = openText(event, at, actorFor);
+      const open = openText(event, at);
       if (!open) return;
       if (typeof event.delta !== 'string' || event.delta === '') return fail(`${at}.delta: must be a text of 1 character minimum`);
       // A delta after a status part starts a new text part, so the parts keep the order of the events.
@@ -324,6 +327,8 @@ export function createReader(catalog = CONTRACTS) {
       if (last.type !== 'text' && parts.length >= MAX_PARTS) return fail(`${at}.messageId: the message has ${MAX_PARTS} parts`);
       const size = length(event.delta, MAX_TEXT);
       if (dataSize + size > MAX_STREAM_DATA) return fail(`${at}.delta: the stream has ${MAX_STREAM_DATA} characters of data`);
+      // Check the actor only after the checks of the event, and before each change of the message.
+      if (!sameWriter(open.message, actorFor)) return fail(`${at}: the actor check failed`);
       open.entry.size += size;
       if (open.entry.size > MAX_TEXT) {
         // The kit does not keep the text of a refused message.
@@ -339,8 +344,10 @@ export function createReader(catalog = CONTRACTS) {
       else parts.push({ type: 'text', text: event.delta });
     },
     TEXT_MESSAGE_END(event, at, actorFor) {
-      const open = openText(event, at, actorFor);
-      if (open) open.message.state = 'final';
+      const open = openText(event, at);
+      if (!open) return;
+      if (!sameWriter(open.message, actorFor)) return fail(`${at}: the actor check failed`);
+      open.message.state = 'final';
     },
     ACTIVITY_SNAPSHOT(event, at, actorFor) {
       if (event.activityType !== FILL_ACTIVITY) {
