@@ -10,7 +10,7 @@ This record is the full security review of the kit before the stable release. Is
 | Finding check | A Claude Code session read the cited code of each Codex finding at the release candidate and gave a verdict. |
 | Added findings | An earlier pass of the same Claude session gave four findings that Codex did not give: #233 to #236. |
 | Earlier review | [#15](https://github.com/mohanraj00/mugham/issues/15), before release 0.5.0 |
-| Result | 0 P0, 0 P1, 3 P2, 9 P3 |
+| Result | 0 P0, 1 P1, 2 P2, 9 P3 |
 
 The reviews used only the files of this commit. This record changes no code. Each finding has its own issue in milestone v1.1.
 
@@ -116,7 +116,7 @@ Checks done:
 
 | Source | Finding | Verdict | Final severity | Reason for the severity | Issue |
 |---|---|---|---|---|---|
-| Codex F1 | Message actor and stream events | Part duplicate. The default actor part is #234. The delta and end part is confirmed and new. | P2 | A second writer in one stream can change the text of an open message of a different actor. It needs a shared stream and an open message, and it gives no script, data or action. | [#234](https://github.com/mohanraj00/mugham/issues/234), [#237](https://github.com/mohanraj00/mugham/issues/237) |
+| Codex F1 | Message actor and stream events | Part duplicate. The default actor part is #234. The delta and end part is confirmed and new. | P1 for the delta and end part. The default actor part stays P3 in #234. | With `actorFor` set, the host turns on the actor check for principle 3. But a second writer in one stream can still put text under the byline of a different actor. A later change of the hook coverage changes the stable contract, so the fix must come before the stable tag. The PR review raised this finding from P2. | [#234](https://github.com/mohanraj00/mugham/issues/234), [#237](https://github.com/mohanraj00/mugham/issues/237) |
 | Codex F2 | Validation of a very large snapshot | Confirmed | P2 | One large snapshot with many invalid nested values stops the stream reader, and the thread reads no later event. It is availability only. | [#238](https://github.com/mohanraj00/mugham/issues/238) |
 | Codex F3 | Envelope at the time of dispatch | Confirmed | P3, lowered from P2 | `perform` gets the newest envelope as context, but the tool and the arguments stay those that the person confirmed. It needs a host that uses the context envelope for a decision. | [#239](https://github.com/mohanraj00/mugham/issues/239) |
 | Codex F4 | Redirect of an action transport | Confirmed | P3, lowered from P2 | The documented transport follows redirects, but only the bound service, which is trusted, can send the redirect. No fill or envelope data can start it. | [#240](https://github.com/mohanraj00/mugham/issues/240) |
@@ -130,9 +130,9 @@ Checks done:
 | Claude | Queue record age | Confirmed | P3 | A queue record has no age limit. An old action goes out with no new confirmation when the same person signs in again. | [#235](https://github.com/mohanraj00/mugham/issues/235) |
 | Claude | Release archive origin | Confirmed | P3 | The checksums are in the same release as the archives. A consumer cannot verify the origin of an archive. | [#236](https://github.com/mohanraj00/mugham/issues/236) |
 
-Totals: 0 P0, 0 P1, 3 P2 (#233, #237, #238), 9 P3 (#234 to #236, #239 to #244). F8 is not real.
+Totals: 0 P0, 1 P1 (#237), 2 P2 (#233, #238), 9 P3 (#234 to #236, #239 to #244). F8 is not real.
 
-No P0 or P1 is open at the stable tag.
+#237 (P1) must be fixed before the stable tag.
 
 ## Risks that stay
 
@@ -146,4 +146,4 @@ These are not findings. The constitution or `SECURITY.md` gives them to the appl
 
 ## Conclusion
 
-The review of record found no P0 and no P1 finding on the release candidate, and the check of each finding agrees. Thus the security row C3 does not block the stable tag. The P2 and P3 findings wait for milestone v1.1.
+The review of record and the check of each finding found no P0 finding on the release candidate. The PR review of this record raised the delta and end part of F1 to P1. Thus the security row C3 blocks the stable tag until #237 is fixed. #237 is in milestone v1.0. The P2 and P3 findings wait for milestone v1.1.
