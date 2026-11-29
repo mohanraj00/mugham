@@ -130,15 +130,20 @@ function refused(header, errors) {
   return { ...header, state: 'refused', errors: errors.slice(0, MAX_ERRORS).map((error) => cut(error, MAX_ERROR)) };
 }
 
-function checkActor(message, header, actorFor) {
-  if (actorFor == null) return message;
+// Give true if the hook of the page gives the actor of the message. With no hook, give true.
+function actorMatches(message, actorFor) {
+  if (actorFor == null) return true;
   try {
     const actor = actorFor(structuredClone(message));
-    if (!actorErrors(actor, 'actor').length && actor.type === message.actor.type && actor.id === message.actor.id) return message;
+    return !actorErrors(actor, 'actor').length && actor.type === message.actor.type && actor.id === message.actor.id;
   } catch {
     // The error from page code can contain private data.
+    return false;
   }
-  return refused(header, ['Actor check failed.']);
+}
+
+function checkActor(message, header, actorFor) {
+  return actorMatches(message, actorFor) ? message : refused(header, ['Actor check failed.']);
 }
 
 // Read one envelope, for example a message from the history of an application. The result is always an
@@ -225,7 +230,8 @@ export function createReader(catalog = CONTRACTS) {
     messages.push(message);
   };
   // Find the open text message of an event. If the event cannot change the message, give null.
-  const openText = (event, at) => {
+  // An event of a different actor cannot change the message (#237).
+  const openText = (event, at, actorFor) => {
     if (!isId(event.messageId)) {
       fail(`${at}.messageId: ${ID_ERROR}`);
       return null;
@@ -246,6 +252,10 @@ export function createReader(catalog = CONTRACTS) {
     }
     if (message.state === 'final') {
       fail(`${at}.messageId: the message has ended`);
+      return null;
+    }
+    if (!actorMatches(message, actorFor)) {
+      fail(`${at}: the actor check failed`);
       return null;
     }
     return { entry, message };
@@ -271,7 +281,7 @@ export function createReader(catalog = CONTRACTS) {
       active.state = 'finished';
       active = null;
     },
-    RUN_ERROR(event, at) {
+    RUN_ERROR(event, at, actorFor) {
       const bad = [];
       if (!isText(event.message, 0, MAX_STATUS)) bad.push(`${at}.message: must be a text of 1000 characters maximum`);
       if (own(event, 'code') && !isText(event.code, 0, MAX_CODE)) bad.push(`${at}.code: must be a text of 128 characters maximum`);
@@ -280,9 +290,10 @@ export function createReader(catalog = CONTRACTS) {
       const status = { type: 'status', state: 'error', text: event.message };
       if (own(event, 'code')) status.code = event.code;
       for (const message of messages) {
-        if (message.state === 'partial' && message.runId === active.runId && message.parts.length < MAX_PARTS) {
-          message.parts.push({ ...status });
-        }
+        if (message.state !== 'partial' || message.runId !== active.runId || message.parts.length >= MAX_PARTS) continue;
+        // A run error of a different actor cannot change the message (#237).
+        if (actorMatches(message, actorFor)) message.parts.push({ ...status });
+        else fail(`${at}: the actor check failed for a message of the run`);
       }
       active.state = 'error';
       active.error = { message: event.message };
@@ -303,8 +314,8 @@ export function createReader(catalog = CONTRACTS) {
       Object.assign(message, { actor: actorCopy(actor), state: 'partial', parts: [{ type: 'text', text: '' }] });
       add(event.messageId, 'text', checkActor(message, head, actorFor));
     },
-    TEXT_MESSAGE_CONTENT(event, at) {
-      const open = openText(event, at);
+    TEXT_MESSAGE_CONTENT(event, at, actorFor) {
+      const open = openText(event, at, actorFor);
       if (!open) return;
       if (typeof event.delta !== 'string' || event.delta === '') return fail(`${at}.delta: must be a text of 1 character minimum`);
       // A delta after a status part starts a new text part, so the parts keep the order of the events.
@@ -327,8 +338,8 @@ export function createReader(catalog = CONTRACTS) {
       if (last.type === 'text') last.text += event.delta;
       else parts.push({ type: 'text', text: event.delta });
     },
-    TEXT_MESSAGE_END(event, at) {
-      const open = openText(event, at);
+    TEXT_MESSAGE_END(event, at, actorFor) {
+      const open = openText(event, at, actorFor);
       if (open) open.message.state = 'final';
     },
     ACTIVITY_SNAPSHOT(event, at, actorFor) {

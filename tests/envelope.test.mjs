@@ -72,6 +72,49 @@ test('the stream actor check refuses a text start and a replacement snapshot', (
   })));
 });
 
+test('the stream actor check refuses a content or end event of a different actor (#237)', () => {
+  const reader = createReader();
+  const person = { type: 'human', id: 'person-1' };
+  const agent = { type: 'agent', id: 'agent-plan' };
+  const as = (actor) => ({ actorFor: () => actor });
+  const failed = (at) => `events[${at}]: the actor check failed`;
+  assert.equal(reader.push({ type: 'TEXT_MESSAGE_START', messageId: 'm-1', metadata: { mugham: { actor: person } } },
+    as(person)), true);
+  assert.equal(reader.push({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'm-1', delta: 'Yes.' }, as(person)), true);
+  assert.equal(reader.push({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'm-1', delta: ' Other text.' }, as(agent)), true);
+  assert.equal(reader.push({ type: 'TEXT_MESSAGE_END', messageId: 'm-1' }, as(agent)), true);
+  reader.push({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'm-1', delta: ' More.' },
+    { actorFor: () => { throw new Error('A private error.'); } });
+  let result = reader.result();
+  assert.deepEqual(result.errors, [failed(2), failed(3), failed(4)]);
+  assert.deepEqual(result.messages[0], {
+    envelope: 1, agui: '1.0', messageId: 'm-1', actor: person, state: 'partial', parts: [{ type: 'text', text: 'Yes.' }],
+  });
+  reader.push({ type: 'TEXT_MESSAGE_END', messageId: 'm-1' }, as(person));
+  result = reader.result();
+  assert.equal(result.messages[0].state, 'final');
+  assert.deepEqual(result.messages[0].parts, [{ type: 'text', text: 'Yes.' }]);
+  assert.equal(result.errors.length, 3);
+});
+
+test('the stream actor check keeps a run error out of a message of a different actor (#237)', () => {
+  const reader = createReader();
+  const person = { type: 'human', id: 'person-1' };
+  const agent = { type: 'agent', id: 'agent-plan' };
+  const options = { actorFor: () => agent };
+  reader.push({ type: 'RUN_STARTED', threadId: 't-1', runId: 'r-1' }, options);
+  reader.push({ type: 'TEXT_MESSAGE_START', messageId: 'm-1', metadata: { mugham: { actor: person } } },
+    { actorFor: () => person });
+  reader.push({ type: 'TEXT_MESSAGE_START', messageId: 'm-2', metadata: { mugham: { actor: agent } } }, options);
+  reader.push({ type: 'RUN_ERROR', message: 'The run stopped.' }, options);
+  const { runs, messages, errors } = reader.result();
+  assert.equal(runs[0].state, 'error');
+  assert.deepEqual(messages[0].parts, [{ type: 'text', text: '' }]);
+  assert.equal(messages[0].state, 'partial');
+  assert.deepEqual(messages[1].parts, [{ type: 'text', text: '' }, { type: 'status', state: 'error', text: 'The run stopped.' }]);
+  assert.deepEqual(errors, ['events[3]: the actor check failed for a message of the run']);
+});
+
 test('the fallback text of the vectors is the text of the kit', () => {
   assert.equal(ENVELOPES.fallback, FALLBACK_TEXT);
 });
