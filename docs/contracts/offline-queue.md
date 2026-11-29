@@ -2,7 +2,7 @@
 
 An application can let a person do an action while the device is offline. The kit keeps each action in a queue on the device and shows it as pending. When the device reconnects, the kit sends the queue in order. This contract is the interface between the application and the queue.
 
-The kit side is `src/offline/queue.js` and `src/offline/worker.js`. The tests are `tests/queue.test.mjs`, `tests/worker.test.mjs`, `tests/action.test.mjs` and the browser checks of `examples/cards/queue.html`.
+The kit side is `src/offline/queue.js` and `src/offline/worker.js`. The tests are `tests/queue.test.mjs`, `tests/worker.test.mjs`, `tests/action.test.mjs` and the browser checks of `examples/cards/queue.html`. `tests/browser/phone-queue.mjs` runs the example at a phone width, with touch input.
 
 From release 1.0.0, the [compatibility statement](../COMPATIBILITY.md) tells which parts of this contract are stable and which changes need a major release.
 

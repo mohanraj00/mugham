@@ -18,7 +18,7 @@ export function plannedErrors(problems, start) {
   return other;
 }
 
-const READ = `(async () => {
+export const READ = `(async () => {
   const main = document.getElementById('main');
   // A page that did not load has no main part. Then each check of the page fails with this value.
   if (!main) return { ready: '', worker: '', controlled: false, online: navigator.onLine, heading: '', source: '', tools: {}, summary: '', rows: [], href: location.href };
