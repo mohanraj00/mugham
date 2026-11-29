@@ -2,7 +2,7 @@
 // page name, and never stop the run with no output.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Session, ensureVisible } from '../tools/browser_check.mjs';
+import { Session, ensureVisible, stallWatch } from '../tools/browser_check.mjs';
 
 // A fake DevTools socket. It records each call. answer(call) gives the result, or undefined for no answer.
 function fakeSocket(answer = () => undefined) {
@@ -101,4 +101,26 @@ test('a hidden page comes to the front, or fails with a clear message', async ()
   stuck.startPage('page-1', 'examples/cards/service-status.html');
   const { message } = await failure(ensureVisible(stuck, 'page-1'));
   assert.equal(message, 'page examples/cards/service-status.html: the page is hidden, so it gets no animation frames');
+});
+
+test('a script with no step in the stall limit gets a message with its last step', async () => {
+  const lines = [];
+  const message = await new Promise((done) => {
+    const watch = stallWatch(done, { limit: 40, write: (text) => lines.push(text) });
+    watch.beat('open the page');
+  });
+  assert.equal(message, 'no output in 0.04 s; last step: open the page');
+  assert.match(lines[0], /^\S+ open the page\n$/);
+});
+
+test('each step starts the stall limit again, and stop() ends it', async () => {
+  let stalled = false;
+  const watch = stallWatch(() => { stalled = true; }, { limit: 60, write: () => {} });
+  for (let i = 0; i < 4; i += 1) {
+    await new Promise((done) => setTimeout(done, 30));
+    watch.beat(`step ${i}`);
+  }
+  watch.stop();
+  await new Promise((done) => setTimeout(done, 100));
+  assert.equal(stalled, false);
 });

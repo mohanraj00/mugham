@@ -103,6 +103,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/gallery"
           MUGHAM_GALLERY_SHOTS="$RUNNER_TEMP/gallery" CHROME="$RUNNER_TEMP/chrome-linux64/chrome" node tools/browser_check.mjs
+      # The offline queue at 375 CSS px with touch (issue 205). The check takes about 2 s, and it fails after 60 s.
+      - name: Run the offline queue check on a phone width
+        timeout-minutes: 3
+        run: CHROME="$RUNNER_TEMP/chrome-linux64/chrome" node tests/browser/phone-queue.mjs
       - name: Keep the gallery screenshots
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

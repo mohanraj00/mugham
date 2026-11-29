@@ -278,6 +278,29 @@ export class Session {
   }
 }
 
+// The stall limit of a browser script (issue 205). The script calls beat() for each step, and beat() writes the step
+// to stderr. If no step comes in the limit, stalled() gets a clear message, for example to fail the run and stop Chrome.
+export const STALL_LIMIT_MS = 20 * 60 * 1000;
+export function stallWatch(stalled, { limit = STALL_LIMIT_MS, write = (text) => process.stderr.write(text) } = {}) {
+  let last = 'start';
+  let timer = null;
+  const arm = () => {
+    clearTimeout(timer);
+    // The timer keeps the process alive. Thus a script that waits for nothing still gets the stall message.
+    // Call stop() at the end of the script.
+    timer = setTimeout(() => stalled(`no output in ${seconds(limit)}; last step: ${last}`), limit);
+  };
+  arm();
+  return {
+    beat(step) {
+      last = step;
+      write(`${new Date().toISOString()} ${step}\n`);
+      arm();
+    },
+    stop() { clearTimeout(timer); },
+  };
+}
+
 // Bring the page to the front if it is hidden. A hidden page gets no animation frames, so a check that waits for a
 // frame or a transition never ends.
 export async function ensureVisible(session, sessionId) {
