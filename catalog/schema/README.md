@@ -23,6 +23,7 @@ A contract is one JSON file in `catalog/`, for example `catalog/card.json`. The 
 | `version` | A version with three numbers, for example `1.0.0`. |
 | `kind` | `primitive` or `component`. |
 | `description` | One sentence about the component. |
+| `deprecated` | Optional. A text that marks the component as deprecated and names its replacement. See "Deprecation marks". |
 | `field` | Optional. Use `true` if the component follows the [field protocol](../../docs/guides/contracts.md#field-protocol). An absent flag or `false` leaves the component out of an editable form. |
 | `ai_content` | `true` if the component can show content from a model. Then the contract must declare a required authorship slot. |
 | `slots` | Optional. The provenance slots: `authorship`, `citation` or the two. Each slot has the `required` key. See "Slots". |
@@ -34,13 +35,22 @@ A contract is one JSON file in `catalog/`, for example `catalog/card.json`. The 
 
 ### Parts
 
-The `parts` list has at most 40 items. Each item has three keys.
+The `parts` list has at most 40 items. Each item has three keys, and the optional key `deprecated`.
 
 - `name` gives one name from a `part` attribute or a name that the component exports from a nested element. Use only lower-case letters, digits and hyphens, with at most 40 characters. Use each name only once in a contract.
 - `description` gives the use of the part in 1 to 300 characters.
 - `guardrail` is `true` if a page must keep the part visible when the component shows it. Use `false` for other parts.
 
 The short form copies the list to the full form. A contract can omit the key or use an empty list. A fill has no `parts` key. The [theme guide](../../docs/guides/theme.md#declared-parts) lists the parts and the rules for page styles.
+
+### Deprecation marks
+
+A contract, a part and a data field can have the optional key `deprecated`. Its value is a text of 1 to 300 characters. The text tells that the item is deprecated and names the replacement, for example `Use the field title.`
+
+- The mark changes no behavior. The two validators accept a fill of a deprecated component and a value of a deprecated field. The component shows a deprecated part as before.
+- The short form copies the mark to the full form.
+- `python3 -B tools/theme_parts.py path/to/theme.css` warns about a style sheet that uses a deprecated part or the old name of a renamed token.
+- The item stays until the next major release. The [compatibility statement](../../docs/COMPATIBILITY.md#deprecation) gives the steps of a deprecation.
 
 ### Field types
 

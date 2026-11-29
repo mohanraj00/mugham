@@ -83,7 +83,7 @@ The names of the CSS custom properties in `src/tokens/tokens.json` are stable. T
 A deprecation follows these steps:
 
 1. A minor release adds the replacement, if one exists.
-2. The same release marks the old item as deprecated. The contract or the token file gives the mark and the replacement. The changelog lists the item under `Deprecated`.
+2. The same release marks the old item as deprecated. The contract or the token file gives the mark and the replacement: the key `deprecated` of a contract, a part or a data field, or an entry in `renamed` of the token file. The changelog lists the item under `Deprecated`.
 3. The old item keeps its behavior until the next major release. A part with a new name carries the two names in its `part` attribute, for example `part="card-title title-text"`. For a renamed token, the token stylesheet sets the default under the old name. The component reads the new name first, for example `gap: var(--mu-new-name, var(--mu-old-name, 1rem))`. A page can set either name. If the page sets both names, the new name takes priority.
 4. The check tools warn about a deprecated item.
 5. Only a major release removes the item. The item is deprecated in at least one earlier minor release.
@@ -97,6 +97,7 @@ The folder [`conformance/`](../conformance/README.md) holds the conformance set 
 - A security fix can change the expected result of a case. The case then gets a `changed` key with the release, and the changelog lists it.
 - A major release starts a new folder, for example `v2/`. The old folder stays in the tree for one major release.
 - The runner compares the error paths by default.
+- The files in `conformance/v1/surface/` are snapshots of the declared parts, the token names, the refusal text and the stable exports. A check in the kit tests fails if a listed item disappears, gets a new name or gets a new guardrail value.
 
 ## The stable surface
 

@@ -24,6 +24,11 @@ conformance/
       generate.py      the script that writes the two envelope files
     queue/
       records.json     stored records of the offline queue, with the state that the queue shows
+    surface/
+      parts.json       each element, each declared part with its guardrail value, and the exported parts
+      tokens.json      the token names and the values of the page attributes
+      refusal.json     the refusal sentence, the next step, the disclosure label and the event name
+      exports.json     the stable exports of the kit modules that the docs name
 ```
 
 Each major version of the contract has one folder. A major release starts a new folder, for example `v2/`. The old folder stays in the tree for one major release.
@@ -105,6 +110,12 @@ The runner makes one request for each case. The `kind` of the request tells what
 
 A validator that does not have a reader for a kind cannot pass that kind. Select the kinds that it has with `--kind`.
 
+## The surface snapshots
+
+The files in `v1/surface/` are snapshots of the stable surface. They are not cases, and the runner does not send them to a validator. Use them as lists: the part names that a page style can select, the token names that a theme can set, and the refusal text that a test can match.
+
+In the repository, `python3 -B tools/surface.py` compares the snapshots with the kit, and `tests/test_surface.py` runs the same check. The check fails if a listed item is not in the kit, has a new name or has a different guardrail value. These changes need a major release. The check also fails for a new item, until `python3 -B tools/surface.py --write` adds it to the snapshot. The tool never removes an item.
+
 ## The format of a second validator
 
 The runner starts the command one time. It writes each request as one line of JSON on the standard input of the command, and then it closes the input. The command writes one line of JSON on its standard output for each request. The lines can come in a different order.
@@ -136,5 +147,6 @@ These rules apply to the command:
 - Do not change the expected result of an earlier case, apart from a security fix.
 - After each change of a file of the set, write the manifest again: `python3 -B conformance/run.py --write-manifest`. `tests/test_conformance.py` and `tools/build.py` fail if the manifest is not current.
 - The manifest names the release that the set goes out with. To change it, give the release: `python3 -B conformance/run.py --write-manifest 1.1.0`. When you prepare a release, give the manifest the version of that release. The release workflow stops if the manifest names a different release than the tag.
+- A new part, token or export changes a snapshot in `v1/surface/`. Run `python3 -B tools/surface.py --write`, then write the manifest again.
 - A change of a catalog contract changes `v1/catalog/resolved.json`. Thus it changes this folder, and it is a level 1 change.
 - `make check` runs the set against the kit and against the Python validator. `tools/build.py` writes the conformance archive, and the byte check covers it.

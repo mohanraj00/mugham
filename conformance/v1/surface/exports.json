@@ -1,0 +1,43 @@
+{
+ "note": "The stable exports of the kit modules that the docs name. complete lists the modules for which a new export also needs an update of this file. tools/surface.py compares this file with the source.",
+ "complete": [
+  "src/kit.js"
+ ],
+ "functions": {
+  "src/kit.js": [
+   "createKit",
+   "createRunSteps",
+   "describe",
+   "fill",
+   "mount",
+   "onAction",
+   "queueActions",
+   "receiptFromResponse",
+   "serviceHandler",
+   "toolSchema",
+   "validateFill"
+  ],
+  "src/envelope/envelope.js": [
+   "readEnvelope",
+   "readStream",
+   "createReader"
+  ],
+  "src/render/validate.js": [
+   "fillErrors",
+   "authorErrors"
+  ],
+  "src/render/registry.js": [
+   "register"
+  ],
+  "src/offline/queue.js": [
+   "openQueue",
+   "memoryStore",
+   "indexedDbStore",
+   "queueFill"
+  ],
+  "src/offline/source.js": [
+   "read",
+   "statusFill"
+  ]
+ }
+}
