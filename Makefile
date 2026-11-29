@@ -16,6 +16,7 @@ check:
 	$(NODE) tests/browser/quickstart.mjs
 	$(NODE) tests/browser/token-alias.mjs
 	$(NODE) tests/browser/phone-queue.mjs
+	$(NODE) tests/browser/media-modes.mjs
 
 # Write the README screenshots to docs/screenshots/ again.
 screenshots:

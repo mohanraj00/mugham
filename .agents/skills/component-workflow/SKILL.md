@@ -8,6 +8,7 @@ description: Add or change a mugham component, contract first.
 1. Read the issue and its completion criteria.
 2. Write or change the contract in `catalog/` first, in the short form. The contract declares the data, the states, the tokens, the accessibility rules, and if the component shows AI content. State only the values that are not a default. See "Minimum contract".
 3. Write the contract tests and the accessibility checks. Write each expected result from the contract, not from a run of the code.
+   Show the component in `examples/guides/gallery.html`, and add its entry to `COVERAGE` in `tests/browser/media-modes.mjs`. That check fails for a contract with no entry.
 4. Write the code. Do not add a third-party runtime dependency.
 5. Show model output, tool output and document text only as text.
 6. Run `make check`. Give each command and its result in the PR.

@@ -74,6 +74,8 @@ The text goes only to the clipboard, and only after a person presses the button.
 
 Each transition of the kit is `motion.fast`, which is 120 ms. The base style stops each transition and each animation when the person asks for reduced motion.
 
+`tests/browser/media-modes.mjs` checks each catalog component of the component gallery in forced colors and with reduced motion. In forced colors, each border, each mark with no text, each control edge and each focus ring stays visible. An element with a selected, current, pressed or checked state looks different from its siblings, not only by a color. With reduced motion, no transition or animation is longer than 0.01 s. `COVERAGE` in the check gives the gallery place of each component. Add an entry for each new contract.
+
 ## Card collapse
 
 The collapse toggle of a card shows a chevron by default. The chevron points down on a collapsed card and up on an expanded card. It is an inline SVG that the kit draws with `icon()` in `src/render/dom.js`, with `aria-hidden="true"`. No data goes into it. The button keeps its accessible name, for example `Expand Rivers and deltas`. Its tooltip shows that name on hover and on keyboard focus. The chevron turns in 120 ms. It turns at once under reduced motion. It uses the text color of the button, so it shows in forced colors.
