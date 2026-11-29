@@ -41,10 +41,22 @@ class SnapshotTest(unittest.TestCase):
                          'Ask for this content again. If the refusal shows again, tell the owner of the application.')
         self.assertEqual((refusal['details_label'], refusal['event']), ('Technical details', 'mu-refused'))
 
+    def assertSnapshotNames(self, names, data):
+        # Each name is a token name or an old name that a rename keeps.
+        self.assertEqual(set(names), set(surface.current_tokens(data)))
+
+    def test_the_tokens_snapshot_accepts_the_old_name_of_a_renamed_token(self):
+        # After a rename, the snapshot keeps the old CSS name and gets the new name.
+        data = tokens.load(RENAMED)
+        self.assertSnapshotNames(['--mu-space-1', '--mu-space-new-name'], data)
+        for names in (['--mu-space-1', '--mu-space-new-name', '--mu-space-other'], ['--mu-space-new-name', '--mu-space-old']):
+            with self.subTest(names=names), self.assertRaises(AssertionError):
+                self.assertSnapshotNames(names, data)
+
     def test_the_tokens_snapshot_has_each_token_name_and_each_page_attribute(self):
         snapshot = surface.read('tokens.json')
         self.assertEqual(snapshot['names'], sorted(snapshot['names']))
-        self.assertEqual(set(snapshot['names']), {tokens.css_name(name) for name in tokens.load()['tokens']})
+        self.assertSnapshotNames(snapshot['names'], tokens.load())
         self.assertEqual(sorted(snapshot['attributes']),
                          ['control-display', 'data-mu-density', 'data-mu-mode', 'data-mu-page', 'data-mu-theme'])
 
