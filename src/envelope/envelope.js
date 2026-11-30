@@ -51,6 +51,26 @@ function length(text, limit) {
 const JSON_TYPES = new Set(['string', 'number', 'boolean', 'object']);
 const inJson = (value) => JSON_TYPES.has(typeof value);
 
+// The length of the JSON text of a string, but stop after budget + 1. The JSON text of a string is never
+// shorter than the string and its two quotes, so a long string goes over the budget with no scan. Otherwise
+// count the escape of each code unit, as JSON.stringify writes it.
+function stringLength(text, budget) {
+  if (text.length + 2 > budget) return budget + 1;
+  let size = 2;
+  for (let at = 0; at < text.length && size <= budget; at += 1) {
+    const code = text.charCodeAt(at);
+    if (code === 0x22 || code === 0x5c || code === 0x08 || code === 0x09 || code === 0x0a || code === 0x0c || code === 0x0d) size += 2;
+    else if (code < 0x20) size += 6;
+    else if (code >= 0xd800 && code <= 0xdbff && at + 1 < text.length
+      && text.charCodeAt(at + 1) >= 0xdc00 && text.charCodeAt(at + 1) <= 0xdfff) {
+      size += 2;
+      at += 1;
+    } else if (code >= 0xd800 && code <= 0xdfff) size += 6;
+    else size += 1;
+  }
+  return size;
+}
+
 function jsonLength(value, limit) {
   let size = 0;
   const todo = [value];
@@ -70,12 +90,12 @@ function jsonLength(value, limit) {
           if (size > limit) break;
           const value = item[key];
           if (!inJson(value)) continue;
-          size += JSON.stringify(key).length + (first ? 1 : 2);
+          size += stringLength(key, limit - size) + (first ? 1 : 2);
           first = false;
           todo.push(value);
         }
       } else {
-        size += JSON.stringify(item)?.length ?? 0;
+        size += typeof item === 'string' ? stringLength(item, limit - size) : JSON.stringify(item)?.length ?? 0;
       }
     }
   } catch {

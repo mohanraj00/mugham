@@ -354,3 +354,18 @@ test('the reader checks the stream data limit before it reads or copies a fill',
   assert.deepEqual(result.messages.map((message) => message.messageId), ['m-1']);
   assert.ok(reads <= 1, `the reader read the data ${reads} times`);
 });
+
+test('the reader refuses a very large string in a fill quickly, with no copy of the string', () => {
+  const actor = { type: 'agent', id: 'agent-plan' };
+  const event = (text) => ({ type: 'ACTIVITY_SNAPSHOT', messageId: 'a-1', activityType: 'mugham.fill',
+    content: { format: 2, fill: { component: 'text', version: '1.0.0', data: { [text]: text } } }, metadata: { mugham: { actor } } });
+  const large = '\u0000'.repeat(20000000);
+  const start = performance.now();
+  const result = readStream([event(large)]);
+  const time = performance.now() - start;
+  assert.deepEqual(result.errors, ['events[0].content: the stream has 1000000 characters of data']);
+  assert.ok(time < 500, `the reader took ${Math.round(time)} ms`);
+  // A string under the length bound with many escapes also goes over the limit, and the count stops there.
+  const escaped = readStream([event('\u0000'.repeat(400000))]);
+  assert.deepEqual(escaped.errors, ['events[0].content: the stream has 1000000 characters of data']);
+});
