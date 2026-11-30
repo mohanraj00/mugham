@@ -74,13 +74,13 @@ Each refused part shows its reason in `reason` and the next step in `next`. The 
 An action in a component goes to `perform`, through the `mu-action` event of the element. The thread uses the action path of the element. It does not copy it.
 
 1. The element shows `Pending`.
-2. The thread calls `perform(request, message, element)`.
+2. The thread calls `perform(request, message, element)`. `message` is a copy of the envelope of the snapshot that the element shows. It is not the newest envelope of the message.
 3. The thread checks the receipt. A supplied id or key must match this request. If the receipt omits the id, the thread adds it after the other fields pass the check. The thread then calls `receipt()` of the element. A valid receipt with `ok: true` can show `Done`. A valid receipt with `ok: false` shows `Not done`.
 4. If `perform` throws, its promise rejects or the receipt is invalid or refused, the request stays pending. An action button or form offers Retry and Cancel after a try with no receipt. Retry keeps the key and uses a new id. A file with no receipt still shows `Uploading`.
 
 A new event never replaces the element of a component part that did not change. The key order of a fill is not a change. Thus the same fill again cannot make a done action start again.
 
-A snapshot never replaces a pending action or an open confirm step. The element stays until the receipt comes back or the step closes, so a person cannot send the request a second time. After that, the thread shows the new part.
+A snapshot never replaces a pending action or an open confirm step. The element stays until the receipt comes back or the step closes, so a person cannot send the request a second time. After that, the thread shows the new part. While the element waits, its envelope also stays. Thus a confirm and each retry give `perform` the envelope that the person saw, not the envelope of the newer snapshot.
 
 If a snapshot gives a new fill for the same action component and the binding is the same, the thread gives the fill to the same element. Then the rules of the element apply: a done action button stays done, and a form with new values can save again. If the binding or the component is different, the thread makes a new element.
 

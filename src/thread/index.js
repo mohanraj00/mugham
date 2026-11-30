@@ -107,6 +107,8 @@ export class MuThread extends HTMLElement {
   // The texts for the live region at the next update, and the count of stream errors that it told.
   #said = { updates: [], notices: [] };
   #errors = 0;
+  // The envelope that each action element shows. perform gets a copy of it, so a confirm or a retry gives the
+  // envelope that the person saw. While the element waits, a new snapshot does not change it (#239).
   #owners = new WeakMap();
   // The stable text of the binding of each action element.
   #bindings = new WeakMap();
@@ -323,7 +325,11 @@ export class MuThread extends HTMLElement {
       const component = part.type === 'refusal' ? this.#reader.refusedComponent(message.messageId) : undefined;
       const key = stable(part) + (component === undefined ? '' : JSON.stringify(component));
       const old = entry.nodes[index];
-      if (old && entry.keys[index] === key) return;
+      if (old && entry.keys[index] === key) {
+        // The element shows the same fill in the new envelope. A waiting element keeps the envelope that the person saw.
+        if (this.#owners.has(old) && !this.#busy(old)) this.#owners.set(old, message);
+        return;
+      }
       // A pending action stays until its receipt comes back. If not, a new snapshot could give a new
       // element in the default state, and a person could send the request a second time. An open
       // confirm step also stays, because a person decides in it.
@@ -384,6 +390,7 @@ export class MuThread extends HTMLElement {
     if (this.#bindings.get(old) !== bindingKey) return null;
     old.actor = actorOf(message);
     old.fill = part.fill;
+    if (this.#owners.has(old)) this.#owners.set(old, message);
     return old;
   }
 
@@ -462,7 +469,7 @@ export class MuThread extends HTMLElement {
       node.actor = messageActor;
     }
     node.fill = fill;
-    this.#owners.set(node, message.messageId);
+    this.#owners.set(node, message);
     return node;
   }
 
@@ -472,8 +479,7 @@ export class MuThread extends HTMLElement {
     const request = event.detail;
     if (typeof this.perform !== 'function' || !this.#owners.has(element)) return;
     event.stopPropagation();
-    const messageId = this.#owners.get(element);
-    const message = this.messages.find((item) => item.messageId === messageId);
+    const message = structuredClone(this.#owners.get(element));
     // The element is the third argument, so an offline queue can give it the detail of the pending state.
     return deliverReceipt(element, request, () => this.perform(request, message, element));
   }

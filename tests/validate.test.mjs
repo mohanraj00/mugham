@@ -116,3 +116,28 @@ test('the author of a fill must be the bound actor', () => {
   assert.deepEqual(actorErrors({ type: 'agent', id: '\u{1F600}'.repeat(128) }), []);
   assert.deepEqual(actorErrors({ type: 'agent', id: '\u{1F600}'.repeat(129) }), ['id: must be a string of 1 to 128 characters']);
 });
+
+// A synthetic rich-text fill with 100 lists of 50 items of 50 inline nodes. Each inline node is not an object,
+// so the fill has 250000 errors.
+function manyErrorsFill() {
+  const paragraph = { component: 'rich-paragraph', version: '1.0.0', data: { content: Array(50).fill(0) } };
+  const list = { component: 'rich-list', version: '1.0.0', data: { items: Array(50).fill(paragraph) } };
+  return { component: 'rich-text', version: '1.0.0', data: { blocks: Array(100).fill(list) },
+    slots: { authorship: { type: 'agent', id: 'agent-plan' } } };
+}
+
+test('the validator stops at its error budget and never spreads a large error list into a call', async () => {
+  const { CONTRACTS } = await import('../src/render/registry.js');
+  const errors = fillErrors(manyErrorsFill(), CONTRACTS);
+  assert.equal(errors.length, 101);
+  assert.equal(errors[0], 'data.blocks[0].data.items[0].data.content[0]: must be an object');
+  assert.equal(errors.at(-1), '(fill): more than 100 errors, and the validator stopped');
+  assert.equal(errors.filter((error) => error.includes('more than 100 errors')).length, 1);
+  const data = Object.fromEntries(Array.from({ length: 40 }, (_, index) => [`f${index}`, { type: 'text', a: 1, b: 2, c: 3, d: 4 }]));
+  const { contractErrors } = await import('../src/render/validate.js');
+  const contract = contractErrors({ format: 2, name: 'x', version: '1.0.0', description: 'd', parts: [], data, tokens: [] }, {});
+  assert.equal(contract.length, 101);
+  assert.equal(contract.at(-1), '(contract): more than 100 errors, and the validator stopped');
+  const source = readFileSync(new URL('../src/render/validate.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /\(\s*\.\.\./, 'no call gets a spread argument');
+});

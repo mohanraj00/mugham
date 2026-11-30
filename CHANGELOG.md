@@ -2,6 +2,13 @@
 
 Each release has an entry. The newest entry is first. From release 1.0.0, an entry lists each deprecated item under `Deprecated`, with its replacement, and each security fix under `Security`, with the steps for a consumer. The [compatibility statement](docs/COMPATIBILITY.md) gives the rules.
 
+## Unreleased
+
+### Security
+
+- A large snapshot can no longer stop the stream reader. The reader now checks the stream data limit before it validates or copies a fill. The validator keeps 100 errors at most and then gives one error with the root path, for example `(fill): more than 100 errors, and the validator stopped`. Before this fix, a snapshot with very many fill errors went over the argument limit of the engine, and the thread showed `failed` and read no later event (#238). Steps for a consumer: none. If your code counts the errors of a refused fill, expect 101 errors at most.
+- `perform` now gets a copy of the envelope that the person saw. While an action is pending or its confirm step is open, a new snapshot changes neither the element nor this envelope, so a confirm and a retry give the same envelope. Before this fix, `perform` got the envelope of the newest snapshot of the message (#239). Steps for a consumer: if your API uses the envelope for routing, authorization or audit, use the `message` argument of `perform`, not `thread.messages`.
+
 ## 1.0.0, 2026-11-29
 
 The [upgrade guide](docs/UPGRADE.md) gives each step of the upgrade from 0.9.0. When you upgrade from 0.9.0, change the `version` of each fill of a catalog component from `0.1.0` to `1.0.0`. This applies to each fill that a model, a service, an adapter or a stored history gives, and to each nested fill, for example the nodes of a rich text value. Code that makes fills with the `fill` helper or a kit of `createKit` needs no change. Give each agent a new tool schema from `toolSchema`. An application contract in the short form that states no version now has the version `1.0.0`. To keep the exact match for it, state `"version": "0.1.0"` in the contract. If your API checks the version of a rich text value, accept `1.0.0`. It must also accept `0.1.0` in an action that a device queued before the upgrade. If you set `actorFor`, make sure that it gives the trusted actor of the writer of each stream event, as the `Security` section says.
