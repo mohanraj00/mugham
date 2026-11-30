@@ -195,6 +195,35 @@ cited.addEventListener('mu-open', handled);
 openButton.click();
 check('card: the application can open the locator itself', openAsks.length === 2 && opened.length === 1, JSON.stringify(opened));
 cited.removeEventListener('mu-open', handled);
+// A host that is not ASCII. The text that a person reads before the press names the host that the browser
+// opens, in its ASCII form. The synthetic locator has a Cyrillic letter a (#233).
+const mixed = slotted('card', LOAN, { authorship: CITED.authorship,
+  citation: { source: 'Synthetic rules', locator: 'https://ex\u0430mple.test/rules' } });
+const mixedLocator = mixed.shadowRoot.querySelector('[part="locator"]')?.textContent;
+const mixedAsks = [];
+mixed.addEventListener('mu-open', (event) => mixedAsks.push(event.detail.locator));
+mixed.shadowRoot.querySelector('[part="open"]').click();
+check('card: the locator shows the ASCII form of a host that is not ASCII', mixedLocator === 'https://xn--exmple-4nf.test/rules',
+  mixedLocator);
+check('card: the button opens only the shown locator', mixedAsks.length === 1 && mixedAsks[0] === mixedLocator
+  && opened.at(-1)?.[0] === mixedLocator, JSON.stringify(opened.at(-1)));
+// A lookalike host. The ideographic full stop is a dot to the URL parser, so the shown host is the host that opens (#233).
+const lookalike = slotted('card', LOAN, { authorship: CITED.authorship,
+  citation: { source: 'Synthetic rules', locator: 'https://trusted.test\u3002evil.test/rules' } });
+const lookalikeLocator = lookalike.shadowRoot.querySelector('[part="locator"]')?.textContent;
+lookalike.shadowRoot.querySelector('[part="open"]').click();
+check('card: the locator shows the host that the browser opens', lookalikeLocator === 'https://trusted.test.evil.test/rules'
+  && opened.at(-1)?.[0] === lookalikeLocator, JSON.stringify([lookalikeLocator, opened.at(-1)]));
+// A locator that does not parse shows its raw text, and the button opens nothing.
+const broken = slotted('card', LOAN, { authorship: CITED.authorship,
+  citation: { source: 'Synthetic rules', locator: 'https://trusted.test%40evil.test/' } });
+const brokenLocator = broken.shadowRoot.querySelector('[part="locator"]')?.textContent;
+const openedBefore = opened.length;
+const brokenAsks = [];
+broken.addEventListener('mu-open', (event) => brokenAsks.push(event.detail.locator));
+broken.shadowRoot.querySelector('[part="open"]')?.click();
+check('card: a locator that does not parse shows its raw text and opens nothing', brokenLocator === 'https://trusted.test%40evil.test/'
+  && brokenAsks.length === 0 && opened.length === openedBefore, JSON.stringify([brokenLocator, brokenAsks]));
 window.open = realOpen;
 const authorOnly = deepText(slotted('card', LOAN, { authorship: { type: AUTHOR.type, id: AUTHOR.id } }));
 check('card: an author with no name shows the type and id', authorOnly.includes('Author: agent, agent-check'), authorOnly.slice(0, 200));
@@ -217,7 +246,7 @@ const markedSlots = slotted('card', LOAN, { authorship: { type: 'agent', id: MAR
   citation: { source: MARKUP.slice(0, 120), locator: 'https://example.org/a?q=<script>x</script>' } }, { type: 'agent', id: MARKUP.slice(0, 128), name: MARKUP.slice(0, 80) });
 const markedText = deepText(markedSlots);
 check('card: markup in a slot shows as text', markedSlots.dataset.state !== 'refused' && deepQuery(markedSlots, 'img, script, a').length === 0
-  && markedText.includes(MARKUP.slice(0, 40)) && markedText.includes('<script>x</script>') && !window.muUnsafe, markedText.slice(0, 200));
+  && markedText.includes(MARKUP.slice(0, 40)) && markedText.includes('q=%3Cscript%3Ex%3C/script%3E') && !window.muUnsafe, markedText.slice(0, 200));
 const insecure = slotted('card', LOAN, { authorship: AUTHOR, citation: { source: 'Rules', locator: 'javascript:alert(1)' } });
 check('card: refuses a locator that is not https', insecure.dataset.state === 'refused'
   && refusedText(insecure).includes('slots.citation.locator'), insecure.shadowRoot.textContent.slice(0, 120));
@@ -313,7 +342,7 @@ const markedCitationText = deepText(markedCitation);
 check('citation: markup in each text field shows as text', markedCitation.dataset.state === 'default'
   && deepQuery(markedCitation, 'img, script, a').length === 0 && window.muUnsafe === undefined
   && markedCitationText.includes('Source: ' + MARKUP.slice(0, 40)) && markedCitationText.includes('Author: agent ' + MARKUP.slice(0, 40))
-  && markedCitationText.includes('https://example.org/a?q=<script>x</script>'), markedCitationText.slice(0, 240));
+  && markedCitationText.includes('https://example.org/a?q=%3Cscript%3Ex%3C/script%3E'), markedCitationText.slice(0, 240));
 const citationSheets = source.shadowRoot.adoptedStyleSheets.slice(1);
 const citationTokens = new Set(citationSheets.flatMap((item) => [...item.cssRules].map((rule) => rule.cssText)).join(' ').match(/--mu-[a-z0-9-]+/g) ?? []);
 const citationExtra = [...citationTokens].filter((token) => !declared('citation').has(token));

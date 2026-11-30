@@ -6,6 +6,7 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 
 ### Security
 
+- A citation slot now shows the parsed form of its locator, the URL that `Open source` opens. A host that is not ASCII shows in its ASCII form, for example `https://xn--exmple-4nf.test/rules`. Before this fix, the slot showed the raw text of the locator, and a host with a letter of a different script could look like a trusted host (#233). Steps for a consumer: none. If a test reads the `locator` part, expect the parsed URL.
 - A large snapshot can no longer stop the stream reader. The reader now checks the stream data limit before it validates or copies a fill. The validator keeps 100 errors at most and then gives one error with the root path, for example `(fill): more than 100 errors, and the validator stopped`. Before this fix, a snapshot with very many fill errors went over the argument limit of the engine, and the thread showed `failed` and read no later event (#238). Steps for a consumer: none. If your code counts the errors of a refused fill, expect 101 errors at most.
 - `perform` now gets a copy of the envelope that the person saw. While an action is pending or its confirm step is open, a new snapshot changes neither the element nor this envelope, so a confirm and a retry give the same envelope. Before this fix, `perform` got the envelope of the newest snapshot of the message (#239). Steps for a consumer: if your API uses the envelope for routing, authorization or audit, use the `message` argument of `perform`, not `thread.messages`.
 

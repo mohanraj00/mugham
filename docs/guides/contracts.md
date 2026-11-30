@@ -80,7 +80,7 @@ Expected result:
 
 - The page shows an article with the name `Tide table for the north pier`.
 - The card shows `Author: Note helper (agent, agent-notes)` and `Source: Synthetic tide notes, page 2`.
-- The card shows the locator as text. The locator opens only after a person presses the button `Open source: Synthetic tide notes, page 2`.
+- The card shows the parsed locator as text. The locator opens only after a person presses the button `Open source: Synthetic tide notes, page 2`.
 
 A nested fill, for example the fact, has no `slots` key. It takes the slots of its outer fill.
 
@@ -145,7 +145,7 @@ Set `actor` before `fill`. If no actor is bound, the element refuses each fill w
 
 ## The citation slot
 
-The citation slot has `source`, a name of 1 to 120 characters, and `locator`, an `https:` address. The kit shows the two as text and makes no link. A press on `Open source` sends a cancelable `mu-open` event with the locator. If the application does not cancel the event, the browser opens the locator in a new tab with no opener. `card`, `card-grid` and `citation` accept the slot. `excerpt` requires it.
+The citation slot has `source`, a name of 1 to 120 characters, and `locator`, an `https:` address. The kit shows the two as text and makes no link. The kit shows the parsed form of the locator, as the browser opens it. Thus a host that is not ASCII shows in its ASCII form, for example `https://xn--exmple-4nf.test/rules`. A locator that does not parse shows as its raw text, and the button opens nothing. A press on `Open source` sends a cancelable `mu-open` event with the locator. If the application does not cancel the event, the browser opens the locator in a new tab with no opener. `card`, `card-grid` and `citation` accept the slot. `excerpt` requires it.
 
 ## Format 2 and the action binding
 
