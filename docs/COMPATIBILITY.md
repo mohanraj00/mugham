@@ -112,6 +112,7 @@ Decision 0008 has one table for each group, with the reason for each item. This 
 - The part types `text`, `component`, `status`, `refusal` and `fallback`, with their fields.
 - The stream rules: the seven AG-UI 1.0 events and the limits.
 - The actor check hook `actorFor`.
+- The setting `requireActor`, which makes the kit refuse each message that has no actor check hook ([decision 0010](decisions/0010-require-actor.md)). The setting is off by default.
 
 [The envelope contract](contracts/envelope.md) gives the shapes.
 

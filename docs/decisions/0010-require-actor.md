@@ -47,7 +47,7 @@ The setting `requireActor` becomes a stable item of the envelope group, next to 
 
 `readStream` gets no option. It takes no hook in release 1.0.0. A page that needs the check for a list of events uses `createReader` and `push`.
 
-The conformance set gets no case in this change. The setting is an input of the reader call, and a case has only the data of the envelope. Each case also names the release that added it, and that release cannot be later than the release of the set. A later change can add a kind of case with reader options when the set moves to the next release. The kit tests and the browser check hold the rule until then.
+The conformance set gets no case in this change. The setting is an input of the reader call, and a case has only the data of the envelope. Each case also names the release that added it, and that release cannot be later than the release of the set. The preparation of the next minor release adds the case, when the manifest of the set names that release: an `envelope` case with an `options` key that holds `requireActor: true`, and the refused envelope as its result. The runner and the driver then give the options to the reader. The kit tests and the browser check hold the rule until then.
 
 Review: a later major release can make option C the default. This record leaves that choice open.
 

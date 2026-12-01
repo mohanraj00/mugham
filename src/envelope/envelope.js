@@ -191,9 +191,14 @@ function refused(header, errors) {
   return { ...header, state: 'refused', errors: errors.slice(0, MAX_ERRORS).map((error) => cut(error, MAX_ERROR)) };
 }
 
-// Give true if the hook of the page gives the actor of the message. With no hook, give true.
-function actorMatches(message, actorFor) {
-  if (actorFor == null) return true;
+// The page requires the actor check (decision 0010). Only false, undefined and null turn the setting off,
+// so a value of a wrong type fails closed.
+const required = (requireActor) => requireActor != null && requireActor !== false;
+
+// Give true if the hook of the page gives the actor of the message. With no hook, give true, unless the page
+// requires the check.
+function actorMatches(message, { actorFor, requireActor } = {}) {
+  if (actorFor == null) return !required(requireActor);
   try {
     const actor = actorFor(structuredClone(message));
     return !actorErrors(actor, 'actor').length && actor.type === message.actor.type && actor.id === message.actor.id;
@@ -203,13 +208,13 @@ function actorMatches(message, actorFor) {
   }
 }
 
-function checkActor(message, header, actorFor) {
-  return actorMatches(message, actorFor) ? message : refused(header, ['Actor check failed.']);
+function checkActor(message, header, check) {
+  return actorMatches(message, check) ? message : refused(header, ['Actor check failed.']);
 }
 
 // Read one envelope, for example a message from the history of an application. The result is always an
 // envelope that agrees with docs/contracts/envelope-v1.schema.json. An envelope with an error is refused.
-export function readEnvelope(value, catalog = CONTRACTS, { actorFor } = {}) {
+export function readEnvelope(value, catalog = CONTRACTS, { actorFor, requireActor } = {}) {
   const header = { envelope: ENVELOPE_VERSION, agui: AGUI_VERSION };
   if (!isObject(value)) return refused(header, ['(envelope): must be an object']);
   const errors = [];
@@ -242,7 +247,7 @@ export function readEnvelope(value, catalog = CONTRACTS, { actorFor } = {}) {
   message.actor = actorCopy(value.actor);
   message.state = value.state;
   message.parts = value.parts.map((part, index) => readPart(part, `parts[${index}]`, catalog));
-  return checkActor(message, header, actorFor);
+  return checkActor(message, header, { actorFor, requireActor });
 }
 
 // A reader of one AG-UI 1.0 stream. Call push for each event in the order of the transport.
@@ -318,10 +323,10 @@ export function createReader(catalog = CONTRACTS) {
   };
   // An event of a different actor cannot change an open message (#237). The hook takes a copy of the
   // message with no parts, so the cost of the check does not grow with the text of the message.
-  const sameWriter = (message, actorFor) => {
+  const sameWriter = (message, check) => {
     const copy = { ...message };
     delete copy.parts;
-    return actorMatches(copy, actorFor);
+    return actorMatches(copy, check);
   };
 
   const handlers = {
@@ -344,7 +349,7 @@ export function createReader(catalog = CONTRACTS) {
       active.state = 'finished';
       active = null;
     },
-    RUN_ERROR(event, at, actorFor) {
+    RUN_ERROR(event, at, check) {
       const bad = [];
       if (!isText(event.message, 0, MAX_STATUS)) bad.push(`${at}.message: must be a text of 1000 characters maximum`);
       if (own(event, 'code') && !isText(event.code, 0, MAX_CODE)) bad.push(`${at}.code: must be a text of 128 characters maximum`);
@@ -354,7 +359,7 @@ export function createReader(catalog = CONTRACTS) {
       if (own(event, 'code')) status.code = event.code;
       for (const message of messages) {
         if (message.state !== 'partial' || message.runId !== active.runId || message.parts.length >= MAX_PARTS) continue;
-        if (sameWriter(message, actorFor)) message.parts.push({ ...status });
+        if (sameWriter(message, check)) message.parts.push({ ...status });
         else fail(`${at}: the actor check failed for a message of the run`);
       }
       active.state = 'error';
@@ -364,7 +369,7 @@ export function createReader(catalog = CONTRACTS) {
       // The run changed, also if the error list is full.
       changed = true;
     },
-    TEXT_MESSAGE_START(event, at, actorFor) {
+    TEXT_MESSAGE_START(event, at, check) {
       if (!isId(event.messageId)) return fail(`${at}.messageId: ${ID_ERROR}`);
       if (index.has(event.messageId)) return fail(`${at}.messageId: the message exists already`);
       if (messages.length >= MAX_MESSAGES) return fail(`${at}: the stream has ${MAX_MESSAGES} messages`);
@@ -376,9 +381,9 @@ export function createReader(catalog = CONTRACTS) {
       const message = { ...head };
       if (own(event, 'role')) message.role = event.role;
       Object.assign(message, { actor: actorCopy(actor), state: 'partial', parts: [{ type: 'text', text: '' }] });
-      add(event.messageId, 'text', checkActor(message, head, actorFor));
+      add(event.messageId, 'text', checkActor(message, head, check));
     },
-    TEXT_MESSAGE_CONTENT(event, at, actorFor) {
+    TEXT_MESSAGE_CONTENT(event, at, check) {
       const open = openText(event, at);
       if (!open) return;
       if (typeof event.delta !== 'string' || event.delta === '') return fail(`${at}.delta: must be a text of 1 character minimum`);
@@ -389,7 +394,7 @@ export function createReader(catalog = CONTRACTS) {
       const size = length(event.delta, MAX_TEXT);
       if (dataSize + size > MAX_STREAM_DATA) return fail(`${at}.delta: the stream has ${MAX_STREAM_DATA} characters of data`);
       // Check the actor only after the checks of the event, and before each change of the message.
-      if (!sameWriter(open.message, actorFor)) return fail(`${at}: the actor check failed`);
+      if (!sameWriter(open.message, check)) return fail(`${at}: the actor check failed`);
       open.entry.size += size;
       if (open.entry.size > MAX_TEXT) {
         // The kit does not keep the text of a refused message.
@@ -404,13 +409,13 @@ export function createReader(catalog = CONTRACTS) {
       if (last.type === 'text') last.text += event.delta;
       else parts.push({ type: 'text', text: event.delta });
     },
-    TEXT_MESSAGE_END(event, at, actorFor) {
+    TEXT_MESSAGE_END(event, at, check) {
       const open = openText(event, at);
       if (!open) return;
-      if (!sameWriter(open.message, actorFor)) return fail(`${at}: the actor check failed`);
+      if (!sameWriter(open.message, check)) return fail(`${at}: the actor check failed`);
       open.message.state = 'final';
     },
-    ACTIVITY_SNAPSHOT(event, at, actorFor) {
+    ACTIVITY_SNAPSHOT(event, at, check) {
       if (event.activityType !== FILL_ACTIVITY) {
         skip();
         return;
@@ -452,7 +457,7 @@ export function createReader(catalog = CONTRACTS) {
         const content = event.content;
         const part = isObject(content) ? componentPart(content.format, content.fill, 'content', catalog)
           : refusalPart(['content: must be an object']);
-        message = checkActor({ ...head, role: 'activity', actor: actorCopy(actor), state: 'final', parts: [part] }, head, actorFor);
+        message = checkActor({ ...head, role: 'activity', actor: actorCopy(actor), state: 'final', parts: [part] }, head, check);
       }
       // The JSON text of a fill counts in the data of the stream. A replaced fill gives back its size.
       const part = message.parts ? message.parts[0] : undefined;
@@ -470,14 +475,14 @@ export function createReader(catalog = CONTRACTS) {
   };
 
   return {
-    push(event, { actorFor } = {}) {
+    push(event, { actorFor, requireActor } = {}) {
       const at = `events[${count}]`;
       count += 1;
       changed = false;
       unchanged = false;
       if (!isObject(event) || typeof event.type !== 'string') fail(`${at}: must be an object with a type`);
       else if (!own(handlers, event.type)) skip();
-      else handlers[event.type](event, at, actorFor);
+      else handlers[event.type](event, at, { actorFor, requireActor });
       return changed || !unchanged;
     },
     result() {

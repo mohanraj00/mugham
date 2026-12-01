@@ -95,6 +95,18 @@ export class MuThread extends HTMLElement {
   bindCardAuthor = null;
   actorFor;
 
+  // With true and no actorFor, the thread refuses each message (decision 0010). The setting is an accessor and
+  // not a field: a field starts again when the browser upgrades the element. Thus a value that the page set
+  // before the definition of the element stays in effect.
+  #requireActor = false;
+  get requireActor() {
+    return this.#requireActor;
+  }
+
+  set requireActor(value) {
+    this.#requireActor = value;
+  }
+
   #clamp = null;
   #textParts = new Map();
 
@@ -184,7 +196,7 @@ export class MuThread extends HTMLElement {
 
   // An event that changes no state gives no update. Thus a stream of unknown events costs no render.
   push(event) {
-    if (this.#reader.push(event, { actorFor: this.actorFor })) this.#schedule();
+    if (this.#reader.push(event, { actorFor: this.actorFor, requireActor: this.requireActor })) this.#schedule();
   }
 
   // The thread updates the page one time for each frame, not one time for each event. A page can
