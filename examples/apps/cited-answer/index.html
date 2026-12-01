@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>Cited answer</title>
+  <link rel="stylesheet" href="../../../src/tokens/tokens.css">
+  <link rel="stylesheet" href="../../../src/styles/page.css">
+  <link rel="stylesheet" href="../app.css">
+  <link rel="stylesheet" href="cited-answer.css">
+  <script type="module" src="cited-answer.js"></script>
+  <script type="module" src="../../frame.js"></script>
+</head>
+<body>
+  <header class="bar"><h1>Library hours</h1><p class="muted">Ask about the opening hours of one branch. Each answer quotes its source. Synthetic data.</p></header>
+  <main class="phone" id="main" aria-label="Library hours">
+    <form id="ask" class="ask" novalidate>
+      <label for="branch">Branch</label>
+      <select id="branch" name="branch" required></select>
+      <label for="question">Question</label>
+      <input id="question" name="question" type="text" maxlength="300" required autocomplete="off"
+        aria-describedby="question-hint">
+      <p id="question-hint" class="muted">For example: When does the east branch open on Saturday?</p>
+      <div class="actions"><button type="submit" id="send">Ask</button></div>
+    </form>
+    <div id="status" class="muted" role="status" aria-live="polite"></div>
+    <div id="answers"></div>
+  </main>
+</body>
+</html>

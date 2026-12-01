@@ -1,0 +1,12 @@
+/* The page styles of the cited answer example. The kit styles its own elements. */
+.ask { display: flex; flex-direction: column; gap: var(--mu-space-2); }
+.ask label { font-weight: 600; }
+.ask .muted, .ask .actions { margin: 0; }
+.ask input {
+  min-height: var(--mu-size-control); padding: 0 var(--mu-space-3);
+  background: var(--mu-color-surface); border: 1px solid var(--mu-color-border); border-radius: var(--mu-radius-1);
+}
+/* With a coarse pointer (a touch screen), the text field has the touch size, as the other plain controls do. */
+@media (pointer: coarse) { .ask input { min-height: var(--mu-size-control-touch); } }
+.ask input:hover { border-color: var(--mu-color-on-hover); }
+#status:empty { display: none; }

@@ -85,7 +85,8 @@
         {"name": "Town services", "path": "apps/services.html", "components": ["app-shell", "drawer", "stack", "tabs", "action-button"], "text": "Three regions read from three fixture service APIs, and each region sends its action only to its own service."},
         {"name": "Support desk", "path": "apps/support/", "components": ["grid", "card", "button", "thread", "editable-form", "field"], "text": "A ticket queue and a thread. A person corrects the reply that an agent drafts, and sends it.", "needs": "python3 tools/apps_server.py"},
         {"name": "Change review", "path": "apps/changes/", "components": ["card", "button", "thread", "action-button", "excerpt"], "text": "An agent proposes a timetable change with a citation. A reviewer approves it with a confirm step.", "needs": "python3 tools/apps_server.py"},
-        {"name": "Field inspection", "path": "apps/inspection/", "components": ["thread", "inspection-checklist", "editable-form", "field", "action-button"], "text": "A registered checklist component, a findings form and a close action, for a phone.", "needs": "python3 tools/apps_server.py"}
+        {"name": "Field inspection", "path": "apps/inspection/", "components": ["thread", "inspection-checklist", "editable-form", "field", "action-button"], "text": "A registered checklist component, a findings form and a close action, for a phone.", "needs": "python3 tools/apps_server.py"},
+        {"name": "Cited answer", "path": "apps/cited-answer/", "components": ["thread", "citation", "excerpt", "card"], "text": "Ask about the opening hours of one branch. Each part of the answer cites its source, and a question with no match gives a refusal.", "needs": "python3 -B tools/cited_answer_server.py"}
       ]
     },
     {
