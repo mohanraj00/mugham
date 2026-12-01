@@ -45,7 +45,7 @@ export async function receiptFromResponse(response, service) {
 // - service: the short name of the service, 1 to 80 characters. The kit shows it with a refusal.
 // - base: the absolute http or https URL of the service API.
 // - send(url, request): the transport of the application. It returns a promise of a Response, for example from
-//   fetch. It adds the credentials. If it throws, no receipt came back.
+//   fetch. It adds the credentials and prevents redirects. If it throws, no receipt came back.
 // - path(tool, args, request): the path of the request, relative to the base URL. The default is the tool name.
 export function serviceHandler({ service, base, send, path = (tool) => encodeURIComponent(tool) } = {}) {
   if (!isText(service, MAX_SERVICE)) throw new TypeError('The service name must be a text of 1 to 80 characters.');
@@ -63,12 +63,21 @@ export function serviceHandler({ service, base, send, path = (tool) => encodeURI
   root.hash = '';
   if (!root.pathname.endsWith('/')) root.pathname += '/';
   const prefix = root.href;
+  const isBelowBase = (url) => url.origin === root.origin && url.href.startsWith(prefix);
   return async (tool, args, id, request) => {
     const relative = path(tool, args, request);
     if (typeof relative !== 'string') throw new TypeError('The path must be a text.');
     const url = new URL(relative, prefix);
     // A path cannot leave the base URL, for example with another origin or with "../".
-    if (url.origin !== root.origin || !url.href.startsWith(prefix)) throw new TypeError('The path leaves the base URL.');
-    return receiptFromResponse(await send(url.href, request), service);
+    if (!isBelowBase(url)) throw new TypeError('The path leaves the base URL.');
+
+    const response = await send(url.href, request);
+    const finalUrl = response?.url;
+    if (finalUrl !== undefined && finalUrl !== '') {
+      if (!isBelowBase(new URL(finalUrl))) throw new TypeError('The response URL leaves the base URL.');
+    } else if (response?.redirected === true) {
+      throw new TypeError('The redirected response has no final URL.');
+    }
+    return receiptFromResponse(response, service);
   };
 }

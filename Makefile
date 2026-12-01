@@ -13,6 +13,7 @@ check:
 	$(NODE) tools/browser_check.mjs
 	$(NODE) tests/browser/approval.mjs
 	$(NODE) tests/browser/apps.mjs
+	$(NODE) tests/browser/cited-answer.mjs
 	$(NODE) tests/browser/quickstart.mjs
 	$(NODE) tests/browser/token-alias.mjs
 	$(NODE) tests/browser/phone-queue.mjs

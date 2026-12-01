@@ -46,18 +46,21 @@ const stop = onAction(renew, (tool, args, id, request) => sendToApi(request));
 
 ## `serviceHandler({ service, base, send, path })`
 
-Make an `onAction` handler for one service. Use one handler for each service, so that a page with several services sends each request to the correct origin. `service` is the short name of the service, with 1 to 80 characters. `base` is the absolute `http` or `https` URL of the service API. `send(url, request)` is the transport of the application. It adds the credentials and returns a promise of a `Response`, for example from `fetch`. `path(tool, args, request)` gives the path of the request, relative to `base`. The default path is the tool name. The handler refuses a path that leaves `base`, and then it sends nothing.
+Make an `onAction` handler for one service. Use one handler for each service, so that a page with several services sends each request to the correct origin. `service` is the short name of the service, with 1 to 80 characters. `base` is the absolute `http` or `https` URL of the service API. `send(url, request)` is the transport of the application. It adds the credentials and returns a promise of a `Response`, for example from `fetch`. Set `redirect: 'error'` with `fetch`. Other transports must also prevent redirects. `path(tool, args, request)` gives the path of the request, relative to `base`. The default path is the tool name. The handler refuses a path that leaves `base`, and then it sends nothing.
 
 The handler maps the response to a receipt with `receiptFromResponse(response, service)`. The service decides, and the handler only reads the decision:
 
 - A `2xx` response with the JSON body `{ "ok": true }` gives a receipt with `ok: true`.
 - A `2xx` or `4xx` response with the JSON body `{ "ok": false, "code": "tray-full" }` gives a refusal. The receipt has `service` from the binding and `code` from the body. The body cannot set the service name.
 - The body can also give `id`, `key`, `message` and `reference`. The handler ignores other fields.
+- The handler gives no receipt if the final URL is invalid or outside `base`, or if the response reports a redirect with no final URL. The action stays pending.
 - If `send` throws, the status is not `2xx` or `4xx`, or the body is not a valid receipt, no receipt came back. The action stays pending.
 
 ```js
 const seeds = serviceHandler({ service: 'Seed orders', base: 'https://seeds.example.test/api/',
-  send: (url, request) => fetch(url, { method: 'POST', body: JSON.stringify(request), credentials: 'include' }) });
+  send: (url, request) => fetch(url, {
+    method: 'POST', body: JSON.stringify(request), credentials: 'include', redirect: 'error',
+  }) });
 onAction(orderButton, seeds);
 ```
 

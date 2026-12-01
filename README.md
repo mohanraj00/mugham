@@ -142,10 +142,32 @@ Some examples need a fixture API. Run the command, and open the URL that the com
 | Upload | `python3 tools/upload_server.py` | 8767 |
 | Offline queue | `python3 -B tools/queue_server.py` | 8769 |
 | Support desk, change review and field inspection apps | `python3 tools/apps_server.py` | 8770 |
+| [Cited answer app](examples/apps/cited-answer/README.md) | `python3 -B tools/cited_answer_server.py` | 8772 |
 
 ## Build and checks
 
 Each release has the archive `mugham.tar` and its `mugham.tar.sha256` file as release assets. Two builds of the same source give the same bytes. The release publishes no package ([decision 0004](docs/decisions/0004-package.md)).
+
+### Verify a release archive
+
+The SHA-256 file of an archive shows only that the download is complete. To verify the origin of an archive, first pin the release: its tag and the commit of the tag. Then use one of these two methods, or the two together ([decision 0011](docs/decisions/0011-release-provenance.md)). The steps are the same for the conformance archive `mugham-conformance-<version>.tar`.
+
+**The attestation.** Each release after 1.0.0 has a build provenance attestation of its two archives. This method needs the [GitHub CLI](https://cli.github.com/). Give your tag and your commit in the place of `<tag>` and `<commit>`:
+
+```sh
+gh attestation verify mugham.tar --repo mohanraj00/mugham \
+  --signer-workflow mohanraj00/mugham/.github/workflows/release.yml \
+  --source-ref refs/tags/<tag> --source-digest <commit> --deny-self-hosted-runners
+```
+
+If the command passes, a run of the release workflow of this repository made the archive, for this tag and this commit. If the command fails, do not use the archive.
+
+**The rebuild.** This method works for each release, also for release 1.0.0, which has no attestation. It needs Git and Python 3.
+
+1. Get the source of the tag: `git clone --depth 1 --branch <tag> https://github.com/mohanraj00/mugham.git mugham-source`.
+2. Make sure that `git -C mugham-source rev-parse HEAD` gives the commit that you pinned.
+3. Build the archives: `python3 -B mugham-source/tools/build.py --out rebuilt`. The folder `rebuilt` must not exist or must be empty.
+4. Compare the SHA-256 values: `shasum -a 256 mugham.tar rebuilt/mugham.tar`, or `sha256sum` on Linux. The two values must be the same. If they differ, do not use the archive.
 
 Run the project checks with `make check`. The checks need Python 3, Node.js and Chrome. The browser check also runs the [long thread bench](src/thread/README.md#long-thread-bench).
 
