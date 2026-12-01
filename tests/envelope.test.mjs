@@ -321,3 +321,51 @@ test('push tells if an event changed the state of the reader', () => {
   assert.equal(reader.push('not an event'), false, 'an error after the error list is full');
   assert.equal(reader.push({ type: 'TEXT_MESSAGE_END', messageId: 'm-1' }), true);
 });
+
+test('a snapshot with very many fill errors gives one refusal, and the reader reads the next event', () => {
+  const actor = { type: 'agent', id: 'agent-plan' };
+  // 100 lists of 50 items of 50 inline nodes that are not objects: 250000 errors in less than 1000000 characters.
+  const paragraph = { component: 'rich-paragraph', version: '1.0.0', data: { content: Array(50).fill(0) } };
+  const list = { component: 'rich-list', version: '1.0.0', data: { items: Array(50).fill(paragraph) } };
+  const fill = { component: 'rich-text', version: '1.0.0', data: { blocks: Array(100).fill(list) }, slots: { authorship: actor } };
+  assert.ok(JSON.stringify(fill).length < 1000000);
+  const reader = createReader();
+  reader.push({ type: 'ACTIVITY_SNAPSHOT', messageId: 'a-1', activityType: 'mugham.fill', content: { format: 2, fill },
+    metadata: { mugham: { actor } } });
+  reader.push({ type: 'TEXT_MESSAGE_START', messageId: 'm-1', role: 'assistant', metadata: { mugham: { actor } } });
+  const result = reader.result();
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.messages.length, 2);
+  assert.equal(result.messages[0].parts[0].type, 'refusal');
+  assert.equal(result.messages[0].parts[0].errors.length, 20);
+  assert.equal(result.messages[1].messageId, 'm-1');
+});
+
+test('the reader checks the stream data limit before it reads or copies a fill', () => {
+  const actor = { type: 'agent', id: 'agent-plan' };
+  let reads = 0;
+  // A fill over the limit. The reader must not validate it, so no key of data is read.
+  const data = new Proxy({ text: 'a'.repeat(1000000) }, { get(target, key) { reads += 1; return target[key]; } });
+  const fill = { component: 'text', version: '1.0.0', data };
+  const result = readStream([{ type: 'ACTIVITY_SNAPSHOT', messageId: 'a-1', activityType: 'mugham.fill',
+    content: { format: 2, fill }, metadata: { mugham: { actor } } },
+  { type: 'TEXT_MESSAGE_START', messageId: 'm-1', role: 'assistant', metadata: { mugham: { actor } } }]);
+  assert.deepEqual(result.errors, ['events[0].content: the stream has 1000000 characters of data']);
+  assert.deepEqual(result.messages.map((message) => message.messageId), ['m-1']);
+  assert.ok(reads <= 1, `the reader read the data ${reads} times`);
+});
+
+test('the reader refuses a very large string in a fill quickly, with no copy of the string', () => {
+  const actor = { type: 'agent', id: 'agent-plan' };
+  const event = (text) => ({ type: 'ACTIVITY_SNAPSHOT', messageId: 'a-1', activityType: 'mugham.fill',
+    content: { format: 2, fill: { component: 'text', version: '1.0.0', data: { [text]: text } } }, metadata: { mugham: { actor } } });
+  const large = '\u0000'.repeat(20000000);
+  const start = performance.now();
+  const result = readStream([event(large)]);
+  const time = performance.now() - start;
+  assert.deepEqual(result.errors, ['events[0].content: the stream has 1000000 characters of data']);
+  assert.ok(time < 500, `the reader took ${Math.round(time)} ms`);
+  // A string under the length bound with many escapes also goes over the limit, and the count stops there.
+  const escaped = readStream([event('\u0000'.repeat(400000))]);
+  assert.deepEqual(escaped.errors, ['events[0].content: the stream has 1000000 characters of data']);
+});

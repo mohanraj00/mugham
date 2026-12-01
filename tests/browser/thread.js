@@ -429,6 +429,32 @@ async function run() {
   await settle();
   check('confirm: the snapshot shows after the confirm step closes', item(asked, 0).querySelector('.refusal')
     && !item(asked, 0).querySelector('mu-action-button'), item(asked, 0).textContent);
+  // perform gets a copy of the envelope that the person saw, not the envelope of a newer snapshot (#239).
+  const seen = mount();
+  const seenCalls = [];
+  seen.bind = () => ({ ...RENEW, confirm: { message: 'Renew the loan?', label: 'Yes, renew' } });
+  seen.perform = (request, message) => new Promise((done, fail) => seenCalls.push({ message, done, fail }));
+  seen.push(snapshot('s1', RENEW_AGENT, { format: 2, fill: renewFill }));
+  await settle();
+  const shown = JSON.stringify(seen.messages[0]);
+  const seenButton = item(seen, 0).querySelector('mu-action-button');
+  seenButton.shadowRoot.querySelector('button').click();
+  seen.push(snapshot('s1', RENEW_AGENT, { format: 2, fill: fill('banner', { text: 'Sale' }) }));
+  await settle();
+  [...seenButton.shadowRoot.querySelectorAll('[part="confirm"] button')].at(-1).click();
+  await settle();
+  check('confirm: perform gets the envelope that the person confirmed, not a newer snapshot',
+    seenCalls.length === 1 && JSON.stringify(seenCalls[0].message) === shown, JSON.stringify(seenCalls[0]?.message?.parts));
+  seenCalls[0].message.parts = [];
+  seenCalls[0].fail(new Error('network'));
+  await settle();
+  seenButton.shadowRoot.querySelector('[part="retry"]')?.click();
+  await settle();
+  check('pending: a retry gives perform a new copy of the same envelope',
+    seenCalls.length === 2 && JSON.stringify(seenCalls[1].message) === shown, JSON.stringify(seenCalls[1]?.message?.parts));
+  seenCalls[1].done({ ok: true, message: 'Renewed.' });
+  await waitFor(() => item(seen, 0).querySelector('.refusal'));
+  check('done: the newer snapshot shows after the receipt', !item(seen, 0).querySelector('mu-action-button'), item(seen, 0).textContent);
   // With no perform, the page gives the receipt. The snapshot shows after it.
   const paged = mount();
   paged.bind = () => RENEW;

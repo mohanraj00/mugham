@@ -43,6 +43,67 @@ function length(text, limit) {
   return count;
 }
 
+// The length of the JSON text of a value, but stop after limit + 1. The count reads each value one time and
+// makes no copy of an object, so the reader can check the stream data limit before it reads a fill (#238).
+// Each step adds at least one character, so a cycle stops at the limit. The count is the same as the length of
+// JSON.stringify for a JSON value. If the value throws, give 0, and the validator refuses it later.
+// JSON text has no value of another type, for example a function or undefined.
+const JSON_TYPES = new Set(['string', 'number', 'boolean', 'object']);
+const inJson = (value) => JSON_TYPES.has(typeof value);
+
+// The length of the JSON text of a string, but stop after budget + 1. The JSON text of a string is never
+// shorter than the string and its two quotes, so a long string goes over the budget with no scan. Otherwise
+// count the escape of each code unit, as JSON.stringify writes it.
+function stringLength(text, budget) {
+  if (text.length + 2 > budget) return budget + 1;
+  let size = 2;
+  for (let at = 0; at < text.length && size <= budget; at += 1) {
+    const code = text.charCodeAt(at);
+    if (code === 0x22 || code === 0x5c || code === 0x08 || code === 0x09 || code === 0x0a || code === 0x0c || code === 0x0d) size += 2;
+    else if (code < 0x20) size += 6;
+    else if (code >= 0xd800 && code <= 0xdbff && at + 1 < text.length
+      && text.charCodeAt(at + 1) >= 0xdc00 && text.charCodeAt(at + 1) <= 0xdfff) {
+      size += 2;
+      at += 1;
+    } else if (code >= 0xd800 && code <= 0xdfff) size += 6;
+    else size += 1;
+  }
+  return size;
+}
+
+function jsonLength(value, limit) {
+  let size = 0;
+  const todo = [value];
+  try {
+    while (todo.length && size <= limit) {
+      const item = todo.pop();
+      if (Array.isArray(item)) {
+        size += item.length + (item.length ? 1 : 2);
+        for (let at = item.length - 1; at >= 0 && size <= limit; at -= 1) {
+          const value = item[at];
+          todo.push(inJson(value) ? value : null);
+        }
+      } else if (item !== null && typeof item === 'object') {
+        size += 2;
+        let first = true;
+        for (const key of Object.keys(item)) {
+          if (size > limit) break;
+          const value = item[key];
+          if (!inJson(value)) continue;
+          size += stringLength(key, limit - size) + (first ? 1 : 2);
+          first = false;
+          todo.push(value);
+        }
+      } else {
+        size += typeof item === 'string' ? stringLength(item, limit - size) : JSON.stringify(item)?.length ?? 0;
+      }
+    }
+  } catch {
+    return 0;
+  }
+  return size;
+}
+
 const isText = (value, min, max) => typeof value === 'string' && length(value, max) >= min && length(value, max) <= max;
 const isId = (value) => isText(value, 1, MAX_ID);
 
@@ -375,6 +436,10 @@ export function createReader(catalog = CONTRACTS) {
       if (old && !sameActor(old.actor, actor)) {
         return fail(`${at}.metadata.mugham.actor: must not change`);
       }
+      // Check the limit before the validator reads the fill and before the copy. A replaced fill gives back its size.
+      const before = entry ? entry.size : 0;
+      const raw = isObject(event.content) ? jsonLength(event.content.fill, MAX_STREAM_DATA) : 0;
+      if (dataSize - before + raw > MAX_STREAM_DATA) return fail(`${at}.content: the stream has ${MAX_STREAM_DATA} characters of data`);
       // A replaced message keeps its threadId and its runId.
       const head = old ? { envelope: old.envelope, agui: old.agui } : header(event.messageId);
       if (old) {
@@ -392,7 +457,6 @@ export function createReader(catalog = CONTRACTS) {
       // The JSON text of a fill counts in the data of the stream. A replaced fill gives back its size.
       const part = message.parts ? message.parts[0] : undefined;
       const size = part && part.type === 'component' ? JSON.stringify(part.fill).length : 0;
-      const before = entry ? entry.size : 0;
       if (dataSize - before + size > MAX_STREAM_DATA) return fail(`${at}.content: the stream has ${MAX_STREAM_DATA} characters of data`);
       dataSize += size - before;
       if (entry) messages[entry.at] = message;
