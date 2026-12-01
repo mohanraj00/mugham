@@ -1,6 +1,8 @@
 name: Release archive
 # This workflow attaches the build archive and the conformance set to a GitHub release. It publishes no package.
 # The owner makes the release by hand. See docs/decisions/0004-package.md.
+# The job makes a build provenance attestation of the two archives before it attaches them. A consumer verifies
+# an archive with "gh attestation verify". See docs/decisions/0011-release-provenance.md.
 on:
   release:
     types: [published]
@@ -9,8 +11,12 @@ jobs:
   archive:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # id-token lets the job get a signing certificate for its own identity. attestations lets it store the
+    # attestation. Only this job has them.
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -22,6 +28,7 @@ jobs:
       - name: Build two times and compare the bytes
         run: python3 -B tools/build.py --check
       - name: Build the archives
+        id: archives
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
@@ -36,6 +43,14 @@ jobs:
           fi
           sha256sum mugham.tar | tee mugham.tar.sha256
           sha256sum "$SET" | tee "$SET.sha256"
+          echo "set=$SET" >> "$GITHUB_OUTPUT"
+      # If this step fails, the job stops and attaches nothing. Thus each attached archive has an attestation.
+      - name: Attest the two archives
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/archive/mugham.tar
+            ${{ runner.temp }}/archive/${{ steps.archives.outputs.set }}
       - name: Attach the archives to the release
         env:
           GH_TOKEN: ${{ github.token }}
