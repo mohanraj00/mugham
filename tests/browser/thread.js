@@ -98,6 +98,37 @@ async function run() {
     && checkedItems[1].querySelector('mu-card')?.fill?.data.title === 'A trusted card',
   checkedItems.map((node) => node.textContent).join('|'));
 
+  // Decision 0010: with requireActor and no hook, the thread refuses each message. With a hook, the message shows.
+  const strict = mount();
+  strict.requireActor = true;
+  for (const event of say('strict-text', ROBIN, 'This text must stay hidden.')) strict.push(event);
+  strict.push(snapshot('strict-card', CATALOG_AGENT, { format: 2, fill: card('A hidden card', CATALOG_AGENT_ID) }));
+  const strictItems = await waitForNodes(() => items(strict), (nodes) => nodes.length === 2);
+  check('actors: requireActor with no hook refuses each message', strictItems.length === 2
+    && strictItems.every((node) => node.dataset.state === 'refused' && node.textContent.includes('Actor check failed.')
+      && !header(node) && !node.querySelector('mu-card'))
+    && !strict.textContent.includes('This text must stay hidden.') && !strict.shadowRoot?.textContent.includes('This text must stay hidden.'),
+  strictItems.map((node) => node.textContent).join('|'));
+  check('actors: requireActor is off by default', mount().requireActor === false);
+  // A page can set the property before the browser upgrades the element. The value stays in effect.
+  const early = document.implementation.createHTMLDocument('').createElement('mu-thread');
+  early.requireActor = true;
+  const wasPlain = !(early instanceof customElements.get('mu-thread'));
+  stage.append(early);
+  for (const event of say('early-text', ROBIN, 'This text must stay hidden.')) early.push(event);
+  const earlyItems = await waitForNodes(() => items(early), (nodes) => nodes.length === 1);
+  check('actors: requireActor from before the upgrade of the element stays on', wasPlain && early.requireActor === true
+    && earlyItems[0]?.dataset.state === 'refused' && !early.shadowRoot.textContent.includes('This text must stay hidden.'),
+  `${wasPlain} ${early.requireActor} ${earlyItems.map((node) => node.textContent).join('|')}`);
+  const strictChecked = mount();
+  strictChecked.requireActor = true;
+  strictChecked.actorFor = () => CATALOG_AGENT_ID;
+  strictChecked.push(snapshot('strict-trusted', CATALOG_AGENT, { format: 2, fill: card('A trusted card', CATALOG_AGENT_ID) }));
+  const strictCheckedItems = await waitForNodes(() => items(strictChecked), (nodes) => nodes.length === 1);
+  check('actors: requireActor with a hook shows the matching message', strictCheckedItems[0]?.dataset.state === 'final'
+    && strictCheckedItems[0].querySelector('mu-card')?.fill?.data.title === 'A trusted card',
+  strictCheckedItems.map((node) => node.textContent).join('|'));
+
   // Partial: a message with no end marker shows as partial, also after the end of its run.
   const partial = mount();
   partial.push({ type: 'RUN_STARTED', threadId: 't2', runId: 'r1' });

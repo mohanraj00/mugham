@@ -13,6 +13,7 @@ Show the messages of people and agents in one conversation. Each message names i
 - `thread.bind = (fill, message) => binding` gives the binding of each `action-button` or `editable-form` part. With no binding, the part shows as disabled.
 - `thread.perform = async (request, message, element) => receipt` sends the request to your API and gives the receipt.
 - `thread.actorFor = (envelope) => actor` gives the trusted actor of a message from your own context.
+- `thread.requireActor = true` makes the thread refuse each message while `actorFor` is not set.
 
 ## Example
 
@@ -39,12 +40,12 @@ Run it with `python3 tools/thread_server.py`, then open the URL that the server 
 
 ## Security
 
-Set `actorFor`, or let your transport write `metadata.mugham.actor` from authenticated context. Apply the same rule to history. The kit checks only the shape of the actor in an event. Without one of these controls, an agent can claim `type: human`, and the thread shows its content as the content of a person. The service of `perform` authorizes each action. [SECURITY.md](../../../SECURITY.md#what-the-application-must-do) gives these duties.
+Set `actorFor`, or let your transport write `metadata.mugham.actor` from authenticated context. Apply the same rule to history. The kit checks only the shape of the actor in an event. Without one of these controls, an agent can claim `type: human`, and the thread shows its content as the content of a person. If your page uses `actorFor`, also set `thread.requireActor = true`. Then a thread with no `actorFor` shows each message as refused. The service of `perform` authorizes each action. [SECURITY.md](../../../SECURITY.md#what-the-application-must-do) gives these duties.
 
 ## Errors
 
 - A part with no contract, or with data that the contract refuses, shows as a refusal with a `Technical details` control. The thread does not stop.
-- A message with an actor that is not valid, or an actor that `actorFor` refuses, shows `Refused message` and no actor name.
+- A message with an actor that is not valid, or an actor that `actorFor` refuses, shows `Refused message` and no actor name. With `requireActor` and no `actorFor`, each message shows in this way.
 - A failure of the source sets `thread.state` to `failed` and shows the error.
 - If `perform` throws or gives no valid receipt, the action stays pending.
 

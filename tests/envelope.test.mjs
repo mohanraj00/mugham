@@ -47,6 +47,93 @@ test('the history actor check requires a valid actor with the same type and id',
   assert.deepEqual(readEnvelope(refused, undefined, { actorFor: () => assert.fail('a prior refusal needs no check') }), refused);
 });
 
+// Decision 0010: the page can require the actor check. With the setting on and no hook, each check fails.
+test('the setting requireActor refuses an envelope that has no actor check (#234)', () => {
+  const head = { envelope: 1, agui: '1.0', threadId: 't-1', messageId: 'm-1' };
+  const actor = { type: 'human', id: 'person-1' };
+  const value = { ...head, actor, state: 'final', parts: [{ type: 'text', text: 'Yes.' }] };
+  const failed = { ...head, state: 'refused', errors: ['Actor check failed.'] };
+  // The default and each off value work as in release 1.0.0.
+  for (const options of [undefined, {}, { requireActor: undefined }, { requireActor: null }, { requireActor: false },
+    { requireActor: false, actorFor: null }]) {
+    assert.deepEqual(readEnvelope(value, undefined, options), value);
+  }
+  // Each other value turns the setting on, so a value of a wrong type fails closed.
+  for (const requireActor of [true, 'no', 'false', 0, '', 1, {}]) {
+    for (const actorFor of [undefined, null]) {
+      const result = readEnvelope(value, undefined, { requireActor, actorFor });
+      assert.deepEqual(result, failed);
+      assert.deepEqual(envelopeErrors(result), []);
+    }
+  }
+  // With a hook, the rules of the hook do not change.
+  assert.deepEqual(readEnvelope(value, undefined, { requireActor: true, actorFor: () => actor }), value);
+  assert.deepEqual(readEnvelope(value, undefined, { requireActor: true, actorFor: () => ({ ...actor, type: 'agent' }) }), failed);
+  assert.deepEqual(readEnvelope(value, undefined, { requireActor: true, actorFor: 'person-1' }), failed);
+  // An envelope with a different error keeps that error. A refused envelope needs no check.
+  assert.deepEqual(readEnvelope({ ...value, actor: undefined }, undefined, { requireActor: true }),
+    { ...head, state: 'refused', errors: ['actor: a required field is missing'] });
+  const refused = { ...head, state: 'refused', errors: ['A prior refusal.'] };
+  assert.deepEqual(readEnvelope(refused, undefined, { requireActor: true }), refused);
+});
+
+test('the setting requireActor refuses each message of a stream that has no actor check (#234)', () => {
+  const person = { type: 'human', id: 'person-1' };
+  const metadata = { mugham: { actor: person } };
+  const events = [
+    { type: 'RUN_STARTED', threadId: 't-1', runId: 'r-1' },
+    { type: 'TEXT_MESSAGE_START', messageId: 'm-1', role: 'user', metadata },
+    { type: 'TEXT_MESSAGE_CONTENT', messageId: 'm-1', delta: 'I am a person.' },
+    { type: 'TEXT_MESSAGE_END', messageId: 'm-1' },
+    { type: 'ACTIVITY_SNAPSHOT', activityType: 'mugham.fill', messageId: 'm-2', metadata, content: {} },
+    { type: 'RUN_FINISHED', threadId: 't-1', runId: 'r-1' },
+  ];
+  const read = (options) => {
+    const reader = createReader();
+    for (const event of events) reader.push(event, options);
+    return reader.result();
+  };
+  // The default and the off value work as in release 1.0.0.
+  for (const options of [undefined, {}, { requireActor: false }]) {
+    const { messages, ignored, errors } = read(options);
+    assert.deepEqual(messages.map((message) => [message.state, message.actor]), [['final', person], ['final', person]]);
+    assert.deepEqual(messages[0].parts, [{ type: 'text', text: 'I am a person.' }]);
+    assert.deepEqual([ignored, errors], [0, []]);
+  }
+  for (const requireActor of [true, 'no', 0]) {
+    const { runs, messages, ignored, errors } = read({ requireActor });
+    const head = { envelope: 1, agui: '1.0', threadId: 't-1', runId: 'r-1' };
+    assert.deepEqual(messages, ['m-1', 'm-2'].map((messageId) => ({
+      ...head, messageId, state: 'refused', errors: ['Actor check failed.'],
+    })));
+    // The reader ignores the content event and the end event of the refused message.
+    assert.deepEqual([runs[0].state, ignored, errors], ['finished', 2, []]);
+  }
+  // With a hook, the rules of the hook do not change.
+  const checked = read({ requireActor: true, actorFor: () => person });
+  assert.deepEqual(checked.messages.map((message) => message.state), ['final', 'final']);
+});
+
+test('the setting requireActor stops each later event of an open message that has no actor check (#234)', () => {
+  const reader = createReader();
+  const person = { type: 'human', id: 'person-1' };
+  const strict = { requireActor: true };
+  reader.push({ type: 'RUN_STARTED', threadId: 't-1', runId: 'r-1' });
+  reader.push({ type: 'TEXT_MESSAGE_START', messageId: 'm-1', metadata: { mugham: { actor: person } } });
+  reader.push({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'm-1', delta: 'Yes.' });
+  assert.equal(reader.push({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'm-1', delta: ' Other text.' }, strict), true);
+  assert.equal(reader.push({ type: 'TEXT_MESSAGE_END', messageId: 'm-1' }, strict), true);
+  assert.equal(reader.push({ type: 'RUN_ERROR', message: 'The run stopped.' }, strict), true);
+  const { runs, messages, errors } = reader.result();
+  assert.equal(runs[0].state, 'error');
+  assert.deepEqual(messages[0], {
+    envelope: 1, agui: '1.0', threadId: 't-1', runId: 'r-1', messageId: 'm-1', actor: person, state: 'partial',
+    parts: [{ type: 'text', text: 'Yes.' }],
+  });
+  assert.deepEqual(errors, ['events[3]: the actor check failed', 'events[4]: the actor check failed',
+    'events[5]: the actor check failed for a message of the run']);
+});
+
 test('the stream actor check refuses a text start and a replacement snapshot', () => {
   const reader = createReader();
   const actor = { type: 'agent', id: 'agent-plan' };
