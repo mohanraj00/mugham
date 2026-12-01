@@ -162,8 +162,9 @@ export function typedEditsError(edits, args) {
     if (seen.has(field)) return `${at}.field: a field can have one edit only`;
     seen.add(field);
     if (!isEditType(type)) return `${at}.type: must be one of ${EDIT_TYPES.join(', ')}`;
+    // The limit counts characters, not UTF-16 code units, as the binding check of the action path does.
     if (!isPlain(actor) || Object.keys(actor).length !== 2 || actor.type !== 'human'
-      || typeof actor.id !== 'string' || actor.id.length < 1 || actor.id.length > MAX_EDITOR_ID) {
+      || !shortText(actor.id, MAX_EDITOR_ID) || actor.id.length < 1) {
       return `${at}.actor: must be a person: { type: human, id } with an id of 1 to ${MAX_EDITOR_ID} characters`;
     }
     if (typeof time !== 'string' || !ISO_TIME.test(time) || !Number.isFinite(Date.parse(time))) {

@@ -341,6 +341,19 @@ test('the action path and the queue use one check of typed edits (#242)', () => 
   assert.equal(typedEditsError([{ ...edit, new_value: '2026-12-09' }], request.arguments), 'edits[0].new_value: must be the value of the argument');
   assert.equal(typedEditsError([{ ...edit, actor: { type: 'agent', id: 'agent-check' } }], request.arguments),
     'edits[0].actor: must be a person: { type: human, id } with an id of 1 to 128 characters');
+  // The binding check and the shared check count the characters of an editor id in the same way. An id that the
+  // binding accepts gives a request, also when each character has two UTF-16 code units.
+  for (const [id, valid] of [['\u{1F331}'.repeat(65), true], ['\u{1F331}'.repeat(128), true], ['\u{1F331}'.repeat(129), false],
+    ['x'.repeat(128), true], ['x'.repeat(129), false]]) {
+    const binding = { ...TYPED, editor: { type: 'human', id } };
+    assert.equal(bindingErrors(binding).length === 0, valid, `${id.length} code units`);
+    if (!valid) continue;
+    const wide = new ActionState();
+    wide.bind(binding);
+    const sent = wide.start({ due_date: '2026-12-08' }, false, [{ field: 'due_date', type: 'override', old_value: '2026-12-01', time: TIME }]);
+    assert.equal(sent?.edits[0].actor.id, id);
+    assert.equal(typedEditsError(sent.edits, sent.arguments), '');
+  }
 });
 
 test('the typed names and the editor come from the binding', () => {

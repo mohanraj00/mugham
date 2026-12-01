@@ -495,6 +495,8 @@ const editWithout = (key) => {
   return value;
 };
 const TYPED_ARGUMENTS = { tool_id: 'T-01', note: 'A new note.' };
+// One character of two UTF-16 code units. The id limit counts characters, as the binding check does.
+const WIDE = '\u{1F331}';
 const BAD_EDITS = [
   ...['field', 'type', 'old_value', 'new_value', 'actor', 'time'].map((key) => [`an edit with no ${key}`, [editWithout(key)]]),
   ['an unknown edit type', [typedEdit({ type: 'guess' })]],
@@ -503,6 +505,7 @@ const BAD_EDITS = [
   ['an editor with no id', [typedEdit({ actor: { type: 'human' } })]],
   ['an editor with an empty id', [typedEdit({ actor: { type: 'human', id: '' } })]],
   ['an editor with a long id', [typedEdit({ actor: { type: 'human', id: 'x'.repeat(129) } })]],
+  ['an editor with a long id of characters of two code units', [typedEdit({ actor: { type: 'human', id: WIDE.repeat(129) } })]],
   ['an editor with an extra key', [typedEdit({ actor: { type: 'human', id: 'editor', name: 'Editor' } })]],
   ['an editor that is a text', [typedEdit({ actor: 'editor' })]],
   ['two edits of one field', [typedEdit(), typedEdit({ type: 'judgment' })]],
@@ -526,13 +529,15 @@ test('the queue refuses a request with a typed edit that breaks the rules (#242)
   }
   assert.equal(net.sent.length, 0);
   assert.deepEqual(await net.store.all(), []);
-  // The edit of the form passes, and an empty list passes. Each of the three edit types passes.
-  for (const edits of [[], ...['judgment', 'correction', 'override'].map((type) => [typedEdit({ type })])]) {
+  // The edit of the form passes, and an empty list passes. Each of the three edit types passes. An editor id of
+  // 128 characters passes, also when each character has two code units.
+  for (const edits of [[], ...['judgment', 'correction', 'override'].map((type) => [typedEdit({ type })]),
+    ...['x'.repeat(128), WIDE.repeat(65), WIDE.repeat(128)].map((id) => [typedEdit({ actor: { type: 'human', id } })])]) {
     const receipt = await queue.perform(request('T-01', { arguments: { ...TYPED_ARGUMENTS }, edits }), element());
     assert.equal(receipt.ok, true);
     assert.deepEqual(net.sent.at(-1).edits, edits);
   }
-  assert.equal(net.sent.length, 4);
+  assert.equal(net.sent.length, 7);
   queue.close();
 });
 
