@@ -3,11 +3,32 @@
 // the URL and maps the HTTP response to a receipt.
 
 const MAX_SERVICE = 80;
-// A receipt body is small. A larger body is not a receipt.
 const MAX_BODY = 4096;
 
 const isPlain = (value) => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 const isText = (value, max) => typeof value === 'string' && value.length >= 1 && [...value].length <= max;
+
+async function readBody(stream) {
+  const bytes = new Uint8Array(MAX_BODY);
+  const reader = stream.getReader();
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return new TextDecoder().decode(bytes.subarray(0, size));
+      if (!ArrayBuffer.isView(value) || Object.prototype.toString.call(value) !== '[object Uint8Array]'
+        || value.byteLength > MAX_BODY - size) {
+        // Refuse the body even if the transport cannot stop the read.
+        void reader.cancel().catch(() => {});
+        throw new TypeError('No receipt came back: the body is not valid.');
+      }
+      bytes.set(value, size);
+      size += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 // Maps an HTTP response of a service to a receipt. These rules apply:
 // - A 2xx response with the JSON body { ok: true } gives a receipt with ok true.
@@ -17,14 +38,19 @@ const isText = (value, max) => typeof value === 'string' && value.length >= 1 &&
 // The service name comes from the binding, never from the body.
 export async function receiptFromResponse(response, service) {
   if (!isText(service, MAX_SERVICE)) throw new TypeError('The service name must be a text of 1 to 80 characters.');
-  if (!response || !Number.isInteger(response.status) || typeof response.text !== 'function') {
+  const stream = response?.body;
+  const hasStream = typeof stream?.getReader === 'function';
+  if (!response || !Number.isInteger(response.status) || (!hasStream && typeof response.text !== 'function')) {
     throw new TypeError('No receipt came back: the result is not an HTTP response.');
   }
   const { status } = response;
   const accepted = status >= 200 && status < 300;
   if (!accepted && !(status >= 400 && status < 500)) throw new TypeError(`No receipt came back: the status is ${status}.`);
-  const text = await response.text();
-  if (typeof text !== 'string' || text.length > MAX_BODY) throw new TypeError('No receipt came back: the body is not valid.');
+  const text = hasStream ? await readBody(stream) : await response.text();
+  // The limit counts UTF-8 bytes on each path.
+  if (typeof text !== 'string' || new TextEncoder().encode(text).byteLength > MAX_BODY) {
+    throw new TypeError('No receipt came back: the body is not valid.');
+  }
   const body = JSON.parse(text);
   if (!isPlain(body) || typeof body.ok !== 'boolean') throw new TypeError('No receipt came back: the body has no ok value.');
   if (body.ok && !accepted) throw new TypeError(`No receipt came back: the status ${status} does not agree with ok.`);
