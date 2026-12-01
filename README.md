@@ -142,6 +142,7 @@ Some examples need a fixture API. Run the command, and open the URL that the com
 | Upload | `python3 tools/upload_server.py` | 8767 |
 | Offline queue | `python3 -B tools/queue_server.py` | 8769 |
 | Support desk, change review and field inspection apps | `python3 tools/apps_server.py` | 8770 |
+| [Cited answer app](examples/apps/cited-answer/README.md) | `python3 -B tools/cited_answer_server.py` | 8772 |
 
 ## Build and checks
 

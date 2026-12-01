@@ -142,7 +142,7 @@ const EXAMPLES = {
 // Each example app, the kit elements of its first view, and the roles and names that its accessibility tree must have.
 // tools/apps_server.py serves the apps. tests/browser/apps.mjs checks the main flow of each app.
 const APPS = {
-  'examples/apps/': [0, [['list', 'Example apps'], ['link', 'Support desk'], ['link', 'Change review'], ['link', 'Field inspection']]],
+  'examples/apps/': [0, [['list', 'Example apps'], ['link', 'Support desk'], ['link', 'Change review'], ['link', 'Field inspection'], ['link', 'Cited answer']]],
   'examples/apps/support/': [9, [['group', 'Ticket queue'], ['article', 'T-2041 Charged twice for one ride'], ['button', 'Open T-2041'],
     ['heading', 'No ticket open']]],
   'examples/apps/changes/': [6, [['article', 'CR-311 Run route 12 every 15 minutes on Saturday'], ['button', 'Open CR-311'],
