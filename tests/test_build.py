@@ -191,6 +191,82 @@ class BuildTest(unittest.TestCase):
             build.tracked_files(self.root)
         self.assertIn('not on the disk', str(caught.exception))
 
+    # #244: the build reads only regular files inside the root. A link in a part of the path stops the build.
+    def outside(self, files):
+        """Make a synthetic folder outside the repository, in the temporary folder of the test."""
+        folder = Path(self.tmp.name) / 'outside'
+        folder.mkdir()
+        for name, text in files.items():
+            (folder / name).write_text(text)
+        return folder
+
+    def replace_with_link(self, name, target):
+        shutil.rmtree(self.root / name)
+        os.symlink(target, self.root / name, target_is_directory=True)
+
+    def assert_no_build(self, text):
+        for call in (lambda: build.tracked_files(self.root), lambda: build.build(self.root, self.out('one'), epoch=0),
+                     lambda: build.build_all(self.root, self.out('two'), epoch=0)):
+            with self.assertRaises(SystemExit) as caught:
+                call()
+            self.assertIn(text, str(caught.exception))
+        # No archive holds the text of the other folder, because the build wrote no archive.
+        self.assertEqual([path for name in ('one', 'two') for path in self.out(name).glob('*.tar')], [])
+
+    def test_a_parent_folder_that_is_a_link_to_a_folder_outside_the_root_stops_the_build(self):
+        target = self.outside({'a.js': 'export const a = "other";\n', 'b.js': 'export const b = "other";\n'})
+        self.replace_with_link('src/kit', target)
+        # Git still lists the two files, and each is a regular file through the link.
+        self.assertTrue((self.root / 'src/kit/a.js').is_file())
+        self.assert_no_build('build: a folder of the path is a symbolic link: src/kit/a.js')
+
+    def test_a_first_folder_that_is_a_link_stops_the_build(self):
+        target = self.outside({'card.json': '{"name": "other"}\n'})
+        self.replace_with_link('catalog', target)
+        self.assert_no_build('build: a folder of the path is a symbolic link: catalog/card.json')
+
+    def test_a_parent_folder_that_is_a_link_to_a_folder_inside_the_root_stops_the_build(self):
+        shutil.copytree(self.root / 'src/kit', self.root / 'src/other')
+        self.replace_with_link('src/kit', 'other')
+        self.assert_no_build('build: a folder of the path is a symbolic link: src/kit/a.js')
+
+    def test_a_tracked_file_that_is_a_link_stops_the_build(self):
+        target = self.outside({'a.js': 'export const a = "other";\n'})
+        (self.root / 'src/kit/a.js').unlink()
+        os.symlink(target / 'a.js', self.root / 'src/kit/a.js')
+        self.assert_no_build('build: not a regular file: src/kit/a.js')
+
+    def test_a_link_in_the_conformance_set_stops_its_build(self):
+        # The other folder holds the same bytes, so the manifest of the set still agrees.
+        target = self.outside({'fills.json': '{"cases": []}\n'})
+        self.replace_with_link('conformance/v1/catalog', target)
+        for call in (lambda: build.conformance_set(self.root), lambda: build.build_set(self.root, self.out('one'), epoch=0)):
+            with self.assertRaises(SystemExit) as caught:
+                call()
+            self.assertIn('build: a folder of the path is a symbolic link: conformance/v1/catalog/fills.json',
+                          str(caught.exception))
+        self.assertFalse(self.out('one').exists())
+
+    def test_a_file_that_resolves_outside_the_root_stops_the_build(self):
+        # A second barrier, for a link that is_symlink does not report, for example a directory junction.
+        target = self.outside({'a.js': 'export const a = "other";\n', 'b.js': 'export const b = "other";\n'})
+        self.replace_with_link('src/kit', target)
+        with mock.patch.object(Path, 'is_symlink', return_value=False):
+            self.assert_no_build('build: the file is not at its path in the checkout: src/kit/a.js')
+
+    def test_a_name_that_is_not_a_path_inside_the_root_is_refused(self):
+        for name in ('../outside/a.js', '/etc/hosts', 'src/../../outside/a.js', ''):
+            with self.subTest(name=name), self.assertRaises(SystemExit) as caught:
+                build.checked_path(self.root, name)
+            self.assertIn('build: not a path inside the checkout', str(caught.exception))
+
+    def test_a_root_that_is_a_link_gives_the_same_bytes(self):
+        link = Path(self.tmp.name) / 'link'
+        os.symlink(self.root, link, target_is_directory=True)
+        first = build.build_all(self.root, self.out('one'), epoch=0)
+        second = build.build_all(link, self.out('two'), epoch=0)
+        self.assertEqual([path.read_bytes() for path in first], [path.read_bytes() for path in second])
+
     def test_check_and_out_together_are_refused(self):
         with mock.patch.object(sys, 'argv', ['build.py', '--check', '--out', str(self.out('one'))]), \
                 mock.patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit) as caught:
