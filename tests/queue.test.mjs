@@ -1032,6 +1032,58 @@ test('openQueue refuses an age limit that is not a number of milliseconds above 
   queue.close();
 });
 
+test('an action that gets too old during the store write of its try does not go out (#235)', async () => {
+  const net = clockDevice({ maxAge: DAY });
+  const put = net.store.put;
+  // The store write of the try takes more than 1 day, for example because the page sleeps.
+  net.store.put = async (record) => {
+    if (record.state === 'sent') net.time += DAY + 1;
+    return put(record);
+  };
+  const queue = await net.open();
+  const first = request('T-01');
+  const receipt = await queue.perform(first);
+  assert.deepEqual([receipt.ok, receipt.message], [false, TOO_OLD]);
+  assert.deepEqual(net.sent, []);
+  // The action did not leave the device, so the try does not count.
+  await until(() => queue.entries[0]?.state === 'rejected', 'the old action');
+  assert.deepEqual(queue.entries.map((entry) => [entry.key, entry.message, entry.tries]), [[first.key, TOO_OLD, 0]]);
+  assert.deepEqual((await net.store.all()).map((record) => [record.state, record.tries]), [['rejected', 0]]);
+  queue.close();
+});
+
+test('a clear during the refusal of old actions removes them, and the refusal does not bring them back (#235)', async () => {
+  const net = clockDevice({ maxAge: DAY });
+  net.online = false;
+  const queue = await net.open();
+  queue.perform(request('T-01'));
+  queue.perform(request('T-02'));
+  await until(() => queue.entries.length === 2, 'the two entries');
+  net.time += DAY + 1;
+  // The store write of the first refusal waits.
+  const put = net.store.put;
+  let waits = false;
+  let release;
+  const gate = new Promise((done) => { release = done; });
+  net.store.put = async (record) => {
+    if (record.state === 'rejected' && !waits) {
+      waits = true;
+      await gate;
+    }
+    return put(record);
+  };
+  const pass = queue.flush();
+  await until(() => waits, 'the write of the first refusal');
+  // A person signs out in that time. Clear removes the two actions.
+  assert.equal(await queue.clear(), 2);
+  assert.deepEqual([queue.entries, await net.store.all()], [[], []]);
+  release();
+  await pass;
+  await queue.flush();
+  assert.deepEqual([queue.entries, await net.store.all()], [[], []]);
+  queue.close();
+});
+
 // #265: docs/contracts/offline-queue.md, "The retention time", and docs/decisions/0012-queue-retention.md.
 const storedKeys = async (net) => (await net.store.all()).map((record) => record.key).sort();
 

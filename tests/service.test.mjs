@@ -157,3 +157,48 @@ test('receiptFromResponse keeps only the receipt fields of the body', async () =
     { ok: false, service: 'Seed orders', code: 'late' });
   await assert.rejects(receiptFromResponse(json(200, { ok: true }), ''), TypeError);
 });
+
+test('receiptFromResponse cancels a stream that exceeds 4096 bytes', async () => {
+  const encoder = new TextEncoder();
+  const receipt = encoder.encode(JSON.stringify({ ok: true, message: 'é'.repeat(2036) }));
+  assert.equal(receipt.byteLength, 4096);
+  const chunks = [receipt, encoder.encode(' '), encoder.encode(' ')];
+  let reads = 0;
+  let cancelled = false;
+  const stream = new ReadableStream({
+    pull(controller) {
+      if (reads === chunks.length) controller.close();
+      else controller.enqueue(chunks[reads++]);
+    },
+    cancel() { cancelled = true; },
+  }, { highWaterMark: 0 });
+
+  await assert.rejects(receiptFromResponse(new Response(stream), 'Seed orders'), TypeError);
+  assert.equal(cancelled, true);
+  assert.equal(reads, 2);
+});
+
+test('receiptFromResponse accepts 4096 bytes with a UTF-8 character in two chunks', async () => {
+  const message = 'é';
+  const bytes = new TextEncoder().encode(' '.repeat(4070) + JSON.stringify({ ok: true, message }));
+  assert.equal(bytes.byteLength, 4096);
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytes.subarray(0, 4093));
+      controller.enqueue(bytes.subarray(4093));
+      controller.close();
+    },
+  });
+
+  assert.deepEqual(await receiptFromResponse(new Response(stream), 'Seed orders'), { ok: true, message });
+});
+
+test('receiptFromResponse checks the byte length of the text when the response has no body stream', async () => {
+  const response = { status: 200, text: async () => ' '.repeat(4085) + '{"ok":true}' };
+  assert.deepEqual(await receiptFromResponse(response, 'Seed orders'), { ok: true });
+  const oversized = { status: 200, text: async () => ' ' + await response.text() };
+  await assert.rejects(receiptFromResponse(oversized, 'Seed orders'), TypeError);
+  // 2,043 two-byte characters and the JSON text give 4,097 bytes in fewer than 4,096 characters.
+  const multibyte = { status: 200, text: async () => '\u00e9'.repeat(2043) + '{"ok":true}' };
+  await assert.rejects(receiptFromResponse(multibyte, 'Seed orders'), TypeError);
+});

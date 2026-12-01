@@ -782,6 +782,8 @@ export class ActionQueue {
     // An action that is older than the age limit shows that it does not go out, also while the device is offline.
     for (const record of [...this.#list]) {
       if (this.#closed) return;
+      // A cancel or a clear can remove a record while this loop waits for the store.
+      if (!this.#list.includes(record)) continue;
       if (record.state !== 'rejected' && !this.#leaving.has(record.key) && this.#tooOld(record)) await this.#expire(record);
     }
     while (!this.#closed && this.#online()) {
@@ -809,6 +811,14 @@ export class ActionQueue {
       this.#changed();
       // The store knows about the try before the request leaves the device.
       await this.#keep(record);
+      // The store write takes time, and the page can sleep in that time. The queue checks the age again just
+      // before the request leaves the device. The action did not go out, so the try does not count.
+      if (this.#tooOld(record)) {
+        record.tries -= 1;
+        record.state = before;
+        await this.#expire(record);
+        continue;
+      }
       // Keep the link schemes that passed the check when the queue took the record.
       const edits = record.edits ? editsOf(record.edits, record.arguments) : undefined;
       const request = Object.freeze({ id: crypto.randomUUID(), key: record.key, tool: record.tool,
@@ -846,6 +856,8 @@ export class ActionQueue {
       record.state = 'rejected';
       record.message = receipt.message || REJECTED;
       await this.#keep(record);
+      // A clear can remove the record while this write waits. Then the write must not bring the record back.
+      if (!this.#list.includes(record)) await this.#store.remove(record.key).catch(() => {});
     }
     // The caller knows the id of its request. The queue has already checked its transport id.
     if (waiter) waiter.resolve(Object.freeze({ ...receipt, id: waiter.id }));
