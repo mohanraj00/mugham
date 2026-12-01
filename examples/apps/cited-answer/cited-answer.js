@@ -19,8 +19,11 @@ const status = document.getElementById('status');
 const answers = document.getElementById('answers');
 const thread = document.createElement('mu-thread');
 thread.setAttribute('aria-label', 'Questions and answers');
-// The excerpt events that the thread does not show yet, in the order of the parts.
-const waiting = [];
+// The excerpt events that the thread does not show yet, by the key of their citation. Two parts can cite the same page
+// with different sentences, so the key has the quote, the source and the locator, not only the locator.
+const waiting = new Map();
+// The citation elements that showed their excerpt. A second press on such an element opens the source.
+const previewed = new WeakSet();
 
 async function ask(body) {
   const response = await fetch('/api/ask', {
@@ -30,19 +33,22 @@ async function ask(body) {
   return response.json();
 }
 
-function locatorOf(event) {
-  return event.content.fill.slots.citation.locator;
+function keyOf(fill) {
+  const { source, locator } = fill.slots.citation;
+  return JSON.stringify([fill.data.quote, source, locator]);
 }
 
 // A press on Open source of a part shows the excerpt of that part and the host of the source before the open.
 // The kit opens the locator only if no handler cancels the mu-open event.
 thread.addEventListener('mu-open', (event) => {
-  const path = event.composedPath().map((item) => item.localName);
-  if (path.includes('mu-excerpt') || !path.includes('mu-citation')) return;
-  const index = waiting.findIndex((item) => locatorOf(item) === event.detail.locator);
-  if (index < 0) return;
+  const path = event.composedPath();
+  if (path.some((item) => item.localName === 'mu-excerpt')) return;
+  const part = path.find((item) => item.localName === 'mu-citation');
+  if (!part?.fill || previewed.has(part)) return;
+  const excerpt = waiting.get(keyOf(part.fill))?.shift();
+  if (!excerpt) return;
   event.preventDefault();
-  const [excerpt] = waiting.splice(index, 1);
+  previewed.add(part);
   thread.push(excerpt);
   const host = new URL(event.detail.locator).host;
   status.textContent = `The excerpt of the source is below. The source is on ${host}. Press Open source again to open it.`;
@@ -61,7 +67,13 @@ form.addEventListener('submit', async (event) => {
   try {
     const result = await ask({ question: text, branch: branch.value, collection: 'hours' });
     for (const item of result.events) thread.push(item);
-    waiting.push(...result.excerpts);
+    // The response gives one excerpt for each citation, in the same order.
+    const citations = result.events.filter((item) => item.content?.fill?.component === 'citation');
+    citations.forEach((item, index) => {
+      const key = keyOf(item.content.fill);
+      if (!waiting.has(key)) waiting.set(key, []);
+      waiting.get(key).push(result.excerpts[index]);
+    });
     status.textContent = result.status === 'answered'
       ? `The answer has ${result.parts.length} cited ${result.parts.length === 1 ? 'part' : 'parts'}.`
       : 'The service gave no answer. The thread shows the reason.';

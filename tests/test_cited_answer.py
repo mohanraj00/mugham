@@ -258,6 +258,11 @@ class ServerTest(unittest.TestCase):
         headers = {'Content-Type': 'application/json', 'Host': 'answers.example.test', 'Origin': 'http://answers.example.test'}
         self.assertEqual(self.call('POST', '/api/ask', body, headers)[0], 200)
         self.assertEqual(self.call('POST', '/api/ask', body, dict(headers, Origin='http://other.example.test'))[0], 403)
+        # Behind a gateway that ends TLS, the page of the public host has an https origin.
+        self.assertEqual(self.call('POST', '/api/ask', body, dict(headers, Origin='https://answers.example.test'))[0], 200)
+        # A local host name never accepts an https origin.
+        local = {'Content-Type': 'application/json', 'Origin': 'https://127.0.0.1:%d' % self.port}
+        self.assertEqual(self.call('POST', '/api/ask', body, local)[0], 403)
 
     def test_files(self):
         self.assertEqual(self.call('GET', '/examples/apps/cited-answer/')[0], 200)

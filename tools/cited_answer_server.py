@@ -110,9 +110,12 @@ class Handler(FileHandler):
             return self.send(403, b'', 'text/plain')
         if self.path != '/api/ask':
             return self.send(404, b'', 'text/plain')
-        # Only a page of this server can send a question.
+        # Only a page of this server can send a question. Behind a gateway that ends TLS, the page of a public host
+        # name that --host gives has an https origin.
         origin = self.headers.get('Origin')
-        if origin is not None and origin != 'http://%s' % self.headers.get('Host', ''):
+        host = self.headers.get('Host', '')
+        allowed = {'http://' + host} | ({'https://' + host} if host in self.server.hosts else set())
+        if origin is not None and origin not in allowed:
             return self.send(403, b'', 'text/plain')
         if self.headers.get('Content-Type', '').split(';')[0].strip() != 'application/json':
             return self.send(415, b'', 'text/plain')

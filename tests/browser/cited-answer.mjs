@@ -6,6 +6,7 @@
 // - A press on Open source of one part shows the excerpt of that part and the host of the locator. The page does not
 //   open the locator. A press on Open source of the excerpt opens the locator one time.
 // - A question about the west branch gives a refusal card with the reason no_match.
+// - If two parts cite the same page with different sentences, a press shows the excerpt of the pressed part.
 // - The page has no horizontal scroll, the theme is correct, and the body text has a contrast of 4.5 or more.
 // - The accessibility tree has the roles and names of the page, and the generic page rules pass.
 // - Each visible control stays in the viewport and keeps its size on hover and on keyboard focus. A control of the
@@ -185,6 +186,20 @@ async function main() {
       step(view, 'a question with no match gives a refusal with the reason', refusal && refusal.cards[0].includes('No answer')
         && refusal.cards[0].includes('Refused') && refusal.cards[0].includes('no_match') && refusal.cards[0].includes('west')
         && refusal.citations.length === 2 && refusal.refused === 0, refusal?.cards);
+
+      // The Saturday part of the opening hours page is not shown yet. A new part cites the same page with a different
+      // sentence. Its press must show its own excerpt, not the excerpt of the Saturday part.
+      watch.beat(`${view}: press Open source on a part that cites the same page`);
+      await ask('east', 'When is the east branch open from Monday to Friday?');
+      const week = await until(`(() => { const t = mu.thread(); return t.citations.length === 3 && t.status === 'The answer has 1 cited part.' ? t : null; })()`);
+      await run(`(() => { const parts = mu.all('mu-citation').filter((node) => !node.closest('mu-excerpt')); mu.openButton(parts.at(-1)).click(); return true; })()`);
+      const marked = await until(`(() => {
+        const excerpts = mu.all('mu-excerpt');
+        return excerpts.length === 2 ? excerpts.at(-1).shadowRoot.querySelector('[part="mark"]')?.textContent ?? '' : null;
+      })()`);
+      step(view, 'the press shows the excerpt of the pressed part when two parts cite the same page', Boolean(week)
+        && marked === 'From Monday to Friday the east branch is open from 09:00 to 20:00.'
+        && (await run('mu.thread().opened.length')) === 1, { marked });
 
       watch.beat(`${view}: the look and the accessibility tree`);
       const look = await run(LOOK);
