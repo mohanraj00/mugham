@@ -303,6 +303,8 @@ If the binding has a `typed` list, the request has an `edits` list with one edit
 | `actor` | The `editor` of the binding: `{ type: 'human', id }`. |
 | `time` | The time of the last change of the value or the type, as an ISO 8601 text in UTC, for example `2026-11-15T09:30:00.000Z`. |
 
+The action path and the offline queue check the edits of a request with one function, `typedEditsError` of `src/offline/queue.js`. An edit has only the six keys of the table. It names one argument of the request, one time. The action path makes no request with an edit that breaks these rules. The queue refuses such a request, and it does not send a stored record with such an edit ([offline queue contract](../docs/contracts/offline-queue.md)).
+
 A field that did not change has no edit. A disabled field has no edit, because the form does not send its value. A change of the edit type after a request also makes the values new, so the receipt of that request does not show `Done`.
 
 ### Input types

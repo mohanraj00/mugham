@@ -117,26 +117,70 @@ function validArguments(args) {
     || richTextErrors(value).length === 0);
 }
 
-// A deep copy of the typed edits of a request, or null.
-function editsOf(edits) {
-  if (!Array.isArray(edits) || edits.length > 400) return null;
-  const copy = [];
-  for (const edit of edits) {
-    if (!isPlain(edit)) return null;
-    const item = {};
-    for (const [name, value] of Object.entries(edit)) {
-      const fieldValue = name === 'old_value' || name === 'new_value';
-      if (isScalar(value)) item[name] = value;
-      else if (fieldValue && (isOrderedPair(value) || isTextList(value))) item[name] = copyValue(value);
-      else if (fieldValue && value?.component === 'rich-text') {
-        if (richTextErrors(value).length) return null;
-        item[name] = copyValue(value);
-      } else if (isPlain(value) && Object.values(value).every(isScalar)) item[name] = { ...value };
-      else return null;
+// The edit types of a typed field, and the keys of an edit (catalog/README.md, "Typed edits").
+const EDIT_TYPES = Object.freeze(['judgment', 'correction', 'override']);
+const EDIT_KEYS = Object.freeze(['field', 'type', 'old_value', 'new_value', 'actor', 'time']);
+const MAX_EDITS = 400;
+const MAX_EDITOR_ID = 128;
+
+export function isEditType(value) {
+  return EDIT_TYPES.includes(value);
+}
+
+const isFieldValue = (value) => isScalar(value) || isOrderedPair(value) || isTextList(value)
+  || (value?.component === 'rich-text' && richTextErrors(value).length === 0);
+
+// Give true if two values of a request hold the same data. The order of the keys of an object does not count.
+function sameData(first, second) {
+  if (first === second) return true;
+  if (first === null || second === null || typeof first !== 'object' || typeof second !== 'object'
+    || Array.isArray(first) !== Array.isArray(second)) return false;
+  const keys = Object.keys(first);
+  return keys.length === Object.keys(second).length
+    && keys.every((key) => Object.hasOwn(second, key) && sameData(first[key], second[key]));
+}
+
+// The one check of the typed edits of a request. The action path uses it for a new request. The queue uses it
+// for a request, for a stored record and before each try. An edit has the six keys of the catalog rules and no
+// other key. It names one argument of the request, one time, with an edit type, a person as the editor and a
+// time. Its new value is the value of that argument, and it is not the old value. Give '' or the first error.
+export function typedEditsError(edits, args) {
+  if (!Array.isArray(edits)) return 'edits: must be a list';
+  if (edits.length > MAX_EDITS) return `edits: more than ${MAX_EDITS} items`;
+  if (!isPlain(args)) return 'edits: the request has no arguments';
+  const seen = new Set();
+  for (let index = 0; index < edits.length; index += 1) {
+    const edit = edits[index];
+    const at = `edits[${index}]`;
+    if (!isPlain(edit)) return `${at}: must be an object`;
+    const keys = Object.keys(edit);
+    if (keys.length !== EDIT_KEYS.length || !EDIT_KEYS.every((key) => Object.hasOwn(edit, key))) {
+      return `${at}: must have only the keys ${EDIT_KEYS.join(', ')}`;
     }
-    copy.push(item);
+    const { field, type, old_value: old, new_value: next, actor, time } = edit;
+    if (typeof field !== 'string' || !Object.hasOwn(args, field)) return `${at}.field: must name an argument of the request`;
+    if (seen.has(field)) return `${at}.field: a field can have one edit only`;
+    seen.add(field);
+    if (!isEditType(type)) return `${at}.type: must be one of ${EDIT_TYPES.join(', ')}`;
+    if (!isPlain(actor) || Object.keys(actor).length !== 2 || actor.type !== 'human'
+      || typeof actor.id !== 'string' || actor.id.length < 1 || actor.id.length > MAX_EDITOR_ID) {
+      return `${at}.actor: must be a person: { type: human, id } with an id of 1 to ${MAX_EDITOR_ID} characters`;
+    }
+    if (typeof time !== 'string' || !ISO_TIME.test(time) || !Number.isFinite(Date.parse(time))) {
+      return `${at}.time: must be an ISO 8601 time in UTC`;
+    }
+    if (!isFieldValue(old)) return `${at}.old_value: must be a value that a request can send`;
+    if (!isFieldValue(next) || !sameData(next, args[field])) return `${at}.new_value: must be the value of the argument`;
+    if (sameData(old, next)) return `${at}: the new value must differ from the old value`;
   }
-  return copy;
+  return '';
+}
+
+// A deep copy of the typed edits of a request with these arguments, or null if an edit breaks a rule.
+function editsOf(edits, args) {
+  if (typedEditsError(edits, args)) return null;
+  return edits.map((edit) => ({ field: edit.field, type: edit.type, old_value: copyValue(edit.old_value),
+    new_value: copyValue(edit.new_value), actor: { type: edit.actor.type, id: edit.actor.id }, time: edit.time }));
 }
 
 // Check and copy a record before the first write and before adoption. A record with no version is a version 1 record.
@@ -151,7 +195,7 @@ function checkedRecord(record) {
   const secret = Object.keys(args).find((name) => CREDENTIAL.test(name));
   if (secret !== undefined) return { error: `The queue does not keep the argument ${secret.slice(0, 40)}. Its name looks like a credential.` };
   const hasEdits = Object.hasOwn(record, 'edits');
-  const edits = hasEdits ? editsOf(record.edits) : undefined;
+  const edits = hasEdits ? editsOf(record.edits, args) : undefined;
   if (edits === null) return { error: 'The edits are not valid.' };
   if (!isPrincipal(principal) || typeof owner !== 'string' || !ID.test(owner) || !isCount(order) || !isCount(tries)
     || typeof label !== 'string' || label.length < 1 || label.length > MAX_LABEL
@@ -702,7 +746,7 @@ export class ActionQueue {
       // The store knows about the try before the request leaves the device.
       await this.#keep(record);
       // Keep the link schemes that passed the check when the queue took the record.
-      const edits = record.edits ? editsOf(record.edits) : undefined;
+      const edits = record.edits ? editsOf(record.edits, record.arguments) : undefined;
       const request = Object.freeze({ id: crypto.randomUUID(), key: record.key, tool: record.tool,
         arguments: copyArgs(record.arguments), ...(edits ? { edits: Object.freeze(edits) } : {}) });
       const receipt = edits === null || !validArguments(record.arguments) ? null : await this.#try(request);

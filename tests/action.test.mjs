@@ -2,7 +2,8 @@
 // the kit shows an action as done only after the receipt of the API comes back.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ActionState, bindingErrors, deliverReceipt, isActionValue, outcomeText } from '../src/actions/action.js';
+import { ActionState, bindingErrors, deliverReceipt, isActionValue, isEditType, outcomeText } from '../src/actions/action.js';
+import { isEditType as queueEditType, typedEditsError } from '../src/offline/queue.js';
 
 test('a new rich text value needs the current contract version', () => {
   // Decision 0008, owner answer 2. Only a stored record of the offline queue can hold the version 0.1.0.
@@ -323,6 +324,23 @@ test('a request with a bad edit is refused', () => {
   const plain = new ActionState();
   plain.bind({ tool: 'library.update_loan', editable: { note: 'Note' } });
   assert.equal(plain.start({ note: 'x' }, false, [{ ...edit, field: 'note' }]), null);
+});
+
+test('the action path and the queue use one check of typed edits (#242)', () => {
+  // The action path gives the edit types of the queue, and its request passes the check of the queue.
+  assert.equal(isEditType, queueEditType);
+  const action = new ActionState();
+  action.bind(TYPED);
+  const request = action.start({ due_date: '2026-12-08' }, false,
+    [{ field: 'due_date', type: 'override', old_value: '2026-12-01', time: TIME }]);
+  assert.equal(typedEditsError(request.edits, request.arguments), '');
+  // The check names the first rule that an edit breaks.
+  const [edit] = request.edits;
+  assert.equal(typedEditsError([{ ...edit, type: 'guess' }], request.arguments), 'edits[0].type: must be one of judgment, correction, override');
+  assert.equal(typedEditsError([edit, edit], request.arguments), 'edits[1].field: a field can have one edit only');
+  assert.equal(typedEditsError([{ ...edit, new_value: '2026-12-09' }], request.arguments), 'edits[0].new_value: must be the value of the argument');
+  assert.equal(typedEditsError([{ ...edit, actor: { type: 'agent', id: 'agent-check' } }], request.arguments),
+    'edits[0].actor: must be a person: { type: human, id } with an id of 1 to 128 characters');
 });
 
 test('the typed names and the editor come from the binding', () => {
