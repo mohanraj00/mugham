@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 import threading
 import unittest
+import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -157,6 +158,41 @@ class RuleTest(unittest.TestCase):
         result = rule.answer(Empty(fixture), EAST, 'hours', 'east')
         self.assertEqual(Counted.reads, rule.MAX_READS)
         self.assertEqual((result['status'], result['reason']), ('refused', 'no_match'))
+
+    def test_the_budget_applies_to_each_sentence_of_a_page(self):
+        # One page has 50 sentences that match the question. The rule stops at MAX_PARTS parts, and after the deadline
+        # it evaluates no other sentence.
+        fixture = stores.read_fixture()
+        text = ' '.join(['The east branch is open on Saturday.'] * 50)
+        fixture = dict(fixture, pages=[dict(fixture['pages'][0], text=text)])
+        seen = []
+        original = rule.sentences
+
+        def counted(data):
+            for item in original(data):
+                seen.append(item)
+                yield item
+        clock = {'late': False}
+
+        class Clock:
+            @staticmethod
+            def monotonic():
+                return 1e9 if clock['late'] else 0.0
+
+        class Late(stores.FixtureStore):
+            def call(self, operation, request):
+                if operation == 'read':
+                    clock['late'] = True
+                return super().call(operation, request)
+        with unittest.mock.patch.object(rule, 'sentences', counted):
+            result = rule.answer(stores.FixtureStore(fixture), EAST, 'hours', 'east')
+            self.assertEqual((result['status'], len(result['parts'])), ('answered', rule.MAX_PARTS))
+            self.assertLessEqual(len(seen), rule.MAX_PARTS + 1)
+            seen.clear()
+            with unittest.mock.patch.object(rule, 'time', Clock):
+                result = rule.answer(Late(fixture), EAST, 'hours', 'east')
+            self.assertEqual(result['status'], 'refused')
+            self.assertLessEqual(len(seen), 1)
 
     def test_a_bad_store_raises_and_closes_the_context(self):
         class Failing(stores.FixtureStore):
