@@ -188,7 +188,7 @@ The number value of a revision is provisional. Compare two revisions only for eq
 - The record version `1` and its required fields.
 - The rule that a stored record can hold rich text with the contract version `0.1.0`.
 - The rule for a new record version: the kit also reads each earlier record version of the same major version.
-- The send function `send(request, { signal, principal })` and its results.
+- The send function `send(request, { signal, principal, queued })` and its results.
 - The `openQueue` options, the queue methods, the store methods, `memoryStore` and `indexedDbStore`.
 - The queue states `queued`, `sent`, `stalled`, `rejected` and `unreadable`, with their exits.
 - The limits: 100 actions, 200000 characters for each record and the credential name guard.
