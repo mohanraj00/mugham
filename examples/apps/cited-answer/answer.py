@@ -13,7 +13,8 @@
    with no citation.
 
 Each answer has a budget, so that one question cannot make a large number of store reads. The rule stops when it has
-MAX_PARTS parts, after MAX_READS reads, or after MAX_SECONDS seconds. It gives the parts that it found in the budget.
+MAX_PARTS parts, after MAX_READS reads, or after MAX_SECONDS seconds. It checks the parts and the time before
+each page and before each sentence. It gives the parts that it found in the budget.
 """
 import base64
 import time
@@ -130,6 +131,8 @@ def _answer(store, context, head, keys, request):
         except UnicodeDecodeError:
             continue
         for start, end in sentences(data):
+            if len(parts) >= MAX_PARTS or time.monotonic() > deadline:
+                break
             if all(any(start <= a and b <= end for a, b in located[ref][key]) for key in keys):
                 span_start = len(data[:start].decode('utf-8'))
                 span_end = len(data[:end].decode('utf-8'))
