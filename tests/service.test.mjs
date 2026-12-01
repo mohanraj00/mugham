@@ -193,9 +193,12 @@ test('receiptFromResponse accepts 4096 bytes with a UTF-8 character in two chunk
   assert.deepEqual(await receiptFromResponse(new Response(stream), 'Seed orders'), { ok: true, message });
 });
 
-test('receiptFromResponse checks text length when the response has no body stream', async () => {
+test('receiptFromResponse checks the byte length of the text when the response has no body stream', async () => {
   const response = { status: 200, text: async () => ' '.repeat(4085) + '{"ok":true}' };
   assert.deepEqual(await receiptFromResponse(response, 'Seed orders'), { ok: true });
   const oversized = { status: 200, text: async () => ' ' + await response.text() };
   await assert.rejects(receiptFromResponse(oversized, 'Seed orders'), TypeError);
+  // 2,043 two-byte characters and the JSON text give 4,097 bytes in fewer than 4,096 characters.
+  const multibyte = { status: 200, text: async () => '\u00e9'.repeat(2043) + '{"ok":true}' };
+  await assert.rejects(receiptFromResponse(multibyte, 'Seed orders'), TypeError);
 });

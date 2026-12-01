@@ -53,7 +53,7 @@ The handler maps the response to a receipt with `receiptFromResponse(response, s
 - A `2xx` response with the JSON body `{ "ok": true }` gives a receipt with `ok: true`.
 - A `2xx` or `4xx` response with the JSON body `{ "ok": false, "code": "tray-full" }` gives a refusal. The receipt has `service` from the binding and `code` from the body. The body cannot set the service name.
 - The body can also give `id`, `key`, `message` and `reference`. The handler ignores other fields.
-- Keep each streamed receipt body at 4096 bytes or less. The handler cancels the read if the body exceeds this limit.
+- Keep each receipt body at 4096 bytes of UTF-8 or less. If a streamed body exceeds this limit, the handler cancels the read.
 - The handler gives no receipt if the final URL is invalid or outside `base`, or if the response reports a redirect with no final URL. The action stays pending.
 - If `send` throws, the status is not `2xx` or `4xx`, or the body is not a valid receipt, no receipt came back. The action stays pending.
 

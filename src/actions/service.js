@@ -47,7 +47,10 @@ export async function receiptFromResponse(response, service) {
   const accepted = status >= 200 && status < 300;
   if (!accepted && !(status >= 400 && status < 500)) throw new TypeError(`No receipt came back: the status is ${status}.`);
   const text = hasStream ? await readBody(stream) : await response.text();
-  if (typeof text !== 'string' || text.length > MAX_BODY) throw new TypeError('No receipt came back: the body is not valid.');
+  // The limit counts UTF-8 bytes on each path.
+  if (typeof text !== 'string' || new TextEncoder().encode(text).byteLength > MAX_BODY) {
+    throw new TypeError('No receipt came back: the body is not valid.');
+  }
   const body = JSON.parse(text);
   if (!isPlain(body) || typeof body.ok !== 'boolean') throw new TypeError('No receipt came back: the body has no ok value.');
   if (body.ok && !accepted) throw new TypeError(`No receipt came back: the status ${status} does not agree with ok.`);
