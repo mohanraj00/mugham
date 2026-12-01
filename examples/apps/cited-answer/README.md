@@ -46,6 +46,9 @@ The service uses no model. [answer.py](answer.py) has the fixed rule:
 6. If no sentence matches, the answer is a refusal with the reason `no_match`. An answer never has a part with no
    citation.
 
+Each answer has a budget, so that one question cannot make a large number of store reads. The rule stops when it has 4
+parts, after 8 reads, or after 15 seconds. It gives the parts that it found in the budget.
+
 ## The store
 
 The default store is a fixture of the read API `aavanam-read/v1` in memory, from [fixture.json](fixture.json).

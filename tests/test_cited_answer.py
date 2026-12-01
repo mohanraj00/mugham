@@ -128,6 +128,36 @@ class RuleTest(unittest.TestCase):
                 return result
         self.assertEqual(rule.answer(Partial(), EAST, 'hours', 'east')['reason'], 'no_match')
 
+    def test_an_answer_stops_at_its_budget(self):
+        # 20 pages of one branch match the question. The rule stops at MAX_PARTS parts and makes MAX_READS reads at most.
+        fixture = stores.read_fixture()
+        page = dict(fixture['pages'][0], text='The east branch is open on Saturday. Saturday hours are the same each week.')
+        fixture = dict(fixture, pages=[dict(page, logical_id='hours/east/page-%02d' % index, locator='https://library.example/page/%d' % index)
+                                       for index in range(20)])
+
+        class Counted(stores.FixtureStore):
+            reads = 0
+
+            def call(self, operation, request):
+                if operation == 'read':
+                    Counted.reads += 1
+                return super().call(operation, request)
+        result = rule.answer(Counted(fixture), EAST, 'hours', 'east')
+        self.assertEqual((result['status'], len(result['parts'])), ('answered', rule.MAX_PARTS))
+        self.assertLessEqual(Counted.reads, rule.MAX_PARTS)
+
+        class Empty(Counted):
+            # Each search finds the key words, but each read gives no text. The read budget stops the rule.
+            def call(self, operation, request):
+                result = super().call(operation, request)
+                if operation == 'read':
+                    result = dict(result, items=[dict(item, data=None) for item in result['items']])
+                return result
+        Counted.reads = 0
+        result = rule.answer(Empty(fixture), EAST, 'hours', 'east')
+        self.assertEqual(Counted.reads, rule.MAX_READS)
+        self.assertEqual((result['status'], result['reason']), ('refused', 'no_match'))
+
     def test_a_bad_store_raises_and_closes_the_context(self):
         class Failing(stores.FixtureStore):
             def call(self, operation, request):

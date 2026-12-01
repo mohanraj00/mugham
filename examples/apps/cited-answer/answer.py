@@ -11,8 +11,12 @@
    the content version, from the descriptor.
 6. If no sentence has each key word, the answer is a refusal with the reason `no_match`. An answer never has a part
    with no citation.
+
+Each answer has a budget, so that one question cannot make a large number of store reads. The rule stops when it has
+MAX_PARTS parts, after MAX_READS reads, or after MAX_SECONDS seconds. It gives the parts that it found in the budget.
 """
 import base64
+import time
 
 from store import SOURCE_NS, StoreError, words
 
@@ -24,6 +28,8 @@ STOP = frozenset((
 ))
 MAX_KEY_WORDS = 8
 MAX_PARTS = 4
+MAX_READS = 8
+MAX_SECONDS = 15
 MAX_QUESTION = 300
 FILTER_KEY = 'branch'
 
@@ -91,6 +97,7 @@ def answer(store, question, collection, branch):
 
 
 def _answer(store, context, head, keys, request):
+    deadline = time.monotonic() + MAX_SECONDS
     allowed = {item['ref'] for item in _ok(store, 'list_items', {
         'context': context, 'kinds': ['artifact'], 'filter': {'equals': {FILTER_KEY: request[FILTER_KEY]}}})}
     if not allowed:
@@ -99,13 +106,17 @@ def _answer(store, context, head, keys, request):
     # The locations of each key word, in the allowed artifacts: {ref: {key word: [(start, end), ...]}}.
     located = {}
     for key in keys:
+        if time.monotonic() > deadline:
+            break
         for item in _ok(store, 'search_text', {'context': context, 'query': key}):
             selector = item.get('selector') or {}
             if item.get('ref') in allowed and selector.get('selector_profile') == 'aavanam/bytes/v1':
                 located.setdefault(item['ref'], {}).setdefault(key, []).append((selector['start'], selector['end']))
     parts = []
     # The store gives the items in ascending order of the reference (CRD-ORD-1). The parts keep that order.
-    for ref in sorted(ref for ref, found in located.items() if len(found) == len(keys)):
+    for ref in sorted(ref for ref, found in located.items() if len(found) == len(keys))[:MAX_READS]:
+        if len(parts) >= MAX_PARTS or time.monotonic() > deadline:
+            break
         [item] = _ok(store, 'read', {'context': context, 'ref': ref}) or [None]
         if item is None or not isinstance(item.get('data'), str):
             continue
