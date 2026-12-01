@@ -99,6 +99,46 @@ test('a path cannot leave the base URL, and the handler sends nothing then', asy
   }
 });
 
+test('a response with a final URL outside the base gives no receipt', async () => {
+  const { answers, seeds } = fixtures();
+  const responses = [
+    { url: 'https://water.example.test/api/tray.order', redirected: true },
+    { url: 'https://seeds.example.test/api-other/tray.order', redirected: true },
+    { url: 'https://seeds.example.test/tray.order', redirected: false },
+  ];
+  for (const response of responses) {
+    answers.set('https://seeds.example.test', () => ({ ...response, status: 200, text: async () => '{"ok":true}' }));
+    const order = await act(seeds, 'tray.order');
+    assert.deepEqual([order.state, order.wait], ['pending', 'stalled'], response.url);
+  }
+});
+
+test('a response with an invalid final URL or a redirect with no final URL gives no receipt', async () => {
+  const { answers, seeds } = fixtures();
+  const responses = [
+    { url: '/api/tray.order', redirected: true },
+    { url: '', redirected: true },
+    { redirected: true },
+  ];
+  for (const response of responses) {
+    answers.set('https://seeds.example.test', () => ({ ...response, status: 200, text: async () => '{"ok":true}' }));
+    const order = await act(seeds, 'tray.order');
+    assert.deepEqual([order.state, order.wait], ['pending', 'stalled'], JSON.stringify(response));
+  }
+});
+
+test('a response with a final URL below the base can give a receipt', async () => {
+  const { answers, seeds } = fixtures();
+  answers.set('https://seeds.example.test', () => ({
+    url: 'https://seeds.example.test/api/orders/tray?format=json',
+    redirected: true,
+    status: 200,
+    text: async () => '{"ok":true}',
+  }));
+  const order = await act(seeds, 'tray.order');
+  assert.equal(order.state, 'done');
+});
+
 test('the binding needs a service name, an http or https base URL and a transport', () => {
   const send = async () => json(200, { ok: true });
   assert.throws(() => serviceHandler({ base: 'https://seeds.example.test/', send }), TypeError);
