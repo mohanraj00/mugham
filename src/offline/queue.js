@@ -288,6 +288,7 @@ export class ActionQueue {
   #principal;
   #timeout;
   #maxAge;
+  #retention;
   #online;
   #events;
   #locks;
@@ -320,7 +321,7 @@ export class ActionQueue {
   #reconnect = () => { this.flush(); };
   #disconnect = () => { this.#changed(); };
 
-  constructor({ send, principal, name = 'actions', store, timeout = TIMEOUT, maxAge, online, events, locks, now } = {}) {
+  constructor({ send, principal, name = 'actions', store, timeout = TIMEOUT, maxAge, retention, online, events, locks, now } = {}) {
     if (typeof send !== 'function') throw new TypeError('send: a function is necessary');
     // The application names the person whose credentials the send function uses. An application with no sign-in
     // gives one fixed text.
@@ -329,6 +330,10 @@ export class ActionQueue {
     if (!(Number.isFinite(timeout) && timeout > 0)) throw new TypeError('timeout: a number of milliseconds above 0');
     // With no age limit, the queue sends an action of each age, as before (#235).
     if (maxAge !== undefined && !(Number.isFinite(maxAge) && maxAge > 0)) throw new TypeError('maxAge: a number of milliseconds above 0');
+    // With no retention time, the queue removes no record, as before (#265).
+    if (retention !== undefined && !(Number.isFinite(retention) && retention > 0)) throw new TypeError('retention: a number of milliseconds above 0');
+    // A person must be able to see an action that was too old before its record goes.
+    if (retention !== undefined && maxAge !== undefined && !(retention > maxAge)) throw new TypeError('retention: a number of milliseconds above maxAge');
     this.#send = send;
     this.#principal = principal;
     this.#name = name;
@@ -338,6 +343,7 @@ export class ActionQueue {
     }
     this.#timeout = timeout;
     this.#maxAge = maxAge;
+    this.#retention = retention;
     this.#online = online ?? (() => globalThis.navigator?.onLine !== false);
     this.#events = events === undefined ? (typeof globalThis.addEventListener === 'function' ? globalThis : null) : events;
     this.#locks = locks === undefined ? (globalThis.navigator?.locks ?? null) : locks;
@@ -700,8 +706,12 @@ export class ActionQueue {
     const take = async () => {
       const held = this.#locks ? new Set(((await this.#locks.query()).held ?? []).map((lock) => lock.name)) : null;
       // The oldest records come first, so the queue takes them first if it has no room for all of them.
-      const entries = await this.#readStored();
+      let entries = await this.#readStored();
       if (this.#closed) return;
+      if (this.#retention !== undefined) {
+        entries = await this.#removeOld(entries, held);
+        if (this.#closed) return;
+      }
       const stored = this.#readRecords(entries);
       for (const record of stored) {
         if (this.#closed) break;
@@ -723,6 +733,43 @@ export class ActionQueue {
       this.#order = Math.max(this.#order, ...this.#list.map((record) => record.order));
     };
     await this.#withStoreLock(take);
+  }
+
+  // Removes each record that is older than the retention time, also a record of a different principal
+  // (docs/decisions/0012-queue-retention.md). The removal sends nothing and shows nothing. Returns the entries
+  // that stay in the store.
+  async #removeOld(entries, held) {
+    const kept = [];
+    for (const entry of entries) {
+      if (this.#closed || !(await this.#removeIfOld(entry, held))) kept.push(entry);
+    }
+    return kept;
+  }
+
+  async #removeIfOld({ key, record }, held) {
+    const queued = record !== null && typeof record === 'object' ? record.queued : undefined;
+    // A record with no valid queue time has no known age. If the device clock went back, the record is not old.
+    if (typeof queued !== 'string' || !ISO_TIME.test(queued) || !(this.#now() - Date.parse(queued) > this.#retention)) return false;
+    const mine = this.#isMine(record);
+    if (mine && record.owner === this.#owner) {
+      // This queue holds the record. Only a rejection goes: a person had the retention time to read it.
+      const own = this.#find(record.key);
+      if (own?.state !== 'rejected') return false;
+      await this.#drop(own);
+      this.#changed();
+      return true;
+    }
+    // The record of a live queue of a different page stays.
+    if (held?.has(`mugham-queue:${this.#name}:${record.owner}`)) return false;
+    // A pending action of this person stays. The queue takes it, and the age limit decides if it goes out.
+    if (mine && key === record.key && record.state !== 'rejected' && checkedRecord(record).record) return false;
+    try {
+      await this.#store.remove(key);
+    } catch {
+      // The record stays. The next flush tries again.
+      return false;
+    }
+    return true;
   }
 
   // One pass: sends each action in order until the queue is empty, the device is offline or a try gets no receipt.
