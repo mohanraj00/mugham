@@ -208,7 +208,7 @@ test('the queue keeps and sends a typed rich text edit after the link policy cha
   const next = note(paragraph(link('http://example.org/reading')));
   const expected = edit(old, next);
   const change = structuredClone(expected);
-  const save = request('T-01', { tool: 'note.save', edits: [change] });
+  const save = request('T-01', { tool: 'note.save', arguments: { note: structuredClone(next) }, edits: [change] });
   void queue.perform(save);
   await until(() => queue.entries.length === 1, 'the typed rich text edit');
   change.old_value.data.blocks.length = 0;
@@ -435,12 +435,13 @@ test('the store holds only the keys of the contract, and no secret of the reques
     return { ok: true };
   } });
   const first = request('T-01', { headers: { authorization: 'Bearer synthetic-credential' }, token: 'synthetic-credential',
+    arguments: { tool_id: 'T-01', note: 'b' },
     edits: [{ field: 'note', type: 'correction', old_value: 'a', new_value: 'b', actor: { type: 'human', id: 'person-1' }, time: '2026-11-24T10:00:00.000Z' }] });
   queue.perform(first, element());
   await until(() => queue.entries.length === 1, 'the entry');
   const [record] = await net.store.all();
   assert.deepEqual(Object.keys(record).sort(), [...RECORD_KEYS, 'edits', 'version'].sort());
-  assert.deepEqual(record.arguments, { tool_id: 'T-01' });
+  assert.deepEqual(record.arguments, { tool_id: 'T-01', note: 'b' });
   assert.ok(!JSON.stringify(await net.store.all()).includes('synthetic-credential'));
   net.go(true);
   await until(() => net.sent.length === 1, 'the try');
@@ -485,6 +486,90 @@ test('the queue refuses a request that is not valid and keeps nothing', async ()
   queue.close();
 });
 
+// #242: the queue checks each edit against the typed edit rules of catalog/README.md, "Typed edits".
+const typedEdit = (change = {}) => ({ field: 'note', type: 'correction', old_value: 'An old note.', new_value: 'A new note.',
+  actor: { type: 'human', id: 'editor' }, time: '2026-11-25T12:00:00.000Z', ...change });
+const editWithout = (key) => {
+  const value = typedEdit();
+  delete value[key];
+  return value;
+};
+const TYPED_ARGUMENTS = { tool_id: 'T-01', note: 'A new note.' };
+// One character of two UTF-16 code units. The id limit counts characters, as the binding check does.
+const WIDE = '\u{1F331}';
+const BAD_EDITS = [
+  ...['field', 'type', 'old_value', 'new_value', 'actor', 'time'].map((key) => [`an edit with no ${key}`, [editWithout(key)]]),
+  ['an unknown edit type', [typedEdit({ type: 'guess' })]],
+  ['an edit type that is not a text', [typedEdit({ type: 1 })]],
+  ['an editor that is an agent', [typedEdit({ actor: { type: 'agent', id: 'agent-plan' } })]],
+  ['an editor with no id', [typedEdit({ actor: { type: 'human' } })]],
+  ['an editor with an empty id', [typedEdit({ actor: { type: 'human', id: '' } })]],
+  ['an editor with a long id', [typedEdit({ actor: { type: 'human', id: 'x'.repeat(129) } })]],
+  ['an editor with a long id of characters of two code units', [typedEdit({ actor: { type: 'human', id: WIDE.repeat(129) } })]],
+  ['an editor with an extra key', [typedEdit({ actor: { type: 'human', id: 'editor', name: 'Editor' } })]],
+  ['an editor that is a text', [typedEdit({ actor: 'editor' })]],
+  ['two edits of one field', [typedEdit(), typedEdit({ type: 'judgment' })]],
+  ['a field that the request does not send', [typedEdit({ field: 'title' })]],
+  ['a field name that is not a text', [typedEdit({ field: 1 })]],
+  ['a new value that is not the value of the request', [typedEdit({ new_value: 'A different note.' })]],
+  ['an edit with no change', [typedEdit({ old_value: 'A new note.' })]],
+  ['an edit with an extra key', [typedEdit({ reason: 'A reason.' })]],
+  ['a time that is not an ISO time', [typedEdit({ time: 'today' })]],
+  ['a time that is not a date', [typedEdit({ time: '2026-13-25T12:00:00.000Z' })]],
+  ['an edit that is not an object', ['note']],
+  ['edits that are not a list', { note: typedEdit() }],
+];
+
+test('the queue refuses a request with a typed edit that breaks the rules (#242)', async () => {
+  const net = device();
+  const queue = await net.open();
+  for (const [name, edits] of BAD_EDITS) {
+    assert.deepEqual(await queue.perform(request('T-01', { arguments: { ...TYPED_ARGUMENTS }, edits }), element()),
+      { ok: false, message: 'The edits are not valid.' }, name);
+  }
+  assert.equal(net.sent.length, 0);
+  assert.deepEqual(await net.store.all(), []);
+  // The edit of the form passes, and an empty list passes. Each of the three edit types passes. An editor id of
+  // 128 characters passes, also when each character has two code units.
+  for (const edits of [[], ...['judgment', 'correction', 'override'].map((type) => [typedEdit({ type })]),
+    ...['x'.repeat(128), WIDE.repeat(65), WIDE.repeat(128)].map((id) => [typedEdit({ actor: { type: 'human', id } })])]) {
+    const receipt = await queue.perform(request('T-01', { arguments: { ...TYPED_ARGUMENTS }, edits }), element());
+    assert.equal(receipt.ok, true);
+    assert.deepEqual(net.sent.at(-1).edits, edits);
+  }
+  assert.equal(net.sent.length, 7);
+  queue.close();
+});
+
+test('a stored record with a typed edit that breaks the rules shows as unreadable (#242)', async (t) => {
+  const net = device();
+  net.online = false;
+  const before = await net.open();
+  const first = request('T-01', { arguments: { ...TYPED_ARGUMENTS }, edits: [typedEdit()] });
+  before.perform(first, element());
+  await until(() => before.entries.length === 1, 'the stored action');
+  before.close();
+  const [record] = await net.store.all();
+  for (const [name, edits] of BAD_EDITS) {
+    await t.test(name, async () => {
+      const invalid = { ...record, edits };
+      await net.store.put(invalid);
+      const queue = await net.open({ online: () => true });
+      await queue.flush();
+      assert.deepEqual(net.sent.splice(0), []);
+      assert.deepEqual(queue.entries, [recovery(first.key)]);
+      assert.deepEqual(await net.store.all(), [invalid]);
+      queue.close();
+    });
+  }
+  // The record of the form goes out with its edit.
+  await net.store.put(record);
+  const after = await net.open({ online: () => true });
+  await after.flush();
+  assert.deepEqual(net.sent.map((sent) => [sent.key, sent.edits]), [[first.key, [typedEdit()]]]);
+  after.close();
+});
+
 test('the queue refuses invalid rich text and a rich text record over the size limit', async () => {
   const net = device();
   const queue = await net.open();
@@ -496,9 +581,12 @@ test('the queue refuses invalid rich text and a rich text record over the size l
   for (const value of [refusedLink, refusedMail, malformed]) {
     assert.deepEqual(await queue.perform(request('T-01', { arguments: { note: value } })),
       { ok: false, message: 'The arguments are not valid.' });
-    assert.deepEqual(await queue.perform(request('T-01', { edits: [edit(safe, value)] })),
+    // The new value of an edit is the argument of the request, so the argument check refuses it first.
+    assert.deepEqual(await queue.perform(request('T-01', { arguments: { note: value }, edits: [edit(safe, value)] })),
+      { ok: false, message: 'The arguments are not valid.' });
+    assert.deepEqual(await queue.perform(request('T-01', { arguments: { note: safe }, edits: [edit(safe, value)] })),
       { ok: false, message: 'The edits are not valid.' });
-    assert.deepEqual(await queue.perform(request('T-01', { edits: [edit(value, safe)] })),
+    assert.deepEqual(await queue.perform(request('T-01', { arguments: { note: safe }, edits: [edit(value, safe)] })),
       { ok: false, message: 'The edits are not valid.' });
   }
   assert.deepEqual(await queue.perform(request('T-01', { arguments: { note: large } })),
@@ -806,8 +894,8 @@ test('only valid stored records of a known version are sent', async (t) => {
     ['extra key', { extra: true }],
     ['invalid arguments', { arguments: { tool: { id: 'T-01' } } }],
     ['unsupported link scheme in an argument', { arguments: { note: refusedLink } }],
-    ['unsupported link scheme in an old value', { edits: [edit(refusedLink, safe)] }],
-    ['unsupported link scheme in a new value', { edits: [edit(safe, refusedLink)] }],
+    ['unsupported link scheme in an old value', { arguments: { note: safe }, edits: [edit(refusedLink, safe)] }],
+    ['unsupported link scheme in a new value', { arguments: { note: refusedLink }, edits: [edit(safe, refusedLink)] }],
     ['credential name', { arguments: { token: 'synthetic' } }],
     ['invalid order', { order: NaN }],
     ['invalid principal', { principal: '' }],
