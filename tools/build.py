@@ -8,7 +8,7 @@ import hashlib
 import io
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
@@ -34,12 +34,40 @@ def tracked_files(root, inputs=INPUTS):
                             stdout=subprocess.PIPE)
     names = sorted({name.decode('utf-8') for name in result.stdout.split(b'\0') if name})
     for name in names:
-        path = root / name
-        if not path.exists() and not path.is_symlink():
-            raise SystemExit('build: the file is not on the disk: ' + name)
-        if path.is_symlink() or not path.is_file():
-            raise SystemExit('build: not a regular file: ' + name)
+        checked_path(root, name)
     return names
+
+
+def checked_path(root, name):
+    """Return the path of a tracked file. Stop if it is not a regular file at its own path inside root.
+
+    Git lists a tracked name also when a folder of its path is now a symbolic link. A read through that link
+    takes a file from a different place, possibly outside the checkout, and gives it the tracked name.
+    """
+    root = Path(root)
+    parts = PurePosixPath(name).parts
+    if not parts or name.startswith('/') or '..' in parts:
+        raise SystemExit('build: not a path inside the checkout: ' + name)
+    path = root
+    for part in parts[:-1]:
+        path = path / part
+        if path.is_symlink():
+            raise SystemExit('build: a folder of the path is a symbolic link: ' + name)
+    path = path / parts[-1]
+    if not path.exists() and not path.is_symlink():
+        raise SystemExit('build: the file is not on the disk: ' + name)
+    if path.is_symlink() or not path.is_file():
+        raise SystemExit('build: not a regular file: ' + name)
+    # A second barrier, for a link that is_symlink does not report, for example a directory junction. The root
+    # itself can be a link, so the two sides are resolved.
+    if path.resolve() != root.resolve().joinpath(*parts):
+        raise SystemExit('build: the file is not at its path in the checkout: ' + name)
+    return path
+
+
+def read_tracked(root, inputs=INPUTS):
+    """Return the bytes of each tracked file under the inputs. Each read comes directly after the path check."""
+    return {name: checked_path(root, name).read_bytes() for name in tracked_files(root, inputs)}
 
 
 def member(name, data, epoch):
@@ -58,7 +86,7 @@ def build(root, out, epoch):
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise SystemExit('build: the output is not an empty directory: %s' % out)
     out.mkdir(parents=True, exist_ok=True)
-    files = {name: (root / name).read_bytes() for name in tracked_files(root)}
+    files = read_tracked(root)
     manifest = {'format': 1, 'files': {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}}
     files['manifest.json'] = (json.dumps(manifest, indent=2, sort_keys=True) + '\n').encode('utf-8')
     archive = out / ARCHIVE
@@ -77,8 +105,8 @@ def tar_bytes(files, epoch):
 
 def conformance_set(root):
     """Return the kit release of the conformance set and its tracked files. Stop if a manifest is not current."""
-    names = tracked_files(root, SET_INPUTS)
-    files = {name: (root / name).read_bytes() for name in names}
+    files = read_tracked(root, SET_INPUTS)
+    names = sorted(files)
     manifests = [name for name in names if SET_MANIFEST.fullmatch(name)]
     if not manifests:
         raise SystemExit('build: the conformance set has no manifest')
