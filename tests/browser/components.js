@@ -747,6 +747,30 @@ check('action-button: a refused button sends no request', button.dataset.state =
     message: 'The tool is reserved', service: 'Tool library', code: '<b>held</b>' }) && refused.dataset.state === 'error'
     && refusedText() === 'Not done: The tool is reserved. Service: Tool library. Code: <b>held</b>.'
     && deepQuery(refused, 'b').length === 0, refusedText());
+  // #243: a refusal that comes back through the offline queue shows the same service name and code.
+  {
+    const { queueActions } = await import('../../src/kit.js');
+    const { memoryStore } = await import('../../src/offline/queue.js');
+    const queued = mount('action-button', { label: 'Reserve' });
+    queued.action = { tool: 'tool.reserve', label: 'Reserve' };
+    let connected = false;
+    const queue = await openQueue({ store: memoryStore(), principal: 'member-1', online: () => connected, locks: null,
+      send: () => ({ ok: false, message: 'The tool is reserved', service: 'Tool library', code: '<b>held</b>' }) });
+    const stopQueue = queueActions(queued, queue);
+    queued.shadowRoot.querySelector('[part="button"]').click();
+    await waitFor(() => queue.entries.length, (count) => count === 1);
+    const waited = queued.dataset.state === 'pending' && queued.dataset.wait === 'queued';
+    connected = true;
+    await queue.flush();
+    const queuedText = () => queued.shadowRoot.querySelector('[role="status"]').textContent;
+    await waitFor(() => queued.dataset.state, (state) => state === 'error');
+    check('receipt: a refusal from the queue shows the service name and the code as text', waited
+      && queued.dataset.state === 'error' && queue.entries.length === 0
+      && queuedText() === 'Not done: The tool is reserved. Service: Tool library. Code: <b>held</b>.'
+      && deepQuery(queued, 'b').length === 0, `${waited} ${queuedText()}`);
+    stopQueue();
+    queue.close();
+  }
   // With no queue, the element finds a try with no receipt by itself, after its patience time.
   const slow = mount('action-button', { label: 'Reserve' });
   slow.action = { tool: 'tool.reserve', label: 'Reserve' };

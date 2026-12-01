@@ -806,7 +806,11 @@ export class ActionQueue {
         const receipt = receiptOf(value, request);
         if (!receipt) return null;
         const { ok, message = '', reference = '' } = receipt;
-        return Object.freeze({ id: request.id, key: request.key, ok, message, reference });
+        // Keep the checked service name and reason code, so that the element can show which service refused
+        // and why (#243). A receipt with no service or no code gets no such key.
+        const source = Object.fromEntries(['service', 'code'].filter((name) => Object.hasOwn(receipt, name))
+          .map((name) => [name, receipt[name]]));
+        return Object.freeze({ id: request.id, key: request.key, ok, message, reference, ...source });
       }
       control.abort();
       return null;

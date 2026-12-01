@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ActionQueue, indexedDbStore, memoryStore, openQueue, queueFill } from '../src/offline/queue.js';
 import { richTextLinkSchemes, setRichTextLinkSchemes } from '../src/render/rich-text.js';
+import { ActionState } from '../src/actions/action.js';
 
 const RECORD_KEYS = ['arguments', 'key', 'label', 'message', 'order', 'owner', 'principal', 'queued', 'state', 'tool', 'tries'];
 const UNREADABLE = 'A saved action that this version cannot read';
@@ -484,6 +485,52 @@ test('the queue refuses a request that is not valid and keeps nothing', async ()
   assert.equal(net.sent.length, 0);
   assert.deepEqual(await net.store.all(), []);
   queue.close();
+});
+
+// #243: docs/contracts/offline-queue.md says that an element shows the service and the code of a refusal.
+test('a receipt from the queue keeps the service and the code of the service receipt (#243)', async () => {
+  const answers = [
+    { ok: false, message: 'The tool is on loan', service: 'Tool library', code: 'on-loan' },
+    { ok: false, code: 'on-loan' },
+    { ok: true, reference: 'R-1', service: 'Tool library' },
+    { ok: false, message: 'The tool is on loan' },
+  ];
+  const net = device({ answer: (_value, _context, count) => answers[count - 1] });
+  net.online = false;
+  const queue = await net.open();
+  // A queued action: the receipt comes back after the device connects again.
+  const first = request();
+  const outcome = queue.perform(first, element());
+  await until(() => queue.entries.length === 1, 'the queued action');
+  net.go(true);
+  assert.deepEqual(await outcome, { id: first.id, key: first.key, ok: false, message: 'The tool is on loan', reference: '',
+    service: 'Tool library', code: 'on-loan' });
+  // The action state of an element shows the two values after the message.
+  const action = new ActionState();
+  action.bind({ tool: 'tool.reserve', label: 'Reserve' });
+  const sent = action.start();
+  assert.equal(action.receipt(await queue.perform(sent, element())), true);
+  assert.deepEqual([action.state, action.service, action.code, action.outcome], ['error', '', 'on-loan', 'Code: on-loan.']);
+  // A receipt with ok: true keeps a service name. A receipt with no service and no code has no such keys.
+  const third = request();
+  assert.deepEqual(await queue.perform(third, element()), { id: third.id, key: third.key, ok: true, message: '', reference: 'R-1',
+    service: 'Tool library' });
+  const fourth = request();
+  assert.deepEqual(await queue.perform(fourth, element()), { id: fourth.id, key: fourth.key, ok: false, message: 'The tool is on loan',
+    reference: '' });
+  assert.ok(Object.isFrozen(await outcome));
+  queue.close();
+});
+
+test('a receipt with a service or a code that is not valid is no receipt (#243)', async () => {
+  for (const bad of [{ service: 'S'.repeat(81) }, { code: 'C'.repeat(81) }, { service: 1 }, { code: { reason: 'on-loan' } }]) {
+    const net = device({ answer: () => ({ ok: false, message: 'The tool is on loan', ...bad }) });
+    const queue = await net.open();
+    void queue.perform(request(), element());
+    await until(() => queue.entries[0]?.state === 'stalled', 'the stalled action');
+    assert.equal(queue.entries[0].message, 'No receipt came back.');
+    queue.close();
+  }
 });
 
 // #242: the queue checks each edit against the typed edit rules of catalog/README.md, "Typed edits".
