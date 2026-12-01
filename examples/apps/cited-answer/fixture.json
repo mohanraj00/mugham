@@ -1,0 +1,22 @@
+{
+  "format": "mugham-cited-answer-fixture/v1",
+  "note": "Synthetic opening hours of a library with two branches. The store has no content for a third branch.",
+  "collection": "hours",
+  "policy": "example/accept",
+  "origin": "example/hours-editor",
+  "producer": "example/hours-editor",
+  "artifact_type": "example/page/v1",
+  "media_type": "text/plain; charset=utf-8",
+  "branches": ["east", "north", "west"],
+  "pages": [
+    {"logical_id": "hours/east/week", "branch": "east", "title": "East branch opening hours",
+     "locator": "https://library.example/hours/east",
+     "text": "East branch opening hours. From Monday to Friday the east branch is open from 09:00 to 20:00. On Saturday the east branch is open from 09:00 to 13:00. On Sunday the east branch is closed."},
+    {"logical_id": "hours/east/notice", "branch": "east", "title": "East branch holiday notice",
+     "locator": "https://library.example/notices/east-december",
+     "text": "Holiday hours for December. On Saturday 26 December the east branch is open from 10:00 to 12:00 only. The book drop stays open each day."},
+    {"logical_id": "hours/north/week", "branch": "north", "title": "North branch opening hours",
+     "locator": "https://library.example/hours/north",
+     "text": "North branch opening hours. From Monday to Saturday the north branch is open from 10:00 to 18:00. On Sunday the north branch is open from 12:00 to 16:00."}
+  ]
+}

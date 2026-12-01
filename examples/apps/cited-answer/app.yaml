@@ -1,0 +1,37 @@
+# An optional koodam App for the cited answer app, with the koodam App API v1beta1 (koodam v0.7.0, docs/apps.md).
+# Replace the image with an image that you build (see README.md), named by its digest. The version uses no model,
+# so it gets no gateway key and no budget. The Gateway `public` must permit routes from the namespace of the App.
+apiVersion: core.koodam.dev/v1beta1
+kind: App
+metadata:
+  name: cited-answer
+spec:
+  endpoints:
+  - name: web
+    gateway:
+      name: public
+    port: http
+    versions:
+    - name: cited-answer-v1
+      weight: 100
+---
+apiVersion: core.koodam.dev/v1beta1
+kind: AppVersion
+metadata:
+  name: cited-answer-v1
+spec:
+  appRef:
+    name: cited-answer
+  template:
+    podTemplate:
+      spec:
+        containers:
+        - name: app
+          image: registry.example.test/cited-answer@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          args: ["--bind", "0.0.0.0", "--port", "8080", "--host", "answers.example.test"]
+          ports:
+          - name: http
+            containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: http
