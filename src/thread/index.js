@@ -89,22 +89,25 @@ function header(name, type) {
 
 export class MuThread extends HTMLElement {
   static observedAttributes = READ_MORE_LABELS;
-  // The application gives the binding of each action part, and the function that sends a request to its API.
-  bind = null;
-  perform = null;
-  bindCardAuthor = null;
-  actorFor;
+  // The settings of the application. bind gives the binding of each action part, and perform sends a request to
+  // the API of the application. With requireActor and no actorFor, the thread refuses each message (decision 0010).
+  #settings = { bind: null, perform: null, bindCardAuthor: null, actorFor: undefined, requireActor: false };
 
-  // With true and no actorFor, the thread refuses each message (decision 0010). The setting is an accessor and
-  // not a field: a field starts again when the browser upgrades the element. Thus a value that the page set
-  // before the definition of the element stays in effect.
-  #requireActor = false;
-  get requireActor() {
-    return this.#requireActor;
-  }
-
-  set requireActor(value) {
-    this.#requireActor = value;
+  // Each setting is an accessor and not a public field. A public field starts again when the browser upgrades
+  // an element, so a value that the page set before the definition of the element was lost (#253). The value of
+  // the page is an own property. It stays in front of the accessor, and each read gets it.
+  static {
+    for (const name of ['bind', 'perform', 'bindCardAuthor', 'actorFor', 'requireActor']) {
+      Object.defineProperty(this.prototype, name, {
+        configurable: true,
+        get() {
+          return this.#settings[name];
+        },
+        set(value) {
+          this.#settings[name] = value;
+        },
+      });
+    }
   }
 
   #clamp = null;

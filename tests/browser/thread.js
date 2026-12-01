@@ -120,6 +120,47 @@ async function run() {
   check('actors: requireActor from before the upgrade of the element stays on', wasPlain && early.requireActor === true
     && earlyItems[0]?.dataset.state === 'refused' && !early.shadowRoot.textContent.includes('This text must stay hidden.'),
   `${wasPlain} ${early.requireActor} ${earlyItems.map((node) => node.textContent).join('|')}`);
+  // #253: page code can set each function before the browser upgrades the element. Each value stays in effect.
+  const lazy = document.implementation.createHTMLDocument('').createElement('mu-thread');
+  const lazyCalls = { author: 0, bind: 0, perform: [] };
+  lazy.actorFor = () => CATALOG_AGENT_ID;
+  lazy.bindCardAuthor = () => {
+    lazyCalls.author += 1;
+    return RENEW_AGENT.mugham.actor;
+  };
+  lazy.bind = (value) => {
+    lazyCalls.bind += 1;
+    return value.component === 'action-button' ? RENEW : undefined;
+  };
+  lazy.perform = async (request) => {
+    lazyCalls.perform.push(request);
+    return { ok: true };
+  };
+  const lazyPlain = !(lazy instanceof customElements.get('mu-thread'));
+  stage.append(lazy);
+  for (const event of say('lazy-text', ROBIN, 'This text must stay hidden.')) lazy.push(event);
+  lazy.push(snapshot('lazy-card', CATALOG_AGENT, { format: 2, fill: card('Renewal rules', RENEW_AGENT.mugham.actor) }));
+  lazy.push(snapshot('lazy-button', CATALOG_AGENT, { format: 2, fill: fill('action-button', { label: 'Renew' }) }));
+  const lazyItems = await waitForNodes(() => items(lazy), (nodes) => nodes.length === 3);
+  check('upgrade: the element was not upgraded when the page set the functions', lazyPlain);
+  check('upgrade: actorFor from before the upgrade refuses a different actor', lazyItems[0]?.dataset.state === 'refused'
+    && lazyItems[0].textContent.includes('Actor check failed.') && !lazy.shadowRoot.textContent.includes('This text must stay hidden.'),
+  lazyItems[0]?.textContent);
+  const lazyCard = lazyItems[1]?.querySelector('mu-card');
+  check('upgrade: bindCardAuthor from before the upgrade binds the card author', lazyCalls.author === 1
+    && lazyCard?.actor?.id === 'a-renew' && lazyCard.dataset.state !== 'refused', `${lazyCalls.author} ${lazyCard?.actor?.id}`);
+  const lazyButton = lazyItems[2]?.querySelector('mu-action-button');
+  lazyButton?.shadowRoot.querySelector('button').click();
+  await waitFor(() => lazyButton?.dataset.state === 'done');
+  check('upgrade: bind and perform from before the upgrade send the action', lazyCalls.bind >= 1
+    && lazyCalls.perform.length === 1 && lazyCalls.perform[0].tool === 'library.renew' && lazyButton?.dataset.state === 'done',
+  `${lazyCalls.bind} ${lazyCalls.perform.length} ${lazyButton?.dataset.state}`);
+  lazy.actorFor = () => ROBIN.mugham.actor;
+  for (const event of say('lazy-later', ROBIN, 'A later message.')) lazy.push(event);
+  const lazyLater = await waitForNodes(() => items(lazy), (nodes) => nodes.length === 4);
+  check('upgrade: a later value of actorFor replaces the first value', lazyLater[3]?.dataset.state === 'final'
+    && header(lazyLater[3]) === 'Robin Person', lazyLater[3]?.textContent);
+
   const strictChecked = mount();
   strictChecked.requireActor = true;
   strictChecked.actorFor = () => CATALOG_AGENT_ID;
