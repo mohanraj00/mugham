@@ -31,6 +31,8 @@ await thread.read(events);
 | `state` | `idle`, `reading`, `ended` or `failed`. The element also sets `data-state` to this value. |
 | `clamp` | Optional page policy for plain text parts. `null` shows full text. An integer from 1 to 20 adds a visual line limit and a Read more button. |
 
+Page code can set `actorFor`, `requireActor`, `bind`, `bindCardAuthor` and `perform` before or after `define()` runs. A value that the page set before the definition of the element stays in effect.
+
 [Read more](../components/read-more.md) gives the labels, the keyboard rules and the resize rules. The page can set `read-more-label` and `read-less-label` attributes on the thread. A fill cannot set these labels. A text delta keeps the same button, focus and open state.
 
 The transport is the application's. The thread defines no transport and parses no text.
