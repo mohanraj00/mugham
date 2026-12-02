@@ -36,6 +36,8 @@ const NO_CONNECTION = 'Waiting for a connection.';
 const EARLIER = 'Waiting for an earlier action.';
 const NO_RECEIPT = 'No receipt came back.';
 const NOT_REMOVED = 'The device cannot remove the action. Try again.';
+const TOO_OLD = 'The action waited too long. The device did not send it.';
+const TOO_OLD_AFTER_TRY = 'The action waited too long. The device does not send it again.';
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 // The result of a try that did not leave the device, because the queue closed first.
 const UNSENT = Symbol('unsent');
@@ -285,6 +287,7 @@ export class ActionQueue {
   #name;
   #principal;
   #timeout;
+  #maxAge;
   #online;
   #events;
   #locks;
@@ -317,13 +320,15 @@ export class ActionQueue {
   #reconnect = () => { this.flush(); };
   #disconnect = () => { this.#changed(); };
 
-  constructor({ send, principal, name = 'actions', store, timeout = TIMEOUT, online, events, locks, now } = {}) {
+  constructor({ send, principal, name = 'actions', store, timeout = TIMEOUT, maxAge, online, events, locks, now } = {}) {
     if (typeof send !== 'function') throw new TypeError('send: a function is necessary');
     // The application names the person whose credentials the send function uses. An application with no sign-in
     // gives one fixed text.
     if (!isPrincipal(principal)) throw new TypeError('principal: a text of 1 to 128 characters is necessary');
     if (typeof name !== 'string' || !NAME.test(name)) throw new TypeError('name: 1 to 64 characters of a-z, 0-9, - and _');
     if (!(Number.isFinite(timeout) && timeout > 0)) throw new TypeError('timeout: a number of milliseconds above 0');
+    // With no age limit, the queue sends an action of each age, as before (#235).
+    if (maxAge !== undefined && !(Number.isFinite(maxAge) && maxAge > 0)) throw new TypeError('maxAge: a number of milliseconds above 0');
     this.#send = send;
     this.#principal = principal;
     this.#name = name;
@@ -332,6 +337,7 @@ export class ActionQueue {
       if (typeof this.#store?.[method] !== 'function') throw new TypeError(`store: the method ${method} is necessary`);
     }
     this.#timeout = timeout;
+    this.#maxAge = maxAge;
     this.#online = online ?? (() => globalThis.navigator?.onLine !== false);
     this.#events = events === undefined ? (typeof globalThis.addEventListener === 'function' ? globalThis : null) : events;
     this.#locks = locks === undefined ? (globalThis.navigator?.locks ?? null) : locks;
@@ -726,6 +732,13 @@ export class ActionQueue {
     } catch {
       // The store cannot give its records now. The pass sends the records in memory.
     }
+    // An action that is older than the age limit shows that it does not go out, also while the device is offline.
+    for (const record of [...this.#list]) {
+      if (this.#closed) return;
+      // A cancel or a clear can remove a record while this loop waits for the store.
+      if (!this.#list.includes(record)) continue;
+      if (record.state !== 'rejected' && !this.#leaving.has(record.key) && this.#tooOld(record)) await this.#expire(record);
+    }
     while (!this.#closed && this.#online()) {
       const record = this.#list.find((item) => item.state !== 'rejected');
       // A cancel of the first action waits for the store. The queue sends nothing until the cancel is complete.
@@ -738,6 +751,11 @@ export class ActionQueue {
         this.#blocked = true;
         return;
       }
+      // An action can get too old while the pass sends the actions before it.
+      if (this.#tooOld(record)) {
+        await this.#expire(record);
+        continue;
+      }
       const before = record.state;
       record.tries += 1;
       record.state = 'sent';
@@ -746,11 +764,19 @@ export class ActionQueue {
       this.#changed();
       // The store knows about the try before the request leaves the device.
       await this.#keep(record);
+      // The store write takes time, and the page can sleep in that time. The queue checks the age again just
+      // before the request leaves the device. The action did not go out, so the try does not count.
+      if (this.#tooOld(record)) {
+        record.tries -= 1;
+        record.state = before;
+        await this.#expire(record);
+        continue;
+      }
       // Keep the link schemes that passed the check when the queue took the record.
       const edits = record.edits ? editsOf(record.edits, record.arguments) : undefined;
       const request = Object.freeze({ id: crypto.randomUUID(), key: record.key, tool: record.tool,
         arguments: copyArgs(record.arguments), ...(edits ? { edits: Object.freeze(edits) } : {}) });
-      const receipt = edits === null || !validArguments(record.arguments) ? null : await this.#try(request);
+      const receipt = edits === null || !validArguments(record.arguments) ? null : await this.#try(request, record.queued);
       if (receipt === UNSENT) {
         // The queue closed before the request left the device, for example at a sign-out. The record stays for
         // its principal as it was before this try.
@@ -766,27 +792,49 @@ export class ActionQueue {
         this.#changed();
         return;
       }
-      const waiter = this.#waiters.get(record.key);
-      // Only an element that is in the page now can show a rejection. A call of perform with no element has none.
-      const shows = Boolean(waiter?.element) && waiter.element.isConnected !== false;
-      this.#waiters.delete(record.key);
-      const removal = receipt.ok || shows ? this.#drop(record) : null;
-      if (!removal) {
-        // The page has no element for this action. The rejection stays until a person dismisses it.
-        record.state = 'rejected';
-        record.message = receipt.message || REJECTED;
-        await this.#keep(record);
-      }
-      // The caller knows the id of its request. The queue has already checked its transport id.
-      if (waiter) waiter.resolve(Object.freeze({ ...receipt, id: waiter.id }));
-      this.#changed({ key: record.key, receipt });
-      if (removal) await removal;
+      await this.#settle(record, receipt);
     }
   }
 
+  // Ends an action with its receipt. The caller gets the receipt. The record leaves the queue, or it stays as a
+  // rejection that no element shows.
+  async #settle(record, receipt) {
+    const waiter = this.#waiters.get(record.key);
+    // Only an element that is in the page now can show a rejection. A call of perform with no element has none.
+    const shows = Boolean(waiter?.element) && waiter.element.isConnected !== false;
+    this.#waiters.delete(record.key);
+    const removal = receipt.ok || shows ? this.#drop(record) : null;
+    if (!removal) {
+      // The page has no element for this action. The rejection stays until a person dismisses it.
+      record.state = 'rejected';
+      record.message = receipt.message || REJECTED;
+      await this.#keep(record);
+      // A clear can remove the record while this write waits. Then the write must not bring the record back.
+      if (!this.#list.includes(record)) await this.#store.remove(record.key).catch(() => {});
+    }
+    // The caller knows the id of its request. The queue has already checked its transport id.
+    if (waiter) waiter.resolve(Object.freeze({ ...receipt, id: waiter.id }));
+    this.#changed({ key: record.key, receipt });
+    if (removal) await removal;
+  }
+
+  // The age is the time of the device clock since the action came into the queue. If the clock went back, the
+  // queue cannot know the age, and the action is not too old.
+  #tooOld(record) {
+    return this.#maxAge !== undefined && this.#now() - Date.parse(record.queued) > this.#maxAge;
+  }
+
+  // Refuses an action that is too old. The queue does not send it. After a try with no receipt, the service
+  // possibly did the action, so the message is different.
+  #expire(record) {
+    this.#stuck.delete(record.key);
+    return this.#settle(record, refusal(record.tries ? TOO_OLD_AFTER_TRY : TOO_OLD));
+  }
+
   // One try. The result is a receipt, null if no valid receipt came back in the time limit, or UNSENT if the
-  // queue closed before the request left the device.
-  async #try(request) {
+  // queue closed before the request left the device. The send function gets the queue time of the action, so
+  // that the service can refuse an action that is too old for it.
+  async #try(request, queued) {
     const control = new AbortController();
     let timer;
     // The queue reads its closed state in the same task as the call of the send function. After a close, the
@@ -794,7 +842,7 @@ export class ActionQueue {
     if (this.#closed) return UNSENT;
     let answer;
     try {
-      answer = Promise.resolve(this.#send(request, { signal: control.signal, principal: this.#principal }));
+      answer = Promise.resolve(this.#send(request, { signal: control.signal, principal: this.#principal, queued }));
     } catch {
       return null;
     }

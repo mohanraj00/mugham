@@ -887,6 +887,203 @@ test('the send function gets the principal of the queue', async () => {
   queue.close();
 });
 
+// #235: docs/contracts/offline-queue.md, "The age limit". The times are synthetic.
+const DAY = 24 * 60 * 60 * 1000;
+const TOO_OLD = 'The action waited too long. The device did not send it.';
+const TOO_OLD_AFTER_TRY = 'The action waited too long. The device does not send it again.';
+// A device with a clock that the test moves.
+function clockDevice(options = {}) {
+  const net = device(options);
+  net.time = Date.parse('2026-11-01T10:00:00.000Z');
+  const open = net.open;
+  net.open = (more = {}) => open({ now: () => net.time, ...more });
+  return net;
+}
+
+test('the send function gets the queue time of each try (#235)', async () => {
+  const seen = [];
+  const net = clockDevice({ answer: (value, context, count) => {
+    seen.push(context.queued);
+    return count === 1 ? null : { ok: true };
+  } });
+  net.online = false;
+  const queue = await net.open();
+  const promise = queue.perform(request(), element());
+  await until(() => queue.entries.length === 1, 'the entry');
+  // The device connects 2 hours later. The first try gets no receipt, and a person tries again 1 hour later.
+  net.time += 2 * 60 * 60 * 1000;
+  net.go(true);
+  await until(() => queue.entries[0]?.state === 'stalled', 'the stalled action');
+  net.time += 60 * 60 * 1000;
+  assert.equal(queue.retry(queue.entries[0].key), true);
+  assert.equal((await promise).ok, true);
+  assert.deepEqual(seen, ['2026-11-01T10:00:00.000Z', '2026-11-01T10:00:00.000Z']);
+  queue.close();
+});
+
+test('a queue with an age limit does not send an action that is older (#235)', async () => {
+  const net = clockDevice({ maxAge: DAY });
+  net.online = false;
+  const queue = await net.open();
+  const button = { ...element('Reserve Drill'), isConnected: true };
+  const [first, second, third] = [request('T-01'), request('T-02'), request('T-03')];
+  const noElement = queue.perform(first);
+  const shown = queue.perform(second, button);
+  await until(() => queue.entries.length === 2, 'the two entries');
+  // The third action is exactly 1 day old when the device connects. The first two are older.
+  net.time += 1;
+  const atLimit = queue.perform(third, element());
+  await until(() => queue.entries.length === 3, 'the third entry');
+  net.time += DAY;
+  net.go(true);
+  assert.deepEqual([(await noElement).ok, (await noElement).message], [false, TOO_OLD]);
+  assert.deepEqual([(await shown).ok, (await shown).message], [false, TOO_OLD]);
+  assert.equal((await atLimit).ok, true);
+  assert.deepEqual(net.sent.map((value) => value.key), [third.key]);
+  // An element shows the refusal of its action. The action with no element stays until a person dismisses it.
+  await until(() => queue.entries.length === 1, 'one entry');
+  assert.deepEqual(queue.entries.map((entry) => [entry.key, entry.state, entry.message, entry.tries]), [[first.key, 'rejected', TOO_OLD, 0]]);
+  assert.deepEqual((await net.store.all()).map((record) => [record.key, record.state, record.message]), [[first.key, 'rejected', TOO_OLD]]);
+  // The queue view gives the message and only the dismiss exit of a rejected action.
+  assert.deepEqual(queueFill('Waiting actions', queue.entries).data.actions.map((row) => [row.data.state, row.data.message]), [['rejected', TOO_OLD]]);
+  assert.equal(queue.cancel(first.key), false);
+  assert.equal(queue.retry(first.key), false);
+  assert.equal(queue.dismiss(first.key), true);
+  assert.deepEqual(queue.entries, []);
+  assert.deepEqual(await net.store.all(), []);
+  queue.close();
+});
+
+test('after a long time, a queue with an age limit sends no old stored record, also offline (#235)', async () => {
+  // Synthetic example: a person queues an approval offline on a shared device and comes back after 30 days.
+  const net = clockDevice();
+  net.online = false;
+  const before = await net.open();
+  const old = request('T-01', { tool: 'ticket.approve' });
+  before.perform(old);
+  await until(() => before.entries.length === 1, 'the entry');
+  before.close();
+  net.time += 30 * DAY;
+  const queue = await net.open({ maxAge: 7 * DAY });
+  // The device is offline, and the old action already shows that it does not go out.
+  await until(() => queue.entries[0]?.state === 'rejected', 'the old action');
+  assert.deepEqual(queue.entries.map((entry) => [entry.key, entry.state, entry.message]), [[old.key, 'rejected', TOO_OLD]]);
+  const fresh = request('T-02');
+  const promise = queue.perform(fresh, element());
+  net.go(true);
+  assert.equal((await promise).ok, true);
+  assert.deepEqual(net.sent.map((value) => value.key), [fresh.key]);
+  // A later queue of the same person does not send the action either.
+  queue.close();
+  const later = await net.open({ maxAge: 7 * DAY });
+  await later.flush();
+  assert.deepEqual(net.sent.map((value) => value.key), [fresh.key]);
+  assert.deepEqual(later.entries.map((entry) => [entry.key, entry.state, entry.message]), [[old.key, 'rejected', TOO_OLD]]);
+  assert.equal(later.dismiss(old.key), true);
+  later.close();
+});
+
+test('a stalled action that gets older than the age limit does not go out again (#235)', async () => {
+  const net = clockDevice({ maxAge: DAY, answer: () => null });
+  const queue = await net.open();
+  const first = request('T-01');
+  const promise = queue.perform(first, element());
+  await until(() => queue.entries[0]?.state === 'stalled', 'the stalled action');
+  assert.equal(net.sent.length, 1);
+  net.time += DAY + 1;
+  assert.equal(queue.retry(first.key), true);
+  // The service possibly got the first try. The message says that the device does not try again.
+  assert.deepEqual([(await promise).ok, (await promise).message], [false, TOO_OLD_AFTER_TRY]);
+  assert.equal(net.sent.length, 1);
+  assert.deepEqual(queue.entries, []);
+  queue.close();
+});
+
+test('with no age limit, the queue sends an old record, and a queue time after the clock is not old (#235)', async () => {
+  const net = clockDevice();
+  net.online = false;
+  const queue = await net.open();
+  const first = request('T-01');
+  const promise = queue.perform(first, element());
+  await until(() => queue.entries.length === 1, 'the entry');
+  net.time += 400 * DAY;
+  net.go(true);
+  assert.equal((await promise).ok, true);
+  queue.close();
+  // The clock of the device went back 2 days after the action came in. The queue cannot know the age.
+  const back = clockDevice({ maxAge: DAY });
+  back.online = false;
+  const other = await back.open();
+  const second = other.perform(request('T-02'), element());
+  await until(() => other.entries.length === 1, 'the entry');
+  back.time -= 2 * DAY;
+  back.go(true);
+  assert.equal((await second).ok, true);
+  other.close();
+});
+
+test('openQueue refuses an age limit that is not a number of milliseconds above 0 (#235)', async () => {
+  const net = device();
+  for (const maxAge of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, '86400000', null, true, {}]) {
+    await assert.rejects(net.open({ maxAge }), { name: 'TypeError', message: 'maxAge: a number of milliseconds above 0' });
+  }
+  const queue = await net.open({ maxAge: undefined });
+  assert.equal((await queue.perform(request(), element())).ok, true);
+  queue.close();
+});
+
+test('an action that gets too old during the store write of its try does not go out (#235)', async () => {
+  const net = clockDevice({ maxAge: DAY });
+  const put = net.store.put;
+  // The store write of the try takes more than 1 day, for example because the page sleeps.
+  net.store.put = async (record) => {
+    if (record.state === 'sent') net.time += DAY + 1;
+    return put(record);
+  };
+  const queue = await net.open();
+  const first = request('T-01');
+  const receipt = await queue.perform(first);
+  assert.deepEqual([receipt.ok, receipt.message], [false, TOO_OLD]);
+  assert.deepEqual(net.sent, []);
+  // The action did not leave the device, so the try does not count.
+  await until(() => queue.entries[0]?.state === 'rejected', 'the old action');
+  assert.deepEqual(queue.entries.map((entry) => [entry.key, entry.message, entry.tries]), [[first.key, TOO_OLD, 0]]);
+  assert.deepEqual((await net.store.all()).map((record) => [record.state, record.tries]), [['rejected', 0]]);
+  queue.close();
+});
+
+test('a clear during the refusal of old actions removes them, and the refusal does not bring them back (#235)', async () => {
+  const net = clockDevice({ maxAge: DAY });
+  net.online = false;
+  const queue = await net.open();
+  queue.perform(request('T-01'));
+  queue.perform(request('T-02'));
+  await until(() => queue.entries.length === 2, 'the two entries');
+  net.time += DAY + 1;
+  // The store write of the first refusal waits.
+  const put = net.store.put;
+  let waits = false;
+  let release;
+  const gate = new Promise((done) => { release = done; });
+  net.store.put = async (record) => {
+    if (record.state === 'rejected' && !waits) {
+      waits = true;
+      await gate;
+    }
+    return put(record);
+  };
+  const pass = queue.flush();
+  await until(() => waits, 'the write of the first refusal');
+  // A person signs out in that time. Clear removes the two actions.
+  assert.equal(await queue.clear(), 2);
+  assert.deepEqual([queue.entries, await net.store.all()], [[], []]);
+  release();
+  await pass;
+  await queue.flush();
+  assert.deepEqual([queue.entries, await net.store.all()], [[], []]);
+  queue.close();
+});
+
 test('a send function that throws in its call gives no receipt', async () => {
   const net = device();
   const queue = await openQueue({ send: () => { throw new Error('No session.'); }, principal: 'member-1', store: net.store,

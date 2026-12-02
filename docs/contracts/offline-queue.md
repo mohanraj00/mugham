@@ -24,7 +24,9 @@ A new action has a new key. A retry of an action has the same key and a new id. 
 
 ## The send function
 
-The application gives one function, `send(request, { signal, principal })`. It sends the request to the API of the application or the service and returns a promise of a receipt. The application adds its credentials in this function. The kit never gets them.
+The application gives one function, `send(request, { signal, principal, queued })`. It sends the request to the API of the application or the service and returns a promise of a receipt. The application adds its credentials in this function. The kit never gets them.
+
+`queued` is the time when the action came into the queue, an ISO 8601 text in UTC with milliseconds. Each try of the action gets the same value. The send function can give it to the service, so that the service can refuse an action that is too old. The value comes from the clock of the device.
 
 | Result of `send` | Meaning |
 |---|---|
@@ -47,6 +49,7 @@ Do not throw an error for a decision of the service. An error means that no rece
 | `name` | The name of the queue, 1 to 64 characters of `a-z`, `0-9`, `-` and `_`. The default is `actions`. |
 | `store` | The store of the queue. The default is `indexedDbStore(name)`. |
 | `timeout` | The time limit of one try in milliseconds. The default is 10000. |
+| `maxAge` | The age limit of an action in milliseconds, a number above 0. With no value, the queue has no age limit. See "The age limit". |
 | `online` | A function that returns `false` when the device is offline. The default reads `navigator.onLine`. |
 | `events` | The event target that sends the `online` event. The default is the global object. |
 
@@ -73,7 +76,7 @@ The states of an action in the queue are:
 | `queued` | The action waits for a connection, or for the receipt of an action before it. | `Pending: Waiting for a connection.` or `Pending: Waiting for an earlier action.` | Cancel |
 | `sent` | A try is in flight. | `Pending` | None |
 | `stalled` | A try got no receipt. | `Pending: No receipt came back.` | Retry, cancel |
-| `rejected` | The service rejected the action, and the page has no element for it. | `Not done`, with the message | Dismiss |
+| `rejected` | The service rejected the action, or the action is older than the age limit. The page has no element for it. | `Not done`, with the message | Dismiss |
 | `unreadable` | The queue cannot use a saved record of its principal. | `Unreadable` | Dismiss |
 
 Offline, each waiting action shows as `queued`. Online, a running flush sends the first action next, so that action shows as `sent`. With no running flush, the first action shows as `queued`, so the page never shows a try that is not in flight.
@@ -102,6 +105,18 @@ A `rich-text` value in a record has a contract version in each of its nodes. Bef
 
 The service worker does not keep an action and does not send one. It keeps only the files that the application lists.
 
+## The age limit
+
+An action can stay in the store for a long time, for example on a device that a person does not use for a month. With the option `maxAge`, the queue does not send an action that is older than the limit.
+
+- The age of an action is the time on the device clock since the action came into the queue. An action is too old when its age is more than `maxAge`.
+- The queue checks the age when it loads, at each flush and before each try. It also does this check while the device is offline.
+- An action that is too old gets a refusal from the queue, not from the service. The promise gives a receipt with `ok: false` and the message, and the element shows `Not done` with the message. If the page has no element for the action, the action stays in the queue as `rejected` until a person dismisses it. The queue then continues with the next action.
+- The message is `The action waited too long. The device did not send it.` After a try with no receipt, the message is `The action waited too long. The device does not send it again.` The kit does not know if the service did that action.
+- With no `maxAge`, the queue has no age limit. This is the default.
+- The limit uses the clock of the device. If the clock went back after the action came in, the queue cannot know the age, and the action is not too old. A service that needs its own limit reads `queued` from the send function.
+- The age limit removes no record from the store. A refused action with no element stays in the store until a person dismisses it. A record of a different principal stays untouched. To remove the waiting actions of a person at sign-out, call `queue.clear()`.
+
 ## The principal
 
 A device can have more than one person. An action that one person made must not go out with the credentials of a different person. Thus each record has the principal of its queue, and these rules apply:
@@ -109,7 +124,7 @@ A device can have more than one person. An action that one person made must not 
 - The application gives `principal` to `openQueue`. It names the person whose credentials the send function uses. If the application has tenants, the text also names the tenant. An application with no sign-in gives one fixed text.
 - A queue takes, shows and sends only the records of its principal. A record of a different principal, and a record with no valid principal, stays in the store. No queue of a different principal sends it.
 - After a sign-out, close the queue. After the next sign-in, open a new queue with the new principal.
-- If the same person signs in again, the queue of that person takes the records and sends them.
+- If the same person signs in again, the queue of that person takes the records and sends them. With an age limit, the queue does not send a record that is too old. See "The age limit".
 - Close the queue before the application changes the credentials of the send function. A closed queue calls the send function no more. A try that is in flight at that time continues, with the credentials that the send function gave to it.
 - To remove the waiting actions that the queue holds at sign-out, call `await queue.clear()` before `queue.close()`. Clear leaves an action with a try in flight. The result of the try determines what the queue does with the record. Unreadable entries stay until dismissal. If the promise gives a number that is smaller than the number of usable actions with no try in flight, the store did not remove each of those actions.
 
