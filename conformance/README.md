@@ -96,7 +96,7 @@ The runner makes one request for each case. The `kind` of the request tells what
 | `contract` | `catalog/contracts.json` | `catalog`, `contract` | `errors` |
 | `short` | `catalog/short.json` | `catalog`, `contract` | `resolved`, `errors` |
 | `resolve` | `catalog/resolved.json` and the kit catalog | `contract` | `resolved`, `errors` |
-| `envelope` | `envelope/envelopes.json` | `envelope` | `result` |
+| `envelope` | `envelope/envelopes.json` | `envelope`, optional `options` | `result` |
 | `stream` | `envelope/streams.json` | `events` | `result` |
 | `record` | `queue/records.json` | `record` | `state` |
 
@@ -104,7 +104,7 @@ The runner makes one request for each case. The `kind` of the request tells what
 - `contract`: validate `contract` as a contract in the full form. `catalog` holds the contracts that it can refer to.
 - `short`: get the full form of `contract`. If the short form has errors, `resolved` is `null` and `errors` holds them. If not, `resolved` is the full form, and `errors` holds the errors of the full form against `catalog`.
 - `resolve`: get the full form of `contract`, which is one contract file of the kit catalog. `errors` holds only the errors of the short form. This kind needs `--kit`.
-- `envelope`: read `envelope` with the catalog of the kit. `result` is the envelope that the reader gives.
+- `envelope`: read `envelope` with the catalog of the kit. If the request has `options`, give them to the reader, for example `{"requireActor": true}`. `result` is the envelope that the reader gives.
 - `stream`: read `events` with the catalog of the kit. `result` has the keys `runs`, `messages`, `ignored` and `errors`.
 - `record`: open an offline queue on a store that holds only `record`, for the principal of the record and with no connection. `state` is the state of the entry that the queue shows: `queued` for a record that stays a pending action, and `unreadable` for a record that the queue does not send. A record with rich text of the contract version `0.1.0` stays `queued`, because an earlier kit stored that version.
 

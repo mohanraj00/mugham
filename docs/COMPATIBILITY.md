@@ -1,6 +1,6 @@
 # Compatibility statement
 
-This statement applies from release 1.0.0. It tells you which changes a patch release, a minor release and a major release can make. Before release 1.0.0, a 0.x release can change each item. The [changelog](../CHANGELOG.md) gives the upgrade steps of each 0.x release. The [upgrade guide](UPGRADE.md) gives the steps from release 0.9.0 to release 1.0.0.
+This statement applies from release 1.0.0. It tells you which changes a patch release, a minor release and a major release can make. Before release 1.0.0, a 0.x release can change each item. The [changelog](../CHANGELOG.md) gives the upgrade steps of each 0.x release. The [upgrade guide](UPGRADE.md) gives the steps from release 0.9.0 to release 1.0.0, and from release 1.0.0 to release 1.1.0.
 
 [Decision 0008](decisions/0008-stable-contract.md) gives the design, the reason for each item and the owner answers.
 
@@ -55,6 +55,25 @@ A major release is necessary for these changes:
 ### A security fix
 
 A security fix can refuse an input that the kit accepted before. It can come in a patch release or a minor release. The changelog lists it under `Security`, with the steps for a consumer.
+
+## Release 1.1.0
+
+Release 1.1.0 is a minor release. It removes no stable item and gives no stable item a new name. It changes no value of `catalog/schema/defaults.json`, no `guardrail` value and no refusal text. This list gives each stable contract that the release changed. For each change, it tells if the change is compatible under the rules above.
+
+- **The envelope actor check.** The setting `requireActor` is new on `readEnvelope`, on the stream reader and on `mu-thread`. It is off by default, so a page with no change works as in release 1.0.0. Compatible: a minor release can add an optional setting. With the setting on and no `actorFor` hook, the kit refuses each message with `Actor check failed.` The setting is a stable item from this release. Also, `mu-thread` keeps a value that page code set before the element definition. This change is a security fix.
+- **The action receipt.** `receiptFromResponse` stops the read of a receipt body at 4096 bytes of UTF-8, and `serviceHandler` gives no receipt for a final URL outside its base. The receipt keys do not change. Compatible as a security fix, because it refuses an input that the kit accepted before. The steps for a consumer are in the changelog and in the [upgrade guide](UPGRADE.md).
+- **`perform` and the envelope.** `perform` gets a copy of the envelope that the person saw. The signature does not change. Compatible as a security fix.
+- **The offline queue.** The record version stays `1`. A device needs no migration, and each earlier record stays valid, apart from a record with a typed edit that breaks the typed edit rules. That record shows as unreadable. This is a security fix.
+  - `openQueue` has the new optional setting `maxAge`. With no value, the queue has no age limit. Compatible: a minor release can add an optional setting.
+  - The send function gets the key `queued` in its second argument. Compatible: the new key is optional for the function, and the first argument does not change.
+  - The queue checks each typed edit with the check of the action path. Compatible as a security fix.
+  - A refusal that comes back through the queue keeps the `service` and the `code` of its receipt. Compatible: the receipt keys are the optional keys of release 0.8.0.
+- **The citation locator.** The `locator` part of a citation slot shows the parsed URL. The part name and its guardrail value do not change. The text of a part is provisional, so this change is compatible. It is also a security fix.
+- **The stream data limit.** The stream reader checks the limit before it validates a fill, and the validator keeps 100 errors at most. Compatible as a security fix. The error paths stay stable.
+- **The conformance set.** The manifest names release `1.1.0`. The release adds one case with `since` `1.1.0`, and it adds the optional request key `options` to the kind `envelope`. Compatible: a minor release adds cases, and it does not change the expected result of an earlier case. A second validator that answers the kind `envelope` must give `options` to its reader.
+- **The build.** `tools/build.py` stops for a tracked file behind a symbolic link, and each release has a build provenance attestation. No stable item changes.
+
+The example app `examples/apps/cited-answer/` is new and is not a stable item.
 
 ## The fill version
 
@@ -189,7 +208,7 @@ The number value of a revision is provisional. Compare two revisions only for eq
 - The rule that a stored record can hold rich text with the contract version `0.1.0`.
 - The rule for a new record version: the kit also reads each earlier record version of the same major version.
 - The send function `send(request, { signal, principal, queued })` and its results.
-- The `openQueue` options, the queue methods, the store methods, `memoryStore` and `indexedDbStore`.
+- The `openQueue` options, including the optional age limit `maxAge`, the queue methods, the store methods, `memoryStore` and `indexedDbStore`.
 - The queue states `queued`, `sent`, `stalled`, `rejected` and `unreadable`, with their exits.
 - The limits: 100 actions, 200000 characters for each record and the credential name guard.
 - The service worker function `serve(self, { version, files })`.

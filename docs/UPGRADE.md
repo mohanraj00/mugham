@@ -1,4 +1,61 @@
-# Upgrade to release 1.0.0
+# Upgrade guide
+
+This guide has two parts. The first part is for an application, an adapter or a service dashboard that uses release 1.0.0. The second part is for a consumer that uses release 0.9.0. If you use release 0.9.0, do the second part first, then the first part. The [compatibility statement](COMPATIBILITY.md) tells which items are stable.
+
+## Upgrade from release 1.0.0 to release 1.1.0
+
+Release 1.1.0 is a minor release. It removes no item of release 1.0.0, and it changes no stable shape. A page that uses the kit as the docs say needs no change. The steps below tell what to check. Each step says if it is necessary.
+
+### 1. Pin the release
+
+1. Pin release 1.1.0 with its tag and its commit.
+2. Get the two assets of the release: the kit archive `mugham.tar` and the conformance archive `mugham-conformance-1.1.0.tar`.
+3. Compare the SHA-256 of each asset with its SHA-256 file.
+4. Verify the origin of each asset. Release 1.1.0 has a build provenance attestation. Use `gh attestation verify`, or rebuild from the tag and compare the SHA-256 values. The README gives the steps.
+5. If your service worker lists kit files for offline use, change its cache version. No kit file is new.
+
+### 2. Require the actor check (optional)
+
+The thread and `readEnvelope` have the new setting `requireActor`. It is off by default, so no step is necessary.
+
+If your page gets the trusted actor from `actorFor`, set `thread.requireActor = true` before you give the thread events. Give `requireActor: true` to `readEnvelope` for the history. With the setting on and no `actorFor` hook, the kit refuses each message with `Actor check failed.` If your transport writes the actor from authenticated context and your page has no hook, do not set it. [Decision 0010](decisions/0010-require-actor.md) gives the reason.
+
+### 3. Check the code that gives the actor, the envelope and the citation
+
+- If your API uses the envelope for routing, authorization or audit, use the `message` argument of `perform`, not `thread.messages`. `perform` gets the envelope that the person saw.
+- If a test reads the `locator` part of a citation slot, expect the parsed URL. A host that is not ASCII shows in its ASCII form.
+- If your code counts the errors of a refused fill, expect 101 errors at most.
+- If your page set `actorFor`, `bind`, `perform` or `bindCardAuthor` on `mu-thread` before `define()` ran, the value now stays. No step is necessary.
+
+### 4. Check the service handler
+
+1. If your transport uses `fetch` with `serviceHandler`, set `redirect: 'error'`. If you use a different transport, configure it to stop at a redirect. `serviceHandler` gives no receipt for a final URL outside the bound base.
+2. Keep each receipt body at 4096 bytes of UTF-8 or less. The kit now stops the read at this limit.
+
+### 5. Check the offline queue
+
+- If your code calls `queue.perform` with its own `edits`, give each edit the six keys `field`, `type`, `old_value`, `new_value`, `actor` and `time`. Name an argument of the request in `field`, and give the value of that argument as `new_value`. A request with an edit that breaks the rules is refused with `The edits are not valid.` No step is necessary for a request that a form of the kit makes.
+- A stored record with an edit that breaks the rules shows as unreadable after the upgrade, with the Dismiss exit. A record that a form of the kit made stays valid.
+- A refusal that comes back through the queue now keeps the `service` and the `code` of its receipt. If your code reads the receipt of `queue.perform`, accept the optional keys `service` and `code`.
+- The send function gets the key `queued` in its second argument. The queue has the new optional setting `maxAge`. With no `maxAge`, the queue has no age limit, and no step is necessary. To use the limit, give `maxAge` in milliseconds to `openQueue`. To let the service decide, send `queued` with the request. [The offline queue contract](contracts/offline-queue.md) gives the rules.
+- The record version stays `1`. A device needs no migration.
+
+### 6. The conformance set and the build
+
+- The conformance set has the manifest release `1.1.0`. It has one new case with `since` `1.1.0`. The `envelope` kind has the optional request key `options`. A second validator that answers the kind `envelope` must give the `options` to its reader. A validator that answers only the other kinds needs no change. Run the cases of release 1.0.0 only with `--since 1.0.0`.
+- `tools/build.py` stops for a tracked file that is behind a symbolic link. The archive of a clean checkout does not change.
+
+### 7. Run the conformance set
+
+```sh
+python3 -I conformance/run.py --kit mugham
+```
+
+### 8. Read the changelog
+
+Read the entry `1.1.0` of the [changelog](../CHANGELOG.md). It lists each security fix under `Security`, with the steps for a consumer.
+
+## Upgrade from release 0.9.0 to release 1.0.0
 
 This guide is for an application, an adapter or a service dashboard that uses release 0.9.0. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) tells which items are stable from this release.
 
@@ -6,18 +63,18 @@ If you use a release before 0.9.0, first do the upgrade steps of each later rele
 
 Release 1.0.0 removes no item of release 0.9.0. One change needs work in most applications: the version of each fill.
 
-## 1. Pin the release
+### 1. Pin the release
 
 1. Pin release 1.0.0 with its tag and its commit.
 2. Get the two assets of the release: the kit archive `mugham.tar` and the conformance archive `mugham-conformance-1.0.0.tar`.
 3. Compare the SHA-256 of each asset with its SHA-256 file.
 4. If your service worker lists kit files for offline use, change its cache version. No kit file is new since 0.9.0.
 
-## 2. Read the compatibility statement
+### 2. Read the compatibility statement
 
 Read the [compatibility statement](COMPATIBILITY.md) and its list of stable items. Use only stable items in code that must stay correct across minor releases. A provisional item can change in a minor release, and the changelog lists each change.
 
-## 3. Change the version of each fill
+### 3. Change the version of each fill
 
 Each catalog contract now has the version `1.0.0`. In release 0.9.0 it was `0.1.0`. A fill with the version `0.1.0` is refused for a catalog component.
 
@@ -29,7 +86,7 @@ Each catalog contract now has the version `1.0.0`. In release 0.9.0 it was `0.1.
 
 From release 1.0.0, this work is not necessary again for a minor release. A fill agrees with a contract of major version 1 or more if it has the same major version and a minor version that is not larger. [The schema guide](../catalog/schema/README.md#the-fill-version) gives the rule with examples.
 
-## 4. Check the contracts of your application
+### 4. Check the contracts of your application
 
 The default version of a contract in the short form is now `1.0.0`. It was `0.1.0`.
 
@@ -39,7 +96,7 @@ The default version of a contract in the short form is now `1.0.0`. It was `0.1.
 
 A contract, a part and a data field can now have the optional key `deprecated`. Use it when you replace an item of your own contract.
 
-## 5. Check the API of your service
+### 5. Check the API of your service
 
 A rich text value in an action has the version of the rich text contracts in each node. An editor of release 1.0.0 sends the version `1.0.0`.
 
@@ -48,30 +105,30 @@ A rich text value in an action has the version of the rich text contracts in eac
 
 The request and the receipt of an action do not change.
 
-## 6. Check the page styles
+### 6. Check the page styles
 
 1. Run `python3 -B tools/theme_parts.py path/to/theme.css` on each style sheet. The check warns about a rule that can hide a guardrail part, about a deprecated part and about the old name of a renamed token.
 2. Use only the declared parts and the exported parts in `::part()` rules. `conformance/v1/surface/parts.json` lists them. The [theme guide](guides/theme.md#declared-parts) gives the same list.
 3. Set only the token names of `conformance/v1/surface/tokens.json`. The token names and the page attributes are stable. The token values are provisional.
 4. Do not select an element inside a shadow root in a different way. The DOM inside a shadow root is provisional, apart from the declared parts.
 
-## 7. Check the tests of your application
+### 7. Check the tests of your application
 
 - The refusal sentence, the next step and the label `Technical details` do not change from 0.9.0. They are now stable, and a test can match them. `conformance/v1/surface/refusal.json` holds the texts.
 - Match the path of a validator error, not the full text. The path is the text before the first colon and space, for example `data.title`. The words after the path can change in a minor release. [The schema guide](../catalog/schema/README.md#error-paths) gives the grammar.
 - The error of a refused fill version has new words for a contract of major version 1 or more. Its path stays `version`.
 
-## 8. The offline queue
+### 8. The offline queue
 
 - Version 1 records stay valid. A device needs no migration.
 - Pending actions go out after the upgrade. A record with rich text of the contract version `0.1.0` stays valid in the queue.
 - The queue options, the send function and the store methods do not change.
 
-## 9. The data source
+### 9. The data source
 
 The data source does not change.
 
-## 10. Run the conformance set
+### 10. Run the conformance set
 
 Run the conformance set of release 1.0.0 against the kit, and against each adapter and each second validator that you have. [The conformance guide](../conformance/README.md) gives the steps.
 
@@ -79,6 +136,6 @@ Run the conformance set of release 1.0.0 against the kit, and against each adapt
 python3 -I conformance/run.py --kit mugham
 ```
 
-## 11. Read the changelog
+### 11. Read the changelog
 
 Read the entry `1.0.0` of the [changelog](../CHANGELOG.md). From release 1.0.0, each entry lists the deprecated items under `Deprecated` and the security fixes under `Security`.

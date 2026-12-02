@@ -1,6 +1,6 @@
 # Chart
 
-Release: v1.0.0
+Release: v1.1.0
 
 `mu-chart` draws a bar chart, a line chart or a stacked bar chart as SVG. Its type is `bar`, `line` or `stacked_bar`. It uses no chart library. [The contract](../catalog/chart.json) declares the title, type, categories, series, units and axis labels. Each series uses [chart-series](../catalog/chart-series.json).
 

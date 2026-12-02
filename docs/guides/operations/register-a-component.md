@@ -1,6 +1,6 @@
 # Register a component
 
-Release: v1.0.0
+Release: v1.1.0
 
 ## Purpose
 

@@ -130,8 +130,10 @@ def load_cases(folder, manifest, kit=None):
                 {'errors': [], 'resolved': resolved.get(name)})
     envelopes = read_json(folder / 'envelope/envelopes.json')
     for index, item in enumerate(envelopes['cases']):
-        add('envelope', 'envelope/envelopes.json', index, item, {'envelope': item['envelope']},
-            {'result': item['result']})
+        request = {'envelope': item['envelope']}
+        if 'options' in item:
+            request['options'] = item['options']
+        add('envelope', 'envelope/envelopes.json', index, item, request, {'result': item['result']})
     streams = read_json(folder / 'envelope/streams.json')
     for index, item in enumerate(streams['cases']):
         add('stream', 'envelope/streams.json', index, item, {'events': item['events']}, {'result': item['expected']})

@@ -259,7 +259,7 @@ test('the envelope schema and the reader use the fill format of the catalog', ()
 for (const item of ENVELOPES.cases) {
   test(`envelope: ${item.name}`, () => {
     const before = JSON.stringify(item.envelope);
-    const result = readEnvelope(item.envelope);
+    const result = readEnvelope(item.envelope, undefined, item.options);
     assert.deepEqual(result, item.result);
     assert.equal(JSON.stringify(item.envelope), before, 'the reader must not change the envelope');
     assert.equal(envelopeErrors(item.envelope).length === 0, item.schema, 'the schema result of the input');

@@ -41,7 +41,7 @@ const ANSWERS = {
   short: (item) => resolved(item, true),
   resolve: (item) => resolved(item, false),
   // The reader uses the catalog of the kit.
-  envelope: (item) => ({ result: readEnvelope(item.envelope) }),
+  envelope: (item) => ({ result: readEnvelope(item.envelope, undefined, item.options) }),
   stream: (item) => ({ result: readStream(item.events) }),
   record: (item) => recordState(item.record),
 };

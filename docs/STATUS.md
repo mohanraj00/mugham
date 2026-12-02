@@ -1,6 +1,15 @@
 # Status
 
-2026-11-29. Release 1.0.0 is ready for the owner to tag. The v1.0 scope is complete. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 0.9.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
+2026-12-02. Release 1.1.0 is ready for the owner to tag, after the last v1.1 PR merges. The v1.1 scope is complete. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 1.0.0 to release 1.1.0 and from release 0.9.0 to release 1.0.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
+
+## In release 1.1.0
+
+- The setting `requireActor` of the thread and `readEnvelope` makes the kit refuse each message that has no actor check hook. It is off by default (#234). The thread keeps a value that page code set before the element definition (#253). `perform` gets the envelope that the person saw (#239).
+- A citation slot shows the parsed form of its locator (#233). A large snapshot no longer stops the stream reader (#238).
+- The offline queue checks each typed edit (#242), keeps the service and the code of a refusal (#243) and has an optional age limit (#235). The receipt read stops at 4096 bytes (#241). `serviceHandler` gives no receipt for a response from outside its base (#240).
+- Each release after 1.0.0 has a build provenance attestation (#236). The build stops for a tracked file behind a symbolic link (#244).
+- The example app `examples/apps/cited-answer/` (#251, #258).
+- One new conformance case, with `since` `1.1.0` (#234).
 
 ## In release 1.0.0
 
@@ -86,7 +95,8 @@ The GitHub milestones hold the issues of each release.
 | v0.8 | Service names and reason codes in refusals, a service handler, a service status strip, a page with one region for each service and page width rules. Complete, in release 0.8.0 |
 | v0.9 | A compact visual design with icon controls, a lighter table and data grid, table column widths from the text, an icon approve and reject with a confirm step, and old token names after a rename. Complete, in release 0.9.0 |
 | v1.0 | A stable envelope and catalog contract, with a compatibility statement, a conformance set and an upgrade guide. Complete, in release 1.0.0 |
+| v1.1 | Fixes from the security review of release 1.0.0, a provenance attestation for each release and a cited answer example app. Complete, in release 1.1.0 |
 
 ## Next
 
-1. The owner tags release 1.0.0 after this PR merges.
+1. The owner tags release 1.1.0 after the last v1.1 PR merges.
