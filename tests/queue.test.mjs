@@ -1084,6 +1084,211 @@ test('a clear during the refusal of old actions removes them, and the refusal do
   queue.close();
 });
 
+// #265: docs/contracts/offline-queue.md, "The retention time", and docs/decisions/0012-queue-retention.md.
+const storedKeys = async (net) => (await net.store.all()).map((record) => record.key).sort();
+
+test('a queue with a retention time removes the old records of a different person and sends nothing (#265)', async () => {
+  // Synthetic example: member A queues a reservation on the tablet at the front desk and does not come back.
+  const net = clockDevice();
+  net.online = false;
+  const first = await net.open({ principal: 'member-a' });
+  const old = request('T-01');
+  first.perform(old);
+  await until(() => first.entries.length === 1, 'the entry');
+  first.close();
+  // After 10 days the record is not old. A queue of member B with a retention time of 30 days leaves it.
+  net.time += 10 * DAY;
+  const early = await net.open({ principal: 'member-b', retention: 30 * DAY });
+  await early.flush();
+  assert.deepEqual(await storedKeys(net), [old.key]);
+  early.close();
+  // After 31 days, a queue with no retention time removes nothing. This is the default.
+  net.time += 21 * DAY;
+  const plain = await net.open({ principal: 'member-b' });
+  await plain.flush();
+  assert.deepEqual(await storedKeys(net), [old.key]);
+  plain.close();
+  // A queue with the retention time removes the record when it loads, also offline. It shows nothing of it.
+  const seen = [];
+  const queue = new ActionQueue({ send: net.send, principal: 'member-b', store: net.store, online: () => net.online, events: net.events,
+    locks: null, timeout: 200, now: () => net.time, retention: 30 * DAY });
+  queue.watch((entries) => seen.push(...entries));
+  await queue.load();
+  await queue.flush();
+  assert.deepEqual(await storedKeys(net), []);
+  assert.deepEqual([queue.entries, seen], [[], []]);
+  net.go(true);
+  await queue.flush();
+  assert.deepEqual(net.sent, []);
+  queue.close();
+  // Member A signs in again. The action is not in the queue, and nothing goes out.
+  const again = await net.open({ principal: 'member-a' });
+  await again.flush();
+  assert.deepEqual([again.entries, net.sent], [[], []]);
+  again.close();
+});
+
+test('a queue with a retention time does not remove the record of a live queue (#265)', async () => {
+  const locks = fakeLocks();
+  const net = clockDevice();
+  net.online = false;
+  const one = await net.open({ principal: 'member-a', locks });
+  const first = request('T-01');
+  one.perform(first, element());
+  await until(() => one.entries.length === 1, 'the entry');
+  net.time += 31 * DAY;
+  // A second page of a different person is open at the same time. The owner of the record holds its lock.
+  const two = await net.open({ principal: 'member-b', locks, retention: 30 * DAY });
+  await two.flush();
+  assert.deepEqual(await storedKeys(net), [first.key]);
+  assert.equal(one.entries.length, 1);
+  // The first page closes. Then no live queue has the record, and the second page removes it.
+  one.close();
+  await sleep(5);
+  await two.flush();
+  assert.deepEqual(await storedKeys(net), []);
+  assert.deepEqual([two.entries, net.sent], [[], []]);
+  two.close();
+});
+
+test('a queue keeps a pending action of its principal and removes its old rejected and unreadable records (#265)', async () => {
+  const net = clockDevice({ answer: (value) => (value.arguments.tool_id === 'T-02'
+    ? { ok: false, message: 'The tool T-02 is already reserved.' } : { ok: true }) });
+  const before = await net.open();
+  const refused = request('T-02');
+  assert.equal((await before.perform(refused)).ok, false);
+  await until(() => before.entries[0]?.state === 'rejected', 'the rejection');
+  net.go(false);
+  const pending = request('T-01');
+  before.perform(pending);
+  await until(() => before.entries.length === 2, 'the pending action');
+  before.close();
+  const queued = new Date(net.time).toISOString();
+  // An unreadable record of the same person, with a queue time.
+  await net.store.put({ key: 'bad-1', principal: 'member-1', queued, tool: 'not a tool name' });
+  // Three records with no known age: no queue time, a queue time that is not valid, and a queue time after the clock.
+  await net.store.put({ key: 'bad-2', principal: 'member-1' });
+  await net.store.put({ key: 'bad-3', principal: 'member-9', queued: 'yesterday' });
+  await net.store.put({ key: 'bad-4', principal: 'member-9', queued: new Date(net.time + 40 * DAY).toISOString() });
+  net.time += 31 * DAY;
+  const queue = await net.open({ retention: 30 * DAY });
+  await queue.flush();
+  assert.deepEqual(await storedKeys(net), ['bad-2', 'bad-3', 'bad-4', pending.key].sort());
+  assert.deepEqual(queue.entries.map((entry) => [entry.key, entry.state]), [[pending.key, 'queued'], ['bad-2', 'unreadable']]);
+  // The pending action is 31 days old. The queue has no age limit, so the action goes out.
+  net.go(true);
+  await until(() => net.sent.length === 2, 'the try of the pending action');
+  await queue.flush();
+  assert.deepEqual(net.sent.map((value) => value.key), [refused.key, pending.key]);
+  queue.close();
+});
+
+test('a live queue removes its own old rejected record at the next flush (#265)', async () => {
+  const net = clockDevice({ retention: 30 * DAY, answer: () => ({ ok: false, message: 'The tool T-02 is already reserved.' }) });
+  const queue = await net.open();
+  const refused = request('T-02');
+  assert.equal((await queue.perform(refused)).ok, false);
+  await until(() => queue.entries[0]?.state === 'rejected', 'the rejection');
+  net.time += 30 * DAY;
+  await queue.flush();
+  // A record that is exactly as old as the retention time stays.
+  assert.deepEqual(queue.entries.map((entry) => entry.state), ['rejected']);
+  net.time += 1;
+  const changes = [];
+  queue.watch((entries) => changes.push(entries.length));
+  await queue.flush();
+  assert.deepEqual([queue.entries, await storedKeys(net)], [[], []]);
+  assert.ok(changes.includes(0));
+  assert.equal(net.sent.length, 1);
+  queue.close();
+});
+
+test('with an age limit and a retention time, an old action first shows as rejected, and the queue removes it later (#265)', async () => {
+  const net = clockDevice({ maxAge: 7 * DAY, retention: 30 * DAY });
+  net.online = false;
+  const before = await net.open();
+  const old = request('T-01');
+  before.perform(old);
+  await until(() => before.entries.length === 1, 'the entry');
+  before.close();
+  net.time += 8 * DAY;
+  const shown = await net.open();
+  await until(() => shown.entries[0]?.state === 'rejected', 'the old action');
+  assert.deepEqual(shown.entries.map((entry) => [entry.key, entry.message]), [[old.key, TOO_OLD]]);
+  shown.close();
+  net.time += 23 * DAY;
+  const later = await net.open();
+  await later.flush();
+  assert.deepEqual([later.entries, await storedKeys(net), net.sent], [[], [], []]);
+  later.close();
+});
+
+test('if the store cannot remove an old record, the queue opens, and a later flush removes the record (#265)', async () => {
+  const net = clockDevice();
+  net.online = false;
+  const first = await net.open({ principal: 'member-a' });
+  const old = request('T-01');
+  first.perform(old);
+  await until(() => first.entries.length === 1, 'the entry');
+  first.close();
+  net.time += 31 * DAY;
+  const remove = net.store.remove;
+  let fails = 1;
+  net.store.remove = async (key) => {
+    if (fails > 0) {
+      fails -= 1;
+      throw new Error('The store is busy.');
+    }
+    return remove(key);
+  };
+  const queue = await net.open({ principal: 'member-b', retention: 30 * DAY });
+  assert.deepEqual(queue.entries, []);
+  await queue.flush();
+  await queue.flush();
+  assert.deepEqual([await storedKeys(net), fails], [[], 0]);
+  queue.close();
+});
+
+test('if the store cannot remove an old rejected record of the queue, the entry stays, and a later flush removes the record (#265)', async () => {
+  const net = clockDevice({ retention: 30 * DAY, answer: () => ({ ok: false, message: 'The tool T-02 is already reserved.' }) });
+  const queue = await net.open();
+  const refused = request('T-02');
+  assert.equal((await queue.perform(refused)).ok, false);
+  await until(() => queue.entries[0]?.state === 'rejected', 'the rejection');
+  net.time += 31 * DAY;
+  const remove = net.store.remove;
+  let fails = 1;
+  net.store.remove = async (key) => {
+    if (fails > 0) {
+      fails -= 1;
+      throw new Error('The store is busy.');
+    }
+    return remove(key);
+  };
+  await queue.flush();
+  // The store still has the record. Thus the person still sees the entry and can dismiss it.
+  assert.deepEqual([queue.entries.map((entry) => entry.state), await storedKeys(net), fails], [['rejected'], [refused.key], 0]);
+  await queue.flush();
+  assert.deepEqual([queue.entries, await storedKeys(net)], [[], []]);
+  queue.close();
+});
+
+test('openQueue refuses a retention time that is not valid (#265)', async () => {
+  const net = device();
+  for (const retention of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, '86400000', null, true, {}]) {
+    await assert.rejects(net.open({ retention }), { name: 'TypeError', message: 'retention: a number of milliseconds above 0' });
+  }
+  // With an age limit, the retention time must be longer. Then a person can see an action that was too old.
+  for (const retention of [DAY, DAY - 1]) {
+    await assert.rejects(net.open({ maxAge: DAY, retention }), { name: 'TypeError', message: 'retention: a number of milliseconds above maxAge' });
+  }
+  const queue = await net.open({ maxAge: DAY, retention: DAY + 1 });
+  assert.equal((await queue.perform(request(), element())).ok, true);
+  queue.close();
+  const other = await net.open({ retention: undefined });
+  other.close();
+});
+
 test('a send function that throws in its call gives no receipt', async () => {
   const net = device();
   const queue = await openQueue({ send: () => { throw new Error('No session.'); }, principal: 'member-1', store: net.store,

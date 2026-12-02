@@ -8,7 +8,7 @@ Keep each action on the device while the device is offline. Show it as pending, 
 
 ## API call
 
-- `openQueue({ send, principal, name, store, timeout, maxAge })` from `src/offline/queue.js` opens the queue. `send(request, { signal, principal, queued })` is your transport. `queued` is the time when the action came into the queue. With `maxAge`, the queue does not send an action that is older than that number of milliseconds. `principal` names the person whose credentials `send` uses. The default store is IndexedDB.
+- `openQueue({ send, principal, name, store, timeout, maxAge, retention })` from `src/offline/queue.js` opens the queue. `send(request, { signal, principal, queued })` is your transport. `queued` is the time when the action came into the queue. With `maxAge`, the queue does not send an action that is older than that number of milliseconds. With `retention`, the queue removes each record that is older than that number of milliseconds, also a record of a different person on a shared device. `principal` names the person whose credentials `send` uses. The default store is IndexedDB.
 - `queueActions(root, queue)` from `src/kit.js` sends each action below `root` through the queue, online and offline.
 - `queueFill(label, entries)` from `src/offline/queue.js` makes a fill of `mu-action-queue` from `queue.entries`.
 
@@ -53,7 +53,7 @@ The queue does not check the session. Your application must do these steps:
 
 ## Errors
 
-- `openQueue` throws a `TypeError` if `send` is not a function, `principal` is not a text of 1 to 128 characters, `name` is not 1 to 64 characters of `a-z`, `0-9`, `-` and `_`, `timeout` is not a number above 0, or `maxAge` has a value that is not a number above 0.
+- `openQueue` throws a `TypeError` if `send` is not a function, `principal` is not a text of 1 to 128 characters, `name` is not 1 to 64 characters of `a-z`, `0-9`, `-` and `_`, `timeout` is not a number above 0, `maxAge` or `retention` has a value that is not a number above 0, or `retention` is not more than `maxAge`.
 - The promise of `openQueue` rejects if the store cannot give its records. The example then uses `memoryStore()`.
 - A `send` that throws means that no receipt came back. The action stays in the queue, and the queue stops. Its state is `queued` offline and `stalled` online. The queue sends it again with the same key after an `online` event, a retry of a person, or a new action.
 
