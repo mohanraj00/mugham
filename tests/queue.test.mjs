@@ -1249,6 +1249,30 @@ test('if the store cannot remove an old record, the queue opens, and a later flu
   queue.close();
 });
 
+test('if the store cannot remove an old rejected record of the queue, the entry stays, and a later flush removes the record (#265)', async () => {
+  const net = clockDevice({ retention: 30 * DAY, answer: () => ({ ok: false, message: 'The tool T-02 is already reserved.' }) });
+  const queue = await net.open();
+  const refused = request('T-02');
+  assert.equal((await queue.perform(refused)).ok, false);
+  await until(() => queue.entries[0]?.state === 'rejected', 'the rejection');
+  net.time += 31 * DAY;
+  const remove = net.store.remove;
+  let fails = 1;
+  net.store.remove = async (key) => {
+    if (fails > 0) {
+      fails -= 1;
+      throw new Error('The store is busy.');
+    }
+    return remove(key);
+  };
+  await queue.flush();
+  // The store still has the record. Thus the person still sees the entry and can dismiss it.
+  assert.deepEqual([queue.entries.map((entry) => entry.state), await storedKeys(net), fails], [['rejected'], [refused.key], 0]);
+  await queue.flush();
+  assert.deepEqual([queue.entries, await storedKeys(net)], [[], []]);
+  queue.close();
+});
+
 test('openQueue refuses a retention time that is not valid (#265)', async () => {
   const net = device();
   for (const retention of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, '86400000', null, true, {}]) {

@@ -755,7 +755,14 @@ export class ActionQueue {
       // This queue holds the record. Only a rejection goes: a person had the retention time to read it.
       const own = this.#find(record.key);
       if (own?.state !== 'rejected') return false;
-      await this.#drop(own);
+      try {
+        await this.#store.remove(own.key);
+      } catch {
+        // The record and its entry stay. The next flush tries again.
+        return false;
+      }
+      this.#list = this.#list.filter((item) => item !== own);
+      this.#gone.add(own.key);
       this.#changed();
       return true;
     }
