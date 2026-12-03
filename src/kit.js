@@ -3,7 +3,7 @@ import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type
 import { deliverReceipt } from './actions/action.js';
 import { CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillErrors } from './render/validate.js';
-import { arrangeErrors, declarationErrors } from './render/arrange.js';
+import { ACTION_COMPONENTS, arrangeErrors, declarationErrors } from './render/arrange.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -108,6 +108,18 @@ export function validateArrange(value, declaration) {
   return arrangeErrors(value, declarationOf(declaration), CONTRACTS);
 }
 
+// The text of a value with its keys in order, so that two equal values give the same text.
+function stable(value) {
+  if (Array.isArray(value)) return '[' + value.map(stable).join(',') + ']';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stable(value[key])).join(',') + '}';
+}
+
+// The arrange item that made each action element of a region, as a stable text.
+const arranged = new WeakMap();
+const BUSY = new Set(['pending', 'confirm']);
+const KEPT = new Set(['pending', 'confirm', 'done']);
+
 // Declare the regions of a surface below root. Each region is the element with the attribute data-mu-region and
 // the name of the region. Its children are the default content of the page. surface.arrange(value) checks an
 // arrange fill. With no error, it puts the items in the region in their order. With an error, the region keeps
@@ -126,16 +138,49 @@ export function surface(root, declaration) {
     arrange(value) {
       const errors = arrangeErrors(value, bounds, CONTRACTS);
       if (errors.length) return errors;
-      const elements = [];
+      const place = places.get(value.arrange);
+      // An action element that is pending, waits for a confirm step or is done keeps its node, and thus its
+      // idempotency key, if the new fill has the same item. Then a second press cannot send the action again.
+      const kept = [...place.children].filter((node) => arranged.has(node) && KEPT.has(node.dataset.state));
+      const keys = value.items.map((item) => (ACTION_COMPONENTS.has(item.component) ? stable(item) : null));
+      const nodes = keys.map((key) => {
+        const index = key === null ? -1 : kept.findIndex((node) => arranged.get(node) === key);
+        return index < 0 ? null : kept.splice(index, 1)[0];
+      });
+      // A busy action stays on the page until it ends.
+      if (kept.some((node) => BUSY.has(node.dataset.state))) {
+        return ['(arrange): the region has a pending action or an open confirm step, and the fill does not keep it'];
+      }
+      // The kit fills the new elements in a container that is not on the page. Thus the earlier content stays
+      // on the page during the checks of the elements, and no event of a refused element reaches the page.
+      const holder = document.createElement('div');
       try {
-        for (const { action, component, version, data, slots } of value.items) {
-          elements.push(mount(component, data, { version, slots, actor: bounds.actor ?? null,
-            ...(action === undefined ? {} : { action: bounds.actions[action] }) }));
-        }
+        value.items.forEach(({ action, component, version, data, slots }, index) => {
+          if (nodes[index]) return;
+          const element = mount(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
+            ...(action === undefined ? {} : { action: bounds.actions[action] }) });
+          if (keys[index] !== null) arranged.set(element, keys[index]);
+          nodes[index] = element;
+          // An element can also refuse a fill for a rule of its own, for example a description that is not the
+          // description of the binding. It shows a refusal and does not throw.
+          if (element.dataset.state === 'refused') {
+            const own = typeof element.check === 'function' ? element.check(data) : [];
+            errors.push(...(own.length ? own.map((error) => `items[${index}].${error}`)
+              : [`items[${index}]: the component refused the fill`]));
+          }
+        });
       } catch (error) {
         return [`(arrange): ${error.message}`];
       }
-      places.get(value.arrange).replaceChildren(...elements);
+      if (errors.length) return errors;
+      // Remove the earlier content that the fill does not keep, then put each item in its order. A kept element
+      // that is already in its place does not move, so it keeps its open confirm step.
+      for (const node of [...place.childNodes]) if (!nodes.includes(node)) node.remove();
+      let next = place.firstChild;
+      for (const node of nodes) {
+        if (node === next) next = next.nextSibling;
+        else place.insertBefore(node, next);
+      }
       return [];
     },
   });

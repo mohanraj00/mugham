@@ -5,6 +5,11 @@ import { fillErrors } from './validate.js';
 
 // The components that take an action binding of the page. An item of one of these components names a bound action.
 export const ACTION_COMPONENTS = new Set(['action-button', 'editable-form', 'form-card', 'data-grid', 'upload']);
+// The data field that must give the label of the bound action, for each action component that has one.
+const LABEL_FIELDS = { 'action-button': 'label', 'editable-form': 'submit_label', 'form-card': 'submit_label', upload: 'label' };
+// A component with no model content that a region can still permit, because the binding of the page fixes each
+// of its visible texts. An item of it must agree with its binding.
+const BOUND_TEXT = new Set(['action-button']);
 export const MAX_REGIONS = 20;
 export const MAX_ITEMS = 20;
 export const MAX_ACTIONS = 40;
@@ -46,6 +51,10 @@ export function declarationErrors(declaration, catalog) {
         allow.forEach((name, item) => {
           if (typeof name !== 'string' || !own(catalog, name)) {
             errors.push(`${path}.allow[${item}]: no contract has the name ${shown(name)}`);
+          } else if (catalog[name].ai_content !== true && !BOUND_TEXT.has(name)) {
+            // A component with no model content shows its text as content of the page, with no actor. A model
+            // cannot arrange it.
+            errors.push(`${path}.allow[${item}]: ${name} has no model content, so a model cannot arrange it`);
           } else if (allow.indexOf(name) !== item) {
             errors.push(`${path}.allow[${item}]: the name ${name} is in the list two times`);
           }
@@ -120,8 +129,16 @@ export function arrangeErrors(value, declaration, catalog) {
       return errors.push(`${path}.action: the page bound no action with the id ${shown(action)}`);
     }
     const label = actions[action].label;
-    if (name === 'action-button' && label !== undefined && fill.data.label !== label) {
-      errors.push(`${path}.data.label: must be equal to the label of the bound action ${action}`);
+    const field = LABEL_FIELDS[name];
+    if (field && label !== undefined && fill.data[field] !== label) {
+      errors.push(`${path}.data.${field}: must be equal to the label of the bound action ${action}`);
+    }
+    // An action button shows its description. With no description in the binding, a description of the fill
+    // would be model text as content of the page.
+    const description = actions[action].description ?? null;
+    if (name === 'action-button' && (own(fill.data, 'description') || description !== null)
+      && (fill.data.description ?? null) !== description) {
+      errors.push(`${path}.data.description: must be equal to the description of the bound action ${action}`);
     }
   });
   return errors;

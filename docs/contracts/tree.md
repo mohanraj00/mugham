@@ -46,7 +46,7 @@ A region has these keys:
 | Key | Value |
 |---|---|
 | `name` | A lowercase name of 1 to 40 characters, for example `answer`. Each region has a different name. |
-| `allow` | The list of the permitted components, each with a contract in the registry. |
+| `allow` | The list of the permitted components. Each must have a contract in the registry with `ai_content: true`, or be `action-button`. A different component with no model content, for example `steps`, `badge` or `empty-state`, shows its text as content of the page with no actor, so a model cannot arrange it. |
 | `max` | The maximum number of items, an integer from 1 to 20. |
 
 Each region is one element below `root` with the attribute `data-mu-region` and the name of the region. The children of that element are the default content of the page. An invalid declaration, or a region with no element or with more than one element, causes a `TypeError`. The kit keeps a copy of the declaration, so a later change of the page object does not change the bounds.
@@ -63,11 +63,16 @@ Each region is one element below `root` with the attribute `data-mu-region` and 
 - An item is not a valid fill of its contract, with the actor of the page in its authorship slot.
 - An item of an action component has no `action`, or names an action id that the page did not bind.
 - An item of a component that takes no action has an `action`.
-- The `label` of an `action-button` item is not equal to the label of its bound action.
+- The label of an action item is not equal to the label of its bound action: `label` of `action-button` and `upload`, and `submit_label` of `editable-form` and `form-card`.
+- An `action-button` item gives a `description` that is not the description of its binding, or gives no description when the binding has one. An action button has no model content, so the binding must fix each visible text of it.
+- `surface.arrange` only: the element of an item refuses its fill for a rule of its component, for example an `editable-form` with a `title` that is not the title of its binding. `validateArrange` has no page, so it cannot find this error.
+- `surface.arrange` only: the region has an action element that is pending or waits for a confirm step, and the fill does not keep it.
 
 A refused fill gives a list of errors. Each error starts with its path, for example `items[1].data.value: a required field is missing`. Stable error codes come later (mohanraj00/mugham#272).
 
-If the fill is valid, the kit puts the items in the region in their order, in place of the earlier content. Each item of an action component gets its bound action. If the fill is refused, the region keeps its earlier content: the content of the last valid fill, or the default content of the page before the first valid fill. The kit never shows a part of a refused fill.
+If the fill is valid, the kit puts the items in the region in their order, in place of the earlier content. The kit fills the new elements in a container that is not on the page, so the earlier content stays on the page during the checks, and no event of a refused element reaches the page. Each item of an action component gets its bound action. If the fill is refused, the region keeps its earlier content: the content of the last valid fill, or the default content of the page before the first valid fill. The kit never shows a part of a refused fill.
+
+An action element that is pending, waits for a confirm step or is done stays the same node if the new fill has the same item: the same component, the same fill and the same action id. Thus it keeps its state and its idempotency key, and a second press cannot send the same action again. A busy action element stays on the page until its action ends, so the kit refuses a fill that does not keep it.
 
 ## The surface policy of Compose (draft)
 
@@ -108,33 +113,36 @@ The page can tell the thread that the person or the tenant changed, or that the 
 
 ## Example
 
-A synthetic library desk page declares the region `answer`. It permits `card`, `data-grid`, `chart` and `steps`, with 4 items at most, and it binds the action `renew-all`:
+A synthetic library desk page declares the region `answer`. It permits `card`, `table` and `editable-form`, with 4 items at most, and it binds the action `renew-due`:
 
 ```js
 const desk = surface(document.querySelector('main'), {
-  regions: [{ name: 'answer', allow: ['card', 'data-grid', 'chart', 'steps'], max: 4 }],
-  actions: { 'renew-all': { tool: 'loans.renew', label: 'Renew all', arguments: { scope: 'due-this-week' } } },
+  regions: [{ name: 'answer', allow: ['card', 'table', 'editable-form'], max: 4 }],
+  actions: { 'renew-due': { tool: 'loans.renew', label: 'Renew the due loans', title: 'Renew the due loans',
+    arguments: { due: 'this-week' }, editable: { note: 'Note to the desk' } } },
   actor: { type: 'agent', id: 'desk-helper', name: 'Desk helper' },
 });
 ```
 
-For "How do I renew a loan?", the model gives one `steps` item:
+For "How do I renew a loan?", the model gives one `card` item:
 
 ```json
 {
   "arrange": "answer",
   "items": [
     {
-      "component": "steps",
+      "component": "card",
       "version": "1.0.0",
       "data": {
-        "label": "Renew a loan",
-        "labels": ["Find the loan", "Select Renew", "Read the new date"],
-        "current": 0
+        "title": "Renew a loan",
+        "facts": [
+          { "component": "fact", "version": "1.0.0", "data": { "label": "Step 1", "value": "Find the loan in your account." } },
+          { "component": "fact", "version": "1.0.0", "data": { "label": "Step 2", "value": "Select Renew." } }
+        ]
       }
     }
   ]
 }
 ```
 
-`desk.arrange(value)` gives an empty list and shows the steps. A fill with a `badge` item gives `items[0].component: the region answer does not permit badge`, and the region keeps the steps. The [arrange example](../../examples/screens/arranged-answers.html) gives two questions with two arrangements.
+`desk.arrange(value)` gives an empty list and shows the card, with the desk helper as its author. A fill with a `badge` item gives `items[0].component: the region answer does not permit badge`, and the region keeps the card. The [arrange example](../../examples/screens/arranged-answers.html) gives two questions with two arrangements.

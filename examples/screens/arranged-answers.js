@@ -10,9 +10,11 @@ define();
 const HELPER = { type: 'agent', id: 'desk-helper', name: 'Desk helper' };
 const region = document.querySelector('[data-mu-region="answer"]');
 const result = document.getElementById('result');
+// Each permitted component has model content, so each item shows the actor of the model.
 const desk = surface(document.getElementById('main'), {
-  regions: [{ name: 'answer', allow: ['card', 'table', 'steps', 'action-button'], max: 4 }],
-  actions: { 'renew-due': { tool: 'loans.renew', label: 'Renew the due loans', arguments: { due: 'this-week' } } },
+  regions: [{ name: 'answer', allow: ['card', 'table', 'editable-form'], max: 4 }],
+  actions: { 'renew-due': { tool: 'loans.renew', label: 'Renew the due loans', title: 'Renew the due loans',
+    arguments: { due: 'this-week' }, editable: { note: 'Note to the desk' } } },
   actor: HELPER,
 });
 // The application sends the request to its own service. This stub accepts it.
@@ -33,13 +35,14 @@ const ANSWERS = [
         row(['Tide tables of the north coast', '2026-12-05']),
         row(['Bread at home', '2026-12-06']),
       ] }),
-      item('action-button', { label: 'Renew the due loans' }, { action: 'renew-due' }),
+      item('editable-form', { title: 'Renew the due loans', submit_label: 'Renew the due loans',
+        fields: [fill('field', { name: 'note', label: 'Note to the desk', value: '' })] }, { action: 'renew-due' }),
     ],
   }],
   ['How do I renew a loan?', {
     arrange: 'answer',
-    items: [item('steps', { label: 'Renew a loan', labels: ['Find the loan', 'Select Renew', 'Read the new date'],
-      current: 0 })],
+    items: [item('card', { title: 'Renew a loan', facts: [fact('Step 1', 'Find the loan in your account.'),
+      fact('Step 2', 'Select Renew.'), fact('Step 3', 'Read the new due date.')] })],
   }],
   ['Send a fill that is not valid', {
     arrange: 'answer',

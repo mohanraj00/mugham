@@ -94,15 +94,16 @@ const cardFillSchema = toolSchema('card');
 
 Declare the regions of a surface that a model arranges. A region is `{ name, allow, max }`: a lowercase name, the permitted component names and the maximum number of items, 1 to 20. The element of each region is below `root` and has the attribute `data-mu-region` with the name of the region. Its children are the default content. `actions` maps each action id to an action binding. `actor` is the trusted actor of the model, for each authorship slot. An invalid declaration, or a region with no element or with more than one element, causes a `TypeError`.
 
-`surface.arrange(value)` checks the arrange fill `{ arrange, items }`. With no error, the region shows the items in their order, and the method gives an empty list. With an error, the region keeps its earlier content, and the method gives the errors. [Tree contract](../docs/contracts/tree.md) gives the rules.
+`surface.arrange(value)` checks the arrange fill `{ arrange, items }`. With no error, the region shows the items in their order, and the method gives an empty list. With an error, the region keeps its earlier content, and the method gives the errors. The method also refuses the fill if the element of an item refuses its data for a rule of its component, for example an `editable-form` title that is not the title of its binding. A pending, confirm or done action element keeps its node if the new fill has the same item, and the method refuses a fill that drops a pending action or an open confirm step. Each permitted component must have model content (`ai_content: true`) or be `action-button`, whose texts come from its binding. [Tree contract](../docs/contracts/tree.md) gives the rules.
 
 ```js
 const desk = surface(main, {
-  regions: [{ name: 'answer', allow: ['card', 'steps', 'action-button'], max: 4 }],
-  actions: { 'renew-due': { tool: 'loans.renew', label: 'Renew the due loans' } },
+  regions: [{ name: 'answer', allow: ['card', 'table', 'editable-form'], max: 4 }],
+  actions: { 'renew-due': { tool: 'loans.renew', label: 'Renew the due loans', title: 'Renew the due loans',
+    editable: { note: 'Note' } } },
   actor: { type: 'agent', id: 'desk-helper' },
 });
-const errors = desk.arrange({ arrange: 'answer', items: [fill('steps', { label: 'Renew a loan', labels: ['Find the loan'], current: 0 })] });
+const errors = desk.arrange({ arrange: 'answer', items: [fill('card', { title: 'Renew a loan' })] });
 ```
 
 ## `validateArrange(value, declaration)`
