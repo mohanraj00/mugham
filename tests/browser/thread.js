@@ -501,6 +501,51 @@ async function run() {
   await settle();
   check('confirm: the snapshot shows after the confirm step closes', item(asked, 0).querySelector('.refusal')
     && !item(asked, 0).querySelector('mu-action-button'), item(asked, 0).textContent);
+  // The producer record stays with the part that shows (decision 0013). While a pending action or an open
+  // confirm step holds the old part, a newer snapshot does not change the producer line.
+  const LOCAL = { label: 'local', model: { name: 'small-local', version: '1.2' } };
+  const REMOTE = { label: 'remote', fallback: true, reason: 'offline' };
+  const LOCAL_LINE = 'Producer: local, small-local 1.2';
+  const REMOTE_LINE = 'Producer: remote (fallback: offline)';
+  const made = (producer) => ({ mugham: { ...RENEW_AGENT.mugham, producer } });
+  const producerLine = (thread) => item(thread, 0).querySelector('[part="producer"]')?.textContent ?? null;
+  const banner = fill('banner', { text: 'Sale' });
+  const heldPending = mount();
+  const heldCalls = [];
+  heldPending.bind = () => RENEW;
+  heldPending.perform = () => new Promise((done) => heldCalls.push(done));
+  heldPending.push(snapshot('h1', made(LOCAL), { format: 2, fill: renewFill }));
+  await settle();
+  check('producer: the line shows under the parts of the message', producerLine(heldPending) === LOCAL_LINE
+    && item(heldPending, 0).querySelector('article').lastElementChild.getAttribute('part') === 'producer', producerLine(heldPending));
+  const heldPendingButton = item(heldPending, 0).querySelector('mu-action-button');
+  heldPendingButton.shadowRoot.querySelector('button').click();
+  await settle();
+  heldPending.push(snapshot('h1', made(REMOTE), { format: 2, fill: banner }));
+  await settle();
+  check('producer: a snapshot does not change the producer of a pending action', heldPendingButton.dataset.state === 'pending'
+    && producerLine(heldPending) === LOCAL_LINE, producerLine(heldPending));
+  heldCalls[0]({ ok: true, message: 'Renewed.' });
+  await waitFor(() => item(heldPending, 0).querySelector('.refusal'));
+  check('producer: the new producer shows with the new part after the receipt', producerLine(heldPending) === REMOTE_LINE,
+    producerLine(heldPending));
+  const heldConfirm = mount();
+  heldConfirm.bind = () => ({ ...RENEW, confirm: { message: 'Renew the loan?', label: 'Yes, renew' } });
+  heldConfirm.push(snapshot('h2', made(LOCAL), { format: 2, fill: renewFill }));
+  await settle();
+  const heldConfirmButton = item(heldConfirm, 0).querySelector('mu-action-button');
+  heldConfirmButton.shadowRoot.querySelector('button').click();
+  heldConfirm.push(snapshot('h2', made(REMOTE), { format: 2, fill: banner }));
+  await settle();
+  check('producer: a snapshot does not change the producer of an open confirm step', heldConfirmButton.dataset.state === 'confirm'
+    && producerLine(heldConfirm) === LOCAL_LINE, producerLine(heldConfirm));
+  heldConfirmButton.shadowRoot.querySelector('button[part="cancel"]').click();
+  await settle();
+  check('producer: the new producer shows with the new part after the confirm step closes',
+    item(heldConfirm, 0).querySelector('.refusal') && producerLine(heldConfirm) === REMOTE_LINE, producerLine(heldConfirm));
+  heldConfirm.push(snapshot('h2', RENEW_AGENT, { format: 2, fill: renewFill }));
+  await waitFor(() => item(heldConfirm, 0).querySelector('mu-action-button'));
+  check('producer: a snapshot with no record removes the line', producerLine(heldConfirm) === null, producerLine(heldConfirm));
   // perform gets a copy of the envelope that the person saw, not the envelope of a newer snapshot (#239).
   const seen = mount();
   const seenCalls = [];

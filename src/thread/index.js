@@ -324,10 +324,11 @@ export class MuThread extends HTMLElement {
       old.partial.remove();
       old.partial = null;
     }
-    this.#producer(old, message);
     if (old.state === 'partial' && message.state === 'final') said.updates.push(`${who(message.actor)}: ${summary(message)}`);
     old.state = message.state;
-    this.#parts(old, message, said);
+    // The producer record stays with the parts that show. While a pending action or an open confirm step holds
+    // a part, the line keeps the record of that part. The new record shows with the new parts.
+    if (!this.#parts(old, message, said)) this.#producer(old, message);
   }
 
   #messageItem(message) {
@@ -364,8 +365,10 @@ export class MuThread extends HTMLElement {
     return { node, refused: true };
   }
 
-  // Changes only the parts that changed. The key order of a fill is not a change.
+  // Changes only the parts that changed. The key order of a fill is not a change. Gives true if a pending action
+  // or an open confirm step holds a part of the old envelope.
   #parts(entry, message, said) {
+    let held = false;
     message.parts.forEach((part, index) => {
       const component = part.type === 'refusal' ? this.#reader.refusedComponent(message.messageId) : undefined;
       const key = stable(part) + (component === undefined ? '' : JSON.stringify(component));
@@ -378,7 +381,10 @@ export class MuThread extends HTMLElement {
       // A pending action stays until its receipt comes back. If not, a new snapshot could give a new
       // element in the default state, and a person could send the request a second time. An open
       // confirm step also stays, because a person decides in it.
-      if (old && this.#busy(old)) return this.#wait(entry, old);
+      if (old && this.#busy(old)) {
+        held = true;
+        return this.#wait(entry, old);
+      }
       const binding = part.type === 'component' ? this.#binding(part.fill, message) : null;
       const bindingKey = stable(binding);
       const node = this.#refill(old, part, message, bindingKey)
@@ -407,6 +413,7 @@ export class MuThread extends HTMLElement {
     });
     for (let index = entry.nodes.length - 1; index >= message.parts.length; index -= 1) {
       if (this.#busy(entry.nodes[index])) {
+        held = true;
         this.#wait(entry, entry.nodes[index]);
         break;
       }
@@ -416,6 +423,7 @@ export class MuThread extends HTMLElement {
       entry.keys.pop();
       entry.completed.delete(index);
     }
+    return held;
   }
 
   #busy(node) {

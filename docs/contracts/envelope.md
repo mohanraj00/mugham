@@ -60,7 +60,7 @@ For a stream, the reader takes the record from `metadata.mugham.producer` of `TE
 - An `ACTIVITY_SNAPSHOT` that replaces a message also replaces its producer record, because a different producer can make the new fill. With no record, the new message has no record. If the record is not valid, the reader ignores the snapshot, keeps the message as it is and records an error for the stream.
 - `TEXT_MESSAGE_CONTENT` and `TEXT_MESSAGE_END` do not change the record.
 
-The thread shows the record in one line under the parts of the message, in the part `producer`. The line starts with `Producer:`, then gives the label, the fallback and its reason, the model name and version, the content and the lock. For example: `Producer: remote (fallback: offline), large-remote 4.0, catalog 2026-11-30, lock 7f3a`. The line is text in the message, so a screen reader reads it with the message.
+The thread shows the record in one line under the parts of the message, in the part `producer`. The line starts with `Producer:`, then gives the label, the fallback and its reason, the model name and version, the content and the lock. For example: `Producer: remote (fallback: offline), large-remote 4.0, catalog 2026-11-30, lock 7f3a`. The line is text in the message, so a screen reader reads it with the message. The line always gives the record of the parts that show. While a pending action or an open confirm step holds a part of the message ([the thread contract](../../src/thread/README.md#actions)), a newer record shows only with the newer parts.
 
 ## Parts
 
