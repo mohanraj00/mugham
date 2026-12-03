@@ -46,6 +46,43 @@
    }
   },
   {
+   "name": "an envelope with no actor check is refused when the page requires the check",
+   "since": "1.1.0",
+   "schema": true,
+   "envelope": {
+    "envelope": 1,
+    "agui": "1.0",
+    "threadId": "t-1",
+    "messageId": "m-1",
+    "role": "user",
+    "actor": {
+     "type": "human",
+     "id": "person-a",
+     "name": "Person A"
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "Is the loan due?"
+     }
+    ]
+   },
+   "options": {
+    "requireActor": true
+   },
+   "result": {
+    "envelope": 1,
+    "agui": "1.0",
+    "threadId": "t-1",
+    "messageId": "m-1",
+    "state": "refused",
+    "errors": [
+     "Actor check failed."
+    ]
+   }
+  },
+  {
    "name": "a message with no actor is refused",
    "since": "1.0.0",
    "schema": false,

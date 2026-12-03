@@ -1,6 +1,6 @@
 # For coding agents
 
-Release: v1.0.0
+Release: v1.1.0
 
 This guide is for a coding agent that builds a UI with the kit. Obey each rule. Read the file of the task before you write code. Verify the page with the checklist.
 
