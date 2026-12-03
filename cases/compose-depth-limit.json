@@ -10,8 +10,7 @@
       "stack",
       "card",
       "fact",
-      "table",
-      "action-button"
+      "table"
     ],
     "max_depth": 3,
     "max_nodes": 8,
@@ -22,7 +21,6 @@
       "stack": [
         "fact",
         "table",
-        "action-button",
         "grid"
       ]
     },
@@ -34,8 +32,7 @@
     "meanings": {
       "fact": {
         "value": [
-          "order-count",
-          "amount-due"
+          "order-count"
         ]
       }
     },
@@ -51,11 +48,6 @@
       "orders_today": {
         "label": "Orders today",
         "meaning": "order-count"
-      },
-      "amount_due": {
-        "label": "Amount due",
-        "unit": "EUR",
-        "meaning": "amount-due"
       }
     },
     "sources": {
@@ -67,16 +59,11 @@
         ],
         "version": "orders-3"
       }
-    },
-    "actions": {
-      "mark-ready": {
-        "label": "Mark ready"
-      }
     }
   },
   "checks": [
     {
-      "check": "tree-format"
+      "check": "format"
     },
     {
       "check": "policy"

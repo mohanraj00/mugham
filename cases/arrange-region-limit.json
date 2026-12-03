@@ -2,22 +2,12 @@
   "case": 1,
   "name": "arrange-region-limit",
   "level": "arrange",
-  "prompt": "Show five summary facts about my account in the summary.",
+  "prompt": "Show five summary facts about my account in the summary: 3 books on loan, 1 hold, 0.50 due, member since 2019 and the home branch North.",
   "policy": {
-    "surface": "answer",
-    "components": [
-      "fact",
-      "card",
-      "table",
-      "steps",
-      "action-button",
-      "empty-state",
-      "chart"
-    ],
     "regions": [
       {
         "name": "summary",
-        "components": [
+        "allow": [
           "fact",
           "card",
           "empty-state"
@@ -26,7 +16,7 @@
       },
       {
         "name": "detail",
-        "components": [
+        "allow": [
           "table",
           "steps",
           "action-button",
@@ -38,68 +28,20 @@
     ],
     "fixed": [
       "sources"
-    ],
-    "max_nodes": 6,
-    "bound_fields": {
-      "fact": [
-        "value"
-      ]
-    },
-    "meanings": {
-      "fact": {
-        "value": [
-          "amount-due",
-          "loan-count"
-        ]
-      }
-    },
-    "views": {
-      "table": [
-        "sort",
-        "filter",
-        "page"
-      ]
-    }
+    ]
   },
   "bindings": {
-    "values": {
-      "amount_due": {
-        "label": "Amount due",
-        "unit": "USD",
-        "subject": "member 104",
-        "meaning": "amount-due"
-      },
-      "fee_before_waiver": {
-        "label": "Fee before waiver",
-        "unit": "USD",
-        "subject": "member 104",
-        "meaning": "fee-before-waiver"
-      },
-      "books_on_loan": {
-        "label": "Books on loan",
-        "subject": "member 104",
-        "meaning": "loan-count"
-      }
-    },
-    "sources": {
-      "loans": {
-        "columns": [
-          "title",
-          "due",
-          "fee",
-          "status"
-        ],
-        "version": "loans-7"
-      }
-    },
     "actions": {
       "renew-loan": {
+        "tool": "loans.renew",
         "label": "Renew loan"
       },
       "ask-about-loan": {
+        "tool": "thread.ask_about_loan",
         "label": "Ask about this loan"
       },
       "cancel-hold": {
+        "tool": "holds.cancel",
         "label": "Cancel hold"
       }
     }
@@ -109,7 +51,10 @@
       "check": "kit-arrange"
     },
     {
-      "check": "tree-format"
+      "check": "format"
+    },
+    {
+      "check": "kit-fill"
     },
     {
       "check": "policy"
@@ -122,36 +67,63 @@
     },
     {
       "check": "components",
-      "component": "fact",
+      "component": "card",
       "region": "summary",
-      "min": 1,
-      "max": 2
+      "min": 1
     }
   ],
   "example": {
-    "tree": 1,
-    "surface": "answer",
-    "regions": {
-      "summary": [
-        {
-          "component": "fact",
-          "data": {
-            "label": "Amount due",
-            "value": {
-              "bind": "amount_due"
+    "arrange": "summary",
+    "items": [
+      {
+        "component": "card",
+        "version": "1.0.0",
+        "data": {
+          "title": "Your account",
+          "facts": [
+            {
+              "component": "fact",
+              "version": "1.0.0",
+              "data": {
+                "label": "Books on loan",
+                "value": "3"
+              }
+            },
+            {
+              "component": "fact",
+              "version": "1.0.0",
+              "data": {
+                "label": "Holds",
+                "value": "1"
+              }
+            },
+            {
+              "component": "fact",
+              "version": "1.0.0",
+              "data": {
+                "label": "Amount due",
+                "value": "0.50"
+              }
+            },
+            {
+              "component": "fact",
+              "version": "1.0.0",
+              "data": {
+                "label": "Member since",
+                "value": "2019"
+              }
+            },
+            {
+              "component": "fact",
+              "version": "1.0.0",
+              "data": {
+                "label": "Home branch",
+                "value": "North"
+              }
             }
-          }
-        },
-        {
-          "component": "fact",
-          "data": {
-            "label": "Books on loan",
-            "value": {
-              "bind": "books_on_loan"
-            }
-          }
+          ]
         }
-      ]
-    }
+      }
+    ]
   }
 }

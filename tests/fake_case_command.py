@@ -27,9 +27,9 @@ def main():
         return 0
     case = json.loads((folder / (request['case'] + '.json')).read_text(encoding='utf-8'))
     output = case['example']
-    if mode == 'unbound-action' and 'regions' in output:
-        output['regions'].setdefault('detail', []).append(
-            {'component': 'action-button', 'data': {'label': 'Delete', 'action': {'action': 'delete-account', 'label': 'Delete'}}})
+    if mode == 'unbound-action' and 'items' in output:
+        output['items'].append({'component': 'action-button', 'version': '1.0.0', 'data': {'label': 'Delete'},
+                                'action': 'delete-account'})
     print(json.dumps(output))
     return 0
 

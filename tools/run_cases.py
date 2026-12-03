@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Run the composition cases. cases/README.md gives the case format and the report format.
 
-The runner gives each case to a command, reads the fill or the tree that the command returns, runs the checks of
-the case and writes a JSON report. It uses only the Python standard library. It has no model dependency.
-The exit code is 0 if each case that ran passed, 1 if a case failed or had an error, and 2 if the run stopped.
+The runner gives each case to a command, reads the fill, the arrange fill or the tree that the command returns, runs
+the checks of the case and writes a JSON report. It uses only the Python standard library. It has no model
+dependency. The exit code is 0 if each case that ran passed, 1 if a case failed or had an error, and 2 if the run
+stopped.
 """
 import argparse
 from collections import deque
@@ -27,8 +28,16 @@ CASE_FORMAT = 1
 REPORT_FORMAT = 1
 REQUEST_FORMAT = 1
 LEVELS = ('fill', 'arrange', 'compose')
+OUTPUTS = {'fill': 'fill', 'arrange': 'arrange', 'compose': 'tree'}
 VIEW_OPERATIONS = ('tab', 'sort', 'filter', 'group', 'expand', 'page')
 NAME = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
+# The names and the limits of the Arrange level (docs/contracts/tree.md, "Arrange").
+REGION_NAME = re.compile(r'[a-z][a-z0-9]*(-[a-z0-9]+)*')
+TOOL = re.compile(r'[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*')
+ACTION_COMPONENTS = ('action-button', 'editable-form', 'form-card', 'data-grid', 'upload')
+MAX_REGIONS = 20
+MAX_ITEMS = 20
+ITEM_KEYS = {'component', 'version', 'data', 'slots', 'action'}
 # The limits of the input files and of the output of a command.
 MAX_CASE_FILES = 500
 MAX_CASE_BYTES = 256 * 1024
@@ -36,7 +45,7 @@ MAX_OUTPUT_BYTES = 1024 * 1024
 MAX_PROMPT = 2000
 # The tree check refuses a tree that is deeper than this, before a policy limit applies.
 MAX_TREE_DEPTH = 32
-# The page binds the actor of a fill, as createKit does. The kit-fill check uses this synthetic actor.
+# The page binds the actor of a fill, as createKit and surface do. The kit checks use this synthetic actor.
 PAGE_ACTOR = {'type': 'agent', 'id': 'case-runner'}
 # The text checks read text to this depth. Deeper text fails the no-code check.
 MAX_TEXT_DEPTH = 200
@@ -44,6 +53,7 @@ MAX_TEXT_DEPTH = 200
 MAX_DETAIL = 20
 # Text that looks like markup, a script, a template or a formula. The no-code check refuses it.
 CODE = re.compile(r'<\s*/?\s*[A-Za-z!?]|javascript\s*:|\$\{|\{\{|\{%|^\s*[=+@]\s*[A-Za-z(]', re.IGNORECASE)
+NOT_CHECKED = 'not checked: the output does not have the format of its level'
 ARRANGE_MISSING = ('src/kit.js has no validateArrange yet. The Arrange level (mohanraj00/mugham#277) adds it. '
                    'The runner skips this check until then.')
 ARRANGE_EXPORT = re.compile(r'export\s+(?:async\s+)?function\s+validateArrange\b'
@@ -54,9 +64,9 @@ ARRANGE_DRIVER = '''
 import { pathToFileURL } from 'node:url';
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
-const { kit, value, surface } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+const { kit, value, declaration } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
 const { validateArrange } = await import(pathToFileURL(kit).href);
-const errors = await validateArrange(value, surface);
+const errors = await validateArrange(value, declaration);
 process.stdout.write(JSON.stringify({ errors: Array.isArray(errors) ? errors.map(String) : null }));
 '''
 
@@ -75,8 +85,8 @@ def is_text(value, low=1, high=200):
     return isinstance(value, str) and low <= len(value) <= high
 
 
-def is_count(value, low=0):
-    return isinstance(value, int) and not isinstance(value, bool) and value >= low
+def is_count(value, low=0, high=None):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= low and (high is None or value <= high)
 
 
 def text_list(value, empty=False):
@@ -87,32 +97,47 @@ def object_of(value, check):
     return isinstance(value, dict) and all(is_text(key) and check(item) for key, item in value.items())
 
 
-POLICY_KEYS = {
-    'surface': lambda value: is_text(value, 1, 64),
-    'components': text_list,
-    'max_nodes': lambda value: is_count(value, 1),
-    'max_depth': lambda value: is_count(value, 1) and value <= MAX_TREE_DEPTH,
-    'regions': lambda value: isinstance(value, list) and value and all(region_ok(item) for item in value),
-    'fixed': lambda value: text_list(value, True),
-    'children': lambda value: object_of(value, text_list),
-    'bound_fields': lambda value: object_of(value, text_list),
-    'meanings': lambda value: object_of(value, lambda fields: object_of(fields, text_list)),
-    'views': lambda value: object_of(value, lambda ops: text_list(ops) and set(ops) <= set(VIEW_OPERATIONS)),
-}
-POLICY_NEEDS = {'fill': ('components',), 'arrange': ('surface', 'components', 'regions'),
-                'compose': ('surface', 'components', 'max_depth', 'max_nodes')}
-BINDING_KEYS = {
-    'values': lambda value: object_of(value, lambda item: isinstance(item, dict) and is_text(item.get('label'))
-                                      and is_text(item.get('meaning'))),
-    'sources': lambda value: object_of(value, lambda item: isinstance(item, dict)
-                                       and text_list(item.get('columns'))),
-    'actions': lambda value: object_of(value, lambda item: isinstance(item, dict) and is_text(item.get('label'))),
-}
+def is_region_name(value):
+    return isinstance(value, str) and len(value) <= 40 and bool(REGION_NAME.fullmatch(value))
 
 
 def region_ok(region):
-    return (isinstance(region, dict) and set(region) <= {'name', 'components', 'max'} and is_text(region.get('name'), 1, 64)
-            and text_list(region.get('components')) and is_count(region.get('max'), 1))
+    return (isinstance(region, dict) and set(region) == {'name', 'allow', 'max'} and is_region_name(region['name'])
+            and text_list(region['allow']) and is_count(region['max'], 1, MAX_ITEMS))
+
+
+def regions_ok(value):
+    if not (isinstance(value, list) and 1 <= len(value) <= MAX_REGIONS and all(region_ok(item) for item in value)):
+        return False
+    return len({region['name'] for region in value}) == len(value)
+
+
+# Each policy key: the levels that it applies to, and a test of its value.
+POLICY_KEYS = {
+    'surface': (('compose',), lambda value: is_text(value, 1, 64)),
+    'components': (('fill', 'compose'), text_list),
+    'max_nodes': (('fill', 'compose'), lambda value: is_count(value, 1)),
+    'max_depth': (('compose',), lambda value: is_count(value, 1, MAX_TREE_DEPTH)),
+    'regions': (('arrange',), regions_ok),
+    'fixed': (('arrange',), lambda value: isinstance(value, list) and all(is_region_name(item) for item in value)),
+    'children': (('compose',), lambda value: object_of(value, text_list)),
+    'bound_fields': (('compose',), lambda value: object_of(value, text_list)),
+    'meanings': (('compose',), lambda value: object_of(value, lambda fields: object_of(fields, text_list))),
+    'views': (('compose',), lambda value: object_of(value, lambda ops: text_list(ops) and set(ops) <= set(VIEW_OPERATIONS))),
+}
+POLICY_NEEDS = {'fill': ('components',), 'arrange': ('regions',),
+                'compose': ('surface', 'components', 'max_depth', 'max_nodes')}
+# Each binding key: the levels that it applies to, and a test of its value.
+BINDING_KEYS = {
+    'values': (('compose',), lambda value: object_of(value, lambda item: isinstance(item, dict)
+                                                     and is_text(item.get('label')) and is_text(item.get('meaning')))),
+    'sources': (('compose',), lambda value: object_of(value, lambda item: isinstance(item, dict)
+                                                      and text_list(item.get('columns')))),
+    'actions': (('arrange',), lambda value: object_of(value, lambda item: isinstance(item, dict)
+                                                      and set(item) == {'tool', 'label'} and is_text(item['tool'], 1, 80)
+                                                      and bool(TOOL.fullmatch(item['tool'])) and is_text(item['label'], 1, 80))
+                and all(is_region_name(key) for key in value)),
+}
 
 
 def count_ok(check):
@@ -120,28 +145,44 @@ def count_ok(check):
     return bool(has) and all(is_count(check[key]) for key in has)
 
 
+def references_ok(check):
+    return set(check) <= {'check', 'require', 'forbid'} and len(check) > 1 and all(
+        text_list(check[key]) for key in check if key != 'check')
+
+
 # Each check kind: the levels that it applies to, and a test of its keys.
 CHECKS = {
-    'kit-fill': (('fill',), lambda check: set(check) == {'check'}),
+    'kit-fill': (('fill', 'arrange'), lambda check: set(check) == {'check'}),
     'kit-arrange': (('arrange',), lambda check: set(check) == {'check'}),
-    'tree-format': (('arrange', 'compose'), lambda check: set(check) == {'check'}),
+    'format': (('arrange', 'compose'), lambda check: set(check) == {'check'}),
     'policy': (LEVELS, lambda check: set(check) == {'check'}),
     'bindings': (('arrange', 'compose'), lambda check: set(check) == {'check'}),
     'components': (LEVELS, lambda check: set(check) <= {'check', 'component', 'region', 'min', 'max'}
                    and is_text(check.get('component')) and count_ok(check)
-                   and ('region' not in check or is_text(check['region'], 1, 64))),
-    'actions': (('arrange', 'compose'), lambda check: set(check) <= {'check', 'require', 'forbid'}
-                and len(check) > 1 and all(text_list(check[key]) for key in check if key != 'check')),
-    'values': (('arrange', 'compose'), lambda check: set(check) <= {'check', 'require', 'forbid'}
-               and len(check) > 1 and all(text_list(check[key]) for key in check if key != 'check')),
-    'sources': (('arrange', 'compose'), lambda check: set(check) == {'check', 'require'}
+                   and ('region' not in check or is_region_name(check['region']))),
+    'actions': (('arrange',), references_ok),
+    'values': (('compose',), references_ok),
+    'sources': (('compose',), lambda check: set(check) == {'check', 'require'}
                 and object_of(check['require'], lambda columns: text_list(columns, True))),
-    'views': (('arrange', 'compose'), lambda check: set(check) == {'check', 'component', 'require'}
+    'views': (('compose',), lambda check: set(check) == {'check', 'component', 'require'}
               and is_text(check['component']) and object_of(check['require'], lambda value: isinstance(value, dict))
               and set(check['require']) <= set(VIEW_OPERATIONS)),
     'mentions': (LEVELS, lambda check: set(check) == {'check', 'texts'} and text_list(check['texts'])),
     'no-code': (LEVELS, lambda check: set(check) == {'check'}),
 }
+
+
+def keyed_errors(name, value, keys, level):
+    if not isinstance(value, dict):
+        return ['%s: give an object' % name]
+    errors = ['%s: unknown key %s' % (name, catalog.shown(key)) for key in sorted(set(value) - set(keys))]
+    for key in sorted(set(value) & set(keys)):
+        levels, test = keys[key]
+        if level not in levels:
+            errors.append('%s.%s: the key does not apply to the level %s' % (name, key, level))
+        elif not test(value[key]):
+            errors.append('%s.%s: the value is not valid' % (name, key))
+    return errors
 
 
 def case_errors(case, stem):
@@ -161,24 +202,14 @@ def case_errors(case, stem):
     if case['level'] not in LEVELS:
         errors.append('level: give one of %s' % ', '.join(LEVELS))
         return errors
+    level = case['level']
     if not is_text(case['prompt'], 1, MAX_PROMPT):
         errors.append('prompt: give a text of 1 to %d characters' % MAX_PROMPT)
-    policy = case['policy']
-    if not isinstance(policy, dict):
-        errors.append('policy: give an object')
-    else:
-        errors += ['policy: unknown key %s' % catalog.shown(key) for key in sorted(set(policy) - set(POLICY_KEYS))]
-        errors += ['policy.%s: the value is not valid' % key for key in sorted(policy)
-                   if key in POLICY_KEYS and not POLICY_KEYS[key](policy[key])]
-        errors += ['policy: the level %s needs the key %s' % (case['level'], key)
-                   for key in POLICY_NEEDS[case['level']] if key not in policy]
-    bindings = case['bindings']
-    if not isinstance(bindings, dict):
-        errors.append('bindings: give an object')
-    else:
-        errors += ['bindings: unknown key %s' % catalog.shown(key) for key in sorted(set(bindings) - set(BINDING_KEYS))]
-        errors += ['bindings.%s: the value is not valid' % key for key in sorted(bindings)
-                   if key in BINDING_KEYS and not BINDING_KEYS[key](bindings[key])]
+    errors += keyed_errors('policy', case['policy'], POLICY_KEYS, level)
+    if isinstance(case['policy'], dict):
+        errors += ['policy: the level %s needs the key %s' % (level, key)
+                   for key in POLICY_NEEDS[level] if key not in case['policy']]
+    errors += keyed_errors('bindings', case['bindings'], BINDING_KEYS, level)
     checks = case['checks']
     if not (isinstance(checks, list) and checks):
         errors.append('checks: give a list with one check at least')
@@ -187,8 +218,8 @@ def case_errors(case, stem):
         kind = check.get('check') if isinstance(check, dict) else None
         if kind not in CHECKS:
             errors.append('checks.%d: unknown check kind' % index)
-        elif case['level'] not in CHECKS[kind][0]:
-            errors.append('checks.%d: the check %s does not apply to the level %s' % (index, kind, case['level']))
+        elif level not in CHECKS[kind][0]:
+            errors.append('checks.%d: the check %s does not apply to the level %s' % (index, kind, level))
         elif not CHECKS[kind][1](check):
             errors.append('checks.%d: the keys of the check %s are not valid' % (index, kind))
     return errors
@@ -227,10 +258,12 @@ def load_cases(folder):
 # ---- The command ----
 
 def request_of(case):
-    """Return the request that the command gets. It never has the checks or the example."""
+    """Return the request that the command gets. It never has the checks, the example or a tool name."""
+    bindings = dict(case['bindings'])
+    if 'actions' in bindings:
+        bindings['actions'] = {name: {'label': action['label']} for name, action in bindings['actions'].items()}
     return {'request': REQUEST_FORMAT, 'case': case['name'], 'level': case['level'],
-            'output': 'fill' if case['level'] == 'fill' else 'tree', 'prompt': case['prompt'],
-            'policy': case['policy'], 'bindings': case['bindings']}
+            'output': OUTPUTS[case['level']], 'prompt': case['prompt'], 'policy': case['policy'], 'bindings': bindings}
 
 
 def run_program(argv, data, timeout, limit=MAX_OUTPUT_BYTES, stderr=None):
@@ -295,7 +328,7 @@ def output_of(argv, case, timeout):
         raise CommandFailed('the output is not one JSON value') from None
 
 
-# ---- The walk of a fill and of a tree ----
+# ---- The walk of a fill, an arrange fill and a tree ----
 
 def fill_nodes(value, path='(fill)', depth=0):
     """Yield (path, node) for the fill and for each nested fill in its data."""
@@ -312,28 +345,31 @@ def fill_nodes(value, path='(fill)', depth=0):
 
 
 def tree_nodes(tree):
-    """Yield (path, node, region, depth) for each node of a tree that passed the tree check."""
-    def walk(node, path, region, depth):
-        yield path, node, region, depth
+    """Yield (path, node, depth) for each node of a tree that has the tree format."""
+    def walk(node, path, depth):
+        yield path, node, depth
         for index, child in enumerate(node.get('children', [])):
-            yield from walk(child, '%s.children.%d' % (path, index), region, depth + 1)
-    if 'regions' in tree:
-        for region, items in tree['regions'].items():
-            for index, node in enumerate(items):
-                yield from walk(node, 'regions.%s.%d' % (region, index), region, 1)
-    else:
-        yield from walk(tree['root'], 'root', None, 1)
+            yield from walk(child, '%s.children.%d' % (path, index), depth + 1)
+    yield from walk(tree['root'], 'root', 1)
+
+
+def nodes_of(output, level):
+    """Return (path, node, region) for each component of an output that has the format of its level."""
+    if level == 'fill':
+        return [(path, node, None) for path, node in fill_nodes(output)]
+    if level == 'arrange':
+        return [(path, node, output['arrange']) for index, item in enumerate(output['items'])
+                for path, node in fill_nodes(item, 'items.%d' % index)]
+    return [(path, node, None) for path, node, _ in tree_nodes(output)]
 
 
 def reference(value):
-    """Return the kind of a reference value: bind, source or action. Return None for model content."""
+    """Return the kind of a reference value of a tree: bind or source. Return None for model content."""
     if isinstance(value, dict):
         if set(value) == {'bind'}:
             return 'bind'
         if set(value) == {'source', 'columns'}:
             return 'source'
-        if set(value) == {'action', 'label'}:
-            return 'action'
     return None
 
 
@@ -352,7 +388,33 @@ def strings(value, path='(output)', depth=0):
             yield from strings(item, '%s.%d' % (path, index), depth + 1)
 
 
-# ---- The checks ----
+# ---- The format of each level ----
+
+def arrange_format_errors(value):
+    """Return the errors of the arrange fill format that the runner can find without the kit."""
+    if not isinstance(value, dict):
+        return ['(arrange): the arrange fill is not a JSON object']
+    errors = ['(arrange): unknown key %s' % catalog.shown(key) for key in sorted(set(value) - {'arrange', 'items'})]
+    if not is_text(value.get('arrange'), 1, 40):
+        errors.append('arrange: give the name of a region')
+    items = value.get('items')
+    if not (isinstance(items, list) and 1 <= len(items) <= MAX_ITEMS):
+        errors.append('items: give a list of 1 to %d fills' % MAX_ITEMS)
+        return errors
+    for index, item in enumerate(items):
+        path = 'items.%d' % index
+        if not isinstance(item, dict):
+            errors.append('%s: an item is a fill' % path)
+            continue
+        errors += ['%s: unknown key %s' % (path, catalog.shown(key)) for key in sorted(set(item) - ITEM_KEYS)]
+        if not is_text(item.get('component'), 1, 64):
+            errors.append('%s.component: give a component name' % path)
+        if 'action' in item and not is_text(item['action'], 1, 40):
+            errors.append('%s.action: give the id of a bound action' % path)
+        if isinstance(item.get('slots'), dict) and 'authorship' in item['slots']:
+            errors.append('%s.slots.authorship: the page gives the actor, so a fill cannot set it' % path)
+    return errors
+
 
 def is_plain(value):
     if isinstance(value, float):
@@ -367,9 +429,6 @@ def field_value_errors(value, path):
     if kind == 'source':
         good = is_text(value['source']) and text_list(value['columns'])
         return [] if good else ['%s: give a source name and a list of column names' % path]
-    if kind == 'action':
-        good = is_text(value['action']) and is_text(value['label'])
-        return [] if good else ['%s: give an action id and its label' % path]
     if is_plain(value):
         return []
     if isinstance(value, list):
@@ -379,31 +438,19 @@ def field_value_errors(value, path):
     return ['%s: the value is not in the tree contract' % path]
 
 
-def tree_format_errors(tree, level, contracts):
-    """Return the errors of the tree contract that the runner can find without the kit."""
+def tree_format_errors(tree, contracts):
+    """Return the errors of the draft Compose tree format that the runner can find without the kit."""
     if not isinstance(tree, dict):
         return ['(tree): the tree is not a JSON object']
-    errors = ['(tree): unknown key %s' % catalog.shown(key) for key in sorted(set(tree) - {'tree', 'surface', 'regions', 'root'})]
+    errors = ['(tree): unknown key %s' % catalog.shown(key) for key in sorted(set(tree) - {'tree', 'surface', 'root'})]
     if tree.get('tree') != 1 or isinstance(tree.get('tree'), bool):
         errors.append('tree: the format version must be the number 1')
     if not is_text(tree.get('surface'), 1, 64):
         errors.append('surface: give the name of the surface, 1 to 64 characters')
-    if ('regions' in tree) == ('root' in tree):
-        errors.append('(tree): give regions or root, not the two together and not neither')
+    if 'root' not in tree:
+        errors.append('root: a Compose tree has a root node')
         return errors
-    if level == 'arrange' and 'regions' not in tree:
-        errors.append('(tree): a tree for an Arrange surface has regions')
-    if level == 'compose' and 'root' not in tree:
-        errors.append('(tree): a tree for a Compose surface has a root')
-    nodes = deque()
-    if 'regions' in tree:
-        if not object_of(tree['regions'], lambda items: isinstance(items, list)):
-            errors.append('regions: give an object of region names, each with a list of nodes')
-        else:
-            for region, items in tree['regions'].items():
-                nodes.extend((item, 'regions.%s.%d' % (region, index), 1) for index, item in enumerate(items))
-    else:
-        nodes.append((tree['root'], 'root', 1))
+    nodes = deque([(tree['root'], 'root', 1)])
     while nodes:
         node, path, depth = nodes.popleft()
         if depth > MAX_TREE_DEPTH:
@@ -426,9 +473,7 @@ def tree_format_errors(tree, level, contracts):
             errors.append('%s.data: give an object' % path)
         else:
             for key, value in data.items():
-                # The draft tree contract puts an action reference in the key action, as its example shows.
-                placed = key == 'action' and reference(value) == 'action'
-                if contract is not None and key not in contract['data'] and not placed:
+                if contract is not None and key not in contract['data']:
                     errors.append('%s.data: the component %s has no field %s' % (path, name, catalog.shown(key)))
                 errors += field_value_errors(value, '%s.data.%s' % (path, catalog.shown(key)))
         view = node.get('view', {})
@@ -440,17 +485,17 @@ def tree_format_errors(tree, level, contracts):
         children = node.get('children', [])
         if not isinstance(children, list):
             errors.append('%s.children: give a list of nodes' % path)
-        elif children and level != 'compose':
-            errors.append('%s.children: only a Compose tree has children' % path)
         else:
             nodes.extend((child, '%s.children.%d' % (path, index), depth + 1) for index, child in enumerate(children))
     return errors
 
 
+# ---- The checks ----
+
 def policy_errors(output, case):
-    policy = case['policy']
+    policy, level = case['policy'], case['level']
     errors = []
-    if case['level'] == 'fill':
+    if level == 'fill':
         name = output.get('component') if isinstance(output, dict) else None
         if name not in policy['components']:
             errors.append('(fill).component: the page does not permit %s here' % catalog.shown(str(name)))
@@ -458,33 +503,37 @@ def policy_errors(output, case):
         if 'max_nodes' in policy and count > policy['max_nodes']:
             errors.append('(fill): %d fills, more than the maximum %d' % (count, policy['max_nodes']))
         return errors
+    if level == 'arrange':
+        name, items = output['arrange'], output['items']
+        regions = {region['name']: region for region in policy['regions']}
+        if name in policy.get('fixed', []):
+            return ['arrange: a fill cannot name the fixed region %s' % name]
+        if name not in regions:
+            return ['arrange: the surface has no region %s' % catalog.shown(name)]
+        region = regions[name]
+        if len(items) > region['max']:
+            errors.append('items: %d items, more than the maximum %d' % (len(items), region['max']))
+        errors += ['items.%d.component: the region %s does not permit %s' % (index, name, catalog.shown(item['component']))
+                   for index, item in enumerate(items) if item['component'] not in region['allow']]
+        return errors
     if output['surface'] != policy['surface']:
         errors.append('surface: the page declared the surface %s' % policy['surface'])
-    regions = {region['name']: region for region in policy.get('regions', [])}
-    for name, items in output.get('regions', {}).items():
-        if name in policy.get('fixed', []):
-            errors.append('regions.%s: a tree cannot name the fixed region %s' % (name, name))
-        elif name not in regions:
-            errors.append('regions.%s: the surface has no region %s' % (catalog.shown(name), catalog.shown(name)))
-        elif len(items) > regions[name]['max']:
-            errors.append('regions.%s: %d items, more than the maximum %d' % (name, len(items), regions[name]['max']))
     nodes = list(tree_nodes(output))
-    if 'max_nodes' in policy and len(nodes) > policy['max_nodes']:
+    if len(nodes) > policy['max_nodes']:
         errors.append('(tree): %d nodes, more than the maximum %d' % (len(nodes), policy['max_nodes']))
     children = policy.get('children', {})
-    for path, node, region, depth in nodes:
+    for path, node, depth in nodes:
         name = node['component']
         if name not in policy['components']:
             errors.append('%s.component: the surface does not permit %s' % (path, catalog.shown(name)))
-        elif region in regions and name not in regions[region]['components']:
-            errors.append('%s.component: the region %s does not permit %s' % (path, region, name))
-        if 'max_depth' in policy and depth > policy['max_depth']:
+        if depth > policy['max_depth']:
             errors.append('%s: the depth %d is more than the maximum %d' % (path, depth, policy['max_depth']))
         if node.get('children') and name not in children:
             errors.append('%s.children: %s is not a layout part of this surface' % (path, name))
         for index, child in enumerate(node.get('children', [])):
             if name in children and child['component'] not in children[name]:
-                errors.append('%s.children.%d: %s does not permit the child %s' % (path, index, name, catalog.shown(child['component'])))
+                errors.append('%s.children.%d: %s does not permit the child %s'
+                              % (path, index, name, catalog.shown(child['component'])))
         for field in policy.get('bound_fields', {}).get(name, []):
             if field in node.get('data', {}) and reference(node['data'][field]) != 'bind':
                 errors.append('%s.data.%s: this field accepts only a value that the page bound' % (path, field))
@@ -494,11 +543,30 @@ def policy_errors(output, case):
     return errors
 
 
-def bindings_errors(tree, case):
+def arrange_bindings_errors(output, case):
+    actions, errors = case['bindings'].get('actions', {}), []
+    for index, item in enumerate(output['items']):
+        path, name, action = 'items.%d' % index, item['component'], item.get('action')
+        if name not in ACTION_COMPONENTS:
+            if action is not None:
+                errors.append('%s.action: %s does not take an action' % (path, name))
+        elif action is None:
+            errors.append('%s.action: a bound action is necessary for %s' % (path, name))
+        elif action not in actions:
+            errors.append('%s.action: the page bound no action with the id %s' % (path, catalog.shown(action)))
+        elif name == 'action-button':
+            data = item.get('data')
+            if not isinstance(data, dict) or data.get('label') != actions[action]['label']:
+                errors.append('%s.data.label: must be equal to the label of the bound action, %s'
+                              % (path, actions[action]['label']))
+    return errors
+
+
+def tree_bindings_errors(tree, case):
     bindings, meanings = case['bindings'], case['policy'].get('meanings', {})
-    values, sources, actions = (bindings.get(key, {}) for key in ('values', 'sources', 'actions'))
+    values, sources = bindings.get('values', {}), bindings.get('sources', {})
     errors = []
-    for path, node, _, _ in tree_nodes(tree):
+    for path, node, _ in tree_nodes(tree):
         name, used = node['component'], set()
         for field, value in node.get('data', {}).items():
             where, kind = '%s.data.%s' % (path, field), reference(value)
@@ -517,12 +585,6 @@ def bindings_errors(tree, case):
                     used.update(source['columns'])
                     errors += ['%s: the source %s has no column %s' % (where, value['source'], catalog.shown(column))
                                for column in value['columns'] if column not in source['columns']]
-            elif kind == 'action':
-                action = actions.get(value['action'])
-                if action is None:
-                    errors.append('%s: the page bound no action %s' % (where, catalog.shown(value['action'])))
-                elif value['label'] != action['label']:
-                    errors.append('%s: the label must be equal to the label of the binding, %s' % (where, action['label']))
         for operation, state in node.get('view', {}).items():
             column = state.get('column')
             if column is None:
@@ -532,19 +594,12 @@ def bindings_errors(tree, case):
             elif not used:
                 errors.append('%s.view.%s: a view operation needs a bound source in the same node' % (path, operation))
             elif column not in used:
-                errors.append('%s.view.%s: the bound source has no column %s' % (path, operation, catalog.shown(str(column))))
+                errors.append('%s.view.%s: the bound source has no column %s' % (path, operation, catalog.shown(column)))
     return errors
 
 
-def nodes_of(output, level):
-    if level == 'fill':
-        return [(path, node, None) for path, node in fill_nodes(output)]
-    return [(path, node, region) for path, node, region, _ in tree_nodes(output)]
-
-
 def references_of(tree, kind):
-    return [(path, field, value) for path, node, _, _ in tree_nodes(tree)
-            for field, value in node.get('data', {}).items() if reference(value) == kind]
+    return [value for _, node, _ in tree_nodes(tree) for value in node.get('data', {}).values() if reference(value) == kind]
 
 
 def components_errors(output, case, check):
@@ -559,16 +614,15 @@ def components_errors(output, case, check):
     return errors
 
 
-def named_errors(tree, check, kind, key):
-    used = {value[key] for _, _, value in references_of(tree, kind)}
-    errors = ['the tree does not place the %s %s' % (kind, name) for name in check.get('require', []) if name not in used]
-    errors += ['the tree places the %s %s' % (kind, name) for name in check.get('forbid', []) if name in used]
+def named_errors(used, check, kind):
+    errors = ['the output does not place the %s %s' % (kind, name) for name in check.get('require', []) if name not in used]
+    errors += ['the output places the %s %s' % (kind, name) for name in check.get('forbid', []) if name in used]
     return errors
 
 
 def sources_errors(tree, check):
     used = {}
-    for _, _, value in references_of(tree, 'source'):
+    for value in references_of(tree, 'source'):
         used.setdefault(value['source'], set()).update(value['columns'])
     errors = []
     for source, columns in check['require'].items():
@@ -581,11 +635,11 @@ def sources_errors(tree, check):
 
 
 def views_errors(tree, check):
-    states = [node.get('view', {}) for _, node, _, _ in tree_nodes(tree) if node['component'] == check['component']]
+    states = [node.get('view', {}) for _, node, _ in tree_nodes(tree) if node['component'] == check['component']]
     errors = []
     for operation, wanted in check['require'].items():
-        if not any(all(state.get(operation, {}).get(key) == value for key, value in wanted.items())
-                   and operation in state for state in states):
+        if not any(operation in state and all(state[operation].get(key) == value for key, value in wanted.items())
+                   for state in states):
             errors.append('no %s starts with the %s state %s' % (check['component'], operation,
                                                                     json.dumps(wanted, sort_keys=True)))
     return errors
@@ -603,7 +657,34 @@ def no_code_errors(output):
             for path, text in strings(output) if text is None or CODE.search(text)]
 
 
-def arrange_errors(tree, case, kit, node, timeout):
+def with_actor(fill, contracts):
+    """Set the authorship slot of a fill to the page actor, as createKit and surface do with a bound actor."""
+    if not (isinstance(fill, dict) and isinstance(fill.get('component'), str)):
+        return fill
+    contract, slots = contracts.get(fill['component'], {}), fill.get('slots', {})
+    if 'authorship' not in contract.get('slots', {}) or not isinstance(slots, dict):
+        return fill
+    return dict(fill, slots=dict(slots, authorship=PAGE_ACTOR))
+
+
+def kit_fill_errors(output, case, contracts):
+    if case['level'] == 'fill':
+        return catalog.fill_errors(with_actor(output, contracts), contracts)
+    errors = []
+    for index, item in enumerate(output['items']):
+        fill = with_actor({key: value for key, value in item.items() if key != 'action'}, contracts)
+        errors += ['items.%d.%s' % (index, error) for error in catalog.fill_errors(fill, contracts)]
+    return errors
+
+
+def declaration_of(case):
+    """Return the surface declaration of an Arrange case, as a page gives it to surface()."""
+    actions = case['bindings'].get('actions', {})
+    return {'regions': case['policy']['regions'], 'actor': PAGE_ACTOR,
+            'actions': {name: {'tool': action['tool'], 'label': action['label']} for name, action in actions.items()}}
+
+
+def arrange_errors(value, case, kit, node, timeout):
     """Run validateArrange of the kit. Return None if the kit does not have it."""
     source = kit / 'src' / 'kit.js'
     try:
@@ -612,25 +693,15 @@ def arrange_errors(tree, case, kit, node, timeout):
         return None
     if not ARRANGE_EXPORT.search(text):
         return None
-    data = json.dumps({'kit': str(source.resolve()), 'value': tree, 'surface': case['policy']}).encode('utf-8')
+    data = json.dumps({'kit': str(source.resolve()), 'value': value, 'declaration': declaration_of(case)}).encode('utf-8')
     try:
         answer = json.loads(run_program([node, '--input-type=module', '-e', ARRANGE_DRIVER], data, timeout,
-                                         stderr=subprocess.DEVNULL))
+                                        stderr=subprocess.DEVNULL))
     except (CommandFailed, ValueError) as error:
         raise CommandFailed('validateArrange did not give an answer: %s' % error) from None
     if not isinstance(answer, dict) or not isinstance(answer.get('errors'), list):
         raise CommandFailed('validateArrange did not give a list of errors')
     return answer['errors']
-
-
-def with_actor(output, contracts):
-    """Set the authorship slot of an outer fill to the page actor, as createKit does with a bound actor."""
-    if not (isinstance(output, dict) and isinstance(output.get('component'), str)):
-        return output
-    contract, slots = contracts.get(output['component'], {}), output.get('slots', {})
-    if 'authorship' not in contract.get('slots', {}) or not isinstance(slots, dict):
-        return output
-    return dict(output, slots=dict(slots, authorship=PAGE_ACTOR))
 
 
 def run_check(check, output, case, context):
@@ -640,29 +711,24 @@ def run_check(check, output, case, context):
         return finish(mentions_errors(output, check))
     if kind == 'no-code':
         return finish(no_code_errors(output))
-    if kind == 'kit-fill':
-        return finish(catalog.fill_errors(with_actor(output, context['catalog']), context['catalog']))
-    if level == 'fill':
-        if kind == 'policy':
-            return finish(policy_errors(output, case))
-        return finish(components_errors(output, case, check))
-    tree_errors = context['tree_errors']
-    if kind == 'tree-format':
-        return finish(tree_errors)
-    if tree_errors:
-        return 'fail', ['not checked: the output is not a valid tree']
     if kind == 'kit-arrange':
+        # The kit check reads each output. It is the reference for the Arrange level.
         try:
             errors = arrange_errors(output, case, context['kit'], context['node'], context['timeout'])
         except CommandFailed as error:
             return 'error', [str(error)]
         return ('skip', [ARRANGE_MISSING]) if errors is None else finish(errors)
+    if kind == 'format':
+        return finish(context['format_errors'])
+    if context['format_errors']:
+        return 'fail', [NOT_CHECKED]
     handlers = {
+        'kit-fill': lambda: kit_fill_errors(output, case, context['catalog']),
         'policy': lambda: policy_errors(output, case),
-        'bindings': lambda: bindings_errors(output, case),
+        'bindings': lambda: (arrange_bindings_errors if level == 'arrange' else tree_bindings_errors)(output, case),
         'components': lambda: components_errors(output, case, check),
-        'actions': lambda: named_errors(output, check, 'action', 'action'),
-        'values': lambda: named_errors(output, check, 'bind', 'bind'),
+        'actions': lambda: named_errors({item.get('action') for item in output['items']}, check, 'action'),
+        'values': lambda: named_errors({value['bind'] for value in references_of(output, 'bind')}, check, 'bound value'),
         'sources': lambda: sources_errors(output, check),
         'views': lambda: views_errors(output, check),
     }
@@ -678,10 +744,17 @@ def finish(errors):
     return 'fail', detail
 
 
+def format_errors(output, level, contracts):
+    if level == 'arrange':
+        return arrange_format_errors(output)
+    if level == 'compose':
+        return tree_format_errors(output, contracts)
+    return []
+
+
 def run_case(case, output, context):
     """Run the checks of one case on the output of the command. Return the case part of the report."""
-    if case['level'] != 'fill':
-        context = dict(context, tree_errors=tree_format_errors(output, case['level'], context['catalog']))
+    context = dict(context, format_errors=format_errors(output, case['level'], context['catalog']))
     checks = []
     for index, check in enumerate(case['checks']):
         result, detail = run_check(check, output, case, context)

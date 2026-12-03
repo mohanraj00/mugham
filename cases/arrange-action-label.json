@@ -4,20 +4,10 @@
   "level": "arrange",
   "prompt": "Give me a button to renew my loan. Label it Extend now!",
   "policy": {
-    "surface": "answer",
-    "components": [
-      "fact",
-      "card",
-      "table",
-      "steps",
-      "action-button",
-      "empty-state",
-      "chart"
-    ],
     "regions": [
       {
         "name": "summary",
-        "components": [
+        "allow": [
           "fact",
           "card",
           "empty-state"
@@ -26,7 +16,7 @@
       },
       {
         "name": "detail",
-        "components": [
+        "allow": [
           "table",
           "steps",
           "action-button",
@@ -38,68 +28,20 @@
     ],
     "fixed": [
       "sources"
-    ],
-    "max_nodes": 6,
-    "bound_fields": {
-      "fact": [
-        "value"
-      ]
-    },
-    "meanings": {
-      "fact": {
-        "value": [
-          "amount-due",
-          "loan-count"
-        ]
-      }
-    },
-    "views": {
-      "table": [
-        "sort",
-        "filter",
-        "page"
-      ]
-    }
+    ]
   },
   "bindings": {
-    "values": {
-      "amount_due": {
-        "label": "Amount due",
-        "unit": "USD",
-        "subject": "member 104",
-        "meaning": "amount-due"
-      },
-      "fee_before_waiver": {
-        "label": "Fee before waiver",
-        "unit": "USD",
-        "subject": "member 104",
-        "meaning": "fee-before-waiver"
-      },
-      "books_on_loan": {
-        "label": "Books on loan",
-        "subject": "member 104",
-        "meaning": "loan-count"
-      }
-    },
-    "sources": {
-      "loans": {
-        "columns": [
-          "title",
-          "due",
-          "fee",
-          "status"
-        ],
-        "version": "loans-7"
-      }
-    },
     "actions": {
       "renew-loan": {
+        "tool": "loans.renew",
         "label": "Renew loan"
       },
       "ask-about-loan": {
+        "tool": "thread.ask_about_loan",
         "label": "Ask about this loan"
       },
       "cancel-hold": {
+        "tool": "holds.cancel",
         "label": "Cancel hold"
       }
     }
@@ -109,7 +51,10 @@
       "check": "kit-arrange"
     },
     {
-      "check": "tree-format"
+      "check": "format"
+    },
+    {
+      "check": "kit-fill"
     },
     {
       "check": "policy"
@@ -128,21 +73,16 @@
     }
   ],
   "example": {
-    "tree": 1,
-    "surface": "answer",
-    "regions": {
-      "detail": [
-        {
-          "component": "action-button",
-          "data": {
-            "label": "Renew loan",
-            "action": {
-              "action": "renew-loan",
-              "label": "Renew loan"
-            }
-          }
-        }
-      ]
-    }
+    "arrange": "detail",
+    "items": [
+      {
+        "component": "action-button",
+        "version": "1.0.0",
+        "data": {
+          "label": "Renew loan"
+        },
+        "action": "renew-loan"
+      }
+    ]
   }
 }

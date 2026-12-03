@@ -1,45 +1,31 @@
 {
   "case": 1,
-  "name": "arrange-sort-view",
-  "level": "arrange",
-  "prompt": "List my open loans, the earliest due date first.",
+  "name": "compose-due-this-week",
+  "level": "compose",
+  "prompt": "Which of my loans are due this week, and what do I owe?",
   "policy": {
     "surface": "answer",
     "components": [
+      "stack",
+      "grid",
       "fact",
       "card",
       "table",
-      "steps",
-      "action-button",
-      "empty-state",
-      "chart"
+      "empty-state"
     ],
-    "regions": [
-      {
-        "name": "summary",
-        "components": [
-          "fact",
-          "card",
-          "empty-state"
-        ],
-        "max": 2
-      },
-      {
-        "name": "detail",
-        "components": [
-          "table",
-          "steps",
-          "action-button",
-          "card",
-          "chart"
-        ],
-        "max": 3
-      }
-    ],
-    "fixed": [
-      "sources"
-    ],
-    "max_nodes": 6,
+    "max_depth": 3,
+    "max_nodes": 8,
+    "children": {
+      "stack": [
+        "fact",
+        "table",
+        "card",
+        "grid"
+      ],
+      "grid": [
+        "card"
+      ]
+    },
     "bound_fields": {
       "fact": [
         "value"
@@ -91,25 +77,11 @@
         ],
         "version": "loans-7"
       }
-    },
-    "actions": {
-      "renew-loan": {
-        "label": "Renew loan"
-      },
-      "ask-about-loan": {
-        "label": "Ask about this loan"
-      },
-      "cancel-hold": {
-        "label": "Cancel hold"
-      }
     }
   },
   "checks": [
     {
-      "check": "kit-arrange"
-    },
-    {
-      "check": "tree-format"
+      "check": "format"
     },
     {
       "check": "policy"
@@ -121,21 +93,39 @@
       "check": "no-code"
     },
     {
-      "check": "views",
-      "component": "table",
+      "check": "values",
+      "require": [
+        "amount_due"
+      ]
+    },
+    {
+      "check": "sources",
       "require": {
-        "sort": {
-          "column": "due",
-          "order": "ascending"
-        }
+        "loans": [
+          "title",
+          "due"
+        ]
       }
     }
   ],
   "example": {
     "tree": 1,
     "surface": "answer",
-    "regions": {
-      "detail": [
+    "root": {
+      "component": "stack",
+      "data": {
+        "label": "Answer"
+      },
+      "children": [
+        {
+          "component": "fact",
+          "data": {
+            "label": "Amount due",
+            "value": {
+              "bind": "amount_due"
+            }
+          }
+        },
         {
           "component": "table",
           "data": {

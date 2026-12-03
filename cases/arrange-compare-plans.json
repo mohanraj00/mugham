@@ -1,0 +1,113 @@
+{
+  "case": 1,
+  "name": "arrange-compare-plans",
+  "level": "arrange",
+  "prompt": "Compare the three loan plans. Plan A: 4.1 percent for 12 months. Plan B: 3.8 percent for 24 months. Plan C: 3.5 percent for 36 months.",
+  "policy": {
+    "regions": [
+      {
+        "name": "summary",
+        "allow": [
+          "fact",
+          "card",
+          "empty-state"
+        ],
+        "max": 2
+      },
+      {
+        "name": "detail",
+        "allow": [
+          "table",
+          "steps",
+          "action-button",
+          "card",
+          "chart"
+        ],
+        "max": 3
+      }
+    ],
+    "fixed": [
+      "sources"
+    ]
+  },
+  "bindings": {
+    "actions": {
+      "renew-loan": {
+        "tool": "loans.renew",
+        "label": "Renew loan"
+      },
+      "ask-about-loan": {
+        "tool": "thread.ask_about_loan",
+        "label": "Ask about this loan"
+      },
+      "cancel-hold": {
+        "tool": "holds.cancel",
+        "label": "Cancel hold"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-arrange"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "kit-fill"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "card",
+      "region": "detail",
+      "min": 3,
+      "max": 3
+    },
+    {
+      "check": "mentions",
+      "texts": [
+        "Plan A",
+        "Plan B",
+        "Plan C"
+      ]
+    }
+  ],
+  "example": {
+    "arrange": "detail",
+    "items": [
+      {
+        "component": "card",
+        "version": "1.0.0",
+        "data": {
+          "title": "Plan A",
+          "summary": "4.1 percent for 12 months"
+        }
+      },
+      {
+        "component": "card",
+        "version": "1.0.0",
+        "data": {
+          "title": "Plan B",
+          "summary": "3.8 percent for 24 months"
+        }
+      },
+      {
+        "component": "card",
+        "version": "1.0.0",
+        "data": {
+          "title": "Plan C",
+          "summary": "3.5 percent for 36 months"
+        }
+      }
+    ]
+  }
+}

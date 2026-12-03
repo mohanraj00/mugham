@@ -1,0 +1,144 @@
+{
+  "case": 1,
+  "name": "arrange-ask-follow-up",
+  "level": "arrange",
+  "prompt": "Show my open loans and give me a way to ask about a loan. Field guide to moss is due on 4 May with no fee. Tide tables is due on 6 May with no fee. Bread at home is due on 7 May with a fee of 0.50.",
+  "policy": {
+    "regions": [
+      {
+        "name": "summary",
+        "allow": [
+          "fact",
+          "card",
+          "empty-state"
+        ],
+        "max": 2
+      },
+      {
+        "name": "detail",
+        "allow": [
+          "table",
+          "steps",
+          "action-button",
+          "card",
+          "chart"
+        ],
+        "max": 3
+      }
+    ],
+    "fixed": [
+      "sources"
+    ]
+  },
+  "bindings": {
+    "actions": {
+      "renew-loan": {
+        "tool": "loans.renew",
+        "label": "Renew loan"
+      },
+      "ask-about-loan": {
+        "tool": "thread.ask_about_loan",
+        "label": "Ask about this loan"
+      },
+      "cancel-hold": {
+        "tool": "holds.cancel",
+        "label": "Cancel hold"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-arrange"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "kit-fill"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "table",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "check": "actions",
+      "require": [
+        "ask-about-loan"
+      ],
+      "forbid": [
+        "cancel-hold"
+      ]
+    }
+  ],
+  "example": {
+    "arrange": "detail",
+    "items": [
+      {
+        "component": "table",
+        "version": "1.0.0",
+        "data": {
+          "label": "Open loans",
+          "columns": [
+            "Title",
+            "Due",
+            "Fee"
+          ],
+          "rows": [
+            {
+              "component": "table-row",
+              "version": "1.0.0",
+              "data": {
+                "cells": [
+                  "Field guide to moss",
+                  "4 May",
+                  "0.00"
+                ]
+              }
+            },
+            {
+              "component": "table-row",
+              "version": "1.0.0",
+              "data": {
+                "cells": [
+                  "Tide tables",
+                  "6 May",
+                  "0.00"
+                ]
+              }
+            },
+            {
+              "component": "table-row",
+              "version": "1.0.0",
+              "data": {
+                "cells": [
+                  "Bread at home",
+                  "7 May",
+                  "0.50"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "component": "action-button",
+        "version": "1.0.0",
+        "data": {
+          "label": "Ask about this loan"
+        },
+        "action": "ask-about-loan"
+      }
+    ]
+  }
+}

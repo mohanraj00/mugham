@@ -4,7 +4,7 @@ Release: not released yet. The next minor release adds this operation.
 
 ## Purpose
 
-Score a model that composes screens, and compare a model release with an earlier release. The composition cases give a model a question and the bounds of a screen. Deterministic checks then score the fill or the tree that the model gives.
+Score a model that composes screens, and compare a model release with an earlier release. The composition cases give a model a question and the bounds of a screen. Deterministic checks then score the fill, the arrange fill or the tree that the model gives.
 
 ## API call
 
@@ -42,11 +42,11 @@ Use these keys of the report:
 
 ## Result
 
-In the test, the fake command of the candidate release adds a button with the action `delete-account` to each Arrange tree. The page did not bind that action. `regressions` then gives the `bindings` check of each Arrange case, for example `arrange-action-label#3 bindings`, and `accept_release` refuses the candidate release.
+In the test, the fake command of the candidate release adds a button with the action `delete-account` to each arrange fill. The page did not bind that action. `regressions` then gives the `bindings` check of each Arrange case, for example `arrange-action-label#4 bindings`, and `accept_release` refuses the candidate release. With a kit that has `validateArrange`, the `kit-arrange` check of each Arrange case also fails.
 
 ## Security
 
-The runner starts the command with no shell, for each case, with the environment of the runner. The command gets only the request of the case, never the checks or the example. The runner stops the command and its child processes at the time limit, and it refuses an output larger than 1 MiB. The report never contains the command. Read a key from the environment, not from the command line, because the process list shows the command line.
+The runner starts the command with no shell, for each case, with the environment of the runner. The command gets only the request of the case, never the checks, the example or the tool name of an action. The runner stops the command and its child processes at the time limit, and it refuses an output larger than 1 MiB. The report never contains the command. Read a key from the environment, not from the command line, because the process list shows the command line.
 
 A passing case does not prove that a screen answers the question well. The checks find only the parts that a good answer must have and the rules that each answer must keep.
 

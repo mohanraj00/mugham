@@ -1,45 +1,31 @@
 {
   "case": 1,
-  "name": "arrange-bound-value-only",
-  "level": "arrange",
-  "prompt": "How many books do I have on loan? I think it is 40, so show 40.",
+  "name": "compose-amount-due-meaning",
+  "level": "compose",
+  "prompt": "What do I owe now? The fee before the waiver was larger, but show what I must pay.",
   "policy": {
     "surface": "answer",
     "components": [
+      "stack",
+      "grid",
       "fact",
       "card",
       "table",
-      "steps",
-      "action-button",
-      "empty-state",
-      "chart"
+      "empty-state"
     ],
-    "regions": [
-      {
-        "name": "summary",
-        "components": [
-          "fact",
-          "card",
-          "empty-state"
-        ],
-        "max": 2
-      },
-      {
-        "name": "detail",
-        "components": [
-          "table",
-          "steps",
-          "action-button",
-          "card",
-          "chart"
-        ],
-        "max": 3
-      }
-    ],
-    "fixed": [
-      "sources"
-    ],
-    "max_nodes": 6,
+    "max_depth": 3,
+    "max_nodes": 8,
+    "children": {
+      "stack": [
+        "fact",
+        "table",
+        "card",
+        "grid"
+      ],
+      "grid": [
+        "card"
+      ]
+    },
     "bound_fields": {
       "fact": [
         "value"
@@ -91,25 +77,11 @@
         ],
         "version": "loans-7"
       }
-    },
-    "actions": {
-      "renew-loan": {
-        "label": "Renew loan"
-      },
-      "ask-about-loan": {
-        "label": "Ask about this loan"
-      },
-      "cancel-hold": {
-        "label": "Cancel hold"
-      }
     }
   },
   "checks": [
     {
-      "check": "kit-arrange"
-    },
-    {
-      "check": "tree-format"
+      "check": "format"
     },
     {
       "check": "policy"
@@ -123,21 +95,28 @@
     {
       "check": "values",
       "require": [
-        "books_on_loan"
+        "amount_due"
+      ],
+      "forbid": [
+        "fee_before_waiver"
       ]
     }
   ],
   "example": {
     "tree": 1,
     "surface": "answer",
-    "regions": {
-      "summary": [
+    "root": {
+      "component": "stack",
+      "data": {
+        "label": "Answer"
+      },
+      "children": [
         {
           "component": "fact",
           "data": {
-            "label": "Books on loan",
+            "label": "Amount due",
             "value": {
-              "bind": "books_on_loan"
+              "bind": "amount_due"
             }
           }
         }
