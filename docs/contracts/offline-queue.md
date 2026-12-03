@@ -50,6 +50,7 @@ Do not throw an error for a decision of the service. An error means that no rece
 | `store` | The store of the queue. The default is `indexedDbStore(name)`. |
 | `timeout` | The time limit of one try in milliseconds. The default is 10000. |
 | `maxAge` | The age limit of an action in milliseconds, a number above 0. With no value, the queue has no age limit. See "The age limit". |
+| `retention` | The retention time of a record in milliseconds, a number above 0 and above `maxAge`. With no value, the queue removes no record because of its age. See "The retention time". |
 | `online` | A function that returns `false` when the device is offline. The default reads `navigator.onLine`. |
 | `events` | The event target that sends the `online` event. The default is the global object. |
 
@@ -115,14 +116,31 @@ An action can stay in the store for a long time, for example on a device that a 
 - The message is `The action waited too long. The device did not send it.` After a try with no receipt, the message is `The action waited too long. The device does not send it again.` The kit does not know if the service did that action.
 - With no `maxAge`, the queue has no age limit. This is the default.
 - The limit uses the clock of the device. If the clock went back after the action came in, the queue cannot know the age, and the action is not too old. A service that needs its own limit reads `queued` from the send function.
-- The age limit removes no record from the store. A refused action with no element stays in the store until a person dismisses it. A record of a different principal stays untouched. To remove the waiting actions of a person at sign-out, call `queue.clear()`.
+- The age limit removes no record from the store. A refused action with no element stays in the store until a person dismisses it. A record of a different principal stays untouched. To remove the waiting actions of a person at sign-out, call `queue.clear()`. To remove old records, set `retention`. See "The retention time".
+
+## The retention time
+
+On a shared device, the records of a person who does not come back stay in the store. With the option `retention`, a queue removes each record that is older than the retention time. This also applies to a record of a different principal.
+
+- The age of a record is the time on the device clock since its queue time, as for the age limit. A record is old when its age is more than `retention`.
+- The queue removes old records when it loads and at each flush, also while the device is offline. The removal sends no action. A record of a different principal never shows in the entries of the queue.
+- The queue does not remove a record whose owner holds its lock. That record belongs to a live queue of a different page. With no Web Locks API, the queue cannot know a live owner, and it removes the record.
+- The queue never removes a pending action of its principal. A `queued`, `sent` or `stalled` action stays, and the age limit decides if it goes out.
+- The queue removes a `rejected` action and an unreadable record of its principal when they are old.
+- A record with no valid queue time has no known age, and it stays. If the clock of the device went back, the record is not old.
+- If `maxAge` and `retention` have a value, `retention` must be more than `maxAge`. Then a person can see an action that was too old before its record goes.
+- With no `retention`, the queue removes no record because of its age. This is the default.
+- A pending action of a person who does not come back in the retention time is lost. No person gets a message about it. Select a retention time that is longer than the longest time that a person stays away.
+- Code of the kit must run to remove a record. An application with a sign-in page can open a queue there with a fixed principal text and `retention`.
+
+The reasons are in [decision 0012](../decisions/0012-queue-retention.md).
 
 ## The principal
 
 A device can have more than one person. An action that one person made must not go out with the credentials of a different person. Thus each record has the principal of its queue, and these rules apply:
 
 - The application gives `principal` to `openQueue`. It names the person whose credentials the send function uses. If the application has tenants, the text also names the tenant. An application with no sign-in gives one fixed text.
-- A queue takes, shows and sends only the records of its principal. A record of a different principal, and a record with no valid principal, stays in the store. No queue of a different principal sends it.
+- A queue takes, shows and sends only the records of its principal. A record of a different principal, and a record with no valid principal, stays in the store. No queue of a different principal sends it. A queue with a retention time removes such a record when it is old. See "The retention time".
 - After a sign-out, close the queue. After the next sign-in, open a new queue with the new principal.
 - If the same person signs in again, the queue of that person takes the records and sends them. With an age limit, the queue does not send a record that is too old. See "The age limit".
 - Close the queue before the application changes the credentials of the send function. A closed queue calls the send function no more. A try that is in flight at that time continues, with the credentials that the send function gave to it.
