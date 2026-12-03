@@ -11,6 +11,9 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 - The conformance cases of the producer record, with `since` `1.2.0`: 11 envelope cases and 3 stream cases. The manifest names release `1.2.0` (#267).
 - Decision 0014 (proposed) and the draft tree contract `docs/contracts/tree.md`: a model composes a screen from declared components in a JSON tree, and the page sets the bounds in a surface policy. The design has three levels, Fill, Arrange and Compose, with Arrange first. A tree never carries an expression or a script. This entry adds no code and no stable item (#276).
 
+- Arrange: a model picks and orders the components of a region that the page declares. `surface(root, { regions, actions, actor })` declares the regions, the permitted components, the maximum number of items, the bound actions and the actor. `surface.arrange(value)` and `validateArrange(value, declaration)` check the full arrange fill `{ arrange, items }` before the kit shows any item. If one check fails, the region keeps its earlier content, or the default content of the page before the first valid fill. An item of an action component names an action id that the page bound. A fill never names a tool, never sets the actor and never carries a script. The tree contract `docs/contracts/tree.md` now gives the rules of Arrange, and `docs/contracts/arrange-v1.schema.json` is the schema (#277, decision 0014).
+- The conformance kind `arrange`, with 17 cases with `since` `1.2.0`. The example `examples/screens/arranged-answers.html` and the guide `docs/guides/operations/arrange-a-region.md` (#277).
+
 ### Changed
 
 - The compatibility statement adds a change that a minor release can make: an optional envelope field. A kit of release 1.1.0 or earlier ignores the field (#267, decision 0013).

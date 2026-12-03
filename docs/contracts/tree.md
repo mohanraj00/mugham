@@ -1,79 +1,84 @@
-# Composition tree, version 1 (draft)
+# Composition tree, version 1
 
-A model can compose a screen from declared components. A tree is the JSON value that gives the screen. The page sets the bounds in a surface policy, and the kit checks the full tree against the policy before it shows the tree. [Decision 0014](../decisions/0014-composed-screens.md) gives the reasons.
+A model can compose a screen from declared components. The page sets the bounds in a surface declaration, and the kit checks the full fill against the declaration before it shows any part of it. [Decision 0014](../decisions/0014-composed-screens.md) gives the reasons.
 
-This contract is a draft. The kit has no code for it yet. Arrange (mohanraj00/mugham#277) adds the first code, the JSON schema and the conformance cases. Until a release has that code, each item here can change. The [compatibility statement](../COMPATIBILITY.md) does not list it.
+The Arrange level is the first level with code: `surface` and `validateArrange` in [the kit helpers](../../src/kit.md), the check in `src/render/arrange.js`, the schema [arrange-v1.schema.json](arrange-v1.schema.json) and the conformance cases in `conformance/v1/arrange/`. The sections "Arrange", "The surface declaration" and "The checks of an arrange fill" give its rules. The other sections give the rules of the later steps. They are a draft, and each item in them can change.
 
 ## Levels
 
-| Level | What the tree gives | Status |
+| Level | What the model gives | Status |
 |---|---|---|
 | Fill | The data of one component that page code placed. This is the current form, and it does not change. | Stable |
-| Arrange | For each region that the page declares, an ordered list of permitted components. | Next: mohanraj00/mugham#277 |
-| Compose | A nested tree of layout parts and components. | After a release with Arrange |
+| Arrange | For one region that the page declared, an ordered list of fills of permitted components. | Release 1.2.0 (#277) |
+| Compose | A nested tree of layout parts and components. | Draft, after a release with Arrange |
 
-## The tree
+## Arrange
 
-A tree is a JSON object with these keys. The kit refuses each other key.
-
-| Key | Value |
-|---|---|
-| `tree` | The format version, the number `1`. Necessary. |
-| `surface` | The name of the surface that the page declared, 1 to 64 characters. Necessary. |
-| `regions` | For Arrange. An object. Each key is the name of a region of the surface, and each value is a list of nodes. |
-| `root` | For Compose. One node. |
-
-A tree has `regions` or `root`, never the two together. A tree for a surface of the Arrange level has `regions`.
-
-## A node
+An arrange fill is a JSON object with these keys. The kit refuses each other key.
 
 | Key | Value |
 |---|---|
-| `component` | The name of a component that the surface policy permits. Necessary. |
-| `data` | An object. Each key is a field of the component contract. Each value is one of the values in "Field values". |
-| `children` | For a layout part only. A list of nodes. The policy gives the permitted children of each layout part. |
-| `view` | The start state of the declared view operations of the component. See "View operations". |
+| `arrange` | The name of a region that the page declared. Necessary. |
+| `items` | A list of 1 to `max` items, in the order that the region shows them. `max` comes from the region. Necessary. |
 
-## Field values
+An item is a fill of a component, with the keys `component`, `version`, `data` and the optional slot `citation` (the [contracts guide](../guides/contracts.md) gives the fill). An item can also have the key `action`:
 
-A field value is one of these:
+| Key | Value |
+|---|---|
+| `action` | The id of an action that the page bound in the surface declaration. Necessary for an item of an action component: `action-button`, `editable-form`, `form-card`, `data-grid` or `upload`. Not permitted for an item of a different component. |
+
+An item has no `authorship` slot. The page gives the actor of the surface, and the kit puts it in each item that declares the slot. A model cannot set the actor.
+
+An arrange fill never carries an expression, a formula, a script, a function, markup or a style. A value of model text shows only as text.
+
+## The surface declaration
+
+The page declares a surface in code, with `surface(root, { regions, actions, actor })`:
+
+| Key | Value |
+|---|---|
+| `regions` | A list of 1 to 20 regions. Necessary. |
+| `actions` | An object. Each key is an action id, a lowercase name of 1 to 40 characters, and each value is an action binding (`tool`, `label` and the other keys of a binding). 40 actions at most. Optional. |
+| `actor` | The trusted actor of the model, with its `type`, `id` and optional `name`. Necessary if a permitted component declares an authorship slot. |
+
+A region has these keys:
+
+| Key | Value |
+|---|---|
+| `name` | A lowercase name of 1 to 40 characters, for example `answer`. Each region has a different name. |
+| `allow` | The list of the permitted components, each with a contract in the registry. |
+| `max` | The maximum number of items, an integer from 1 to 20. |
+
+Each region is one element below `root` with the attribute `data-mu-region` and the name of the region. The children of that element are the default content of the page. An invalid declaration, or a region with no element or with more than one element, causes a `TypeError`. The kit keeps a copy of the declaration, so a later change of the page object does not change the bounds.
+
+## The checks of an arrange fill
+
+`surface.arrange(value)` and `validateArrange(value, declaration)` check the full fill before the kit shows any item. The fill is refused if one of these is true:
+
+- The fill is not an object, or it has a key that is not in this contract.
+- `arrange` is missing or does not name a declared region.
+- `items` is missing, is empty or has more items than the `max` of the region.
+- An item names a component that the region does not permit.
+- An item sets the `authorship` slot.
+- An item is not a valid fill of its contract, with the actor of the page in its authorship slot.
+- An item of an action component has no `action`, or names an action id that the page did not bind.
+- An item of a component that takes no action has an `action`.
+- The `label` of an `action-button` item is not equal to the label of its bound action.
+
+A refused fill gives a list of errors. Each error starts with its path, for example `items[1].data.value: a required field is missing`. Stable error codes come later (mohanraj00/mugham#272).
+
+If the fill is valid, the kit puts the items in the region in their order, in place of the earlier content. Each item of an action component gets its bound action. If the fill is refused, the region keeps its earlier content: the content of the last valid fill, or the default content of the page before the first valid fill. The kit never shows a part of a refused fill.
+
+## The surface policy of Compose (draft)
+
+For Compose, the policy also gives the maximum depth of the tree, the maximum number of nodes, the permitted children of each layout part, the fixed regions and the fallback view. A tree for Compose has a root node. A node has the keys `component`, `data`, `children` and `view`. A field value can be a reference to a value, a data source or an action that the page bound:
 
 | Value | Meaning |
 |---|---|
-| A JSON text, number, boolean or list | Model text or a model value. The kit accepts it only in a field that the contract declares for model content. |
 | `{ "bind": "<name>" }` | A value that the page bound in code. The kit shows the full binding: the value, its label, its unit, its subject and its citation. |
 | `{ "source": "<name>", "columns": ["<column>", ...] }` | A data source that the page bound in code, and the columns to show. The tree does not copy the rows. |
-| `{ "action": "<id>", "label": "<label>" }` | An action that the page bound in code. The label must be equal to the label of the binding. |
 
-A value is never an expression, a formula, a script, a function, markup or a style. A tree has no pixel value and no color. A component uses the tokens of the kit.
-
-## The surface policy
-
-The page declares a policy for each surface in code. The policy gives:
-
-- the permitted components;
-- the maximum depth of the tree and the maximum number of nodes;
-- the permitted children of each layout part;
-- for Arrange, the regions, their order and the permitted components of each region;
-- the fixed regions, which a tree cannot hide, move or replace;
-- the fallback view of the surface, and for Arrange the default content of each region;
-- the bound values, the bound data sources and the bound actions that a tree can name.
-
-## The checks
-
-The kit checks the full tree before it shows any part of it. The kit refuses the tree if one of these is true:
-
-- A key or a value is not in this contract.
-- A component is not permitted in the surface, the region or the layout part.
-- The tree is deeper than the maximum depth or has more nodes than the maximum.
-- A value is model content in a field that does not accept model content.
-- A `bind` names a binding that the page did not make, or the meaning of the binding is not the meaning that the field accepts.
-- A `source` names a source that the page did not bind, or a column that the source does not have.
-- An `action` names an action that the page did not bind, or its label is not equal to the label of the binding.
-- A `view` names an operation that the component does not declare, or a column that the source does not have.
-- The tree names a fixed region.
-
-A refused tree gives an error with a stable code and a path (mohanraj00/mugham#272). The surface then shows its fallback view. The kit never shows a part of a refused tree.
+A tree cannot hide, move or replace a fixed region. A tree has no pixel value and no color.
 
 ## The meaning of a bound value
 
@@ -103,42 +108,33 @@ The page can tell the thread that the person or the tenant changed, or that the 
 
 ## Example
 
-This synthetic page declares the surface `answer` with the regions `summary` and `detail`, and the fixed region `sources`. The tree puts a fact card in `summary`, and a table and a follow-up action in `detail`:
+A synthetic library desk page declares the region `answer`. It permits `card`, `data-grid`, `chart` and `steps`, with 4 items at most, and it binds the action `renew-all`:
+
+```js
+const desk = surface(document.querySelector('main'), {
+  regions: [{ name: 'answer', allow: ['card', 'data-grid', 'chart', 'steps'], max: 4 }],
+  actions: { 'renew-all': { tool: 'loans.renew', label: 'Renew all', arguments: { scope: 'due-this-week' } } },
+  actor: { type: 'agent', id: 'desk-helper', name: 'Desk helper' },
+});
+```
+
+For "How do I renew a loan?", the model gives one `steps` item:
 
 ```json
 {
-  "tree": 1,
-  "surface": "answer",
-  "regions": {
-    "summary": [
-      {
-        "component": "fact",
-        "data": {
-          "label": "Library fee",
-          "value": { "bind": "fee_before_waiver" }
-        }
+  "arrange": "answer",
+  "items": [
+    {
+      "component": "steps",
+      "version": "1.0.0",
+      "data": {
+        "label": "Renew a loan",
+        "labels": ["Find the loan", "Select Renew", "Read the new date"],
+        "current": 0
       }
-    ],
-    "detail": [
-      {
-        "component": "table",
-        "data": {
-          "label": "Open loans",
-          "rows": { "source": "loans", "columns": ["title", "due", "fee"] }
-        },
-        "view": { "sort": { "column": "due", "order": "ascending" }, "page": { "size": 10 } }
-      },
-      {
-        "component": "action-button",
-        "data": {
-          "action": { "action": "ask-about-loan", "label": "Ask about this loan" }
-        }
-      }
-    ]
-  }
+    }
+  ]
 }
 ```
 
-The kit shows `fee_before_waiver` with its label "Fee before waiver", its unit and its citation, as the page bound it. The table shows only the rows that the page resolved for `loans`. The region `sources` shows as the page declared it.
-
-The example is a sketch. The field names of `table` and `action-button` in a tree can change in mohanraj00/mugham#277 and mohanraj00/mugham#278.
+`desk.arrange(value)` gives an empty list and shows the steps. A fill with a `badge` item gives `items[0].component: the region answer does not permit badge`, and the region keeps the steps. The [arrange example](../../examples/screens/arranged-answers.html) gives two questions with two arrangements.

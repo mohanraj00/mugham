@@ -4,7 +4,8 @@
 
 ## Unreleased
 
-- Decision 0014 (proposed) and the draft [tree contract](contracts/tree.md) for composed screens. Arrange (#277) is the next step (#276).
+- Decision 0014 and the [tree contract](contracts/tree.md) for composed screens (#276).
+- Arrange: `surface` and `validateArrange`, the arrange schema, the conformance kind `arrange` and the example `examples/screens/arranged-answers.html` (#277).
 
 ## In release 1.1.0
 

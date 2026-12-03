@@ -14,6 +14,7 @@ const { contractErrors, fillErrors } = await load('src/render/validate.js');
 const { resolveContract } = await load('src/render/resolve.js');
 const { readEnvelope, readStream } = await load('src/envelope/envelope.js');
 const { memoryStore, openQueue } = await load('src/offline/queue.js');
+const { arrangeErrors } = await load('src/render/arrange.js');
 
 // The full form of a contract, and the errors of the short form. With a catalog, a short form with no error
 // gives the errors of its full form.
@@ -44,6 +45,7 @@ const ANSWERS = {
   envelope: (item) => ({ result: readEnvelope(item.envelope, undefined, item.options) }),
   stream: (item) => ({ result: readStream(item.events) }),
   record: (item) => recordState(item.record),
+  arrange: (item) => ({ errors: arrangeErrors(item.arrange, item.surface, item.catalog) }),
 };
 
 for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {

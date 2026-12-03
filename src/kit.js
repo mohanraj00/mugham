@@ -3,6 +3,7 @@ import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type
 import { deliverReceipt } from './actions/action.js';
 import { CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillErrors } from './render/validate.js';
+import { arrangeErrors, declarationErrors } from './render/arrange.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -86,6 +87,58 @@ export function queueActions(root, queue) {
 
 export function validateFill(value) {
   return fillErrors(value, CONTRACTS);
+}
+
+// A copy of a valid surface declaration, so that a later change of the page object does not change the bounds.
+function declarationOf(declaration) {
+  const errors = declarationErrors(declaration, CONTRACTS);
+  if (declaration?.actor != null) errors.push(...actorErrors(declaration.actor).map((error) => 'actor: ' + error));
+  if (errors.length) throw new TypeError('surface: ' + errors.join('; '));
+  return Object.freeze({
+    regions: declaration.regions.map(({ name, allow, max }) => Object.freeze({ name, allow: Object.freeze([...allow]), max })),
+    actions: Object.freeze(Object.fromEntries(Object.entries(declaration.actions ?? {})
+      .map(([id, binding]) => [id, structuredClone(binding)]))),
+    ...(declaration.actor == null ? {} : { actor: actorOf(declaration.actor) }),
+  });
+}
+
+// Check an arrange fill against a surface declaration { regions, actions, actor }. docs/contracts/tree.md gives
+// the rules. Returns a list of errors with paths, or an empty list. An invalid declaration causes a TypeError.
+export function validateArrange(value, declaration) {
+  return arrangeErrors(value, declarationOf(declaration), CONTRACTS);
+}
+
+// Declare the regions of a surface below root. Each region is the element with the attribute data-mu-region and
+// the name of the region. Its children are the default content of the page. surface.arrange(value) checks an
+// arrange fill. With no error, it puts the items in the region in their order. With an error, the region keeps
+// its earlier content. Returns the list of errors.
+export function surface(root, declaration) {
+  if (typeof root?.querySelectorAll !== 'function') throw new TypeError('surface: root must be an element');
+  const bounds = declarationOf(declaration);
+  const places = new Map();
+  for (const { name } of bounds.regions) {
+    const found = [...root.querySelectorAll('[data-mu-region]')].filter((each) => each.dataset.muRegion === name);
+    if (found.length !== 1) throw new TypeError(`surface: the region ${name} must have exactly one element`);
+    places.set(name, found[0]);
+  }
+  return Object.freeze({
+    regions: Object.freeze(bounds.regions.map(({ name }) => name)),
+    arrange(value) {
+      const errors = arrangeErrors(value, bounds, CONTRACTS);
+      if (errors.length) return errors;
+      const elements = [];
+      try {
+        for (const { action, component, version, data, slots } of value.items) {
+          elements.push(mount(component, data, { version, slots, actor: bounds.actor ?? null,
+            ...(action === undefined ? {} : { action: bounds.actions[action] }) }));
+        }
+      } catch (error) {
+        return [`(arrange): ${error.message}`];
+      }
+      places.get(value.arrange).replaceChildren(...elements);
+      return [];
+    },
+  });
 }
 
 function objectSchema(properties, required = Object.keys(properties)) {

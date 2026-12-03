@@ -63,9 +63,10 @@ Release 1.2.0 is not released yet. This list gives the changes on the main branc
 
 - **The producer record.** An agent message can have the optional field `producer` ([decision 0013](decisions/0013-producer-record.md)). Compatible: a minor release can add an optional envelope field. A message with no record is the same as in release 1.1.0. A kit of release 1.1.0 or earlier ignores the field. The kit refuses a message with a record that is not valid, or with a record on a message of a person or of the system. An envelope with a `producer` key did not agree with the schema of release 1.1.0, so this rule refuses no envelope that was valid. The record and its rules are stable items from this release.
 - **The part `producer` of `mu-thread`.** A new guardrail part. Compatible: a minor release can add a declared part.
-- **The conformance set.** The manifest names release `1.2.0`. The release adds 11 envelope cases and 3 stream cases with `since` `1.2.0`. Compatible: a minor release adds cases, and it does not change the expected result of an earlier case.
+- **Arrange.** The kit helpers `surface` and `validateArrange`, and the arrange fill `{ arrange, items }` with its schema `docs/contracts/arrange-v1.schema.json` ([tree contract](contracts/tree.md), decision 0014). Compatible: a minor release can add a function and a new fill shape. A page that does not call `surface` does not change.
+- **The conformance set.** The manifest names release `1.2.0`. The release adds 11 envelope cases and 3 stream cases, and the new kind `arrange` with 17 cases, each with `since` `1.2.0`. Compatible: a minor release adds cases, and it does not change the expected result of an earlier case.
 
-The example `examples/thread/producers.html` is new and is not a stable item.
+The examples `examples/thread/producers.html` and `examples/screens/arranged-answers.html` are new and are not stable items. The sections of the tree contract for Compose are a draft and are not stable items.
 
 ## Release 1.1.0
 
@@ -241,6 +242,7 @@ The number value of a revision is provisional. Compare two revisions only for eq
 
 - `readEnvelope`, `fillErrors`, `authorErrors`, `register` and `queueFill`.
 - The helpers of `src/kit.js`: `fill`, `createKit`, `mount`, `onAction`, `queueActions`, `validateFill`, `describe`, `toolSchema` and `createRunSteps`.
+- From release 1.2.0, `surface` and `validateArrange` of `src/kit.js`, the surface declaration and the arrange fill, with the rules of the [tree contract](contracts/tree.md) for Arrange.
 
 These functions are stable for the names and the argument shapes that the docs give.
 

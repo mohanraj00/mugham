@@ -19,6 +19,7 @@ Each page gives the purpose, the API call, a minimal example, the result and the
 |---|---|
 | [Show a component](operations/show-a-component.md) | `define`, `mount` |
 | [Check a fill](operations/check-a-fill.md) | `fill`, `createKit`, `validateFill`, `describe`, `toolSchema` |
+| [Arrange a region](operations/arrange-a-region.md) | `surface`, `validateArrange` |
 | [Send an action](operations/send-an-action.md) | `action`, `onAction`, `serviceHandler` |
 | [Show a thread](operations/show-a-thread.md) | `mu-thread`: `read`, `push`, `bind`, `perform` |
 | [Register a component](operations/register-a-component.md) | `register` |

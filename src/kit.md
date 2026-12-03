@@ -90,6 +90,30 @@ Get a JSON Schema (Draft 2020-12) for the full fill. The schema includes the com
 const cardFillSchema = toolSchema('card');
 ```
 
+## `surface(root, { regions, actions, actor })`
+
+Declare the regions of a surface that a model arranges. A region is `{ name, allow, max }`: a lowercase name, the permitted component names and the maximum number of items, 1 to 20. The element of each region is below `root` and has the attribute `data-mu-region` with the name of the region. Its children are the default content. `actions` maps each action id to an action binding. `actor` is the trusted actor of the model, for each authorship slot. An invalid declaration, or a region with no element or with more than one element, causes a `TypeError`.
+
+`surface.arrange(value)` checks the arrange fill `{ arrange, items }`. With no error, the region shows the items in their order, and the method gives an empty list. With an error, the region keeps its earlier content, and the method gives the errors. [Tree contract](../docs/contracts/tree.md) gives the rules.
+
+```js
+const desk = surface(main, {
+  regions: [{ name: 'answer', allow: ['card', 'steps', 'action-button'], max: 4 }],
+  actions: { 'renew-due': { tool: 'loans.renew', label: 'Renew the due loans' } },
+  actor: { type: 'agent', id: 'desk-helper' },
+});
+const errors = desk.arrange({ arrange: 'answer', items: [fill('steps', { label: 'Renew a loan', labels: ['Find the loan'], current: 0 })] });
+```
+
+## `validateArrange(value, declaration)`
+
+Check an arrange fill against a surface declaration `{ regions, actions, actor }`, with no page. Get the same list of errors as `surface.arrange`. An invalid declaration causes a `TypeError`.
+
+```js
+const errors = validateArrange({ arrange: 'sidebar', items: [] }, { regions: [{ name: 'answer', allow: ['card'], max: 2 }] });
+// ['arrange: no region has the name sidebar', 'items: must be a list of 1 to 20 fills']
+```
+
 ## `validateFill(value)`
 
 Check an outer fill against the registry. Get a list of readable errors with paths, or an empty list when the fill is valid.
