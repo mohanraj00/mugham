@@ -1,0 +1,18 @@
+/* The layout of the gallery screens. Each value comes from a kit token. */
+.screen-intro { color: var(--mu-color-text-muted); max-inline-size: 72ch; }
+.screen-intro { margin-block-start: var(--mu-space-2); }
+.screen-kpis, .screen-columns, mu-app-shell > .screen-panel { margin-block-start: var(--mu-space-6); }
+.screen-columns {
+  display: grid; gap: var(--mu-space-5); align-items: start;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.screen-columns > * { margin-block-start: 0; }
+.screen-panel > * + * { margin-block-start: var(--mu-space-3); }
+.screen-panel > h2, .screen-panel > h3 { margin-block-start: 0; }
+.screen-panel + .screen-panel { margin-block-start: var(--mu-space-5); }
+.screen-columns > .screen-panel + .screen-panel { margin-block-start: 0; }
+.screen-themes { display: flex; flex-wrap: wrap; gap: var(--mu-space-1) var(--mu-space-3); font: var(--mu-type-caption); }
+.screen-themes a[aria-current="page"] { font-weight: var(--mu-type-weight-strong); text-decoration: none; }
+@media (max-width: 48rem) {
+  .screen-columns { grid-template-columns: minmax(0, 1fr); }
+}

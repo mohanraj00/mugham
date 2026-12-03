@@ -9,7 +9,7 @@ EXAMPLES = ROOT / 'examples'
 LIST = json.loads((EXAMPLES / 'examples.json').read_text(encoding='utf-8'))
 ENTRIES = [(group, example) for group in LIST['groups'] for example in group['examples']]
 # The groups that issue 99 names, in the order of the index.
-GROUPS = ['Cards and actions', 'Inputs and forms', 'Tables and grids', 'Evidence', 'Chat thread', 'Media', 'Apps', 'Guides']
+GROUPS = ['Cards and actions', 'Inputs and forms', 'Tables and grids', 'Evidence', 'Chat thread', 'Media', 'Apps', 'Screens', 'Guides']
 # These two pages are lists of examples, not examples.
 LISTS = {'index.html', 'apps/index.html'}
 
