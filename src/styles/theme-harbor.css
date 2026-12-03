@@ -1,0 +1,78 @@
+/* The harbor theme pack: green-gray grounds, a teal accent and soft corners, for calm reading screens.
+   Load this file after src/tokens/tokens.css. It sets only kit tokens: the colors, the corners and the shadows.
+   It does not set a type, space or size token, so compact density and the high-contrast preset still apply.
+   docs/guides/theme.md gives the theme packs. tests/test_theme_packs.py checks the names and the contrast. */
+:root {
+  --mu-color-accent: #0b6e69;
+  --mu-color-border: #6a7d7c;
+  --mu-color-border-subtle: #d3e0df;
+  --mu-color-danger: #a8261d;
+  --mu-color-focus: #0b6e69;
+  --mu-color-hover: #e2eeed;
+  --mu-color-info: #1f5c86;
+  --mu-color-on-accent: #ffffff;
+  --mu-color-on-hover: #10201f;
+  --mu-color-on-info: #ffffff;
+  --mu-color-on-selected: #073b38;
+  --mu-color-on-success: #ffffff;
+  --mu-color-on-warning: #ffffff;
+  --mu-color-page: #f4f7f7;
+  --mu-color-selected: #d4ecea;
+  --mu-color-success: #1d7340;
+  --mu-color-surface: #ffffff;
+  --mu-color-surface-subtle: #eaf1f1;
+  --mu-color-text: #10201f;
+  --mu-color-text-muted: #4a5c5b;
+  --mu-color-warning: #7a4a00;
+  --mu-radius-1: 0.25rem;
+  --mu-radius-2: 0.5rem;
+  --mu-radius-3: 0.75rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-mu-mode="light"], [data-mu-theme="light"]:not([data-mu-mode]))) {
+    --mu-color-accent: #6fd1c8;
+    --mu-color-border: #6c8482;
+    --mu-color-border-subtle: #243433;
+    --mu-color-danger: #f7a69e;
+    --mu-color-focus: #6fd1c8;
+    --mu-color-hover: #1d2d2c;
+    --mu-color-info: #9ccff2;
+    --mu-color-on-accent: #04201e;
+    --mu-color-on-hover: #e3eeed;
+    --mu-color-on-info: #0a2233;
+    --mu-color-on-selected: #e6fbf9;
+    --mu-color-on-success: #062514;
+    --mu-color-on-warning: #2a1800;
+    --mu-color-page: #0b1413;
+    --mu-color-selected: #1d4441;
+    --mu-color-success: #7fd6a2;
+    --mu-color-surface: #111c1b;
+    --mu-color-surface-subtle: #182524;
+    --mu-color-text: #e3eeed;
+    --mu-color-text-muted: #9cb3b1;
+    --mu-color-warning: #f2c46d;
+  }
+}
+:root:where([data-mu-mode="dark"], [data-mu-theme="dark"]:not([data-mu-mode])) {
+  --mu-color-accent: #6fd1c8;
+  --mu-color-border: #6c8482;
+  --mu-color-border-subtle: #243433;
+  --mu-color-danger: #f7a69e;
+  --mu-color-focus: #6fd1c8;
+  --mu-color-hover: #1d2d2c;
+  --mu-color-info: #9ccff2;
+  --mu-color-on-accent: #04201e;
+  --mu-color-on-hover: #e3eeed;
+  --mu-color-on-info: #0a2233;
+  --mu-color-on-selected: #e6fbf9;
+  --mu-color-on-success: #062514;
+  --mu-color-on-warning: #2a1800;
+  --mu-color-page: #0b1413;
+  --mu-color-selected: #1d4441;
+  --mu-color-success: #7fd6a2;
+  --mu-color-surface: #111c1b;
+  --mu-color-surface-subtle: #182524;
+  --mu-color-text: #e3eeed;
+  --mu-color-text-muted: #9cb3b1;
+  --mu-color-warning: #f2c46d;
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>Library desk</title>
+  <link rel="stylesheet" href="../../src/tokens/tokens.css">
+  <link rel="stylesheet" href="../../src/styles/page.css">
+  <link rel="stylesheet" href="screens.css">
+  <script type="module" src="library-desk.js"></script>
+  <script type="module" src="../frame.js"></script>
+</head>
+<body>
+  <mu-app-shell id="desk">
+    <strong slot="top">North Branch</strong>
+    <nav slot="top" class="screen-themes" aria-label="Theme"></nav>
+    <a slot="side" href="#loans" aria-current="page">Circulation desk</a>
+    <a slot="side" href="#holds">Holds</a>
+    <a slot="side" href="#reports">Damage reports</a>
+    <h1>Circulation desk</h1>
+    <p class="screen-intro">The loans, the returns and the holds of the branch for today. All data on this screen is synthetic.</p>
+    <div id="kpis" class="screen-kpis"></div>
+    <div class="screen-columns">
+      <section id="holds" class="screen-panel" aria-labelledby="holds-title">
+        <h2 id="holds-title">Pickup shelf</h2>
+      </section>
+      <div>
+        <section id="loans" class="screen-panel" aria-labelledby="loans-title">
+          <h2 id="loans-title">Desk actions</h2>
+        </section>
+        <section id="reports" class="screen-panel" aria-labelledby="reports-title">
+          <h2 id="reports-title">Damage reports</h2>
+        </section>
+      </div>
+    </div>
+  </mu-app-shell>
+</body>
+</html>

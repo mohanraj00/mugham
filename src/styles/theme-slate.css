@@ -1,0 +1,78 @@
+/* The slate theme pack: cool gray grounds, a deep blue accent and square corners, for dense data screens.
+   Load this file after src/tokens/tokens.css. It sets only kit tokens: the colors, the corners and the shadows.
+   It does not set a type, space or size token, so compact density and the high-contrast preset still apply.
+   docs/guides/theme.md gives the theme packs. tests/test_theme_packs.py checks the names and the contrast. */
+:root {
+  --mu-color-accent: #1450c8;
+  --mu-color-border: #6b7685;
+  --mu-color-border-subtle: #d5dbe3;
+  --mu-color-danger: #b0221b;
+  --mu-color-focus: #1450c8;
+  --mu-color-hover: #e4e9f0;
+  --mu-color-info: #1d5a80;
+  --mu-color-on-accent: #ffffff;
+  --mu-color-on-hover: #121821;
+  --mu-color-on-info: #ffffff;
+  --mu-color-on-selected: #0d2a66;
+  --mu-color-on-success: #ffffff;
+  --mu-color-on-warning: #ffffff;
+  --mu-color-page: #f3f5f8;
+  --mu-color-selected: #dbe6fb;
+  --mu-color-success: #146c3c;
+  --mu-color-surface: #ffffff;
+  --mu-color-surface-subtle: #edf0f4;
+  --mu-color-text: #121821;
+  --mu-color-text-muted: #4b5563;
+  --mu-color-warning: #7a4800;
+  --mu-radius-1: 0;
+  --mu-radius-2: 0;
+  --mu-radius-3: 0;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-mu-mode="light"], [data-mu-theme="light"]:not([data-mu-mode]))) {
+    --mu-color-accent: #8ab1ff;
+    --mu-color-border: #737e8c;
+    --mu-color-border-subtle: #29313b;
+    --mu-color-danger: #ff9e97;
+    --mu-color-focus: #8ab1ff;
+    --mu-color-hover: #232b36;
+    --mu-color-info: #92cdf6;
+    --mu-color-on-accent: #0a1838;
+    --mu-color-on-hover: #e8ecf1;
+    --mu-color-on-info: #0a2233;
+    --mu-color-on-selected: #edf3ff;
+    --mu-color-on-success: #06200f;
+    --mu-color-on-warning: #2a1700;
+    --mu-color-page: #0d1116;
+    --mu-color-selected: #24395c;
+    --mu-color-success: #6fd59b;
+    --mu-color-surface: #151a21;
+    --mu-color-surface-subtle: #1d232b;
+    --mu-color-text: #e8ecf1;
+    --mu-color-text-muted: #a1abb8;
+    --mu-color-warning: #f6c36f;
+  }
+}
+:root:where([data-mu-mode="dark"], [data-mu-theme="dark"]:not([data-mu-mode])) {
+  --mu-color-accent: #8ab1ff;
+  --mu-color-border: #737e8c;
+  --mu-color-border-subtle: #29313b;
+  --mu-color-danger: #ff9e97;
+  --mu-color-focus: #8ab1ff;
+  --mu-color-hover: #232b36;
+  --mu-color-info: #92cdf6;
+  --mu-color-on-accent: #0a1838;
+  --mu-color-on-hover: #e8ecf1;
+  --mu-color-on-info: #0a2233;
+  --mu-color-on-selected: #edf3ff;
+  --mu-color-on-success: #06200f;
+  --mu-color-on-warning: #2a1700;
+  --mu-color-page: #0d1116;
+  --mu-color-selected: #24395c;
+  --mu-color-success: #6fd59b;
+  --mu-color-surface: #151a21;
+  --mu-color-surface-subtle: #1d232b;
+  --mu-color-text: #e8ecf1;
+  --mu-color-text-muted: #a1abb8;
+  --mu-color-warning: #f6c36f;
+}

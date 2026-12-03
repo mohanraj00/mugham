@@ -74,7 +74,7 @@ function imageState() {
 const THEME_MODES = {
   light: { features: [{ name: 'prefers-color-scheme', value: 'light' }],
     test: (v) => v.kit.accent === 'rgb(31, 95, 191)' && v.forest.accent === 'rgb(43, 106, 60)'
-      && v.forest.surface === 'rgb(245, 248, 243)' && v.forest.radius === '4px' && v.kit.radius === '10px' && v.forest.focus === '#2b6a3c'
+      && v.forest.surface === 'rgb(245, 248, 243)' && v.forest.radius === '8px' && v.kit.radius === '4px' && v.forest.focus === '#2b6a3c'
       && v.page === 'rgb(247, 248, 250)' && v.pageText === 'rgb(20, 26, 35)' },
   dark: { features: [{ name: 'prefers-color-scheme', value: 'dark' }],
     test: (v) => v.kit.accent === 'rgb(140, 180, 245)' && v.forest.accent === 'rgb(140, 207, 157)'

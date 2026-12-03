@@ -132,6 +132,7 @@ All examples use synthetic data. With `python3 tools/serve.py`, open these pages
 - Evidence: [citation](examples/evidence/citation.html), [excerpt](examples/evidence/excerpt.html), [provenance](examples/evidence/provenance.html), [diff](examples/evidence/diff.html), [narration check](examples/evidence/narration.html).
 - Thread and media: [rich text](examples/thread/rich-text.html), [run steps](examples/thread/run-steps.html), [two producers](examples/thread/producers.html), [image](examples/media/image.html), [charts](examples/media/chart.html).
 - Apps: [library staff](examples/apps/library.html), [research](examples/apps/research.html), [note editor](examples/apps/library-note.html), [newsletter](examples/apps/newsletter.html), [town services](examples/apps/services.html).
+- Screens: [library desk](examples/screens/library-desk.html), [status page](examples/screens/service-status.html), [grant approvals](examples/screens/approval-queue.html). Each screen shows the default theme and the theme packs, in light and dark mode.
 
 Some examples need a fixture API. Run the command, and open the URL that the command prints. If the default port is in use, the server takes a free port.
 

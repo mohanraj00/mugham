@@ -10,7 +10,7 @@
   --mu-color-surface-subtle: #ecf2e9;
   --mu-color-text: #16241a;
   --mu-color-text-muted: #46584b;
-  --mu-radius-2: 0.25rem;
+  --mu-radius-2: 0.5rem;
 }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-mu-mode="light"], [data-mu-theme="light"]:not([data-mu-mode]))) .theme-forest {

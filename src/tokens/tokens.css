@@ -24,12 +24,12 @@
   --mu-color-warning: #774a00;
   --mu-easing-enter: cubic-bezier(0, 0, 0.2, 1);
   --mu-easing-standard: cubic-bezier(0.2, 0, 0, 1);
-  --mu-elevation-1: 0 1px 3px #141a2326;
-  --mu-elevation-2: 0 4px 12px #141a2333;
+  --mu-elevation-1: 0 1px 2px #141a231f;
+  --mu-elevation-2: 0 2px 6px #141a2333;
   --mu-motion-fast: 120ms;
-  --mu-radius-1: 0.375rem;
-  --mu-radius-2: 0.625rem;
-  --mu-radius-3: 1rem;
+  --mu-radius-1: 0.125rem;
+  --mu-radius-2: 0.25rem;
+  --mu-radius-3: 0.5rem;
   --mu-radius-pill: 9999px;
   --mu-size-column-medium: 16rem;
   --mu-size-column-narrow: 12rem;
@@ -38,19 +38,19 @@
   --mu-size-control-touch: 2.75rem;
   --mu-size-field: 20rem;
   --mu-size-icon: 1rem;
-  --mu-size-page: 64rem;
+  --mu-size-page: 75rem;
   --mu-space-1: 0.25rem;
   --mu-space-2: 0.5rem;
   --mu-space-3: 0.75rem;
   --mu-space-4: 1rem;
   --mu-space-5: 1.5rem;
   --mu-space-6: 2rem;
-  --mu-type-body: 400 0.9375rem/1.55 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
-  --mu-type-caption: 400 0.75rem/1.5 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
-  --mu-type-code: 400 0.84375rem/1.6 Geist Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --mu-type-heading-1: 600 2rem/1.15 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
-  --mu-type-heading-2: 600 1.5rem/1.25 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
-  --mu-type-heading-3: 600 1.125rem/1.35 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
+  --mu-type-body: 400 0.875rem/1.5 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
+  --mu-type-caption: 400 0.75rem/1.3333 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
+  --mu-type-code: 400 0.8125rem/1.5385 Geist Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --mu-type-heading-1: 400 1.75rem/1.2857 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
+  --mu-type-heading-2: 400 1.25rem/1.4 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
+  --mu-type-heading-3: 600 1rem/1.375 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
   --mu-type-weight-strong: 600;
 }
 @media (prefers-color-scheme: dark) {
@@ -77,8 +77,8 @@
     --mu-color-text: #e6e9ee;
     --mu-color-text-muted: #9ba5b1;
     --mu-color-warning: #ffca76;
-    --mu-elevation-1: 0 1px 3px #00000080;
-    --mu-elevation-2: 0 4px 12px #00000099;
+    --mu-elevation-1: 0 1px 2px #00000066;
+    --mu-elevation-2: 0 2px 6px #00000099;
   }
 }
 :root:where([data-mu-mode="dark"], [data-mu-theme="dark"]:not([data-mu-mode])) {
@@ -104,8 +104,8 @@
   --mu-color-text: #e6e9ee;
   --mu-color-text-muted: #9ba5b1;
   --mu-color-warning: #ffca76;
-  --mu-elevation-1: 0 1px 3px #00000080;
-  --mu-elevation-2: 0 4px 12px #00000099;
+  --mu-elevation-1: 0 1px 2px #00000066;
+  --mu-elevation-2: 0 2px 6px #00000099;
 }
 :root[data-mu-theme="high-contrast"] {
   --mu-color-accent: #003e99;
@@ -189,7 +189,7 @@
   --mu-space-2: 0.375rem;
   --mu-space-3: 0.5625rem;
   --mu-space-4: 0.75rem;
-  --mu-type-body: 400 0.875rem/1.45 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
+  --mu-type-body: 400 0.8125rem/1.3846 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
   --mu-type-caption: 400 0.6875rem/1.4 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
 }
 @media (prefers-reduced-motion: reduce) {

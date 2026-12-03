@@ -8,7 +8,7 @@ export class MuEmptyState extends MuElement {
     :host { display: block; min-inline-size: 0; color: var(--mu-color-text); font: var(--mu-type-body); }
     .empty {
       display: grid; justify-items: start; gap: var(--mu-space-2); padding: var(--mu-space-4);
-      border: 1px solid var(--mu-color-border); border-radius: var(--mu-radius-2);
+      border: 1px dashed var(--mu-color-border); border-radius: var(--mu-radius-2);
       background: var(--mu-color-surface); overflow-wrap: anywhere;
     }
     h2 { margin: 0; font: var(--mu-type-heading-3); }
@@ -42,7 +42,8 @@ export class MuSkeleton extends MuElement {
     :host { display: block; min-inline-size: 0; }
     [part="status"] { display: grid; gap: var(--mu-space-2); }
     [part="line"] {
-      display: block; inline-size: 100%; block-size: 1rem; background: var(--mu-color-border);
+      display: block; inline-size: 100%; block-size: 0.75rem;
+      background: color-mix(in srgb, var(--mu-color-border) 30%, transparent);
       border-radius: var(--mu-radius-2); animation: skeleton-pulse 1.6s ease-in-out infinite alternate;
     }
     [part="line"]:nth-child(even) { inline-size: 80%; }

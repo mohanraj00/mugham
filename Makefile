@@ -2,7 +2,7 @@
 PYTHON ?= python3
 NODE ?= node
 
-.PHONY: check screenshots
+.PHONY: check screenshots screens
 check:
 	$(PYTHON) -B tools/check_project.py
 	$(PYTHON) -B -m unittest discover -s tests
@@ -22,3 +22,8 @@ check:
 # Write the README screenshots to docs/screenshots/ again.
 screenshots:
 	$(NODE) tools/screenshots.mjs
+
+# Render the gallery screens in each theme and mode to mugham-screens/ in the temporary folder, outside the checkout.
+# docs/guides/theme.md tells how CI compares them.
+screens:
+	$(NODE) tools/screens.mjs --out "$${TMPDIR:-/tmp}/mugham-screens"

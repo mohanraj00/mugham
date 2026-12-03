@@ -103,7 +103,7 @@ function readLoanStatus() {
       const style = getComputedStyle(line);
       const box = line.getBoundingClientRect();
       return box.width > 0 && box.height > 0 && line.getAttribute('aria-hidden') === 'true'
-        && style.backgroundColor === color(forced ? 'GrayText' : 'var(--mu-color-border)')
+        && style.backgroundColor === color(forced ? 'GrayText' : 'color-mix(in srgb, var(--mu-color-border) 30%, transparent)')
         && (reduced || forced ? style.animationName === 'none' : style.animationName !== 'none');
     }),
     title: part(empty, 'title')?.textContent, text: part(empty, 'text')?.textContent,

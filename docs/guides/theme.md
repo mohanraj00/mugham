@@ -37,21 +37,21 @@ From release 1.0.0, the names of the CSS properties are stable. A minor release 
 | `--mu-color-info`, `--mu-color-on-info` | `#215d85`, `#ffffff` | `#9bd7ff`, `#0c2336` | The ground and text of an information label. |
 | `--mu-color-hover`, `--mu-color-on-hover` | `#eef2f7`, `#141a23` | `#252d39`, `#e6e9ee` | The ground and text of a control under the pointer. |
 | `--mu-color-selected`, `--mu-color-on-selected` | `#e2ecfb`, `#102b55` | `#293c58`, `#ecf3ff` | The ground and text of a selected control. |
-| `--mu-type-body` | `400 0.9375rem/1.55` | same | The body text, as a `font` value with the font stack. |
-| `--mu-type-caption` | `400 0.75rem/1.5` | same | Captions and state text, as a `font` value with the font stack. |
+| `--mu-type-body` | `400 0.875rem/1.5` | same | The body text, as a `font` value with the font stack. |
+| `--mu-type-caption` | `400 0.75rem/1.3333` | same | Captions and state text, as a `font` value with the font stack. |
 | `--mu-type-weight-strong` | `600` | same | A title and an actor name. |
-| `--mu-type-heading-1`, `--mu-type-heading-2`, `--mu-type-heading-3` | `600 2rem/1.15`, `600 1.5rem/1.25`, `600 1.125rem/1.35` | same | The headings of the default page style, as `font` values with the font stack. |
-| `--mu-type-code` | `400 0.84375rem/1.6` | same | Code in the default page style, as a `font` value with the code font stack. |
+| `--mu-type-heading-1`, `--mu-type-heading-2`, `--mu-type-heading-3` | `400 1.75rem/1.2857`, `400 1.25rem/1.4`, `600 1rem/1.375` | same | The headings of the default page style, as `font` values with the font stack. |
+| `--mu-type-code` | `400 0.8125rem/1.5385` | same | Code in the default page style, as a `font` value with the code font stack. |
 | `--mu-space-1`, `--mu-space-2`, `--mu-space-3`, `--mu-space-4` | `0.25rem`, `0.5rem`, `0.75rem`, `1rem` | same | The gaps and the padding. |
 | `--mu-space-5`, `--mu-space-6` | `1.5rem`, `2rem` | same | The larger spaces of the default page style. |
-| `--mu-radius-1`, `--mu-radius-2` | `0.375rem`, `0.625rem` | same | The corners. |
-| `--mu-radius-3`, `--mu-radius-pill` | `1rem`, `9999px` | same | A large corner and a fully rounded end. |
-| `--mu-elevation-1` | `0 1px 3px #141a2326` | `0 1px 3px #00000080` | The shadow of a group. |
-| `--mu-elevation-2` | `0 4px 12px #141a2333` | `0 4px 12px #00000099` | The shadow of a raised surface. |
+| `--mu-radius-1`, `--mu-radius-2` | `0.125rem`, `0.25rem` | same | The corners. |
+| `--mu-radius-3`, `--mu-radius-pill` | `0.5rem`, `9999px` | same | A large corner and a fully rounded end. |
+| `--mu-elevation-1` | `0 1px 2px #141a231f` | `0 1px 2px #00000066` | The shadow of a group. |
+| `--mu-elevation-2` | `0 2px 6px #141a2333` | `0 2px 6px #00000099` | The shadow of a raised surface. |
 | `--mu-motion-fast` | `120ms` | same | The time of a transition. It is `0ms` in reduced motion. |
 | `--mu-easing-standard`, `--mu-easing-enter` | `cubic-bezier(0.2, 0, 0, 1)`, `cubic-bezier(0, 0, 0.2, 1)` | same | The curves of a standard transition and a transition that shows new content. |
 | `--mu-size-column-narrow`, `--mu-size-column-medium`, `--mu-size-column-wide` | `12rem`, `16rem`, `22rem` | same | The minimum column width of a grid. A table column is from half of the narrow size to the wide size. |
-| `--mu-size-page` | `64rem` | same | The maximum width of the content in the default page style. |
+| `--mu-size-page` | `75rem` | same | The maximum width of the content in the default page style. |
 | `--mu-size-control` | `2rem` | same | The target size of a control with a fine pointer (a mouse): the minimum height and width of a button, a select and a text input. |
 | `--mu-size-control-touch` | `2.75rem` | same | The target size of a control with a coarse pointer (a touch screen). Each kit element and the default page style use it in place of `--mu-size-control` when the pointer is coarse. |
 | `--mu-size-icon` | `1rem` | same | The size of an icon in a control. |
@@ -139,6 +139,29 @@ With `page.css`, set `data-mu-page="full"` on `<html>` to set `--mu-size-page` t
 
 The [density example](../../examples/tables/density.html) uses full width. It shows the same synthetic card grid and data grid in both densities, side by side on a wide screen.
 
+## The design scale
+
+The default values follow one type scale and one space rhythm. The quality target is a mature design system for data screens. The kit copies no asset, icon, font or code from it.
+
+- Type: the body text is 14px on a 21px line, and the caption is 12px on a 16px line. The headings are 28px, 20px and 16px. Heading 1 and heading 2 use the regular weight, so the size gives the hierarchy. Heading 3 uses the strong weight, because its size is near the body size.
+- Space: the space tokens are 4px, 8px, 12px, 16px, 24px and 32px. Use 8px in a group, 16px between groups and 32px between sections.
+- Corners and shadows: the corners are small (2px, 4px and 8px), and the shadows are light. Edges and space separate the parts of a data screen, not shadows.
+- Density: compact density reduces the body text to 13px on an 18px line. It also reduces the space, the control size and the column widths.
+- States: an empty state, a loading state and an error state use the same tokens as the content. Each state has a title or an accessible label, so it does not depend on a color.
+
+## Theme packs
+
+A theme pack is a style sheet in `src/styles/` that sets the kit tokens to different values. A pack uses only the token names of the kit. It sets the colors in light and dark mode, the corners and the shadows. It sets no type, space or size token, so compact density and the `high-contrast` preset still apply with a pack.
+
+| Pack | File | Look |
+|---|---|---|
+| Slate | `src/styles/theme-slate.css` | Cool gray grounds, a deep blue accent and square corners, for dense data screens. |
+| Harbor | `src/styles/theme-harbor.css` | Green-gray grounds, a teal accent and soft corners, for calm reading screens. |
+
+To use a pack, link it after `tokens.css`, for example `<link rel="stylesheet" href="src/styles/theme-slate.css">`. Link only one pack. The pack rules have the same specificity as the default rules of `tokens.css`, so the later style sheet wins. The `high-contrast` preset has a higher specificity, so it keeps its colors with a pack.
+
+`tests/test_theme_packs.py` checks each pack: only known token names, safe values, a light value and a dark value for each color, and the [contrast pairs](#the-contrast-of-a-theme) in each mode. The [gallery screens](../../examples/screens/library-desk.html) show each pack. Select a pack with the links at the top of a screen.
+
 ## A custom theme
 
 [examples/guides/theme.css](../../examples/guides/theme.css) sets the `forest` theme on each element in a `.theme-forest` container. It gives a light value and a dark value for each color, and it changes one corner radius:
@@ -155,7 +178,7 @@ The [density example](../../examples/tables/density.html) uses full width. It sh
   --mu-color-surface-subtle: #ecf2e9;
   --mu-color-text: #16241a;
   --mu-color-text-muted: #46584b;
-  --mu-radius-2: 0.25rem;
+  --mu-radius-2: 0.5rem;
 }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-mu-mode="light"], [data-mu-theme="light"]:not([data-mu-mode]))) .theme-forest {
@@ -173,7 +196,7 @@ Expected result:
 
 | Mode | Kit section | Forest section |
 |---|---|---|
-| Light | The `Renew` button has the ground `#1f5fbf`. | The `Renew` button has the ground `#2b6a3c`. The card has the ground `#f5f8f3` and corners of 4px. |
+| Light | The `Renew` button has the ground `#1f5fbf`. | The `Renew` button has the ground `#2b6a3c`. The card has the ground `#f5f8f3` and corners of 8px. |
 | Dark | The `Renew` button has the ground `#8cb4f5`. | The `Renew` button has the ground `#8ccf9d`. The card has the ground `#111a14`. |
 | Forced colors | The button text and edge use `ButtonText`. The card edge uses `CanvasText`. | The same as the kit section. |
 | Reduced motion | No transition. | No transition. |
@@ -220,6 +243,22 @@ Use `#rrggbb` values. Then `tools/tokens.py` can compute each ratio with its `co
 Load the theme style sheet after `tokens.css`. A theme on `:root` has the same specificity as the light rule of `tokens.css`, so the later style sheet wins.
 
 The browser check opens the gallery at 375 CSS pixels in each preset and mode. Set `MUGHAM_GALLERY_SHOTS` to an output folder before you run `node tools/browser_check.mjs` to save six PNG images for review. The images are optional and do not affect the check result.
+
+## The screenshot check
+
+`tools/screens.mjs` opens each gallery screen in `examples/screens/` with the default theme and each pack, in light mode and in dark mode. It saves an image of the full page at a width of 1200 CSS pixels, with reduced motion, the `Etc/UTC` time zone and the `en-US` locale. The repository stores no image.
+
+For a pull request, CI renders the screens of the base commit and of the head commit, in the same job with the pinned Chrome. Then it compares the two sets:
+
+- A pixel is different when one channel changes by more than 24 of 255.
+- An image changes when more than 0.1% of its pixels are different, when its size changes, or when the base has no image for it.
+- This tolerance accepts small changes of the text edges. It does not accept a change of a color, a space or a size.
+
+If a screen changes, the check fails until the body of the pull request has a section "Look changes" that names each changed screen, for example `library-desk`. Give the reason of the change in that section. The job keeps the images of the base and of the head as the artifact `screens`, so a reviewer can compare them. The owner accepts the change of the look when the pull request merges.
+
+CI reads the body when the job starts. After you edit the body, run the job again.
+
+To render the screens locally, run `make screens`. The images go to the folder `mugham-screens` in the temporary folder of the system, outside the checkout. The images depend on the browser and on the fonts of the system, so compare only two sets from the same machine.
 
 ## Control display
 
