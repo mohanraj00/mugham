@@ -6,7 +6,7 @@
 
 - The setting `requireActor` of the thread and `readEnvelope` makes the kit refuse each message that has no actor check hook. It is off by default (#234). The thread keeps a value that page code set before the element definition (#253). `perform` gets the envelope that the person saw (#239).
 - A citation slot shows the parsed form of its locator (#233). A large snapshot no longer stops the stream reader (#238).
-- The offline queue checks each typed edit (#242), keeps the service and the code of a refusal (#243) and has an optional age limit (#235). The receipt read stops at 4096 bytes (#241). `serviceHandler` gives no receipt for a response from outside its base (#240).
+- The offline queue checks each typed edit (#242), keeps the service and the code of a refusal (#243) and has an optional age limit (#235) and an optional retention time (#265). The receipt read stops at 4096 bytes (#241). `serviceHandler` gives no receipt for a response from outside its base (#240).
 - Each release after 1.0.0 has a build provenance attestation (#236). The build stops for a tracked file behind a symbolic link (#244).
 - The example app `examples/apps/cited-answer/` (#251, #258).
 - One new conformance case, with `since` `1.1.0` (#234).

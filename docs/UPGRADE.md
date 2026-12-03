@@ -38,6 +38,7 @@ If your page gets the trusted actor from `actorFor`, set `thread.requireActor = 
 - A stored record with an edit that breaks the rules shows as unreadable after the upgrade, with the Dismiss exit. A record that a form of the kit made stays valid.
 - A refusal that comes back through the queue now keeps the `service` and the `code` of its receipt. If your code reads the receipt of `queue.perform`, accept the optional keys `service` and `code`.
 - The send function gets the key `queued` in its second argument. The queue has the new optional setting `maxAge`. With no `maxAge`, the queue has no age limit, and no step is necessary. To use the limit, give `maxAge` in milliseconds to `openQueue`. To let the service decide, send `queued` with the request. [The offline queue contract](contracts/offline-queue.md) gives the rules.
+- The queue has the new optional setting `retention`. With no `retention`, the queue removes no record, and no step is necessary. On a shared device, give `retention` in milliseconds to `openQueue`. Select a time that is longer than the longest time that a person stays away, because the queue removes the pending action of a different person with no message. If you also use `maxAge`, `retention` must be more than `maxAge`.
 - The record version stays `1`. A device needs no migration.
 
 ### 6. The conformance set and the build

@@ -65,6 +65,7 @@ Release 1.1.0 is a minor release. It removes no stable item and gives no stable 
 - **`perform` and the envelope.** `perform` gets a copy of the envelope that the person saw. The signature does not change. Compatible as a security fix.
 - **The offline queue.** The record version stays `1`. A device needs no migration, and each earlier record stays valid, apart from a record with a typed edit that breaks the typed edit rules. That record shows as unreadable. This is a security fix.
   - `openQueue` has the new optional setting `maxAge`. With no value, the queue has no age limit. Compatible: a minor release can add an optional setting.
+  - `openQueue` has the new optional setting `retention`. With no value, the queue removes no record. Compatible: a minor release can add an optional setting. The record version stays `1`.
   - The send function gets the key `queued` in its second argument. Compatible: the new key is optional for the function, and the first argument does not change.
   - The queue checks each typed edit with the check of the action path. Compatible as a security fix.
   - A refusal that comes back through the queue keeps the `service` and the `code` of its receipt. Compatible: the receipt keys are the optional keys of release 0.8.0.
@@ -208,7 +209,7 @@ The number value of a revision is provisional. Compare two revisions only for eq
 - The rule that a stored record can hold rich text with the contract version `0.1.0`.
 - The rule for a new record version: the kit also reads each earlier record version of the same major version.
 - The send function `send(request, { signal, principal, queued })` and its results.
-- The `openQueue` options, including the optional age limit `maxAge`, the queue methods, the store methods, `memoryStore` and `indexedDbStore`.
+- The `openQueue` options, including the optional age limit `maxAge` and the optional retention time `retention`, the queue methods, the store methods, `memoryStore` and `indexedDbStore`.
 - The queue states `queued`, `sent`, `stalled`, `rejected` and `unreadable`, with their exits.
 - The limits: 100 actions, 200000 characters for each record and the credential name guard.
 - The service worker function `serve(self, { version, files })`.
