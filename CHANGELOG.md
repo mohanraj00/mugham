@@ -2,7 +2,7 @@
 
 Each release has an entry. The newest entry is first. From release 1.0.0, an entry lists each deprecated item under `Deprecated`, with its replacement, and each security fix under `Security`, with the steps for a consumer. The [compatibility statement](docs/COMPATIBILITY.md) gives the rules.
 
-## 1.1.0, 2026-12-02
+## 1.1.0, 2026-12-03
 
 The [upgrade guide](docs/UPGRADE.md) gives each step of the upgrade from 1.0.0. Release 1.1.0 removes no stable item, and it needs no change in a page that uses the kit as the docs say. Each change is compatible under the [compatibility statement](docs/COMPATIBILITY.md). Four changes can need a check. If your transport uses `fetch` for `serviceHandler`, set `redirect: 'error'`. If your code calls `queue.perform` with its own `edits`, give each edit the six keys that the typed edit rules need. Keep each receipt body at 4096 bytes of UTF-8 or less. If your page gets the trusted actor from `actorFor`, set `thread.requireActor = true`. Each release after 1.0.0 has a build provenance attestation, and the README gives the steps to verify it.
 
