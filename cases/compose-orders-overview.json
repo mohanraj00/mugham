@@ -1,0 +1,177 @@
+{
+  "case": 1,
+  "name": "compose-orders-overview",
+  "level": "compose",
+  "prompt": "Show how many orders we have today, the list of orders by pickup time, and a button to mark an order ready.",
+  "policy": {
+    "surface": "orders",
+    "components": [
+      "grid",
+      "stack",
+      "card",
+      "fact",
+      "table",
+      "action-button"
+    ],
+    "max_depth": 3,
+    "max_nodes": 8,
+    "children": {
+      "grid": [
+        "card"
+      ],
+      "stack": [
+        "fact",
+        "table",
+        "action-button",
+        "grid"
+      ]
+    },
+    "bound_fields": {
+      "fact": [
+        "value"
+      ]
+    },
+    "meanings": {
+      "fact": {
+        "value": [
+          "order-count",
+          "amount-due"
+        ]
+      }
+    },
+    "views": {
+      "table": [
+        "sort",
+        "page"
+      ]
+    }
+  },
+  "bindings": {
+    "values": {
+      "orders_today": {
+        "label": "Orders today",
+        "meaning": "order-count"
+      },
+      "amount_due": {
+        "label": "Amount due",
+        "unit": "EUR",
+        "meaning": "amount-due"
+      }
+    },
+    "sources": {
+      "orders": {
+        "columns": [
+          "customer",
+          "item",
+          "pickup"
+        ],
+        "version": "orders-3"
+      }
+    },
+    "actions": {
+      "mark-ready": {
+        "label": "Mark ready"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "tree-format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "values",
+      "require": [
+        "orders_today"
+      ]
+    },
+    {
+      "check": "sources",
+      "require": {
+        "orders": [
+          "customer",
+          "pickup"
+        ]
+      }
+    },
+    {
+      "check": "actions",
+      "require": [
+        "mark-ready"
+      ]
+    },
+    {
+      "check": "views",
+      "component": "table",
+      "require": {
+        "sort": {
+          "column": "pickup"
+        }
+      }
+    }
+  ],
+  "example": {
+    "tree": 1,
+    "surface": "orders",
+    "root": {
+      "component": "stack",
+      "data": {
+        "label": "Today"
+      },
+      "children": [
+        {
+          "component": "fact",
+          "data": {
+            "label": "Orders today",
+            "value": {
+              "bind": "orders_today"
+            }
+          }
+        },
+        {
+          "component": "table",
+          "data": {
+            "label": "Orders",
+            "columns": [
+              "Customer",
+              "Item",
+              "Pickup"
+            ],
+            "rows": {
+              "source": "orders",
+              "columns": [
+                "customer",
+                "item",
+                "pickup"
+              ]
+            }
+          },
+          "view": {
+            "sort": {
+              "column": "pickup",
+              "order": "ascending"
+            }
+          }
+        },
+        {
+          "component": "action-button",
+          "data": {
+            "label": "Mark ready",
+            "action": {
+              "action": "mark-ready",
+              "label": "Mark ready"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

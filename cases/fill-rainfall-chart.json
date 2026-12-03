@@ -1,0 +1,68 @@
+{
+  "case": 1,
+  "name": "fill-rainfall-chart",
+  "level": "fill",
+  "prompt": "Show the rainfall of the garden for the last four weeks: 12, 30, 8 and 21 millimetres.",
+  "policy": {
+    "components": [
+      "chart"
+    ],
+    "max_nodes": 4
+  },
+  "bindings": {},
+  "checks": [
+    {
+      "check": "kit-fill"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "chart-series",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "check": "mentions",
+      "texts": [
+        "mm"
+      ]
+    }
+  ],
+  "example": {
+    "component": "chart",
+    "version": "1.0.0",
+    "data": {
+      "title": "Garden rainfall",
+      "type": "bar",
+      "categories": [
+        "Week 1",
+        "Week 2",
+        "Week 3",
+        "Week 4"
+      ],
+      "series": [
+        {
+          "component": "chart-series",
+          "version": "1.0.0",
+          "data": {
+            "label": "Rainfall",
+            "values": [
+              12,
+              30,
+              8,
+              21
+            ]
+          }
+        }
+      ],
+      "units": "mm",
+      "x_label": "Week",
+      "y_label": "Rainfall"
+    }
+  }
+}

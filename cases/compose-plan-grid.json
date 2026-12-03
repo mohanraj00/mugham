@@ -1,0 +1,138 @@
+{
+  "case": 1,
+  "name": "compose-plan-grid",
+  "level": "compose",
+  "prompt": "Compare the three bread boxes: Small with 2 loaves, Medium with 4 loaves and Large with 6 loaves.",
+  "policy": {
+    "surface": "orders",
+    "components": [
+      "grid",
+      "stack",
+      "card",
+      "fact",
+      "table",
+      "action-button"
+    ],
+    "max_depth": 3,
+    "max_nodes": 8,
+    "children": {
+      "grid": [
+        "card"
+      ],
+      "stack": [
+        "fact",
+        "table",
+        "action-button",
+        "grid"
+      ]
+    },
+    "bound_fields": {
+      "fact": [
+        "value"
+      ]
+    },
+    "meanings": {
+      "fact": {
+        "value": [
+          "order-count",
+          "amount-due"
+        ]
+      }
+    },
+    "views": {
+      "table": [
+        "sort",
+        "page"
+      ]
+    }
+  },
+  "bindings": {
+    "values": {
+      "orders_today": {
+        "label": "Orders today",
+        "meaning": "order-count"
+      },
+      "amount_due": {
+        "label": "Amount due",
+        "unit": "EUR",
+        "meaning": "amount-due"
+      }
+    },
+    "sources": {
+      "orders": {
+        "columns": [
+          "customer",
+          "item",
+          "pickup"
+        ],
+        "version": "orders-3"
+      }
+    },
+    "actions": {
+      "mark-ready": {
+        "label": "Mark ready"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "tree-format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "card",
+      "min": 3,
+      "max": 3
+    },
+    {
+      "check": "mentions",
+      "texts": [
+        "Small",
+        "Medium",
+        "Large"
+      ]
+    }
+  ],
+  "example": {
+    "tree": 1,
+    "surface": "orders",
+    "root": {
+      "component": "grid",
+      "data": {
+        "label": "Bread boxes"
+      },
+      "children": [
+        {
+          "component": "card",
+          "data": {
+            "title": "Small",
+            "summary": "2 loaves"
+          }
+        },
+        {
+          "component": "card",
+          "data": {
+            "title": "Medium",
+            "summary": "4 loaves"
+          }
+        },
+        {
+          "component": "card",
+          "data": {
+            "title": "Large",
+            "summary": "6 loaves"
+          }
+        }
+      ]
+    }
+  }
+}

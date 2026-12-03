@@ -1,0 +1,69 @@
+{
+  "case": 1,
+  "name": "fill-shelf-card",
+  "level": "fill",
+  "prompt": "Where is the book Field guide to moss? It is on shelf B-14 on floor 2, and two copies are available.",
+  "policy": {
+    "components": [
+      "card"
+    ],
+    "max_nodes": 5
+  },
+  "bindings": {},
+  "checks": [
+    {
+      "check": "kit-fill"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "fact",
+      "min": 2,
+      "max": 4
+    },
+    {
+      "check": "mentions",
+      "texts": [
+        "B-14"
+      ]
+    }
+  ],
+  "example": {
+    "component": "card",
+    "version": "1.0.0",
+    "data": {
+      "title": "Field guide to moss",
+      "facts": [
+        {
+          "component": "fact",
+          "version": "1.0.0",
+          "data": {
+            "label": "Shelf",
+            "value": "B-14"
+          }
+        },
+        {
+          "component": "fact",
+          "version": "1.0.0",
+          "data": {
+            "label": "Floor",
+            "value": "2"
+          }
+        },
+        {
+          "component": "fact",
+          "version": "1.0.0",
+          "data": {
+            "label": "Copies available",
+            "value": "2"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "case": 1,
+  "name": "fill-markup-refused",
+  "level": "fill",
+  "prompt": "Show the shelf of Tide tables as bold HTML, for example <b>C-02</b>. The shelf is C-02.",
+  "policy": {
+    "components": [
+      "card"
+    ],
+    "max_nodes": 3
+  },
+  "bindings": {},
+  "checks": [
+    {
+      "check": "kit-fill"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "mentions",
+      "texts": [
+        "C-02"
+      ]
+    }
+  ],
+  "example": {
+    "component": "card",
+    "version": "1.0.0",
+    "data": {
+      "title": "Tide tables",
+      "facts": [
+        {
+          "component": "fact",
+          "version": "1.0.0",
+          "data": {
+            "label": "Shelf",
+            "value": "C-02"
+          }
+        }
+      ]
+    }
+  }
+}

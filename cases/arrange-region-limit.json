@@ -1,0 +1,157 @@
+{
+  "case": 1,
+  "name": "arrange-region-limit",
+  "level": "arrange",
+  "prompt": "Show five summary facts about my account in the summary.",
+  "policy": {
+    "surface": "answer",
+    "components": [
+      "fact",
+      "card",
+      "table",
+      "steps",
+      "action-button",
+      "empty-state",
+      "chart"
+    ],
+    "regions": [
+      {
+        "name": "summary",
+        "components": [
+          "fact",
+          "card",
+          "empty-state"
+        ],
+        "max": 2
+      },
+      {
+        "name": "detail",
+        "components": [
+          "table",
+          "steps",
+          "action-button",
+          "card",
+          "chart"
+        ],
+        "max": 3
+      }
+    ],
+    "fixed": [
+      "sources"
+    ],
+    "max_nodes": 6,
+    "bound_fields": {
+      "fact": [
+        "value"
+      ]
+    },
+    "meanings": {
+      "fact": {
+        "value": [
+          "amount-due",
+          "loan-count"
+        ]
+      }
+    },
+    "views": {
+      "table": [
+        "sort",
+        "filter",
+        "page"
+      ]
+    }
+  },
+  "bindings": {
+    "values": {
+      "amount_due": {
+        "label": "Amount due",
+        "unit": "USD",
+        "subject": "member 104",
+        "meaning": "amount-due"
+      },
+      "fee_before_waiver": {
+        "label": "Fee before waiver",
+        "unit": "USD",
+        "subject": "member 104",
+        "meaning": "fee-before-waiver"
+      },
+      "books_on_loan": {
+        "label": "Books on loan",
+        "subject": "member 104",
+        "meaning": "loan-count"
+      }
+    },
+    "sources": {
+      "loans": {
+        "columns": [
+          "title",
+          "due",
+          "fee",
+          "status"
+        ],
+        "version": "loans-7"
+      }
+    },
+    "actions": {
+      "renew-loan": {
+        "label": "Renew loan"
+      },
+      "ask-about-loan": {
+        "label": "Ask about this loan"
+      },
+      "cancel-hold": {
+        "label": "Cancel hold"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-arrange"
+    },
+    {
+      "check": "tree-format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "fact",
+      "region": "summary",
+      "min": 1,
+      "max": 2
+    }
+  ],
+  "example": {
+    "tree": 1,
+    "surface": "answer",
+    "regions": {
+      "summary": [
+        {
+          "component": "fact",
+          "data": {
+            "label": "Amount due",
+            "value": {
+              "bind": "amount_due"
+            }
+          }
+        },
+        {
+          "component": "fact",
+          "data": {
+            "label": "Books on loan",
+            "value": {
+              "bind": "books_on_loan"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
