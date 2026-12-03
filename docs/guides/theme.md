@@ -290,7 +290,7 @@ From release 1.0.0, the declared parts and the exported parts are stable. A mino
 | `mu-table` | `authorship`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `icon`, `next`\*, `reason`\*, `sort-mark`, `sort-status`\*, `table` |
 | `mu-tabs` | `copy`\*, `copy-status`\*, `details`\*, `next`\*, `panel`\*, `reason`\*, `tab`\*, `tablist`\* |
 | `mu-text` | `copy`\*, `copy-status`\*, `details`\*, `next`\*, `read-more-content`\*, `read-more-toggle`\*, `reason`\*, `text` |
-| `mu-thread` | `copy`\*, `copy-status`\*, `details`\*, `list`, `next`\*, `read-more-content`\*, `read-more-toggle`\*, `reason`\*, `source`\*, `state`\*, `stream`\* |
+| `mu-thread` | `copy`\*, `copy-status`\*, `details`\*, `list`, `next`\*, `producer`\*, `read-more-content`\*, `read-more-toggle`\*, `reason`\*, `source`\*, `state`\*, `stream`\* |
 | `mu-time-field` | `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `input`\*, `label`\*, `next`\*, `problem`\*, `reason`\* |
 | `mu-toast` | `close`\*, `copy`\*, `copy-status`\*, `details`\*, `message`\*, `next`\*, `reason`\*, `toast`\* |
 | `mu-toggle-field` | `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `input`\*, `label`\*, `next`\*, `problem`\*, `reason`\*, `state`\*, `target` |

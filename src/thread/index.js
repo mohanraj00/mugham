@@ -48,7 +48,8 @@ const CSS = sheet(`
   p { margin: 0; }
   .actor, .state { font: var(--mu-type-caption); }
   .name { font-weight: var(--mu-type-weight-strong); }
-  .type, .state { color: var(--mu-color-text-muted); }
+  .type, .state, .producer { color: var(--mu-color-text-muted); }
+  .producer { font: var(--mu-type-caption); overflow-wrap: anywhere; }
   .text { white-space: pre-wrap; overflow-wrap: anywhere; }
   .error, .refusal, .refused-title, .source, .stream { color: var(--mu-color-danger); overflow-wrap: anywhere; }
   .source, .stream { font: var(--mu-type-caption); margin-block-start: var(--mu-space-2); }
@@ -56,7 +57,7 @@ const CSS = sheet(`
   .live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (forced-colors: active) {
     article { border-color: CanvasText; }
-    .type, .state, .error, .refusal, .refused-title, .source, .stream { color: CanvasText; }
+    .type, .state, .producer, .error, .refusal, .refused-title, .source, .stream { color: CanvasText; }
   }
 `);
 
@@ -81,6 +82,17 @@ function summary(message) {
   if (text) return cut(text, MAX_SUMMARY);
   const component = message.parts.find((part) => part.type === 'component');
   return component ? `the component ${component.fill.component}` : 'a message';
+}
+
+// The text of the producer record of a message (decision 0013), or null. Each value stays text.
+function producerText(producer) {
+  if (!producer) return null;
+  const fallback = producer.reason === undefined ? ' (fallback)' : ` (fallback: ${producer.reason})`;
+  const items = [producer.label + (producer.fallback === true ? fallback : '')];
+  if (producer.model) items.push(`${producer.model.name} ${producer.model.version}`);
+  if (producer.content !== undefined) items.push(producer.content);
+  if (producer.lock !== undefined) items.push(`lock ${producer.lock}`);
+  return 'Producer: ' + items.join(', ');
 }
 
 function header(name, type) {
@@ -312,6 +324,7 @@ export class MuThread extends HTMLElement {
       old.partial.remove();
       old.partial = null;
     }
+    this.#producer(old, message);
     if (old.state === 'partial' && message.state === 'final') said.updates.push(`${who(message.actor)}: ${summary(message)}`);
     old.state = message.state;
     this.#parts(old, message, said);
@@ -321,10 +334,27 @@ export class MuThread extends HTMLElement {
     const head = header(nameOf(message.actor), TYPES[message.actor.type]);
     const partial = message.state === 'partial' ? el('p', { class: 'state', part: 'state' }, 'Partial') : null;
     const parts = el('div', { class: 'parts' });
-    const node = el('li', { class: 'message ' + message.actor.type, 'data-state': message.state },
-      el('article', { 'aria-label': 'Message from ' + who(message.actor) }, head, partial, parts));
+    const article = el('article', { 'aria-label': 'Message from ' + who(message.actor) }, head, partial, parts);
+    const node = el('li', { class: 'message ' + message.actor.type, 'data-state': message.state }, article);
     // nodes holds the node of each part. keys holds the stable text of the part that the node shows.
-    return { node, header: head, partial, parts, nodes: [], keys: [], completed: new Map(), state: message.state, refused: false };
+    const entry = { node, article, header: head, partial, parts, producer: null, nodes: [], keys: [], completed: new Map(),
+      state: message.state, refused: false };
+    this.#producer(entry, message);
+    return entry;
+  }
+
+  // Shows the producer record in one line under the parts. A snapshot can replace the record or remove it.
+  #producer(entry, message) {
+    const words = producerText(message.producer);
+    if (words === null) {
+      entry.producer?.remove();
+      entry.producer = null;
+    } else if (entry.producer) {
+      if (entry.producer.textContent !== words) entry.producer.replaceChildren(words);
+    } else {
+      entry.producer = el('p', { class: 'producer', part: 'producer' }, words);
+      entry.article.append(entry.producer);
+    }
   }
 
   #refusedItem(message) {

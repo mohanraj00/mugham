@@ -456,3 +456,27 @@ test('the reader refuses a very large string in a fill quickly, with no copy of 
   const escaped = readStream([event('\u0000'.repeat(400000))]);
   assert.deepEqual(escaped.errors, ['events[0].content: the stream has 1000000 characters of data']);
 });
+
+test('the actor check hook gets the producer record, and a later event keeps it', () => {
+  const actor = { type: 'agent', id: 'agent-help' };
+  const producer = { label: 'local', model: { name: 'small-local', version: '1.2' }, lock: '7f3a' };
+  const value = { envelope: 1, agui: '1.0', messageId: 'm-1', actor, producer, state: 'final', parts: [] };
+  const seen = [];
+  const actorFor = (message) => {
+    seen.push(message.producer);
+    return actor;
+  };
+  assert.deepEqual(readEnvelope(value, undefined, { actorFor }), value);
+  const reader = createReader();
+  reader.push({ type: 'TEXT_MESSAGE_START', messageId: 'm-2', metadata: { mugham: { actor, producer } } }, { actorFor });
+  reader.push({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'm-2', delta: 'Open at 10:00.' }, { actorFor });
+  reader.push({ type: 'TEXT_MESSAGE_END', messageId: 'm-2' }, { actorFor });
+  assert.deepEqual(seen, [producer, producer, producer, producer]);
+  const [message] = reader.result().messages;
+  assert.deepEqual(message.producer, producer);
+  assert.equal(message.state, 'final');
+  assert.deepEqual(envelopeErrors(message), []);
+  // The copy of the reader is not the object of the event.
+  producer.label = 'remote';
+  assert.equal(reader.result().messages[0].producer.label, 'local');
+});

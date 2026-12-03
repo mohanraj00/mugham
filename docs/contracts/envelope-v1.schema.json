@@ -43,6 +43,53 @@
         }
       }
     },
+    "producerText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "An opaque text. The kit shows it only as text."
+    },
+    "producer": {
+      "description": "The producer record of an agent message, from release 1.2.0. The application sets it. Only a message with the actor type agent can have it, and only a record with fallback equal to true can have a reason. docs/contracts/envelope.md gives the rules.",
+      "type": "object",
+      "required": [
+        "label"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/producerText"
+        },
+        "model": {
+          "type": "object",
+          "required": [
+            "name",
+            "version"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/producerText"
+            },
+            "version": {
+              "$ref": "#/$defs/producerText"
+            }
+          }
+        },
+        "content": {
+          "$ref": "#/$defs/producerText"
+        },
+        "lock": {
+          "$ref": "#/$defs/producerText"
+        },
+        "fallback": {
+          "type": "boolean"
+        },
+        "reason": {
+          "$ref": "#/$defs/producerText"
+        }
+      }
+    },
     "role": {
       "enum": [
         "developer",
@@ -86,6 +133,9 @@
         },
         "actor": {
           "$ref": "#/$defs/actor"
+        },
+        "producer": {
+          "$ref": "#/$defs/producer"
         },
         "state": {
           "enum": [
@@ -406,6 +456,9 @@
               "properties": {
                 "actor": {
                   "$ref": "#/$defs/actor"
+                },
+                "producer": {
+                  "$ref": "#/$defs/producer"
                 }
               }
             }
@@ -499,6 +552,9 @@
               "properties": {
                 "actor": {
                   "$ref": "#/$defs/actor"
+                },
+                "producer": {
+                  "$ref": "#/$defs/producer"
                 }
               }
             }

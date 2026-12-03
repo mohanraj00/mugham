@@ -17,6 +17,8 @@ const ROLES = ['developer', 'system', 'assistant', 'user', 'tool', 'reasoning', 
 const KNOWN_PARTS = ['text', 'component', 'status', 'refusal', 'fallback'];
 const MAX_ID = 128;
 const MAX_NAME = 80;
+// Each text of a producer record (decision 0013).
+const MAX_PRODUCER = 80;
 const MAX_TEXT = 100000;
 const MAX_STATUS = 1000;
 const MAX_CODE = 128;
@@ -136,6 +138,46 @@ function actorCopy(actor) {
   return copy;
 }
 
+const PRODUCER_TEXT = `must be a text of 1 to ${MAX_PRODUCER} characters`;
+const PRODUCER_TEXTS = ['content', 'lock', 'reason'];
+
+// The errors of the producer record of a message (decision 0013). Only an agent message can have a record.
+// The record of a message with an actor that is not valid gets no actor type error, because the actor has its
+// own error.
+function producerErrors(producer, path, actor) {
+  const errors = [];
+  if (isObject(actor) && ACTOR_TYPES.includes(actor.type) && actor.type !== 'agent') {
+    errors.push(`${path}: must be on an agent message`);
+  }
+  if (!isObject(producer)) return [...errors, `${path}: must be an object`];
+  if (!own(producer, 'label')) errors.push(`${path}.label: a required field is missing`);
+  else if (!isText(producer.label, 1, MAX_PRODUCER)) errors.push(`${path}.label: ${PRODUCER_TEXT}`);
+  if (own(producer, 'model')) {
+    const model = producer.model;
+    if (!isObject(model)) errors.push(`${path}.model: must be an object`);
+    else {
+      for (const key of ['name', 'version']) {
+        if (!own(model, key)) errors.push(`${path}.model.${key}: a required field is missing`);
+        else if (!isText(model[key], 1, MAX_PRODUCER)) errors.push(`${path}.model.${key}: ${PRODUCER_TEXT}`);
+      }
+    }
+  }
+  for (const key of PRODUCER_TEXTS) {
+    if (own(producer, key) && !isText(producer[key], 1, MAX_PRODUCER)) errors.push(`${path}.${key}: ${PRODUCER_TEXT}`);
+  }
+  if (own(producer, 'fallback') && typeof producer.fallback !== 'boolean') errors.push(`${path}.fallback: must be true or false`);
+  if (own(producer, 'reason') && producer.fallback !== true) errors.push(`${path}.reason: must have fallback true`);
+  return errors;
+}
+
+// A copy of a valid producer record with only the declared keys. The kit ignores each other key.
+function producerCopy(producer) {
+  const copy = { label: producer.label };
+  if (own(producer, 'model')) copy.model = { name: producer.model.name, version: producer.model.version };
+  for (const key of ['content', 'lock', 'fallback', 'reason']) if (own(producer, key)) copy[key] = producer[key];
+  return copy;
+}
+
 const sameActor = (a, b) => a.type === b.type && a.id === b.id && a.name === b.name;
 
 function refusalPart(errors) {
@@ -239,12 +281,14 @@ export function readEnvelope(value, catalog = CONTRACTS, { actorFor, requireActo
   if (own(value, 'role') && !ROLES.includes(value.role)) errors.push(`role: must be one of ${ROLES.join(', ')}`);
   if (value.state !== 'partial' && value.state !== 'final') errors.push('state: must be partial or final');
   errors.push(...actorErrors(value.actor, 'actor'));
+  if (own(value, 'producer')) errors.push(...producerErrors(value.producer, 'producer', value.actor));
   if (!Array.isArray(value.parts)) errors.push('parts: must be a list');
   else if (value.parts.length > MAX_PARTS) errors.push(`parts: more than ${MAX_PARTS} items`);
   if (errors.length) return refused(header, errors);
   const message = { ...header };
   if (own(value, 'role')) message.role = value.role;
   message.actor = actorCopy(value.actor);
+  if (own(value, 'producer')) message.producer = producerCopy(value.producer);
   message.state = value.state;
   message.parts = value.parts.map((part, index) => readPart(part, `parts[${index}]`, catalog));
   return checkActor(message, header, { actorFor, requireActor });
@@ -286,10 +330,22 @@ export function createReader(catalog = CONTRACTS) {
     value.messageId = messageId;
     return value;
   };
-  const actorOf = (event) => {
+  const mughamOf = (event) => {
     const metadata = isObject(event.metadata) ? event.metadata : {};
-    const mugham = isObject(metadata.mugham) ? metadata.mugham : {};
-    return mugham.actor;
+    return isObject(metadata.mugham) ? metadata.mugham : {};
+  };
+  const actorOf = (event) => mughamOf(event).actor;
+  // The errors of the actor and of the producer record of an event that starts or replaces a message.
+  const writerErrors = (event, actor) => {
+    const mugham = mughamOf(event);
+    const bad = actorErrors(actor, 'metadata.mugham.actor');
+    if (own(mugham, 'producer')) bad.push(...producerErrors(mugham.producer, 'metadata.mugham.producer', actor));
+    return bad;
+  };
+  // The actor of a valid event, and its producer record if it has one.
+  const writerOf = (event, actor) => {
+    const mugham = mughamOf(event);
+    return own(mugham, 'producer') ? { actor: actorCopy(actor), producer: producerCopy(mugham.producer) } : { actor: actorCopy(actor) };
   };
   const add = (messageId, kind, message) => {
     index.set(messageId, { at: messages.length, kind, size: 0 });
@@ -375,12 +431,12 @@ export function createReader(catalog = CONTRACTS) {
       if (messages.length >= MAX_MESSAGES) return fail(`${at}: the stream has ${MAX_MESSAGES} messages`);
       if (own(event, 'role') && !ROLES.includes(event.role)) return fail(`${at}.role: must be one of ${ROLES.join(', ')}`);
       const actor = actorOf(event);
-      const bad = actorErrors(actor, 'metadata.mugham.actor');
+      const bad = writerErrors(event, actor);
       if (bad.length) return add(event.messageId, 'text', refused(header(event.messageId), bad));
       const head = header(event.messageId);
       const message = { ...head };
       if (own(event, 'role')) message.role = event.role;
-      Object.assign(message, { actor: actorCopy(actor), state: 'partial', parts: [{ type: 'text', text: '' }] });
+      Object.assign(message, writerOf(event, actor), { state: 'partial', parts: [{ type: 'text', text: '' }] });
       add(event.messageId, 'text', checkActor(message, head, check));
     },
     TEXT_MESSAGE_CONTENT(event, at, check) {
@@ -436,7 +492,7 @@ export function createReader(catalog = CONTRACTS) {
         return;
       }
       const actor = actorOf(event);
-      const bad = actorErrors(actor, 'metadata.mugham.actor');
+      const bad = writerErrors(event, actor);
       if (old && bad.length) return bad.forEach((error) => fail(`${at}.${error}`));
       if (old && !sameActor(old.actor, actor)) {
         return fail(`${at}.metadata.mugham.actor: must not change`);
@@ -457,7 +513,8 @@ export function createReader(catalog = CONTRACTS) {
         const content = event.content;
         const part = isObject(content) ? componentPart(content.format, content.fill, 'content', catalog)
           : refusalPart(['content: must be an object']);
-        message = checkActor({ ...head, role: 'activity', actor: actorCopy(actor), state: 'final', parts: [part] }, head, check);
+        // A snapshot that replaces a message also replaces its producer record (decision 0013).
+        message = checkActor({ ...head, role: 'activity', ...writerOf(event, actor), state: 'final', parts: [part] }, head, check);
       }
       // The JSON text of a fill counts in the data of the stream. A replaced fill gives back its size.
       const part = message.parts ? message.parts[0] : undefined;

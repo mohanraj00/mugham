@@ -68,6 +68,8 @@ A part shows as follows:
 | `refusal` | `This content did not show because it did not match the rules of the application.` Then the next step and a closed `Technical details` disclosure. |
 | `fallback` | The fixed text of the fallback. |
 
+If a message has a producer record ([envelope contract](../../docs/contracts/envelope.md#the-producer-record)), the thread shows it in one line under the parts, in the part `producer`. The line starts with `Producer:`. Then it gives the label, the fallback and its reason, the model name and version, the content and the lock, for example `Producer: local, small-local 1.2, catalog 2026-11-30, lock 7f3a`. Each value shows as text. A snapshot that replaces the record also changes the line.
+
 If a run ends with `RUN_ERROR` and no message of the run shows the error, the thread shows the error as a system notice. If the stream has errors, the thread shows their count and the first error.
 
 Each refused part shows its reason in `reason` and the next step in `next`. The `details` part contains the component name, if available, and the errors as plain text. Use the disclosure label to open it with a keyboard. Use its `Copy` button to copy that text. [Interaction details](../components/interaction.md#empty-and-refused-states) gives the display rules.

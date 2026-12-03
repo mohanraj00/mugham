@@ -33,6 +33,7 @@ import { BOOKING_PAGE, bookingExampleChecks } from '../tests/browser/date-time-f
 import { COLOR_PAGE, CONTACT_PAGE, colorExampleChecks, contactExampleChecks } from '../tests/browser/registered-fields.js';
 import { SELECT_PAGE, selectExampleChecks } from '../tests/browser/select-field.js';
 import { runStepsExampleChecks } from '../tests/browser/run-steps.js';
+import { producersExampleChecks } from '../tests/browser/producers.js';
 import { serviceStatusChecks } from '../tests/browser/service-status.js';
 import { pageWidthChecks } from '../tests/browser/page-width.js';
 import { tableWidthChecks } from '../tests/browser/table-width.js';
@@ -137,6 +138,8 @@ const EXAMPLES = {
   [SELECT_PAGE]: [2, 0, [['form', 'Pickup details'], ['combobox', 'Pickup branch']]],
   'examples/forms/membership.html': [2, 0, [['list', 'Thread'], ['article', 'Message from Forms agent, Agent'], ['form', 'Membership form'],
     ['group', 'Household'], ['button', 'Edit Children: 1'], ['button', 'Send changes']]],
+  'examples/thread/producers.html': [1, 0, [['list', 'Thread'], ['article', 'Message from Library helper, Agent'],
+    ['group', 'Ask the library'], ['button', 'Network available']]],
   'examples/cards/register.html': [4, 1, [['article', 'Tray A1'], ['list', 'Thread'], ['article', 'Message from Garden helper, Agent'], ['article', 'Tray B2']]],
 };
 // Each example app, the kit elements of its first view, and the roles and names that its accessibility tree must have.
@@ -1242,6 +1245,8 @@ async function main() {
     report.keyboard.push(...await researchExampleChecks(session, sessionId, base, MODES,
       { evaluate, open, key, pageRules }, problems));
     report.examples.push(...await runStepsExampleChecks(session, sessionId, base, MODES,
+      { evaluate, open, key, pageRules, axErrors }, problems));
+    report.examples.push(...await producersExampleChecks(session, sessionId, base,
       { evaluate, open, key, pageRules, axErrors }, problems));
     report.keyboard.push(...await richTextFieldChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules }, problems));
     report.keyboard.push(...await compactControlChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules }, problems));

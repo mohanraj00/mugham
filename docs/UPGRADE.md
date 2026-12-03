@@ -1,6 +1,30 @@
 # Upgrade guide
 
-This guide has two parts. The first part is for an application, an adapter or a service dashboard that uses release 1.0.0. The second part is for a consumer that uses release 0.9.0. If you use release 0.9.0, do the second part first, then the first part. The [compatibility statement](COMPATIBILITY.md) tells which items are stable.
+This guide has three parts. The first part is for a consumer that uses release 1.1.0. The second part is for an application, an adapter or a service dashboard that uses release 1.0.0. The third part is for a consumer that uses release 0.9.0. Do the parts from your release up, for example the third part, then the second part, then the first part. The [compatibility statement](COMPATIBILITY.md) tells which items are stable.
+
+## Upgrade from release 1.1.0 to release 1.2.0
+
+Release 1.2.0 is not released yet. This part gives the changes on the main branch. Release 1.2.0 is a minor release. It removes no item of release 1.1.0, and it changes no stable shape. A page that uses the kit as the docs say needs no change.
+
+### 1. Show the producer of an answer (optional)
+
+If your application gets answers from more than one producer, give each agent message a producer record. [The envelope contract](contracts/envelope.md#the-producer-record) gives the keys and the rules.
+
+1. For a stream, put the record in `metadata.mugham.producer` of `TEXT_MESSAGE_START` or `ACTIVITY_SNAPSHOT`, next to the actor.
+2. For the history, put the record in the `producer` field of the envelope.
+3. Set the record only on a message of an agent. The kit refuses a message of a person or of the system with a record.
+4. Keep each value at 80 characters or less. The kit refuses a message with a value that is not valid.
+5. Get the values of the record from your application, not from the text of a model.
+
+### 2. Check the code that reads envelopes
+
+- `readEnvelope`, `thread.messages` and the `message` argument of `perform` can give an envelope with the key `producer`. If your code checks the keys of an envelope, accept it.
+- `actorFor` gets the record in its copy of the message. No step is necessary.
+- If your theme styles the parts of `mu-thread`, the part `producer` is new. It is a guardrail part. Do not hide it.
+
+### 3. Run the conformance set
+
+The manifest names release `1.2.0`. The new cases have `since` `1.2.0`. A second validator that answers the kind `envelope` or `stream` must read the producer record. To run only the cases of release 1.1.0 and the earlier releases, give `--since 1.1.0`.
 
 ## Upgrade from release 1.0.0 to release 1.1.0
 

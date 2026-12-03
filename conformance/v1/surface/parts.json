@@ -709,6 +709,7 @@
    "details": true,
    "list": false,
    "next": true,
+   "producer": true,
    "read-more-content": true,
    "read-more-toggle": true,
    "reason": true,
