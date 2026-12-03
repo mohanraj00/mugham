@@ -1,6 +1,6 @@
 # Compatibility statement
 
-This statement applies from release 1.0.0. It tells you which changes a patch release, a minor release and a major release can make. Before release 1.0.0, a 0.x release can change each item. The [changelog](../CHANGELOG.md) gives the upgrade steps of each 0.x release. The [upgrade guide](UPGRADE.md) gives the steps from release 0.9.0 to release 1.0.0, and from release 1.0.0 to release 1.1.0.
+This statement applies from release 1.0.0. It tells you which changes a patch release, a minor release and a major release can make. Before release 1.0.0, a 0.x release can change each item. The [changelog](../CHANGELOG.md) gives the upgrade steps of each 0.x release. The [upgrade guide](UPGRADE.md) gives the steps from release 0.9.0 to release 1.0.0, from release 1.0.0 to release 1.1.0, and from release 1.1.0 to release 1.2.0.
 
 [Decision 0008](decisions/0008-stable-contract.md) gives the design, the reason for each item and the owner answers.
 
@@ -26,6 +26,7 @@ A minor release can make these changes:
 
 - Add a component, an optional data field, a field type, an optional contract key, a state name or a binding key.
 - Add an envelope part type. An older kit shows it as a `fallback` part.
+- Add an optional envelope field. An older kit ignores the field ([decision 0013](decisions/0013-producer-record.md)).
 - Add a declared part to a contract.
 - Add an exported part.
 - Add a token name.
@@ -55,6 +56,16 @@ A major release is necessary for these changes:
 ### A security fix
 
 A security fix can refuse an input that the kit accepted before. It can come in a patch release or a minor release. The changelog lists it under `Security`, with the steps for a consumer.
+
+## Release 1.2.0
+
+Release 1.2.0 is not released yet. This list gives the changes on the main branch. The release removes no stable item and gives no stable item a new name. It changes no value of `catalog/schema/defaults.json`, no `guardrail` value and no refusal text.
+
+- **The producer record.** An agent message can have the optional field `producer` ([decision 0013](decisions/0013-producer-record.md)). Compatible: a minor release can add an optional envelope field. A message with no record is the same as in release 1.1.0. A kit of release 1.1.0 or earlier ignores the field. The kit refuses a message with a record that is not valid, or with a record on a message of a person or of the system. An envelope with a `producer` key did not agree with the schema of release 1.1.0, so this rule refuses no envelope that was valid. The record and its rules are stable items from this release.
+- **The part `producer` of `mu-thread`.** A new guardrail part. Compatible: a minor release can add a declared part.
+- **The conformance set.** The manifest names release `1.2.0`. The release adds 11 envelope cases and 3 stream cases with `since` `1.2.0`. Compatible: a minor release adds cases, and it does not change the expected result of an earlier case.
+
+The example `examples/thread/producers.html` is new and is not a stable item.
 
 ## Release 1.1.0
 
@@ -133,6 +144,7 @@ Decision 0008 has one table for each group, with the reason for each item. This 
 - The stream rules: the seven AG-UI 1.0 events and the limits.
 - The actor check hook `actorFor`.
 - The setting `requireActor`, which makes the kit refuse each message that has no actor check hook ([decision 0010](decisions/0010-require-actor.md)). The setting is off by default.
+- From release 1.2.0, the optional producer record of an agent message, with its keys, its limit of 80 characters for each text and its rules ([decision 0013](decisions/0013-producer-record.md)).
 
 [The envelope contract](contracts/envelope.md) gives the shapes.
 

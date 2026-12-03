@@ -22,7 +22,10 @@ def actor(t,i,n=None):
     a={'type':t,'id':i}
     if n: a['name']=n
     return a
-def meta(a): return {'mugham':{'actor':a}}
+def meta(a,producer=None):
+    m={'actor':a}
+    if producer is not None: m['producer']=producer
+    return {'mugham':m}
 def env(**k):
     e=dict(H); e.update(k); return e
 FALLBACK='The kit does not know this part type, so it does not show the part.'
@@ -30,6 +33,12 @@ FALLBACK='The kit does not know this part type, so it does not show the part.'
 fact=lambda v:{'component':'fact','version':'1.0.0','data':{'label':'Due','value':v},'slots':{'authorship':{'type':'agent','id':'agent-check'}}}
 PA=actor('human','person-a','Person A'); PB=actor('human','person-b','Person B')
 AP=actor('agent','agent-plan','Planner'); AC=actor('agent','agent-check','Checker')
+# Producer records (decision 0013). Each value is an opaque text of 1 to 80 characters.
+LOCAL={'label':'local','model':{'name':'small-local','version':'1.2'},'content':'catalog 2026-11-30','lock':'7f3a'}
+REMOTE={'label':'remote','model':{'name':'large-remote','version':'4.0'},'content':'catalog 2026-11-30','lock':'7f3a','fallback':True,'reason':'local declined'}
+PRODUCER_TEXT='must be a text of 1 to 80 characters'
+ASK=[{'type':'text','text':'When does the main branch open on Sunday?'}]
+SAY=[{'type':'text','text':'The main branch opens at 10:00 on Sunday.'}]
 
 envelopes=[
  dict(name='a final text message of a person', schema=True,
@@ -99,6 +108,39 @@ envelopes=[
  dict(name='a value that is not an object is refused', schema=False,
    envelope='<p>hello</p>',
    result=env(state='refused',errors=['(envelope): must be an object'])),
+ dict(name='an agent message with a producer record', since='1.2.0', schema=True,
+   envelope=env(messageId='m-1',actor=AP,producer=LOCAL,state='final',parts=SAY),
+   result=env(messageId='m-1',actor=AP,producer=LOCAL,state='final',parts=SAY)),
+ dict(name='an agent message with a producer record of a fallback', since='1.2.0', schema=True,
+   envelope=env(messageId='m-1',actor=AP,producer=REMOTE,state='final',parts=SAY),
+   result=env(messageId='m-1',actor=AP,producer=REMOTE,state='final',parts=SAY)),
+ dict(name='an agent message with no producer record', since='1.2.0', schema=True,
+   envelope=env(messageId='m-1',actor=AP,state='final',parts=SAY),
+   result=env(messageId='m-1',actor=AP,state='final',parts=SAY)),
+ dict(name='a producer record with only a label and values of 80 characters', since='1.2.0', schema=True,
+   envelope=env(messageId='m-1',actor=AP,producer={'label':'l'*80,'model':{'name':'n'*80,'version':'v'*80},'fallback':False},state='final',parts=SAY),
+   result=env(messageId='m-1',actor=AP,producer={'label':'l'*80,'model':{'name':'n'*80,'version':'v'*80},'fallback':False},state='final',parts=SAY)),
+ dict(name='the reader ignores an unknown key of a producer record and of its model', since='1.2.0', schema=False,
+   envelope=env(messageId='m-1',actor=AP,producer={'label':'local','html':'<b>local</b>','model':{'name':'small-local','version':'1.2','build':'x'}},state='final',parts=SAY),
+   result=env(messageId='m-1',actor=AP,producer={'label':'local','model':{'name':'small-local','version':'1.2'}},state='final',parts=SAY)),
+ dict(name='a producer value above 80 characters is refused', since='1.2.0', schema=False,
+   envelope=env(messageId='m-1',actor=AP,producer={'label':'local','model':{'name':'small-local','version':'v'*81},'lock':'k'*81},state='final',parts=SAY),
+   result=env(messageId='m-1',state='refused',errors=[f'producer.model.version: {PRODUCER_TEXT}',f'producer.lock: {PRODUCER_TEXT}'])),
+ dict(name='a producer record with no label and an empty value is refused', since='1.2.0', schema=False,
+   envelope=env(messageId='m-1',actor=AP,producer={'content':'','model':{'name':'small-local'}},state='final',parts=SAY),
+   result=env(messageId='m-1',state='refused',errors=['producer.label: a required field is missing','producer.model.version: a required field is missing',f'producer.content: {PRODUCER_TEXT}'])),
+ dict(name='a producer reason with no fallback and a fallback that is not true or false are refused', since='1.2.0', schema=False,
+   envelope=env(messageId='m-1',actor=AP,producer={'label':'remote','fallback':'yes','reason':'offline'},state='final',parts=SAY),
+   result=env(messageId='m-1',state='refused',errors=['producer.fallback: must be true or false','producer.reason: must have fallback true'])),
+ dict(name='a producer record that is not an object is refused', since='1.2.0', schema=False,
+   envelope=env(messageId='m-1',actor=AP,producer='local',state='final',parts=SAY),
+   result=env(messageId='m-1',state='refused',errors=['producer: must be an object'])),
+ dict(name='a producer record on a message of a person is refused', since='1.2.0', schema=True,
+   envelope=env(messageId='m-1',role='user',actor=PA,producer=LOCAL,state='final',parts=ASK),
+   result=env(messageId='m-1',state='refused',errors=['producer: must be on an agent message'])),
+ dict(name='a refused envelope from the history keeps no producer record', since='1.2.0', schema=False,
+   envelope=env(messageId='m-1',producer=LOCAL,state='refused',errors=['Actor check failed.']),
+   result=env(messageId='m-1',state='refused',errors=['Actor check failed.'])),
 ]
 
 R1={'threadId':'t-1','runId':'r-1'}
@@ -117,7 +159,14 @@ def refused(mid,errors,run=True):
     e.update(messageId=mid,state='refused',errors=errors); return e
 start=ev('RUN_STARTED',**R1); finish=ev('RUN_FINISHED',**R1)
 txt=lambda s:{'type':'text','text':s}
-snap=lambda mid,a,v,**k: ev('ACTIVITY_SNAPSHOT',messageId=mid,activityType='mugham.fill',content={'format':2,'fill':fact(v)},metadata=meta(a),**k)
+snap=lambda mid,a,v,producer=None,**k: ev('ACTIVITY_SNAPSHOT',messageId=mid,activityType='mugham.fill',content={'format':2,'fill':fact(v)},metadata=meta(a,producer),**k)
+def pmsg(mid,a,role,state,parts,producer):
+    e=msg(mid,a,role,state,parts)
+    out={}
+    for key,value in e.items():
+        out[key]=value
+        if key=='actor': out['producer']=producer
+    return out
 streams=[
  dict(name='two people and two agents in one thread', events=[
    start,
@@ -262,6 +311,46 @@ streams=[
     msg('m-1',AC,'activity','final',[{'type':'component','format':2,'fill':fact('2026-11-27')}]),
     refused('m-2',['metadata.mugham.actor.type: must be human, agent or system','metadata.mugham.actor.id: must be an id of 1 to 128 characters'])],
    'ignored':1,'errors':[]}),
+ dict(name='a text message and a snapshot with producer records', since='1.2.0', events=[
+   start,
+   ev('TEXT_MESSAGE_START',messageId='m-1',role='user',metadata=meta(PA)),
+   ev('TEXT_MESSAGE_CONTENT',messageId='m-1',delta='When does the main branch open on Sunday?'),
+   ev('TEXT_MESSAGE_END',messageId='m-1'),
+   ev('TEXT_MESSAGE_START',messageId='m-2',role='assistant',metadata=meta(AP,LOCAL)),
+   ev('TEXT_MESSAGE_CONTENT',messageId='m-2',delta='The main branch opens at 10:00 on Sunday.'),
+   ev('TEXT_MESSAGE_END',messageId='m-2'),
+   ev('ACTIVITY_SNAPSHOT',messageId='m-3',activityType='mugham.fill',content={'format':2,'fill':fact('2026-11-20')},metadata=meta(AC,REMOTE)),
+   finish],
+  expected={'runs':[dict(R1,state='finished')],'messages':[
+    msg('m-1',PA,'user','final',[txt('When does the main branch open on Sunday?')]),
+    pmsg('m-2',AP,'assistant','final',[txt('The main branch opens at 10:00 on Sunday.')],LOCAL),
+    pmsg('m-3',AC,'activity','final',[{'type':'component','format':2,'fill':fact('2026-11-20')}],REMOTE)],
+   'ignored':0,'errors':[]}),
+ dict(name='a start with a producer record that is not valid is refused', since='1.2.0', events=[
+   start,
+   ev('TEXT_MESSAGE_START',messageId='m-1',role='assistant',metadata=meta(AP,{'label':'x'*81})),
+   ev('TEXT_MESSAGE_CONTENT',messageId='m-1',delta='Hello'),
+   ev('TEXT_MESSAGE_END',messageId='m-1'),
+   ev('TEXT_MESSAGE_START',messageId='m-2',role='user',metadata=meta(PA,LOCAL)),
+   ev('ACTIVITY_SNAPSHOT',messageId='m-3',activityType='mugham.fill',content={'format':2,'fill':fact('2026-11-20')},metadata=meta(AC,{'label':'local','reason':'offline'})),
+   finish],
+  expected={'runs':[dict(R1,state='finished')],'messages':[
+    refused('m-1',[f'metadata.mugham.producer.label: {PRODUCER_TEXT}']),
+    refused('m-2',['metadata.mugham.producer: must be on an agent message']),
+    refused('m-3',['metadata.mugham.producer.reason: must have fallback true'])],
+   'ignored':2,'errors':[]}),
+ dict(name='a snapshot that replaces a message replaces its producer record', since='1.2.0', events=[
+   start,
+   snap('m-1',AC,'2026-11-20',producer=LOCAL),
+   snap('m-1',AC,'2026-11-27',producer={'label':'remote','lock':''}),
+   snap('m-1',AC,'2026-11-27',producer=REMOTE),
+   snap('m-2',AC,'2026-11-20',producer=LOCAL),
+   snap('m-2',AC,'2026-11-27'),
+   finish],
+  expected={'runs':[dict(R1,state='finished')],'messages':[
+    pmsg('m-1',AC,'activity','final',[{'type':'component','format':2,'fill':fact('2026-11-27')}],REMOTE),
+    msg('m-2',AC,'activity','final',[{'type':'component','format':2,'fill':fact('2026-11-27')}])],
+   'ignored':0,'errors':[f'events[2].metadata.mugham.producer.lock: {PRODUCER_TEXT}']}),
 ]
 note='Conformance cases for src/envelope/ and docs/contracts/envelope-v1.schema.json. tests/envelope.test.mjs checks each case. The data is synthetic.'
 

@@ -4,16 +4,16 @@
     "catalog/fills.json": "61826a1a38d6d02e39a1ff36789ad930edc620aa6e2831f6978ab8dbd4ba6a72",
     "catalog/resolved.json": "3f2d9c058036e01cee1cccf7fe60287a664c662a773f71ea88fa36736ff763c8",
     "catalog/short.json": "86b7b95e03a56bca4647312892b976f9efdb047bf6246da4a0d5ed03507683fd",
-    "envelope/envelopes.json": "dc8510abade47fa7f12456c5d32f051cad0b68497236bdd9ddce7a54aab3df12",
-    "envelope/generate.py": "2cffc041372345804c054489905e4d204de1ee0ad0027ea85b8e710bfabf8255",
-    "envelope/streams.json": "b3dcc29da600e97fe0ee2114d1ee1d49abf256cca375f54eb12685bd1fe567fd",
+    "envelope/envelopes.json": "b418e96502fb6ae5aa105b57f467db9d764fd81d06148db7392694ca26c90857",
+    "envelope/generate.py": "4e3307c0afaadfa1b333830d9c3bf65173ac0d4169057266ae882fd86bd5e505",
+    "envelope/streams.json": "387871b05479859ef01cf13ad2287a02d5c1b5557727748e40789550d8982235",
     "queue/records.json": "b7d157b7cf1f66568bfee0048fe383fcb91d9cf2cbb78dd21cbbcef4568a5664",
     "surface/exports.json": "66eb7f013c330088d0c331350253e4fd84f73ba33e1a392a1d64975c6590e849",
-    "surface/parts.json": "053cb8337132b8f8f7037e142a273a2bc88d323fc4b351dabdb501c5a7cc534b",
+    "surface/parts.json": "5659e1f35ab321eea05cf16ac0ed8aa78eb1c3de138e5ac5448460d731b7f330",
     "surface/refusal.json": "13e1608b5c0c440ba3ee5f93afb73a4d91cd87d9f23f41d764969591617d3bf8",
     "surface/tokens.json": "b38068a2edcbf2a8bdf46e811b63dda510763190e9a216a2a7c0f07a7ace28c7"
   },
   "format": 1,
-  "kit": "1.1.0",
+  "kit": "1.2.0",
   "set": 1
 }

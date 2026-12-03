@@ -2,6 +2,20 @@
 
 Each release has an entry. The newest entry is first. From release 1.0.0, an entry lists each deprecated item under `Deprecated`, with its replacement, and each security fix under `Security`, with the steps for a consumer. The [compatibility statement](docs/COMPATIBILITY.md) gives the rules.
 
+## Unreleased
+
+### Added
+
+- An agent message can have an optional producer record: a `label`, a `model` with its `name` and `version`, a `content` version, a `lock` reference, a `fallback` flag and a `reason`. Each value is an opaque text of 1 to 80 characters. An envelope gives it in `producer`, and a stream gives it in `metadata.mugham.producer` of `TEXT_MESSAGE_START` or `ACTIVITY_SNAPSHOT`. `mu-thread` shows the record in one line under the parts, in the new guardrail part `producer` (#267, decision 0013).
+- The example `examples/thread/producers.html`: a local stub producer answers from the data on the device, and a remote stub producer answers when the local producer declines. With no network and a declined local answer, the page shows a status message and no remote answer. The browser check runs the example (#267).
+- The conformance cases of the producer record, with `since` `1.2.0`: 11 envelope cases and 3 stream cases. The manifest names release `1.2.0` (#267).
+
+### Changed
+
+- The compatibility statement adds a change that a minor release can make: an optional envelope field. A kit of release 1.1.0 or earlier ignores the field (#267, decision 0013).
+
+Steps for a consumer: no step is necessary. A message with no producer record is the same as in release 1.1.0. If your code checks the keys of an envelope, accept the optional key `producer`. Set a record only on an agent message, because the kit refuses a message of a person or of the system with a record. If your theme styles the parts of `mu-thread`, do not hide the part `producer`.
+
 ## 1.1.0, 2026-12-03
 
 The [upgrade guide](docs/UPGRADE.md) gives each step of the upgrade from 1.0.0. Release 1.1.0 removes no stable item, and it needs no change in a page that uses the kit as the docs say. Each change is compatible under the [compatibility statement](docs/COMPATIBILITY.md). Four changes can need a check. If your transport uses `fetch` for `serviceHandler`, set `redirect: 'error'`. If your code calls `queue.perform` with its own `edits`, give each edit the six keys that the typed edit rules need. Keep each receipt body at 4096 bytes of UTF-8 or less. If your page gets the trusted actor from `actorFor`, set `thread.requireActor = true`. Each release after 1.0.0 has a build provenance attestation, and the README gives the steps to verify it.

@@ -839,6 +839,494 @@
      "(envelope): must be an object"
     ]
    }
+  },
+  {
+   "name": "an agent message with a producer record",
+   "since": "1.2.0",
+   "schema": true,
+   "envelope": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "producer": {
+     "label": "local",
+     "model": {
+      "name": "small-local",
+      "version": "1.2"
+     },
+     "content": "catalog 2026-11-30",
+     "lock": "7f3a"
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   },
+   "result": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "producer": {
+     "label": "local",
+     "model": {
+      "name": "small-local",
+      "version": "1.2"
+     },
+     "content": "catalog 2026-11-30",
+     "lock": "7f3a"
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   }
+  },
+  {
+   "name": "an agent message with a producer record of a fallback",
+   "since": "1.2.0",
+   "schema": true,
+   "envelope": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "producer": {
+     "label": "remote",
+     "model": {
+      "name": "large-remote",
+      "version": "4.0"
+     },
+     "content": "catalog 2026-11-30",
+     "lock": "7f3a",
+     "fallback": true,
+     "reason": "local declined"
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   },
+   "result": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "producer": {
+     "label": "remote",
+     "model": {
+      "name": "large-remote",
+      "version": "4.0"
+     },
+     "content": "catalog 2026-11-30",
+     "lock": "7f3a",
+     "fallback": true,
+     "reason": "local declined"
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   }
+  },
+  {
+   "name": "an agent message with no producer record",
+   "since": "1.2.0",
+   "schema": true,
+   "envelope": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   },
+   "result": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   }
+  },
+  {
+   "name": "a producer record with only a label and values of 80 characters",
+   "since": "1.2.0",
+   "schema": true,
+   "envelope": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "producer": {
+     "label": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll",
+     "model": {
+      "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+      "version": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+     },
+     "fallback": false
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   },
+   "result": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "producer": {
+     "label": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll",
+     "model": {
+      "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+      "version": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+     },
+     "fallback": false
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   }
+  },
+  {
+   "name": "the reader ignores an unknown key of a producer record and of its model",
+   "since": "1.2.0",
+   "schema": false,
+   "envelope": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "producer": {
+     "label": "local",
+     "html": "<b>local</b>",
+     "model": {
+      "name": "small-local",
+      "version": "1.2",
+      "build": "x"
+     }
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   },
+   "result": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "producer": {
+     "label": "local",
+     "model": {
+      "name": "small-local",
+      "version": "1.2"
+     }
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   }
+  },
+  {
+   "name": "a producer value above 80 characters is refused",
+   "since": "1.2.0",
+   "schema": false,
+   "envelope": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "producer": {
+     "label": "local",
+     "model": {
+      "name": "small-local",
+      "version": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+     },
+     "lock": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   },
+   "result": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "state": "refused",
+    "errors": [
+     "producer.model.version: must be a text of 1 to 80 characters",
+     "producer.lock: must be a text of 1 to 80 characters"
+    ]
+   }
+  },
+  {
+   "name": "a producer record with no label and an empty value is refused",
+   "since": "1.2.0",
+   "schema": false,
+   "envelope": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "producer": {
+     "content": "",
+     "model": {
+      "name": "small-local"
+     }
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   },
+   "result": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "state": "refused",
+    "errors": [
+     "producer.label: a required field is missing",
+     "producer.model.version: a required field is missing",
+     "producer.content: must be a text of 1 to 80 characters"
+    ]
+   }
+  },
+  {
+   "name": "a producer reason with no fallback and a fallback that is not true or false are refused",
+   "since": "1.2.0",
+   "schema": false,
+   "envelope": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "producer": {
+     "label": "remote",
+     "fallback": "yes",
+     "reason": "offline"
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   },
+   "result": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "state": "refused",
+    "errors": [
+     "producer.fallback: must be true or false",
+     "producer.reason: must have fallback true"
+    ]
+   }
+  },
+  {
+   "name": "a producer record that is not an object is refused",
+   "since": "1.2.0",
+   "schema": false,
+   "envelope": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "actor": {
+     "type": "agent",
+     "id": "agent-plan",
+     "name": "Planner"
+    },
+    "producer": "local",
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "The main branch opens at 10:00 on Sunday."
+     }
+    ]
+   },
+   "result": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "state": "refused",
+    "errors": [
+     "producer: must be an object"
+    ]
+   }
+  },
+  {
+   "name": "a producer record on a message of a person is refused",
+   "since": "1.2.0",
+   "schema": true,
+   "envelope": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "role": "user",
+    "actor": {
+     "type": "human",
+     "id": "person-a",
+     "name": "Person A"
+    },
+    "producer": {
+     "label": "local",
+     "model": {
+      "name": "small-local",
+      "version": "1.2"
+     },
+     "content": "catalog 2026-11-30",
+     "lock": "7f3a"
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "text",
+      "text": "When does the main branch open on Sunday?"
+     }
+    ]
+   },
+   "result": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "state": "refused",
+    "errors": [
+     "producer: must be on an agent message"
+    ]
+   }
+  },
+  {
+   "name": "a refused envelope from the history keeps no producer record",
+   "since": "1.2.0",
+   "schema": false,
+   "envelope": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "producer": {
+     "label": "local",
+     "model": {
+      "name": "small-local",
+      "version": "1.2"
+     },
+     "content": "catalog 2026-11-30",
+     "lock": "7f3a"
+    },
+    "state": "refused",
+    "errors": [
+     "Actor check failed."
+    ]
+   },
+   "result": {
+    "envelope": 1,
+    "agui": "1.0",
+    "messageId": "m-1",
+    "state": "refused",
+    "errors": [
+     "Actor check failed."
+    ]
+   }
   }
  ]
 }

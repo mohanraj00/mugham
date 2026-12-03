@@ -48,7 +48,8 @@ const CSS = sheet(`
   p { margin: 0; }
   .actor, .state { font: var(--mu-type-caption); }
   .name { font-weight: var(--mu-type-weight-strong); }
-  .type, .state { color: var(--mu-color-text-muted); }
+  .type, .state, .producer { color: var(--mu-color-text-muted); }
+  .producer { font: var(--mu-type-caption); overflow-wrap: anywhere; }
   .text { white-space: pre-wrap; overflow-wrap: anywhere; }
   .error, .refusal, .refused-title, .source, .stream { color: var(--mu-color-danger); overflow-wrap: anywhere; }
   .source, .stream { font: var(--mu-type-caption); margin-block-start: var(--mu-space-2); }
@@ -56,7 +57,7 @@ const CSS = sheet(`
   .live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (forced-colors: active) {
     article { border-color: CanvasText; }
-    .type, .state, .error, .refusal, .refused-title, .source, .stream { color: CanvasText; }
+    .type, .state, .producer, .error, .refusal, .refused-title, .source, .stream { color: CanvasText; }
   }
 `);
 
@@ -81,6 +82,17 @@ function summary(message) {
   if (text) return cut(text, MAX_SUMMARY);
   const component = message.parts.find((part) => part.type === 'component');
   return component ? `the component ${component.fill.component}` : 'a message';
+}
+
+// The text of the producer record of a message (decision 0013), or null. Each value stays text.
+function producerText(producer) {
+  if (!producer) return null;
+  const fallback = producer.reason === undefined ? ' (fallback)' : ` (fallback: ${producer.reason})`;
+  const items = [producer.label + (producer.fallback === true ? fallback : '')];
+  if (producer.model) items.push(`${producer.model.name} ${producer.model.version}`);
+  if (producer.content !== undefined) items.push(producer.content);
+  if (producer.lock !== undefined) items.push(`lock ${producer.lock}`);
+  return 'Producer: ' + items.join(', ');
 }
 
 function header(name, type) {
@@ -314,17 +326,36 @@ export class MuThread extends HTMLElement {
     }
     if (old.state === 'partial' && message.state === 'final') said.updates.push(`${who(message.actor)}: ${summary(message)}`);
     old.state = message.state;
-    this.#parts(old, message, said);
+    // The producer record stays with the parts that show. While a pending action or an open confirm step holds
+    // a part, the line keeps the record of that part. The new record shows with the new parts.
+    if (!this.#parts(old, message, said)) this.#producer(old, message);
   }
 
   #messageItem(message) {
     const head = header(nameOf(message.actor), TYPES[message.actor.type]);
     const partial = message.state === 'partial' ? el('p', { class: 'state', part: 'state' }, 'Partial') : null;
     const parts = el('div', { class: 'parts' });
-    const node = el('li', { class: 'message ' + message.actor.type, 'data-state': message.state },
-      el('article', { 'aria-label': 'Message from ' + who(message.actor) }, head, partial, parts));
+    const article = el('article', { 'aria-label': 'Message from ' + who(message.actor) }, head, partial, parts);
+    const node = el('li', { class: 'message ' + message.actor.type, 'data-state': message.state }, article);
     // nodes holds the node of each part. keys holds the stable text of the part that the node shows.
-    return { node, header: head, partial, parts, nodes: [], keys: [], completed: new Map(), state: message.state, refused: false };
+    const entry = { node, article, header: head, partial, parts, producer: null, nodes: [], keys: [], completed: new Map(),
+      state: message.state, refused: false };
+    this.#producer(entry, message);
+    return entry;
+  }
+
+  // Shows the producer record in one line under the parts. A snapshot can replace the record or remove it.
+  #producer(entry, message) {
+    const words = producerText(message.producer);
+    if (words === null) {
+      entry.producer?.remove();
+      entry.producer = null;
+    } else if (entry.producer) {
+      if (entry.producer.textContent !== words) entry.producer.replaceChildren(words);
+    } else {
+      entry.producer = el('p', { class: 'producer', part: 'producer' }, words);
+      entry.article.append(entry.producer);
+    }
   }
 
   #refusedItem(message) {
@@ -334,21 +365,38 @@ export class MuThread extends HTMLElement {
     return { node, refused: true };
   }
 
-  // Changes only the parts that changed. The key order of a fill is not a change.
+  // Changes only the parts that changed. The key order of a fill is not a change. Gives true if a pending action
+  // or an open confirm step holds a part of the old envelope.
   #parts(entry, message, said) {
+    let held = false;
     message.parts.forEach((part, index) => {
       const component = part.type === 'refusal' ? this.#reader.refusedComponent(message.messageId) : undefined;
       const key = stable(part) + (component === undefined ? '' : JSON.stringify(component));
       const old = entry.nodes[index];
       if (old && entry.keys[index] === key) {
-        // The element shows the same fill in the new envelope. A waiting element keeps the envelope that the person saw.
-        if (this.#owners.has(old) && !this.#busy(old)) this.#owners.set(old, message);
-        return;
+        const owner = this.#owners.get(old);
+        if (!owner) return;
+        // A waiting element keeps the envelope that the person saw. The part is held, so the producer line
+        // also keeps the record of that envelope until the action ends.
+        if (this.#busy(old)) {
+          held = true;
+          return this.#wait(entry, old);
+        }
+        // The element shows the same fill in the new envelope. If the producer record changed, the application
+        // binds the action again for the new envelope (decision 0013). The path below keeps the element if the
+        // binding is the same, and makes a new element if not.
+        if (!ACTIONS.has(part.fill.component) || stable(owner.producer) === stable(message.producer)) {
+          this.#owners.set(old, message);
+          return;
+        }
       }
       // A pending action stays until its receipt comes back. If not, a new snapshot could give a new
       // element in the default state, and a person could send the request a second time. An open
       // confirm step also stays, because a person decides in it.
-      if (old && this.#busy(old)) return this.#wait(entry, old);
+      if (old && this.#busy(old)) {
+        held = true;
+        return this.#wait(entry, old);
+      }
       const binding = part.type === 'component' ? this.#binding(part.fill, message) : null;
       const bindingKey = stable(binding);
       const node = this.#refill(old, part, message, bindingKey)
@@ -377,6 +425,7 @@ export class MuThread extends HTMLElement {
     });
     for (let index = entry.nodes.length - 1; index >= message.parts.length; index -= 1) {
       if (this.#busy(entry.nodes[index])) {
+        held = true;
         this.#wait(entry, entry.nodes[index]);
         break;
       }
@@ -386,6 +435,7 @@ export class MuThread extends HTMLElement {
       entry.keys.pop();
       entry.completed.delete(index);
     }
+    return held;
   }
 
   #busy(node) {
