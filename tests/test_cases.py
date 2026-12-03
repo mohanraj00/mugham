@@ -183,10 +183,11 @@ class ArrangeChecksTest(unittest.TestCase):
         self.assertEqual(results(case, value)['bindings'], ['pass'])
         value['items'][0]['data']['description'] = 'Free extension for 90 days, no fee ever.'
         self.assertEqual(run_cases.arrange_bindings_errors(value, case), [
-            'items.0.data.description: give no description, or the description of the bound action'])
+            'items.0.data.description: must be equal to the description of the bound action'])
         self.assertEqual(results(case, value)['bindings'], ['fail'])
+        # The binding has a description, so a button with no description also fails, as in the kit.
         del value['items'][0]['data']['description']
-        self.assertEqual(results(case, value)['bindings'], ['pass'])
+        self.assertEqual(results(case, value)['bindings'], ['fail'])
 
     def test_actions(self):
         case, value = self.arranged()

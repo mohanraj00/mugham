@@ -565,8 +565,8 @@ def arrange_bindings_errors(output, case):
             data = data if isinstance(data, dict) else {}
             if data.get('label') != binding['label']:
                 errors.append('%s.data.label: must be equal to the label of the bound action, %s' % (path, binding['label']))
-            if 'description' in data and data['description'] != binding.get('description'):
-                errors.append('%s.data.description: give no description, or the description of the bound action' % path)
+            if data.get('description') != binding.get('description'):
+                errors.append('%s.data.description: must be equal to the description of the bound action' % path)
     return errors
 
 

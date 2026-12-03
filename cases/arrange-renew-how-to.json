@@ -103,7 +103,8 @@
         "component": "action-button",
         "version": "1.0.0",
         "data": {
-          "label": "Renew loan"
+          "label": "Renew loan",
+          "description": "Renews the loan for 14 days."
         },
         "action": "renew-loan"
       }
