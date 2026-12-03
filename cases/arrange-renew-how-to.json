@@ -9,8 +9,7 @@
         "name": "summary",
         "allow": [
           "fact",
-          "card",
-          "empty-state"
+          "card"
         ],
         "max": 2
       },
@@ -18,7 +17,6 @@
         "name": "detail",
         "allow": [
           "table",
-          "steps",
           "action-button",
           "card",
           "chart"
@@ -34,7 +32,8 @@
     "actions": {
       "renew-loan": {
         "tool": "loans.renew",
-        "label": "Renew loan"
+        "label": "Renew loan",
+        "description": "Renews the loan for 14 days."
       },
       "ask-about-loan": {
         "tool": "thread.ask_about_loan",
@@ -67,7 +66,7 @@
     },
     {
       "check": "components",
-      "component": "steps",
+      "component": "card",
       "min": 1,
       "max": 1
     },
@@ -81,22 +80,23 @@
       "require": [
         "renew-loan"
       ]
+    },
+    {
+      "check": "mentions",
+      "texts": [
+        "loan list"
+      ]
     }
   ],
   "example": {
     "arrange": "detail",
     "items": [
       {
-        "component": "steps",
+        "component": "card",
         "version": "1.0.0",
         "data": {
-          "label": "Renew a loan",
-          "labels": [
-            "Open the loan list",
-            "Select the loan",
-            "Select Renew loan"
-          ],
-          "current": 0
+          "title": "Renew a loan",
+          "summary": "Open the loan list, select the loan and select Renew loan."
         }
       },
       {

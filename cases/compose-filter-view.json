@@ -97,7 +97,8 @@
       "component": "table",
       "require": {
         "filter": {
-          "column": "status"
+          "column": "status",
+          "equals": "overdue"
         }
       }
     },

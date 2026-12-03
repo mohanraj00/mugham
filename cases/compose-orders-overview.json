@@ -94,7 +94,8 @@
       "component": "table",
       "require": {
         "sort": {
-          "column": "pickup"
+          "column": "pickup",
+          "order": "ascending"
         }
       }
     }

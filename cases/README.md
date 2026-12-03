@@ -60,7 +60,7 @@ A request has these keys. It never has the checks, the example or the tool name 
 | `output` | `fill`, `arrange` or `tree`: the form of the answer. |
 | `prompt` | The question of the person. |
 | `policy` | The surface policy of the page. See "The policy". |
-| `bindings` | The values, the data sources and the actions that the page bound in code. For an action, the request gives only its id and its label. See "The bindings". |
+| `bindings` | The values, the data sources and the actions that the page bound in code. For an action, the request gives its id, its label and its optional description, but not its tool name. See "The bindings". |
 
 The answer of each level:
 
@@ -109,7 +109,7 @@ Each case is one JSON file. The name of the file is the name of the case and `.j
 
 | Key | Levels | Value |
 |---|---|---|
-| `actions` | `arrange` | Each bound action by id, a lowercase name: `tool` and `label`. The runner gives the tool name only to `validateArrange`, never to the command. |
+| `actions` | `arrange` | Each bound action by id, a lowercase name: `tool`, `label` and an optional `description`. The runner gives the tool name only to `validateArrange`, never to the command. |
 | `values` | `compose` | Each bound value by name: `label` and `meaning`, and optional `unit`, `subject` and `citation`. |
 | `sources` | `compose` | Each bound data source by name: `columns`, and an optional `version`. |
 
@@ -125,7 +125,7 @@ Each check is an object with the key `check`, the kind of the check. Each kind a
 | `kit-arrange` | `arrange` | none | `validateArrange` of the kit gives no error. See "The Arrange check". |
 | `format` | `arrange`, `compose` | none | The arrange fill or the tree has only the keys and the values of its format. For a tree, each `data` key is a field of the contract of the component. |
 | `policy` | all | none | The output is in the policy: the permitted components, the region and its `max`, the fixed regions, the surface, the limits, the layout parts, the bound fields and the declared view operations. |
-| `bindings` | `arrange`, `compose` | none | Arrange: each item of an action component names a bound action, no other item names one, and the label of an `action-button` is equal to the label of its action. Compose: each `bind`, `source` and column is a binding of the page, each bound value has a meaning that its field accepts, and a view operation with a `column` names a column of a source of the same node. |
+| `bindings` | `arrange`, `compose` | none | Arrange: each item of an action component names a bound action, and no other item names one. The page binding fixes each visible text of an `action-button`: its label is equal to the label of its action, and it has no description or the description of its action. Compose: each `bind`, `source` and column is a binding of the page, each bound value has a meaning that its field accepts, and a view operation with a `column` names a column of a source of the same node. |
 | `components` | all | `component`, `min`, `max`, optional `region` | The number of nodes of `component`, in the arranged `region` if given, is in the range. Nested fills count. Give `min`, `max` or the two. |
 | `actions` | `arrange` | `require`, `forbid` | The arrange fill names each action id of `require` and no action id of `forbid`. |
 | `values` | `compose` | `require`, `forbid` | The tree places each bound value of `require` and no bound value of `forbid`. |

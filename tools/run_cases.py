@@ -133,11 +133,15 @@ BINDING_KEYS = {
                                                      and is_text(item.get('label')) and is_text(item.get('meaning')))),
     'sources': (('compose',), lambda value: object_of(value, lambda item: isinstance(item, dict)
                                                       and text_list(item.get('columns')))),
-    'actions': (('arrange',), lambda value: object_of(value, lambda item: isinstance(item, dict)
-                                                      and set(item) == {'tool', 'label'} and is_text(item['tool'], 1, 80)
-                                                      and bool(TOOL.fullmatch(item['tool'])) and is_text(item['label'], 1, 80))
+    'actions': (('arrange',), lambda value: object_of(value, action_binding_ok)
                 and all(is_region_name(key) for key in value)),
 }
+
+
+def action_binding_ok(item):
+    return (isinstance(item, dict) and {'tool', 'label'} <= set(item) <= {'tool', 'label', 'description'}
+            and is_text(item['tool'], 1, 80) and bool(TOOL.fullmatch(item['tool'])) and is_text(item['label'], 1, 80)
+            and ('description' not in item or is_text(item['description'], 1, 200)))
 
 
 def count_ok(check):
@@ -261,7 +265,8 @@ def request_of(case):
     """Return the request that the command gets. It never has the checks, the example or a tool name."""
     bindings = dict(case['bindings'])
     if 'actions' in bindings:
-        bindings['actions'] = {name: {'label': action['label']} for name, action in bindings['actions'].items()}
+        bindings['actions'] = {name: {key: value for key, value in action.items() if key != 'tool'}
+                               for name, action in bindings['actions'].items()}
     return {'request': REQUEST_FORMAT, 'case': case['name'], 'level': case['level'],
             'output': OUTPUTS[case['level']], 'prompt': case['prompt'], 'policy': case['policy'], 'bindings': bindings}
 
@@ -555,10 +560,13 @@ def arrange_bindings_errors(output, case):
         elif action not in actions:
             errors.append('%s.action: the page bound no action with the id %s' % (path, catalog.shown(action)))
         elif name == 'action-button':
-            data = item.get('data')
-            if not isinstance(data, dict) or data.get('label') != actions[action]['label']:
-                errors.append('%s.data.label: must be equal to the label of the bound action, %s'
-                              % (path, actions[action]['label']))
+            # The page binding fixes each visible text of a button: the label, and the description if any.
+            data, binding = item.get('data'), actions[action]
+            data = data if isinstance(data, dict) else {}
+            if data.get('label') != binding['label']:
+                errors.append('%s.data.label: must be equal to the label of the bound action, %s' % (path, binding['label']))
+            if 'description' in data and data['description'] != binding.get('description'):
+                errors.append('%s.data.description: give no description, or the description of the bound action' % path)
     return errors
 
 
@@ -681,7 +689,7 @@ def declaration_of(case):
     """Return the surface declaration of an Arrange case, as a page gives it to surface()."""
     actions = case['bindings'].get('actions', {})
     return {'regions': case['policy']['regions'], 'actor': PAGE_ACTOR,
-            'actions': {name: {'tool': action['tool'], 'label': action['label']} for name, action in actions.items()}}
+            'actions': {name: dict(action) for name, action in actions.items()}}
 
 
 def arrange_errors(value, case, kit, node, timeout):

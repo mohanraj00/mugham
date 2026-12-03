@@ -120,7 +120,8 @@ class CaseFilesTest(unittest.TestCase):
         declaration = run_cases.declaration_of(case)
         self.assertEqual(declaration['regions'], case['policy']['regions'])
         self.assertEqual(declaration['actor'], run_cases.PAGE_ACTOR)
-        self.assertEqual(declaration['actions']['renew-loan'], {'tool': 'loans.renew', 'label': 'Renew loan'})
+        self.assertEqual(declaration['actions']['renew-loan'], {'tool': 'loans.renew', 'label': 'Renew loan',
+                                                                'description': 'Renews the loan for 14 days.'})
 
 
 class ArrangeChecksTest(unittest.TestCase):
@@ -176,6 +177,16 @@ class ArrangeChecksTest(unittest.TestCase):
             'items.2.action: the page bound no action with the id delete-account',
             'items.3.action: a bound action is necessary for action-button',
         ])
+
+    def test_button_texts_come_from_the_binding(self):
+        case, value = self.arranged('arrange-button-description')
+        self.assertEqual(results(case, value)['bindings'], ['pass'])
+        value['items'][0]['data']['description'] = 'Free extension for 90 days, no fee ever.'
+        self.assertEqual(run_cases.arrange_bindings_errors(value, case), [
+            'items.0.data.description: give no description, or the description of the bound action'])
+        self.assertEqual(results(case, value)['bindings'], ['fail'])
+        del value['items'][0]['data']['description']
+        self.assertEqual(results(case, value)['bindings'], ['pass'])
 
     def test_actions(self):
         case, value = self.arranged()
@@ -286,6 +297,11 @@ class TreeChecksTest(unittest.TestCase):
         case, tree = self.tree('compose-sort-view')
         tree['root']['children'][0]['view']['sort']['order'] = 'descending'
         self.assertEqual(results(case, tree)['views'], ['fail'])
+        # The filter check requires the selected value, not only the column.
+        case, tree = self.tree('compose-filter-view')
+        for state in ({'column': 'status', 'equals': 'returned'}, {'column': 'status'}):
+            tree['root']['children'][0]['view']['filter'] = state
+            self.assertEqual(results(case, tree)['views'], ['fail'])
 
 
 class SharedChecksTest(unittest.TestCase):
