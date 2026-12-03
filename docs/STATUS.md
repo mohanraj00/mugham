@@ -2,6 +2,10 @@
 
 2026-12-03. Release 1.1.0 is ready for the owner to tag, after the last v1.1 PR merges. The v1.1 scope is complete. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 1.0.0 to release 1.1.0 and from release 0.9.0 to release 1.0.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
 
+## Unreleased
+
+- Decision 0014 (proposed) and the draft [tree contract](contracts/tree.md) for composed screens. Arrange (#277) is the next step (#276).
+
 ## In release 1.1.0
 
 - The setting `requireActor` of the thread and `readEnvelope` makes the kit refuse each message that has no actor check hook. It is off by default (#234). The thread keeps a value that page code set before the element definition (#253). `perform` gets the envelope that the person saw (#239).

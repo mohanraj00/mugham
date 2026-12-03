@@ -9,6 +9,7 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 - An agent message can have an optional producer record: a `label`, a `model` with its `name` and `version`, a `content` version, a `lock` reference, a `fallback` flag and a `reason`. Each value is an opaque text of 1 to 80 characters. An envelope gives it in `producer`, and a stream gives it in `metadata.mugham.producer` of `TEXT_MESSAGE_START` or `ACTIVITY_SNAPSHOT`. `mu-thread` shows the record in one line under the parts, in the new guardrail part `producer` (#267, decision 0013).
 - The example `examples/thread/producers.html`: a local stub producer answers from the data on the device, and a remote stub producer answers when the local producer declines. With no network and a declined local answer, the page shows a status message and no remote answer. The browser check runs the example (#267).
 - The conformance cases of the producer record, with `since` `1.2.0`: 11 envelope cases and 3 stream cases. The manifest names release `1.2.0` (#267).
+- Decision 0014 (proposed) and the draft tree contract `docs/contracts/tree.md`: a model composes a screen from declared components in a JSON tree, and the page sets the bounds in a surface policy. The design has three levels, Fill, Arrange and Compose, with Arrange first. A tree never carries an expression or a script. This entry adds no code and no stable item (#276).
 
 ### Changed
 
