@@ -41,7 +41,7 @@ Implement option A.
 - `reason` needs `fallback` equal to `true`. A reason with no fallback is not true about the answer.
 - An `ACTIVITY_SNAPSHOT` that replaces a message also replaces its record, because a different producer can make the new fill.
 - The thread shows the record in one line under the parts, in the new guardrail part `producer`. The line is text in the message article, so a screen reader reads it with the message.
-- The line gives the record of the parts that show. While a pending action or an open confirm step holds a part, a newer snapshot does not change the line. The newer record shows with the newer parts. If not, a person could confirm the action of one producer under the record of a different producer.
+- The line gives the record of the parts that show. While a pending action or an open confirm step holds a part, a newer snapshot does not change the line. The newer record shows with the newer parts. If not, a person could confirm the action of one producer under the record of a different producer. The rule also applies to a snapshot with the same action fill and a new record. An idle action element of that snapshot gets the new envelope, and the thread calls `bind` again, so the binding of the application can use the record.
 - The record and its rules become stable items of the envelope group. The part `producer` of `mu-thread` becomes a stable declared part.
 
 The application owns the truth of the record, as it owns the actor. The kit does not check a model, a content version or a lock.
@@ -66,3 +66,5 @@ Write these expected results before the implementation runs:
 | A snapshot that replaces a message with a record that is not valid | The old message, and one stream error |
 | A thread message with a record | One line `Producer: ...` under the parts, in the part `producer` |
 | A snapshot with a different record while an action is pending or its confirm step is open | The line keeps the old record. The new record shows with the new parts, after the receipt or after the step closes |
+| A snapshot with the same action fill and a different record while the action is pending or its confirm step is open | The element and the line keep the old envelope and the old record until the action ends |
+| A snapshot with the same action fill and a different record while the action is idle | The thread calls `bind` with the new envelope. The next request uses the new binding and the new envelope |

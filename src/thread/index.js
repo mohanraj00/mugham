@@ -374,9 +374,21 @@ export class MuThread extends HTMLElement {
       const key = stable(part) + (component === undefined ? '' : JSON.stringify(component));
       const old = entry.nodes[index];
       if (old && entry.keys[index] === key) {
-        // The element shows the same fill in the new envelope. A waiting element keeps the envelope that the person saw.
-        if (this.#owners.has(old) && !this.#busy(old)) this.#owners.set(old, message);
-        return;
+        const owner = this.#owners.get(old);
+        if (!owner) return;
+        // A waiting element keeps the envelope that the person saw. The part is held, so the producer line
+        // also keeps the record of that envelope until the action ends.
+        if (this.#busy(old)) {
+          held = true;
+          return this.#wait(entry, old);
+        }
+        // The element shows the same fill in the new envelope. If the producer record changed, the application
+        // binds the action again for the new envelope (decision 0013). The path below keeps the element if the
+        // binding is the same, and makes a new element if not.
+        if (!ACTIONS.has(part.fill.component) || stable(owner.producer) === stable(message.producer)) {
+          this.#owners.set(old, message);
+          return;
+        }
       }
       // A pending action stays until its receipt comes back. If not, a new snapshot could give a new
       // element in the default state, and a person could send the request a second time. An open
