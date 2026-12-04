@@ -47,6 +47,7 @@ def decide(files, request_id, name, media_type, data):
 
 class Handler(FileHandler):
     server_version = 'mugham-upload-example'
+    mount = '/api/upload'
 
     def json(self, status, body):
         self.send(status, json.dumps(body).encode(), 'application/json')

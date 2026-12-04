@@ -76,6 +76,7 @@ def control(state, change):
 
 class Handler(FileHandler):
     server_version = 'mugham-queue-example'
+    mount = '/api/queue'
 
     def json(self, status, body):
         self.send(status, json.dumps(body).encode(), 'application/json')
