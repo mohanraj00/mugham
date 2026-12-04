@@ -13,6 +13,9 @@ const ALL = '';
 export const cellText = (value) => (value === null || value === undefined ? ''
   : typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value));
 
+// Cut a text to max characters, with an ellipsis, so that it fits the text field of a nested fill.
+export const cut = (value, max) => ([...value].length > max ? [...value].slice(0, max - 1).join('') + '\u2026' : value);
+
 // el() sets no value attribute, so the value is a property of the option.
 function option(value, label) {
   const node = el('option', {}, label);

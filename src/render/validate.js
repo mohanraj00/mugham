@@ -220,6 +220,15 @@ export function contractErrors(contract, catalog) {
     if ((field.min_items ?? 0) > (field.max_items ?? Infinity)) errors.push(path + ': min_items is more than max_items');
     if ((field.minimum ?? -Infinity) > (field.maximum ?? Infinity)) errors.push(path + ': minimum is more than maximum');
   }
+  for (const [key, field] of Object.entries(contract.data)) {
+    if (!own(field, 'columns_of')) continue;
+    const { field: name } = field.columns_of;
+    if (own(contract.data, name) ? contract.data[name].type !== 'source' : true) {
+      errors.push(`data.${key}.columns_of.field: the contract has no source field ${name}`);
+    }
+    if (field.required) errors.push(`data.${key}.columns_of: the field ${key} must be optional`);
+    if (field.items.type !== 'text') errors.push(`data.${key}.columns_of: the items of the field ${key} must be text`);
+  }
   (contract.exactly_one ?? []).forEach((group, index) => group.forEach((name, item) => {
     if (!own(contract.data, name)) errors.push(`exactly_one[${index}][${item}]: the contract has no field ${name}`);
     else if (contract.data[name].required) errors.push(`exactly_one[${index}][${item}]: the field ${name} must be optional`);
@@ -364,6 +373,27 @@ function exactlyOneErrors(contract, data, prefix) {
   });
 }
 
+// A list field can label the columns of a source field: one item for each source column, after the first skip
+// columns. The list goes only with the source. For example, a card grid gives one label for each shown column.
+function columnsOfErrors(contract, data, prefix) {
+  const errors = [];
+  for (const [key, field] of Object.entries(contract.data)) {
+    if (!own(field, 'columns_of')) continue;
+    const { field: name, skip } = field.columns_of;
+    const each = `one for each column of the field ${name}${skip ? ' after the first' : ''}`;
+    const at = `${prefix}data.${key}`;
+    if (!own(data, name)) {
+      if (own(data, key)) errors.push(`${at}: give this field only with the field ${name}`);
+      continue;
+    }
+    const count = data[name].columns.length - skip;
+    if (count < 1) errors.push(`${prefix}data.${name}.columns: give at least ${skip + 1} columns`);
+    else if (!own(data, key)) errors.push(`${at}: give ${count} ${count === 1 ? 'item' : 'items'}, ${each}`);
+    else if (data[key].length !== count) errors.push(`${at}: must have ${count} ${count === 1 ? 'item' : 'items'}, ${each}`);
+  }
+  return errors;
+}
+
 export function multiChoiceCountLimit(count, { min_items = 0, max_items = 500 }) {
   if (count < min_items) return 'min_items';
   if (count > max_items) return 'max_items';
@@ -460,6 +490,7 @@ export function fillErrors(fill, catalog, path = '', depth = 0) {
   const data = fill.data;
   const errors = dataErrors(data, contract.data, prefix + 'data.', catalog, depth);
   if (!errors.length) append(errors, exactlyOneErrors(contract, data, prefix));
+  if (!errors.length) append(errors, columnsOfErrors(contract, data, prefix));
   if (!errors.length && fill.component === 'range-field' && contract.data.value?.type === 'number-or-pair'
     && [data.minimum, data.maximum, data.step].every(Number.isFinite) && own(data, 'value')) {
     append(errors, rangeErrors(data, prefix + 'data.'));

@@ -1,7 +1,16 @@
-// SVG charts use fixed shapes and numeric coordinates. Each label stays text.
+// SVG charts use fixed shapes and numeric coordinates. Each label stays text. Instead of series, a fill can name a
+// source that the page bound in code. Then a person can sort, filter and page the categories (mohanraj00/mugham#278).
 import { MuElement } from '../primitives/base.js';
 import { EDGE, el, sheet, text } from '../render/dom.js';
+import { CONTRACTS } from '../render/registry.js';
+import { SourceView, cellText, cut } from '../render/source-view.js';
+import { fillErrors } from '../render/validate.js';
 import { MuTable } from './table.js';
+
+// A chart shows 50 categories at most, so a page of a bound source has 50 rows at most.
+const MAX_PAGE = 50;
+// The column types of a bound source that give the categories of a chart.
+const CATEGORY_TYPES = Object.freeze(['text', 'date', 'enum', 'number']);
 
 const SERIES = ['series-1', 'series-2', 'series-3', 'series-4', 'series-5', 'series-6'];
 const svg = (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -72,17 +81,132 @@ export class MuChart extends MuElement {
       line, rect, circle { stroke: CanvasText; fill: Canvas; }
       [part="point"]:focus { outline-color: Highlight; }
     }
+    .view-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mu-space-2); margin-block-end: var(--mu-space-2); }
+    .view-controls:empty { display: none; }
+    .view-control { display: inline-flex; align-items: center; gap: var(--mu-space-1); }
+    .view-controls select, .view-controls button { font: inherit; min-height: var(--mu-size-control); }
+    .view-controls [aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+    .muted, [part="empty"] { font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
+    @media (forced-colors: active) { .muted, [part="empty"] { color: CanvasText; } }
   `)];
+
+  #source = new SourceView(this, CONTRACTS.chart?.data.source?.operations ?? [], {
+    show: (result) => this.#showSource(result),
+    fail: (errors) => this.refuse(errors),
+    check: (declared) => this.#sourceErrors(declared),
+    wait: () => this.#waitSource(),
+    label: (name) => this.#label(name),
+    sortSelect: true,
+  });
+  #host = null;
+  #empty = null;
 
   // The contract format cannot compare the sizes of two lists.
   check(data) {
+    if (data.source) {
+      if (data.categories) return ['data.categories: a chart with a source takes its categories from the source'];
+      const size = data.source.view?.page?.size;
+      return size > MAX_PAGE ? [`data.source.view.page.size: a chart shows ${MAX_PAGE} categories at most`] : [];
+    }
+    if (!data.categories) return ['data.categories: a chart with series needs its categories'];
     if (!data.categories.length) return ['data.categories: at least one category is required'];
     if (!data.series.length) return ['data.series: at least one series is required'];
     return data.series.flatMap((series, index) => series.data.values.length === data.categories.length ? []
       : [`data.series[${index}].data.values: the value count must equal the category count`]);
   }
 
+  state(data) {
+    return data.source ? 'loading' : 'default';
+  }
+
+  connectedCallback() {
+    if (this.fill?.data.source) this.#source.open(this.fill.data.source);
+  }
+
+  disconnectedCallback() {
+    this.#source.suspend();
+  }
+
+  rendered() {
+    this.#source.open(this.fill?.data.source ?? null);
+  }
+
+  refuse(errors) {
+    this.#source.close();
+    this.#host = null;
+    super.refuse(errors);
+  }
+
+  // The label of a source column: the x label for the first column, and the series label for each other column.
+  #label(name) {
+    const data = this.fill?.data;
+    const index = data?.source?.columns.indexOf(name) ?? -1;
+    if (index < 0) return name;
+    return index === 0 ? data.x_label : data.labels[index - 1];
+  }
+
+  // The first source column gives the categories. Each other column is a series, so it is a number column.
+  #sourceErrors({ columns }) {
+    const types = new Map(columns.map((column) => [column.name, column.type]));
+    return this.fill.data.source.columns.flatMap((name, index) => {
+      const type = types.get(name);
+      if (index === 0) return CATEGORY_TYPES.includes(type) ? [] : [`data.source.columns[0]: the source column ${name} has the type ${type}, which cannot give categories`];
+      return type === 'number' ? [] : [`data.source.columns[${index}]: the source column ${name} has the type ${type}, and a series needs a number column`];
+    });
+  }
+
   render(data) {
+    this.#host = null;
+    if (data.source) return this.#renderSource(data);
+    return this.#plot(data);
+  }
+
+  #renderSource(data) {
+    this.#host = el('div', { class: 'source-chart' });
+    this.#empty = el('p', { part: 'empty' }, 'No rows. Change the filter, or try again later.');
+    this.#empty.hidden = true;
+    return [this.#source.bar, this.#host, this.#empty, this.#source.status];
+  }
+
+  // The rows of the view give the categories and the series. A series column has no empty cell.
+  #waitSource() {
+    if (!this.#host) return;
+    this.#host.replaceChildren();
+    this.#empty.hidden = true;
+    this.dataset.state = 'loading';
+  }
+
+  #showSource(result) {
+    if (!this.#host || !this.fill) return;
+    const data = this.fill.data;
+    const [first, ...names] = data.source.columns;
+    const missing = names.find((name) => result.rows.some((row) => row[name] === null));
+    if (missing) {
+      this.refuse([`data.source: a row of the view has no value in the series column ${missing}`]);
+      return;
+    }
+    // A source accepts each finite number. A series column must also obey the limits of the chart-series contract.
+    // The check is the one that a chart fill applies to each of its series: a nested fill, at depth 1.
+    const version = CONTRACTS['chart-series'].version;
+    const series = names.map((name, index) => ({ component: 'chart-series', version,
+      data: { label: data.labels[index], values: result.rows.map((row) => row[name]) } }));
+    const errors = series.flatMap((item, index) => fillErrors(item, CONTRACTS, `data.series[${index}]`, 1)
+      .map((error) => `data.source: the series column ${names[index]}: ${error}`));
+    if (errors.length) {
+      this.refuse(errors);
+      return;
+    }
+    this.dataset.state = result.rows.length ? 'default' : 'empty';
+    this.#empty.hidden = result.rows.length > 0;
+    if (!result.rows.length) {
+      this.#host.replaceChildren();
+      return;
+    }
+    const shown = { ...data, categories: result.rows.map((row) => cut(cellText(row[first]) || 'No value', 80)), series };
+    this.#host.replaceChildren(...this.#plot(shown));
+  }
+
+  #plot(data) {
     const series = data.series.map((item) => item.data);
     const stacked = data.type === 'stacked_bar';
     const step = Math.max(140, series.length * 62);

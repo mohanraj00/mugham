@@ -1,5 +1,6 @@
-// A table and a data grid that show a source that the page bound in code (mohanraj00/mugham#278).
-// Expected results come from catalog/table.json, catalog/data-grid.json and docs/guides/adaptive.md. All data is synthetic.
+// A table, a data grid, a chart and a card grid that show a source that the page bound in code (mohanraj00/mugham#278).
+// Expected results come from catalog/table.json, catalog/data-grid.json, catalog/chart.json, catalog/card-grid.json and
+// docs/guides/adaptive.md. All data is synthetic.
 import { define } from '../../src/components/index.js';
 import { bindSource } from '../../src/kit.js';
 
@@ -21,6 +22,16 @@ let fetches = 0;
 const bound = bindSource(page, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => { fetches += 1; return ROWS; } });
 check('source: the page binds a source in code', bound.errors.length === 0 && bound.source.key === 'id', bound.errors);
 bindSource(page, 'notes', { columns: [{ name: 'title', type: 'text' }], rows: [{ title: 'Note one' }] });
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_COLUMNS = [{ name: 'month', type: 'text' }, { name: 'loans', type: 'number' }, { name: 'late', type: 'number' },
+  { name: 'flag', type: 'boolean' }];
+bindSource(page, 'monthly', { columns: MONTH_COLUMNS,
+  rows: MONTHS.map((month, index) => ({ month, loans: 10 + ((index * 5) % 12), late: index % 4, flag: index % 2 === 0 })) });
+bindSource(page, 'gaps', { columns: MONTH_COLUMNS, rows: [{ month: 'Jan', loans: 4, late: 1, flag: true }, { month: 'Feb', loans: 5, late: null, flag: false }] });
+bindSource(page, 'huge', { columns: MONTH_COLUMNS, rows: [{ month: 'Jan', loans: 1e308, late: 1e308, flag: true }] });
+bindSource(page, 'largest', { columns: MONTH_COLUMNS, rows: [{ month: 'Jan', loans: 4, late: Number.MAX_VALUE, flag: true }] });
+bindSource(page, 'bound', { columns: MONTH_COLUMNS, rows: [{ month: 'Jan', loans: 1e12, late: 1e12, flag: true },
+  { month: 'Feb', loans: -1e12, late: -1e12, flag: false }] });
 
 const wait = async (test) => {
   for (let i = 0; i < 100 && !test(); i += 1) await new Promise((done) => setTimeout(done, 20));
@@ -146,6 +157,7 @@ async function moveChecks() {
   const OTHER = ROWS.map((row) => ({ ...row, title: row.title.replace('Loan', 'Other') }));
   let awayFetches = 0;
   bindSource(away, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => { awayFetches += 1; await held; return OTHER; } });
+  bindSource(away, 'monthly', { columns: MONTH_COLUMNS, fetch: async () => { await held; return [{ month: 'Jan', loans: 1, late: 0, flag: true }]; } });
   const shown = (node) => node.shadowRoot.querySelectorAll('tbody tr').length;
   const table = mount('table', TABLE);
   await wait(() => table.dataset.state === 'default');
@@ -157,10 +169,20 @@ async function moveChecks() {
   away.append(grid);
   check('grid: a move to another root shows no row of the earlier root while the rows load',
     grid.dataset.state === 'loading' && shown(grid) === 0, `${grid.dataset.state} ${shown(grid)}`);
+  const chart = mount('chart', CHART);
+  await wait(() => chart.dataset.state === 'default');
+  away.append(chart);
+  check('chart: a move to another root shows no point of the earlier root while the rows load',
+    chart.dataset.state === 'loading' && !chart.shadowRoot.querySelector('[part="point"]'), chart.dataset.state);
+  const cards = mount('card-grid', CARDS);
+  await wait(() => cards.dataset.state === 'default');
+  away.append(cards);
+  check('card-grid: a move to another root shows no card of the earlier root while the rows load',
+    cards.dataset.state === 'loading' && !cards.shadowRoot.querySelector('mu-card'), cards.dataset.state);
   release();
   await wait(() => table.dataset.state === 'default' && grid.dataset.state === 'default');
   check('table: the rows of the new root show after the fetch', rows(table)[0]?.[0] === 'Other 01', rows(table)[0]);
-  check('table and grid: a move opens the source again with one new fetch each', awayFetches === 2, awayFetches);
+  check('table, grid and card-grid: a move opens the source again with one new fetch each', awayFetches === 3, awayFetches);
   away.remove();
 }
 
@@ -174,17 +196,28 @@ async function removeChecks() {
   const source = { ...SOURCE, source: 'pending' };
   const table = mount('table', { ...TABLE, source });
   const grid = mount('data-grid', { ...GRID, source });
-  await wait(() => signals.length === 2);
+  const cards = mount('card-grid', { ...CARDS, source });
+  await wait(() => signals.length === 3);
   table.remove();
   grid.remove();
-  check('table and grid: a removal aborts the pending fetch', signals.length === 2 && signals.every((signal) => signal.aborted),
-    signals.map((signal) => signal.aborted));
+  cards.remove();
+  check('table, grid and card-grid: a removal aborts the pending fetch', signals.length === 3
+    && signals.every((signal) => signal.aborted), signals.map((signal) => signal.aborted));
+  const monthly = [];
+  bindSource(page, 'monthly_pending', { columns: MONTH_COLUMNS, fetch: ({ signal }) => {
+    monthly.push(signal);
+    return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
+  } });
+  const chart = mount('chart', { ...CHART, source: { ...CHART.source, source: 'monthly_pending' } });
+  await wait(() => monthly.length === 1);
+  chart.remove();
+  check('chart: a removal aborts the pending fetch', monthly[0]?.aborted === true, monthly.length);
   page.append(table);
-  await wait(() => signals.length === 3);
-  check('table: a connect after a removal opens the source again', signals.length === 3 && !signals[2].aborted
+  await wait(() => signals.length === 4);
+  check('table: a connect after a removal opens the source again', signals.length === 4 && !signals[3].aborted
     && table.dataset.state === 'loading', `${signals.length} ${table.dataset.state}`);
   table.remove();
-  check('table: a second removal aborts the new fetch', signals[2]?.aborted === true, signals.length);
+  check('table: a second removal aborts the new fetch', signals[3]?.aborted === true, signals.length);
   // A removal of an element with no source, or with a shown view, does nothing and throws no error.
   const errors = [];
   const caught = (event) => errors.push(String(event.message ?? event.error));
@@ -270,10 +303,91 @@ async function gridChecks() {
   check('grid: a source grid with an action binding is refused', refused(edit, 'a grid with a source is read-only'), refusals.get(edit));
 }
 
+const CHART = { title: 'Loans each month', type: 'bar', units: 'loans', x_label: 'Month', y_label: 'Loans',
+  source: { source: 'monthly', columns: ['month', 'loans', 'late'] }, labels: ['All loans', 'Late loans'] };
+const plotted = (node) => [...(node.shadowRoot.querySelector('mu-table')?.shadowRoot.querySelectorAll('tbody tr') ?? [])]
+  .map((tr) => tr.cells[0].textContent);
+
+async function chartChecks() {
+  const chart = mount('chart', CHART);
+  check('chart: a source fill waits in the loading state', chart.dataset.state === 'loading', chart.dataset.state);
+  await wait(() => chart.dataset.state === 'default');
+  const before = JSON.stringify(chart.fill);
+  check('chart: each row of the source is a category', plotted(chart).join() === MONTHS.join()
+    && chart.shadowRoot.querySelector('mu-table').fill.data.columns.join() === 'Month,All loans,Late loans', plotted(chart));
+  const sort = chart.shadowRoot.querySelector('[part="sort"]');
+  sort.value = JSON.stringify(['loans', 'descending']);
+  sort.dispatchEvent(new Event('change'));
+  const values = chart.shadowRoot.querySelector('mu-table').fill.data.rows.map((row) => Number.parseFloat(row.data.cells[1]));
+  check('chart: the sort select orders the categories', values.every((value, index) => index === 0 || values[index - 1] >= value)
+    && JSON.stringify(chart.fill) === before, values.slice(0, 3));
+  const paged = mount('chart', { ...CHART, source: { ...CHART.source, view: { page: { size: 5, index: 0 } } } });
+  await wait(() => paged.dataset.state === 'default');
+  paged.shadowRoot.querySelector('[part="page-next"]').click();
+  check('chart: the page buttons show the next categories', plotted(paged).join() === 'Jun,Jul,Aug,Sep,Oct'
+    && status(paged) === 'Rows 6 to 10 of 12. Page 2 of 3.', status(paged));
+  const empty = mount('chart', { ...CHART, source: { ...CHART.source, view: { filter: { column: 'month', equals: 'Never' } } } });
+  await wait(() => empty.dataset.state === 'empty');
+  check('chart: a view with no rows shows the empty text', !empty.shadowRoot.querySelector('[part="empty"]').hidden
+    && !empty.shadowRoot.querySelector('[part="chart"]'), empty.dataset.state);
+
+  const text = mount('chart', { ...CHART, source: { source: 'monthly', columns: ['month', 'loans', 'flag'] } });
+  await wait(() => text.dataset.state === 'refused');
+  check('chart: a series column must be a number column', refused(text, 'a series needs a number column'), refusals.get(text));
+  const gaps = mount('chart', { ...CHART, source: { ...CHART.source, source: 'gaps' } });
+  await wait(() => gaps.dataset.state === 'refused');
+  check('chart: a series cell with no value is refused', refused(gaps, 'has no value in the series column late'), refusals.get(gaps));
+  // The values of a source series obey the limits of a chart-series fill (-1e12 to 1e12).
+  const huge = mount('chart', { ...CHART, type: 'stacked_bar', source: { ...CHART.source, source: 'huge' } });
+  await wait(() => huge.dataset.state === 'refused');
+  check('chart: two stacked series of 1e308 are refused, with no plot', refused(huge, 'the series column loans')
+    && refused(huge, 'the series column late') && refused(huge, 'more than the maximum 1000000000000')
+    && !huge.shadowRoot.querySelector('[part="chart"]'), refusals.get(huge));
+  const largest = mount('chart', { ...CHART, type: 'stacked_bar', source: { ...CHART.source, source: 'largest' } });
+  await wait(() => largest.dataset.state === 'refused');
+  check('chart: a series value of Number.MAX_VALUE is refused, with no plot', refused(largest, 'the series column late')
+    && !largest.shadowRoot.querySelector('[part="chart"]'), refusals.get(largest));
+  const bound = mount('chart', { ...CHART, type: 'stacked_bar', source: { ...CHART.source, source: 'bound' } });
+  await wait(() => bound.dataset.state === 'default');
+  check('chart: series values at the limits plot', bound.dataset.state === 'default'
+    && bound.shadowRoot.querySelector('[part="chart"]') !== null && plotted(bound).join() === 'Jan,Feb', bound.dataset.state);
+  const large = mount('chart', { ...CHART, source: { ...CHART.source, view: { page: { size: 60, index: 0 } } } });
+  check('chart: a page of more than 50 categories is refused', refused(large, 'a chart shows 50 categories at most'), refusals.get(large));
+  const categories = mount('chart', { ...CHART, categories: ['Jan'] });
+  check('chart: a source chart takes no categories', refused(categories, 'takes its categories from the source'), refusals.get(categories));
+  const labels = mount('chart', { ...CHART, labels: ['All loans'] });
+  check('chart: the fill check counts the series labels', refused(labels, 'data.labels: must have 2 items'), refusals.get(labels));
+}
+
+const CARDS = { label: 'Loans', source: SOURCE, labels: ['Title', 'Due', 'Status'] };
+const cards = (node) => [...node.shadowRoot.querySelectorAll('mu-card')].map((card) => card.fill.data);
+
+async function cardGridChecks() {
+  const fetched = fetches;
+  const grid = mount('card-grid', CARDS);
+  check('cards: a source fill waits in the loading state', grid.dataset.state === 'loading', grid.dataset.state);
+  await wait(() => grid.dataset.state === 'default');
+  const first = cards(grid)[0];
+  check('cards: each row is a card with a title and facts', cards(grid).length === 25 && first.title === 'Loan 01'
+    && first.facts.map((fact) => `${fact.data.label}=${fact.data.value}`).join() === 'Due=2026-12-01,Status=open', JSON.stringify(first));
+  const filter = grid.shadowRoot.querySelector('[part="filter"]');
+  filter.value = 'late';
+  filter.dispatchEvent(new Event('change'));
+  check('cards: the status filter shows only late loans', cards(grid).length === 10
+    && cards(grid).every((card) => card.facts[1].data.value === 'late'), cards(grid).length);
+  check('cards: a view change fetches no rows again', fetches === fetched + 1, fetches - fetched);
+  const controls = mount('card-grid', { ...CARDS, collapse_controls: true });
+  check('cards: a source grid has no collapse controls', refused(controls, 'has no collapse controls'), refusals.get(controls));
+  const missing = mount('card-grid', { label: 'Loans', source: SOURCE });
+  check('cards: the fill check needs a label for each column', refused(missing, 'data.labels: give 3 items'), refusals.get(missing));
+}
+
 try {
   await tableChecks();
   await staleChecks();
   await gridChecks();
+  await chartChecks();
+  await cardGridChecks();
   await moveChecks();
   await removeChecks();
 } catch (error) {
