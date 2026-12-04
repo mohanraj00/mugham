@@ -3,6 +3,7 @@
 // and each component part only through the element of its catalog contract.
 import { createReader } from '../envelope/envelope.js';
 import { deliverReceipt } from '../actions/action.js';
+import { followUpBinding, followUpMessage, validateFollowUp } from '../actions/follow-up.js';
 import { CARD_MESSAGE_ACTOR, define as defineComponents } from '../components/index.js';
 import { BASE, EDGE, LIFT, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails, sheet } from '../render/dom.js';
 import { registeredTag } from '../render/registry.js';
@@ -34,6 +35,8 @@ const MAX_UPDATES = 4;
 const MAX_NOTICES = 8;
 // The maximum delay in milliseconds of an update, also on a hidden page.
 const HIDDEN_DELAY = 100;
+// The maximum count of follow-ups and follow-up refusals that one thread shows, as the limit of the reader.
+const MAX_FOLLOW_UPS = 1000;
 
 const CSS = sheet(`
   :host { display: block; font: var(--mu-type-body); color: var(--mu-color-text); }
@@ -140,6 +143,8 @@ export class MuThread extends HTMLElement {
   // The stable text of the binding of each action element.
   #bindings = new WeakMap();
   #scheduled = false;
+  // The count of follow-ups and follow-up refusals that the thread shows.
+  #followUps = 0;
   // The number of the last scheduled update.
   #token = 0;
   #state = 'idle';
@@ -158,6 +163,8 @@ export class MuThread extends HTMLElement {
     root.addEventListener('mu-action', (event) => this.#act(event));
     // An upload sends one request for each file. The request has the file, and perform sends it.
     root.addEventListener('mu-upload', (event) => this.#act(event));
+    // A component sends a follow-up of the person with mu-follow-up. The detail is { followUp, label, row, ref }.
+    root.addEventListener('mu-follow-up', (event) => this.#onFollowUp(event));
   }
 
   // A custom element cannot set an attribute in its constructor, so the state attribute starts here.
@@ -536,6 +543,46 @@ export class MuThread extends HTMLElement {
     node.fill = fill;
     this.#owners.set(node, message);
     return node;
+  }
+
+  // A follow-up of the person (src/actions/follow-up.js). The page binds each follow-up on the thread with
+  // bindFollowUp(thread, id, { label, template }). request is { followUp, label, row, ref }. The thread checks the
+  // id and the label, makes the message from the page template, shows it as a message of the person, as text, and
+  // sends one mu-follow-up-message event with { message, ref }. Returns the message. A request that is not valid
+  // causes a TypeError, and the thread shows nothing and sends no event.
+  followUp(request) {
+    if (request === null || typeof request !== 'object') throw new TypeError('followUp: the request must be an object');
+    // Read each field one time. A getter cannot give a different value to a later step.
+    const { followUp: id, label, row, ref } = request;
+    const errors = validateFollowUp(this, { followUp: id, label });
+    if (errors.length) throw new TypeError('followUp: ' + errors[0]);
+    if (this.#followUps >= MAX_FOLLOW_UPS) throw new TypeError(`followUp: the thread shows ${MAX_FOLLOW_UPS} follow-ups`);
+    const message = followUpMessage(followUpBinding(this, id), row, ref);
+    this.#followUps += 1;
+    // The actor is always the person. The text is a text node, never markup.
+    const article = el('article', { 'aria-label': 'Follow-up from Person' },
+      header('Follow-up', TYPES.human), el('p', { class: 'text' }, message.text));
+    this.#list.append(el('li', { class: 'message human follow-up', 'data-state': 'final' }, article));
+    this.#said.updates.push(`Follow-up, ${TYPES.human}: ${cut(message.text, MAX_SUMMARY)}`);
+    this.#schedule();
+    this.dispatchEvent(new CustomEvent('mu-follow-up-message', { bubbles: true, composed: true, detail: { message, ref: message.ref } }));
+    return message;
+  }
+
+  // A follow-up from a component. A refused follow-up shows a system notice, and no message goes to the page.
+  #onFollowUp(event) {
+    event.stopPropagation();
+    try {
+      this.followUp(event.detail);
+    } catch (error) {
+      if (this.#followUps >= MAX_FOLLOW_UPS) return;
+      this.#followUps += 1;
+      const words = 'The thread refused the follow-up: ' + String(error?.message ?? error);
+      this.#list.append(el('li', { class: 'notice system', 'data-state': 'error' },
+        el('article', { 'aria-label': 'Notice from Thread, System' }, header('Thread', TYPES.system), el('p', { class: 'error' }, words))));
+      this.#said.notices.push('Thread, System: ' + cut(words, MAX_SUMMARY));
+      this.#schedule();
+    }
   }
 
   // An action goes to perform. The element shows pending until the receipt comes back.
