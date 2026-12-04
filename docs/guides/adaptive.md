@@ -30,6 +30,7 @@ At each level, the page owns these parts, and a model cannot change them:
 
 For Arrange, the page declares a surface in code with `surface(root, declaration)` from `src/kit.js`. `validateArrange(value, declaration)` checks an arrange fill against the same declaration with no page. This declaration has two regions and two bound actions:
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 {
   "regions": [
@@ -74,6 +75,7 @@ An arrange fill names one declared region and gives its items in order. Each ite
 
 The kit accepts this arrange fill for the declaration above:
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 {
   "arrange": "answer",
@@ -114,6 +116,7 @@ The kit refuses the full fill if one check fails. Each error starts with its pat
 
 This fill puts a component that the region does not permit next to a valid card:
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 {
   "arrange": "answer",
@@ -124,12 +127,14 @@ This fill puts a component that the region does not permit next to a valid card:
 }
 ```
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```text
 items[1].component: the region answer does not permit badge
 ```
 
 This fill gives an action button a label of its own:
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 {
   "arrange": "answer",
@@ -144,12 +149,14 @@ This fill gives an action button a label of its own:
 }
 ```
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```text
 items[0].data.label: must be equal to the label of the bound action renew-due
 ```
 
 This fill shows the same operation two times:
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 {
   "arrange": "answer",
@@ -170,6 +177,7 @@ This fill shows the same operation two times:
 }
 ```
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```text
 items[1].action: the fill names the action renew-due two times
 ```
@@ -186,6 +194,7 @@ The component wiring follows. This section gives the engine, `src/render/source.
 
 The page binds each source in code, with `bindSource(root, name, spec)`. The spec gives the columns, an optional key column, and the rows or an async `fetch`. The page checks the access of the person before it gives the rows. This spec binds the source `loans`:
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 {
   "columns": [
@@ -208,6 +217,7 @@ The column types are `text`, `number`, `date` (`YYYY-MM-DD`), `boolean` and `enu
 
 A fill names the source, the shown columns and the start view. In this guide, the table declares the operations `sort`, `filter` and `page`. `checkView(root, value, operations)` gives an empty list for this value:
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 {
   "source": "loans",
@@ -234,6 +244,7 @@ A view only filters, orders, groups or pages the rows that the page resolved. A 
 
 This value names a column that the source does not have, and an operation that the table does not declare:
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 {
   "source": "loans",
@@ -242,6 +253,7 @@ This value names a column that the source does not have, and an operation that t
 }
 ```
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```text
 value.columns[1]: the source loans has no column "shelf"
 value.view.group: the component does not declare the operation group
@@ -253,6 +265,7 @@ The component wiring follows. This section gives the engine, `src/actions/follow
 
 A follow-up sends a message from the person to the agent, for example "Explain the loan Tide tables." It is not a tool call. The page binds each follow-up in code, with `bindFollowUp(thread, id, { label, template })`. The page owns the label and the template. A slot of the template is a name in braces. This binding has the id `explain-loan`:
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 {
   "id": "explain-loan",
@@ -263,6 +276,7 @@ A follow-up sends a message from the person to the agent, for example "Explain t
 
 A fill names only the id and the label. `validateFollowUp(root, reference)` gives an empty list for this reference:
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 { "followUp": "explain-loan", "label": "Explain this loan" }
 ```
@@ -271,10 +285,12 @@ When the person selects the control, the thread makes the message from the templ
 
 This reference gives a label of its own:
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 { "followUp": "explain-loan", "label": "Explain each loan" }
 ```
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```text
 label: the label must equal the label of the binding
 ```
@@ -288,6 +304,7 @@ A synthetic library desk page answers questions about loans. It uses the declara
 3. The request tells the model these rules: give one arrange fill as JSON, name one declared region, use only the permitted components of that region, give `max` items or fewer, name an action only by its id, copy the label and the description of the action exactly, and give no markup, style, script or formula.
 4. The person asks "Which loans are due this week?" The model gives this arrange fill:
 
+<!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 {
   "arrange": "answer",

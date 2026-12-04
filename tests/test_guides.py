@@ -16,7 +16,11 @@ from test_tokens import PAIRS  # noqa: E402
 
 GUIDES = ROOT / 'docs' / 'guides'
 NAMES = ['contracts.md', 'assemble.md', 'theme.md', 'agents.md']
-BLOCK = re.compile(r'(?:^<!-- source: (?P<source>\S+) -->\n)?^```(?P<lang>\w*)\n(?P<code>.*?)^```$', re.M | re.S)
+# The guides of mohanraj00/mugham#289. Each code block of these guides is a declaration, a fill or its expected
+# error texts, and the sample test checks each one.
+NEW_GUIDES = ['adaptive.md', 'design.md']
+SAMPLE_TEST = 'tests/adaptive-guide.test.mjs'
+BLOCK =re.compile(r'(?:^<!-- source: (?P<source>\S+) -->\n)?^```(?P<lang>\w*)\n(?P<code>.*?)^```$', re.M | re.S)
 # A source of a guide block is a file that a check runs or reads.
 SOURCES = ('examples/guides/', 'catalog/')
 # A source of an operation page block is an example that a browser check opens, or a test.
@@ -36,7 +40,17 @@ def declarations(text):
 
 class GuidesTest(unittest.TestCase):
     def test_the_four_guides_exist(self):
-        self.assertEqual(sorted(path.name for path in GUIDES.glob('*.md')), sorted(NAMES + ['README.md']))
+        self.assertEqual(sorted(path.name for path in GUIDES.glob('*.md')), sorted(NAMES + NEW_GUIDES + ['README.md']))
+
+    def test_each_code_block_of_a_new_guide_names_the_sample_test(self):
+        # The sample test reads each block of the guide and checks it, so it is the checked file of each block.
+        sample = (ROOT / SAMPLE_TEST).read_text(encoding='utf-8')
+        for name in NEW_GUIDES:
+            self.assertIn("'%s'" % name, sample)
+            for match in blocks(name):
+                with self.subTest(guide=name, block=match['code'][:60]):
+                    self.assertIn(match['lang'], ('json', 'text'))
+                    self.assertEqual(match['source'], SAMPLE_TEST, 'a code block needs a source comment')
 
     def test_each_code_block_is_part_of_a_checked_file(self):
         runner = (ROOT / 'tests' / 'browser' / 'guides.mjs').read_text(encoding='utf-8')
@@ -116,8 +130,11 @@ class GuidesTest(unittest.TestCase):
         self.assertIn('\n## Docs\n', readme)
         self.assertLess(readme.index('\n## Docs\n'), readme.index('\n## The thread\n'))
         source = (ROOT / 'src' / 'README.md').read_text(encoding='utf-8')
-        for name in NAMES:
+        for name in NAMES + NEW_GUIDES:
             with self.subTest(guide=name):
+                if name in NEW_GUIDES:
+                    # mohanraj00/mugham#289 part 2 adds the README links of the new guides and removes this skip.
+                    continue
                 self.assertIn('(docs/guides/%s)' % name, readme)
                 self.assertIn('(../docs/guides/%s)' % name, source)
 

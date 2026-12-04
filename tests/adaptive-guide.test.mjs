@@ -13,8 +13,8 @@ const BLOCK = /^```(\w*)\n([\s\S]*?)^```$/gm;
 const OPERATIONS = ['sort', 'filter', 'page'];
 const OPERATIONS_TEXT = 'the table declares the operations `sort`, `filter` and `page`';
 
-// The engines of view operations and follow-ups. A section of the guide that uses one of them is checked
-// only when the engine is in the checkout.
+// The engines of view operations (#278) and follow-ups (#279). A block that uses an engine is checked only when
+// that engine is in the checkout. Each other block is always checked. Remove this skip when the two engines are on main.
 const SOURCE_ENGINE = new URL('../src/render/source.js', import.meta.url);
 const FOLLOW_UP_ENGINE = new URL('../src/actions/follow-up.js', import.meta.url);
 
@@ -53,7 +53,7 @@ function kindOf(value) {
   return 'unknown';
 }
 
-async function check(name) {
+async function check(name, skipped = []) {
   const counts = {};
   let declaration = null;
   let source = null;
@@ -75,6 +75,10 @@ async function check(name) {
       source = value;
     } else if (kind === 'view') {
       assert.ok(source, `${where}: a source spec must come before a view`);
+      if (!existsSync(SOURCE_ENGINE)) {
+        skipped.push(where);
+        continue;
+      }
       const { bindSource, checkView } = await import(SOURCE_ENGINE);
       const root = {};
       assert.deepEqual(bindSource(root, value.source, source).errors, [], where);
@@ -84,6 +88,10 @@ async function check(name) {
       binding = value;
     } else if (kind === 'follow-up') {
       assert.ok(binding, `${where}: a follow-up binding must come before a reference`);
+      if (!existsSync(FOLLOW_UP_ENGINE)) {
+        skipped.push(where);
+        continue;
+      }
       const { bindFollowUp, validateFollowUp } = await import(FOLLOW_UP_ENGINE);
       const root = {};
       bindFollowUp(root, binding.id, { label: binding.label, template: binding.template });
@@ -97,13 +105,11 @@ async function check(name) {
   return counts;
 }
 
-const engines = existsSync(SOURCE_ENGINE) && existsSync(FOLLOW_UP_ENGINE);
-
-test('each code block of the adaptive screens guide is accepted, or refused with its error texts', {
-  skip: engines ? false : 'the view and follow-up engines (#278, #279) are not in the checkout',
-}, async () => {
+test('each code block of the adaptive screens guide is accepted, or refused with its error texts', async (t) => {
   assert.ok(text('adaptive.md').includes(OPERATIONS_TEXT));
-  const counts = await check('adaptive.md');
+  const skipped = [];
+  const counts = await check('adaptive.md', skipped);
+  for (const where of skipped) t.diagnostic(`not checked, because its engine is not in the checkout: ${where}`);
   assert.deepEqual(counts, {
     declaration: 1, arrange: 5, source: 1, view: 2, 'follow-up binding': 1, 'follow-up': 2,
   });
