@@ -66,6 +66,7 @@ function freezeAll(value, seen) {
 }
 
 const NOT_DATA = 'must be plain data: text, a finite number, true, false, null, a list or an object';
+const EMPTY_PLACE = 'a list cannot have an empty place';
 
 // An error that the kit writes. Only the text of this error goes into an error list.
 class SourceError extends TypeError {}
@@ -87,7 +88,9 @@ function isDate(value) {
   const match = typeof value === 'string' && DATE.exec(value);
   if (!match) return false;
   const [year, month, day] = match.slice(1).map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
+  // Date.UTC changes a year from 0 to 99 to 1900 to 1999. setUTCFullYear keeps the year.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
@@ -132,10 +135,19 @@ function adder(errors) {
   };
 }
 
+// Give the index of the first empty place of a sparse list, for example new Array(2), or -1. forEach and every
+// skip an empty place, so each check of a list calls this first. Call it only after a length limit.
+function emptyPlace(list) {
+  for (let index = 0; index < list.length; index += 1) if (!Object.hasOwn(list, index)) return index;
+  return -1;
+}
+
 function columnsOf(columns) {
   if (!Array.isArray(columns) || columns.length < 1 || columns.length > MAX_COLUMNS) {
     throw new SourceError(`columns: must be a list of 1 to ${MAX_COLUMNS} columns`);
   }
+  const empty = emptyPlace(columns);
+  if (empty >= 0) throw new SourceError(`columns[${empty}]: ${EMPTY_PLACE}`);
   const result = new Map();
   const choices = new Map();
   columns.forEach((column, index) => {
@@ -155,7 +167,7 @@ function columnsOf(columns) {
     }
     if (column.type === 'enum') {
       const values = column.values;
-      if (!Array.isArray(values) || values.length < 1 || values.length > MAX_ENUM
+      if (!Array.isArray(values) || values.length < 1 || values.length > MAX_ENUM || emptyPlace(values) >= 0
         || !values.every((value) => typeof value === 'string' && value.length >= 1 && value.length <= MAX_VALUE)
         || new Set(values).size !== values.length) {
         throw new SourceError(`${path}.values: must be a list of 1 to ${MAX_ENUM} unique texts of 1 to ${MAX_VALUE} characters`);
@@ -182,6 +194,11 @@ function checkRows(source, rows) {
   const add = adder(errors);
   if (!Array.isArray(rows) || rows.length > MAX_ROWS) {
     add(`rows: must be a list of ${MAX_ROWS} rows at most`);
+    return errors;
+  }
+  const empty = emptyPlace(rows);
+  if (empty >= 0) {
+    add(`rows[${empty}]: ${EMPTY_PLACE}`);
     return errors;
   }
   const keys = new Set();
@@ -316,6 +333,9 @@ function dataErrors(value, path, add, state = { count: 0 }, depth = 0) {
   if (typeof value === 'string') {
     if (looksLikeCode(value)) add(`${path}: looks like an expression, a formula or a function name, which a view cannot contain`);
   } else if (Array.isArray(value)) {
+    if (value.length > MAX_ITEMS) return add(`${path}: the value has more than ${MAX_ITEMS} items`);
+    const empty = emptyPlace(value);
+    if (empty >= 0) add(`${path}[${empty}]: ${EMPTY_PLACE}`);
     value.forEach((item, index) => dataErrors(item, `${path}[${index}]`, add, state, depth + 1));
   } else if (isPlain(value)) {
     for (const key of Object.keys(value)) {
