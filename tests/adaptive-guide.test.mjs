@@ -4,19 +4,16 @@
 // The data in the guides is synthetic.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { validateArrange, validateFill } from '../src/kit.js';
 import { bindFollowUp, validateFollowUp } from '../src/actions/follow-up.js';
+import { bindSource, checkView } from '../src/render/source.js';
 
 const GUIDES = ['adaptive.md', 'design.md'];
 const BLOCK = /^```(\w*)\n([\s\S]*?)^```$/gm;
 // The view operations that the table declares in adaptive.md, "Bind a data source and its view operations".
 const OPERATIONS = ['sort', 'filter', 'page'];
 const OPERATIONS_TEXT = 'the table declares the operations `sort`, `filter` and `page`';
-
-// The engine of view operations (#278). A view block is checked only when that engine is in the checkout. Each
-// other block is always checked. Remove this skip when the engine is on main.
-const SOURCE_ENGINE = new URL('../src/render/source.js', import.meta.url);
 
 function text(name) {
   return readFileSync(new URL(`../docs/guides/${name}`, import.meta.url), 'utf8');
@@ -53,7 +50,7 @@ function kindOf(value) {
   return 'unknown';
 }
 
-async function check(name, skipped = []) {
+function check(name) {
   const counts = {};
   let declaration = null;
   let source = null;
@@ -75,11 +72,6 @@ async function check(name, skipped = []) {
       source = value;
     } else if (kind === 'view') {
       assert.ok(source, `${where}: a source spec must come before a view`);
-      if (!existsSync(SOURCE_ENGINE)) {
-        skipped.push(where);
-        continue;
-      }
-      const { bindSource, checkView } = await import(SOURCE_ENGINE);
       const root = {};
       assert.deepEqual(bindSource(root, value.source, source).errors, [], where);
       assert.deepEqual(checkView(root, value, OPERATIONS), expected, where);
@@ -100,18 +92,16 @@ async function check(name, skipped = []) {
   return counts;
 }
 
-test('each code block of the adaptive screens guide is accepted, or refused with its error texts', async (t) => {
+test('each code block of the adaptive screens guide is accepted, or refused with its error texts', () => {
   assert.ok(text('adaptive.md').includes(OPERATIONS_TEXT));
-  const skipped = [];
-  const counts = await check('adaptive.md', skipped);
-  for (const where of skipped) t.diagnostic(`not checked, because its engine is not in the checkout: ${where}`);
+  const counts = check('adaptive.md');
   assert.deepEqual(counts, {
     declaration: 1, arrange: 5, source: 1, view: 2, 'follow-up binding': 1, 'follow-up': 2,
   });
 });
 
-test('each code block of the design guide is accepted, or refused with its error texts', async () => {
-  await check('design.md');
+test('each code block of the design guide is accepted, or refused with its error texts', () => {
+  check('design.md');
 });
 
 test('a refused sample has a text block, and an accepted sample has none', () => {
