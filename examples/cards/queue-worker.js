@@ -11,6 +11,7 @@ const EXAMPLES = [
   'docs.js', 'docs.json', 'examples.json', 'frame.css', 'frame.js', 'page.css',
 ];
 const SRC = [
+  'actions/follow-up.js',
   'actions/action.js', 'actions/service.js', 'components/chart.js', 'components/data-grid.js', 'components/dialog.js', 'components/image.js',
   'components/index.js', 'components/navigation.js', 'components/page-states.js', 'components/panels.js', 'components/pending.js', 'components/popovers.js', 'components/progress.js', 'components/receipt.js', 'components/rich-text.js', 'components/run-steps.js', 'components/service-status.js', 'components/status.js',
   'components/table.js', 'components/upload.js', 'envelope/envelope.js', 'envelope/run-steps-events.js', 'kit.js', 'narration/check.js',

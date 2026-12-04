@@ -3,6 +3,7 @@
 // the constitution: an action shows as done only after its receipt, and the content of an agent never
 // shows as the content of a person.
 import { define } from '../../src/thread/index.js';
+import { bindFollowUp } from '../../src/actions/follow-up.js';
 import { showsRefusal } from './refusal.js';
 import { waitFor as waitForNodes } from './wait.js';
 
@@ -662,6 +663,8 @@ async function run() {
   check('pending: with no perform, the snapshot shows after the receipt', item(paged, 0).querySelector('mu-card')
     && !item(paged, 0).querySelector('mu-action-button'), item(paged, 0).textContent);
 
+  await followUps();
+
   // The live region announces each refusal: a refused part, and a fill that its element refuses.
   const told = mount();
   told.bind = () => RENEW;
@@ -865,6 +868,65 @@ async function run() {
   }
   if (mode === 'dark') check('dark: the media query matches', matchMedia('(prefers-color-scheme: dark)').matches);
   return mode;
+}
+
+// Follow-ups (mohanraj00/mugham#279): the page owns the template, the actor is always the person, a value shows as
+// text, and the thread sends one event with the message and the reference.
+async function followUps() {
+  const thread = mount();
+  bindFollowUp(thread, 'explain-row', { label: 'Explain', template: 'Explain the loan {title}.' });
+  const sent = [];
+  const listener = (event) => sent.push(event.detail);
+  document.addEventListener('mu-follow-up-message', listener);
+  const ref = { component: 'open-loans', row: 'L-0001' };
+  const message = thread.followUp({ followUp: 'explain-row', label: 'Explain', row: { title: MARKUP }, ref });
+  await settle();
+  const node = thread.shadowRoot.querySelector('li.follow-up');
+  check('follow-up: the message is a message of the person', message.actor === 'person' && header(node) === 'Follow-up Person'
+    && node.querySelector('article').getAttribute('aria-label') === 'Follow-up from Person', header(node));
+  check('follow-up: a slot value with markup shows as text', node.querySelector('.text').textContent === `Explain the loan ${MARKUP}.`
+    && !node.querySelector('img, script') && window.muUnsafe === undefined, node.innerHTML);
+  check('follow-up: the thread sends one event with the message and the reference', sent.length === 1
+    && sent[0].message === message && JSON.stringify(sent[0].ref) === JSON.stringify(ref), JSON.stringify(sent));
+  check('follow-up: the event gives the page template and the row values apart', sent[0]?.template === 'Explain the loan {title}.'
+    && sent[0]?.values?.title === MARKUP && Object.isFrozen(sent[0]?.values) && !sent[0].template.includes(MARKUP), JSON.stringify(sent[0]));
+  check('follow-up: the live region announces the follow-up', live(thread).textContent.includes('Follow-up, Person: Explain the loan'),
+    live(thread).textContent);
+  // A follow-up from a component: an unknown id, a label mismatch and a missing slot value send no message.
+  const source = document.createElement('div');
+  thread.shadowRoot.append(source);
+  const ask = (detail) => source.dispatchEvent(new CustomEvent('mu-follow-up', { bubbles: true, composed: true, detail }));
+  ask({ followUp: 'delete-row', label: 'Explain', row: { title: 'Atlas of Rivers' }, ref });
+  ask({ followUp: 'explain-row', label: 'Delete', row: { title: 'Atlas of Rivers' }, ref });
+  ask({ followUp: 'explain-row', label: 'Explain', row: { name: 'Atlas of Rivers' }, ref });
+  await settle();
+  const notices = [...thread.shadowRoot.querySelectorAll('li.notice')].map((notice) => notice.textContent);
+  check('follow-up: a refused follow-up shows a notice and sends no message', sent.length === 1 && notices.length === 3
+    && notices[0].includes('no follow-up has this id') && notices[1].includes('the label must equal')
+    && notices[2].includes('no value for the slot title'), JSON.stringify(notices));
+  ask({ followUp: 'explain-row', label: 'Explain', row: { title: 'Atlas of Rivers' }, ref });
+  await settle();
+  const shown = [...thread.shadowRoot.querySelectorAll('li.follow-up .text')].map((text) => text.textContent);
+  check('follow-up: a component follow-up shows the message of the page template', sent.length === 2
+    && shown[1] === 'Explain the loan Atlas of Rivers.', JSON.stringify(shown));
+  document.removeEventListener('mu-follow-up-message', listener);
+  let thrown = '';
+  try {
+    thread.followUp({ followUp: 'explain-row', label: 'Explain', row: {}, ref });
+  } catch (error) {
+    thrown = error.message;
+  }
+  // A follow-up shows after each message that the page gave before it, also before the next frame.
+  const ordered = mount();
+  bindFollowUp(ordered, 'explain-row', { label: 'Explain', template: 'Explain the loan {title}.' });
+  for (const event of say('o1', RENEW_AGENT, 'The loan Atlas of Rivers is due soon.', 'assistant')) ordered.push(event);
+  ordered.followUp({ followUp: 'explain-row', label: 'Explain', row: { title: 'Atlas of Rivers' }, ref });
+  await settle();
+  const order = [...ordered.shadowRoot.querySelectorAll('li.message')].map((node) => (node.classList.contains('follow-up') ? 'follow-up' : 'agent'));
+  check('follow-up: a follow-up shows after the earlier messages of the page', JSON.stringify(order) === '["agent","follow-up"]', JSON.stringify(order));
+  ordered.remove();
+  check('follow-up: a page call with a missing slot value throws', thrown === 'followUp: the row has no value for the slot title', thrown);
+  thread.remove();
 }
 
 // The keyboard part of the check: the runner sends real key events to this target.
