@@ -306,6 +306,16 @@ for (const [name, contract] of Object.entries(CATALOG)) {
     assert.deepEqual(instanceErrors(valid.data, dataSchema), []);
     assert.notDeepEqual(instanceErrors(invalid, schema), []);
     assert.notDeepEqual(instanceErrors(invalid.data, dataSchema), []);
+    // Each exported schema refuses a fill that gives two fields of an exactly_one group, or no field of the group.
+    for (const [first, second] of contract.exactly_one ?? []) {
+      const both = { ...valid.data, [second]: sample(contract.data[second]) };
+      const neither = Object.fromEntries(Object.entries(valid.data).filter(([key]) => key !== first));
+      for (const data of [both, neither]) {
+        assert.notDeepEqual(validateFill({ ...valid, data }), []);
+        assert.notDeepEqual(instanceErrors({ ...valid, data }, schema), []);
+        assert.notDeepEqual(instanceErrors(data, dataSchema), []);
+      }
+    }
   });
 }
 

@@ -1455,6 +1455,765 @@
         "forced_colors": true,
         "reduced_motion": true
       }
+    },
+    "choice-cell": {
+      "format": 2,
+      "name": "choice-cell",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A cell of a data grid with one of the choices of its column. A cell with no value is empty.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "value": {
+          "type": "text",
+          "label": "Value",
+          "required": false,
+          "min_length": 1,
+          "max_length": 80
+        },
+        "read_only": {
+          "type": "boolean",
+          "label": "Read-only",
+          "required": false
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.border",
+        "type.body"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "data-grid": {
+      "format": 2,
+      "name": "data-grid",
+      "version": "1.1.0",
+      "kind": "component",
+      "description": "A grid with typed cells. The status gives the reason of a wait. With no receipt, the grid offers Retry and Cancel. Cancel keeps the sent edit Changed if it is the last edit of the cell. Done shows a good receipt. Instead of rows, a read-only grid can show a bound source. The kit computes no formula.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [
+        {
+          "name": "authorship",
+          "description": "Type and ID of the author, with a name when available.",
+          "guardrail": true
+        },
+        {
+          "name": "cancel",
+          "description": "Button that cancels a pending edit.",
+          "guardrail": true
+        },
+        {
+          "name": "cell",
+          "description": "One grid cell.",
+          "guardrail": false
+        },
+        {
+          "name": "changed",
+          "description": "Marker for the state of an edited cell.",
+          "guardrail": true
+        },
+        {
+          "name": "copy",
+          "description": "Button that copies text.",
+          "guardrail": true
+        },
+        {
+          "name": "copy-status",
+          "description": "Result of the copy operation.",
+          "guardrail": true
+        },
+        {
+          "name": "data-grid",
+          "description": "Group that contains the grid.",
+          "guardrail": false
+        },
+        {
+          "name": "details",
+          "description": "Control and technical details of a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "editor",
+          "description": "Input for an editable cell.",
+          "guardrail": false
+        },
+        {
+          "name": "empty",
+          "description": "Message that shows when there are no items.",
+          "guardrail": false
+        },
+        {
+          "name": "exit",
+          "description": "Controls for a pending edit.",
+          "guardrail": true
+        },
+        {
+          "name": "filter",
+          "description": "Select that filters the rows of a bound source by one column.",
+          "guardrail": false
+        },
+        {
+          "name": "next",
+          "description": "Next step after a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "page-next",
+          "description": "Button that shows the next page of rows of a bound source.",
+          "guardrail": false
+        },
+        {
+          "name": "page-previous",
+          "description": "Button that shows the previous page of rows of a bound source.",
+          "guardrail": false
+        },
+        {
+          "name": "pending",
+          "description": "State and reason for a pending edit.",
+          "guardrail": true
+        },
+        {
+          "name": "reason",
+          "description": "Reason for a refusal or an edit error.",
+          "guardrail": true
+        },
+        {
+          "name": "reference",
+          "description": "Reference from the receipt.",
+          "guardrail": true
+        },
+        {
+          "name": "retry",
+          "description": "Button that tries the pending edit again.",
+          "guardrail": true
+        },
+        {
+          "name": "scroll",
+          "description": "Scroll area of the grid.",
+          "guardrail": false
+        },
+        {
+          "name": "sort",
+          "description": "Select that sorts the rows of a bound source.",
+          "guardrail": false
+        },
+        {
+          "name": "source-rows",
+          "description": "Area that shows the rows of a bound source.",
+          "guardrail": false
+        },
+        {
+          "name": "status",
+          "description": "Result or state of a grid edit.",
+          "guardrail": true
+        },
+        {
+          "name": "title",
+          "description": "Title of the grid.",
+          "guardrail": true
+        },
+        {
+          "name": "value",
+          "description": "Value shown in a grid cell.",
+          "guardrail": false
+        },
+        {
+          "name": "view-controls",
+          "description": "Controls that change the view of a bound source.",
+          "guardrail": false
+        },
+        {
+          "name": "view-status",
+          "description": "Text that gives the shown rows and the page of a bound source.",
+          "guardrail": true
+        }
+      ],
+      "data": {
+        "label": {
+          "type": "text",
+          "label": "Label",
+          "required": true,
+          "min_length": 1,
+          "max_length": 120
+        },
+        "columns": {
+          "type": "list",
+          "label": "Columns",
+          "required": true,
+          "max_items": 30,
+          "items": {
+            "type": "component",
+            "label": "Column",
+            "required": true,
+            "name": "data-grid-column"
+          }
+        },
+        "rows": {
+          "type": "list",
+          "label": "Rows",
+          "required": false,
+          "max_items": 200,
+          "items": {
+            "type": "component",
+            "label": "Row",
+            "required": true,
+            "name": "data-grid-row"
+          }
+        },
+        "source": {
+          "type": "source",
+          "label": "Bound source",
+          "required": false,
+          "operations": [
+            "sort",
+            "filter",
+            "page"
+          ]
+        }
+      },
+      "exactly_one": [
+        [
+          "rows",
+          "source"
+        ]
+      ],
+      "states": [
+        "default",
+        "empty",
+        "loading",
+        "disabled",
+        "pending",
+        "error",
+        "refused"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "color.surface",
+        "color.border",
+        "color.danger",
+        "color.success",
+        "space.1",
+        "space.2",
+        "space.3",
+        "radius.1",
+        "type.body",
+        "type.caption",
+        "type.weight-strong",
+        "size.control",
+        "color.border-subtle",
+        "color.surface-subtle",
+        "radius.2"
+      ],
+      "accessibility": {
+        "role": "group",
+        "name": {
+          "field": "label"
+        },
+        "keyboard": [
+          "Tab",
+          "Shift+Tab",
+          "Enter",
+          "Escape",
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+          "Home",
+          "End",
+          "Space"
+        ],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "data-grid-column": {
+      "format": 2,
+      "name": "data-grid-column",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "One column of a data grid: a key, a header label, the type of its cells and an optional read-only flag. A choice column gives its choices.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "key": {
+          "type": "text",
+          "label": "Key",
+          "required": true,
+          "min_length": 1,
+          "max_length": 40
+        },
+        "label": {
+          "type": "text",
+          "label": "Label",
+          "required": true,
+          "min_length": 1,
+          "max_length": 80
+        },
+        "type": {
+          "type": "enum",
+          "label": "Cell type",
+          "required": true,
+          "values": [
+            "text",
+            "number",
+            "date",
+            "choice"
+          ]
+        },
+        "read_only": {
+          "type": "boolean",
+          "label": "Read-only",
+          "required": false
+        },
+        "choices": {
+          "type": "list",
+          "label": "Choices",
+          "required": false,
+          "max_items": 20,
+          "items": {
+            "type": "text",
+            "label": "Choice",
+            "required": true,
+            "min_length": 1,
+            "max_length": 80
+          }
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.border",
+        "color.surface",
+        "type.body",
+        "type.weight-strong"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "data-grid-row": {
+      "format": 2,
+      "name": "data-grid-row",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "One row of a data grid: a key, a header label and one cell for each column.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "key": {
+          "type": "text",
+          "label": "Key",
+          "required": true,
+          "min_length": 1,
+          "max_length": 40
+        },
+        "label": {
+          "type": "text",
+          "label": "Label",
+          "required": true,
+          "min_length": 1,
+          "max_length": 80
+        },
+        "cells": {
+          "type": "list",
+          "label": "Cells",
+          "required": true,
+          "max_items": 30,
+          "items": {
+            "type": "component",
+            "label": "Cell",
+            "required": true,
+            "names": [
+              "text-cell",
+              "number-cell",
+              "date-cell",
+              "choice-cell"
+            ]
+          }
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.border",
+        "color.surface",
+        "type.body",
+        "type.weight-strong"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "date-cell": {
+      "format": 2,
+      "name": "date-cell",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A cell of a data grid with a date value as YYYY-MM-DD. A cell with no value is empty.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "value": {
+          "type": "date",
+          "label": "Value",
+          "required": false
+        },
+        "read_only": {
+          "type": "boolean",
+          "label": "Read-only",
+          "required": false
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.border",
+        "type.body"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "number-cell": {
+      "format": 2,
+      "name": "number-cell",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A cell of a data grid with a number value. A cell with no value is empty.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "value": {
+          "type": "number",
+          "label": "Value",
+          "required": false
+        },
+        "read_only": {
+          "type": "boolean",
+          "label": "Read-only",
+          "required": false
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.border",
+        "type.body"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "status": {
+      "format": 2,
+      "name": "status",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "One state with short text. The application or service gives the state. Pending has warning colors and a dashed border. Passed has success colors and a solid border. Failed has a double border and Unknown has a dotted border. Each state shows its label as text.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [
+        {
+          "name": "authorship",
+          "description": "Type and ID of the author, with a name when available.",
+          "guardrail": true
+        },
+        {
+          "name": "copy",
+          "description": "Button that copies text.",
+          "guardrail": true
+        },
+        {
+          "name": "copy-status",
+          "description": "Result of the copy operation.",
+          "guardrail": true
+        },
+        {
+          "name": "details",
+          "description": "Control and technical details of a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "label",
+          "description": "Label of the current state.",
+          "guardrail": true
+        },
+        {
+          "name": "next",
+          "description": "Next step after a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "reason",
+          "description": "Reason for a refusal or an edit error.",
+          "guardrail": true
+        },
+        {
+          "name": "status",
+          "description": "Group that shows the state and its details.",
+          "guardrail": true
+        },
+        {
+          "name": "text",
+          "description": "Text that describes the state.",
+          "guardrail": true
+        }
+      ],
+      "data": {
+        "state": {
+          "type": "enum",
+          "label": "State",
+          "required": true,
+          "values": [
+            "pending",
+            "passed",
+            "failed",
+            "unknown"
+          ]
+        },
+        "text": {
+          "type": "text",
+          "label": "Text",
+          "required": true,
+          "min_length": 1,
+          "max_length": 200
+        }
+      },
+      "states": [
+        "default",
+        "refused"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "color.border",
+        "space.1",
+        "space.2",
+        "space.3",
+        "radius.2",
+        "type.body",
+        "type.caption",
+        "type.weight-strong",
+        "color.warning",
+        "color.on-warning",
+        "color.success",
+        "color.on-success"
+      ],
+      "accessibility": {
+        "role": "group",
+        "name": {
+          "field": "text"
+        },
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "text": {
+      "format": 2,
+      "name": "text",
+      "version": "1.0.0",
+      "kind": "primitive",
+      "description": "A run of text. The kit always shows the value as text, never as markup.",
+      "ai_content": false,
+      "parts": [
+        {
+          "name": "copy",
+          "description": "Button that copies text.",
+          "guardrail": true
+        },
+        {
+          "name": "copy-status",
+          "description": "Result of the copy operation.",
+          "guardrail": true
+        },
+        {
+          "name": "details",
+          "description": "Control and technical details of a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "next",
+          "description": "Next step after a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "read-more-content",
+          "description": "Full text with a limit on its initial height.",
+          "guardrail": true
+        },
+        {
+          "name": "read-more-toggle",
+          "description": "Button that shows more or less text.",
+          "guardrail": true
+        },
+        {
+          "name": "reason",
+          "description": "Reason for a refusal or an edit error.",
+          "guardrail": true
+        },
+        {
+          "name": "text",
+          "description": "Text of the component.",
+          "guardrail": false
+        }
+      ],
+      "data": {
+        "text": {
+          "type": "text",
+          "label": "Text",
+          "required": true,
+          "max_length": 10000
+        },
+        "variant": {
+          "type": "enum",
+          "label": "Variant",
+          "required": false,
+          "values": [
+            "body",
+            "strong",
+            "caption"
+          ]
+        },
+        "clamp": {
+          "type": "integer",
+          "label": "Initial lines",
+          "required": false,
+          "minimum": 1,
+          "maximum": 20
+        }
+      },
+      "states": [
+        "default",
+        "empty"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "type.body",
+        "type.caption",
+        "type.weight-strong",
+        "color.accent",
+        "color.focus",
+        "space.1"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [
+          "Tab",
+          "Shift+Tab",
+          "Enter",
+          "Space"
+        ],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "text-cell": {
+      "format": 2,
+      "name": "text-cell",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A cell of a data grid with a text value. A cell with no value is empty.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "value": {
+          "type": "text",
+          "label": "Value",
+          "required": false,
+          "min_length": 0,
+          "max_length": 500
+        },
+        "read_only": {
+          "type": "boolean",
+          "label": "Read-only",
+          "required": false
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.border",
+        "type.body"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
     }
   },
   "surface": {
@@ -1484,6 +2243,13 @@
         ],
         "max": 2,
         "width": "narrow"
+      },
+      {
+        "name": "grid",
+        "allow": [
+          "data-grid"
+        ],
+        "max": 1
       }
     ],
     "actions": {
@@ -2187,6 +2953,97 @@
       },
       "errors": [
         "items[0].data.blocks[1].data.level: a heading cannot skip a level (rule heading-order)"
+      ]
+    },
+    {
+      "name": "a read-only data grid with a bound source",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "grid",
+        "items": [
+          {
+            "component": "data-grid",
+            "version": "1.1.0",
+            "data": {
+              "label": "Overdue loans",
+              "columns": [
+                {
+                  "component": "data-grid-column",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "title",
+                    "label": "Title",
+                    "type": "text"
+                  }
+                },
+                {
+                  "component": "data-grid-column",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "due",
+                    "label": "Due",
+                    "type": "date"
+                  }
+                }
+              ],
+              "source": {
+                "source": "loans",
+                "columns": [
+                  "title",
+                  "due"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "an action on a data grid with a bound source",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "grid",
+        "items": [
+          {
+            "component": "data-grid",
+            "version": "1.1.0",
+            "data": {
+              "label": "Overdue loans",
+              "columns": [
+                {
+                  "component": "data-grid-column",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "title",
+                    "label": "Title",
+                    "type": "text"
+                  }
+                },
+                {
+                  "component": "data-grid-column",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "due",
+                    "label": "Due",
+                    "type": "date"
+                  }
+                }
+              ],
+              "source": {
+                "source": "loans",
+                "columns": [
+                  "title",
+                  "due"
+                ]
+              }
+            },
+            "action": "note"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].action: a data-grid with a source does not take an action"
       ]
     }
   ]

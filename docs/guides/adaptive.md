@@ -192,7 +192,7 @@ items[1].action: the fill names the action renew-due two times
 
 A `table` or a `data-grid` can show the rows of a data source instead of the rows of its fill (mohanraj00/mugham#278). The page binds the source in code. The fill names the source, the shown columns and the start view. The person then sorts, filters and pages the rows with the controls of the component. A view change calls no model and fetches no rows again. The engine is `src/render/source.js`.
 
-The page binds each source in code, with `bindSource(root, name, spec)` from `src/kit.js`. The root is a node of the page, for example the element that holds the components. The spec gives the columns, an optional key column, and the rows or an async `fetch`. The page checks the access of the person before it gives the rows. This spec binds the source `loans`:
+The page binds each source in code, with `bindSource(root, name, spec)` from `src/kit.js`. The root is a node of the page, for example the element that holds the components. The spec gives the columns, an optional key column, and the rows or an async `fetch`. The page checks the access of the person before it gives the rows. While a fetch is pending, each element that opens the source waits on that fetch, so a series of new fills starts one fetch. An open after the fetch ends calls `fetch` again, and a failed fetch is not kept. This spec binds the source `loans`:
 
 <!-- source: tests/adaptive-guide.test.mjs -->
 ```json

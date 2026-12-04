@@ -25,7 +25,7 @@ An item is a fill of a component, with the keys `component`, `version`, `data` a
 
 | Key | Value |
 |---|---|
-| `action` | The id of an action that the page bound in the surface declaration. Necessary for an item of an action component: `action-button`, `editable-form`, `form-card`, `data-grid` or `upload`. Not permitted for an item of a different component. |
+| `action` | The id of an action that the page bound in the surface declaration. Necessary for an item of an action component: `action-button`, `editable-form`, `form-card`, `data-grid` or `upload`. Not permitted for an item of a different component, or for a `data-grid` with a `source`, which is read-only. |
 
 An item has no `authorship` slot. The page gives the actor of the surface, and the kit puts it in each item that declares the slot. A model cannot set the actor.
 
@@ -63,6 +63,7 @@ Each region is one element below `root` with the attribute `data-mu-region` and 
 - An item sets the `authorship` slot.
 - An item is not a valid fill of its contract, with the actor of the page in its authorship slot.
 - An item of an action component has no `action`, or names an action id that the page did not bind.
+- An item of a `data-grid` with a `source` names an action. Such a grid is read-only.
 - An item of a component that takes no action has an `action`.
 - The binding of the `action` of an item has a key that the component of the item does not use. For example, a form binding with `editable` fields, or an upload binding with `accept`, cannot go on an `action-button`. The kit has one list of the binding keys of each action component, and the binding check of each component reads the same list.
 - Two items name the same operation: the same action id, or two action ids that the page bound to one tool and the same arguments. One operation has one element, because two elements have two idempotency keys.

@@ -117,7 +117,7 @@ const errors = validateArrange({ arrange: 'sidebar', items: [] }, { regions: [{ 
 
 ## `bindSource(root, name, spec)`
 
-Binds a data source to a node of the page. The spec gives `columns`, an optional `key` column, and `rows` or an async `fetch`. A `table` or a `data-grid` below the node shows the source when its fill names it in `data.source`. The function gives `{ errors, source }`. If `errors` is empty, the source is bound. A second bind of the same name on the same node is refused. [docs/guides/adaptive.md](../docs/guides/adaptive.md#bind-a-data-source) gives the rules.
+Binds a data source to a node of the page. The spec gives `columns`, an optional `key` column, and `rows` or an async `fetch`. A `table` or a `data-grid` below the node shows the source when its fill names it in `data.source`. The function gives `{ errors, source }`. If `errors` is empty, the source is bound. While a fetch is pending, each open of the source waits on it. An open after the fetch ends calls `fetch` again. A second bind of the same name on the same node is refused. [docs/guides/adaptive.md](../docs/guides/adaptive.md#bind-a-data-source) gives the rules.
 
 ## `validateFill(value)`
 

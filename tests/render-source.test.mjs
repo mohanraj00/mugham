@@ -171,6 +171,35 @@ test('a fetch result gets the same check as bound rows', async () => {
   await assert.rejects(resolveSource(root, 'other'), /no source with the name "other"/);
 });
 
+test('the opens of a source share one pending fetch, and a later open fetches again', async () => {
+  const root = {};
+  let calls = 0;
+  let release;
+  bindSource(root, 'slow', { columns: LOAN_COLUMNS, key: 'id', fetch: () => {
+    calls += 1;
+    return new Promise((done) => { release = () => done(LOANS); });
+  } });
+  const opens = [1, 2, 3].map(() => resolveSource(root, 'slow'));
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  release();
+  const results = await Promise.all(opens);
+  assert.ok(results.every((rows) => rows === results[0]));
+  const later = resolveSource(root, 'slow');
+  await Promise.resolve();
+  assert.equal(calls, 2);
+  release();
+  assert.deepEqual(await later, LOANS);
+  let failures = 0;
+  bindSource(root, 'flaky', { columns: LOAN_COLUMNS, fetch: async () => {
+    failures += 1;
+    if (failures === 1) throw new Error('offline');
+    return LOANS;
+  } });
+  await assert.rejects(resolveSource(root, 'flaky'), /the fetch failed/);
+  assert.deepEqual(await resolveSource(root, 'flaky'), LOANS);
+});
+
 test('a view of an unknown source is refused', () => {
   const errors = checkView(page(), { source: 'members', columns: ['name'] }, ALL);
   assert.deepEqual(errors, ['value.source: no source with the name "members" is bound on this page']);

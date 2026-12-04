@@ -385,18 +385,34 @@ export function sourceColumns(root, name) {
   return source ? Object.freeze({ key: source.key, columns: source.columns }) : null;
 }
 
+// The pending fetch of each bound source. While a fetch is pending, each open of the source waits on it, so a
+// series of new fills starts one fetch of the page and not one for each fill. When the fetch settles, the entry
+// goes: a later open fetches fresh rows, and a failed fetch is not kept.
+const fetching = new WeakMap();
+
+function fetchRows(source) {
+  if (!fetching.has(source)) {
+    const pending = (async () => {
+      try {
+        return checkedRows(source, await source.fetch());
+      } catch (cause) {
+        if (cause instanceof SourceError) throw cause;
+        throw new Error(`source ${source.name}: the fetch failed`, { cause });
+      } finally {
+        fetching.delete(source);
+      }
+    })();
+    fetching.set(source, pending);
+  }
+  return fetching.get(source);
+}
+
 // Give the frozen rows of a bound source. A fetch result gets the same check as bound rows.
 export async function resolveSource(root, name) {
   const source = bound(root, name);
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
   if (source.rows) return source.rows;
-  let rows;
-  try {
-    rows = await source.fetch();
-  } catch (cause) {
-    throw new Error(`source ${name}: the fetch failed`, { cause });
-  }
-  return checkedRows(source, rows);
+  return fetchRows(source);
 }
 
 function operationsOf(input) {

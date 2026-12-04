@@ -98,8 +98,9 @@ export class SourceView {
       return;
     }
     if (same && (!this.#host.isConnected || this.#opening)) return;
-    this.#run += 1;
-    this.#opening = false;
+    // A new source or a new place: the controls and the status of the earlier view go, and a later result of an
+    // earlier open has an old run number, so the element drops it.
+    this.#reset();
     this.#value = structuredClone(value);
     this.#root = root;
     this.#view = null;
@@ -139,6 +140,14 @@ export class SourceView {
   }
 
   close() {
+    this.#reset();
+    this.#value = null;
+    this.#root = null;
+    this.#view = null;
+    this.#columns = null;
+  }
+
+  #reset() {
     this.#run += 1;
     this.#opening = false;
     this.#bar.replaceChildren();
@@ -146,10 +155,7 @@ export class SourceView {
     this.#sorter = null;
     this.#previous = null;
     this.#next = null;
-    this.#value = null;
-    this.#root = null;
-    this.#view = null;
-    this.#columns = null;
+    this.#status.textContent = '';
   }
 
   // Change the view state. Give the errors, or an empty list.
@@ -189,6 +195,7 @@ export class SourceView {
         option(JSON.stringify([name, order]), `${this.#label(name)}, ${order}`)));
       this.#sorter = el('select', { part: 'sort' }, option(ALL, 'No sort'), ...options);
       this.#sorter.addEventListener('change', () => {
+        if (!this.#view) return;
         const { sort, ...rest } = this.view;
         if (this.#sorter.value === ALL) this.change(rest);
         else {
@@ -209,6 +216,7 @@ export class SourceView {
     }
     if (this.#operations.includes('page')) {
       const move = (step) => {
+        if (!this.#view) return;
         const view = this.view;
         const { index, count } = this.#view.result().page;
         if (index + step < 0 || index + step >= count) return;
@@ -223,6 +231,7 @@ export class SourceView {
   }
 
   #filter(name, value) {
+    if (!this.#view) return;
     const view = this.view;
     const others = [view.filter ?? []].flat().filter((filter) => !(filter.column === name && Object.hasOwn(filter, 'equals')));
     const filters = value === ALL ? others : [...others, { column: name, equals: value }];

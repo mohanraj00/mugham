@@ -359,12 +359,16 @@ function fieldSchema(field, reference) {
   }
 }
 
-// A group of exactly_one gives a oneOf of required keys: a fill gives exactly one field of the group.
+// The groups of exactly_one give a oneOf of required keys, one branch for each choice of one field from each group.
+// A fill with two fields of a group matches two branches, and a fill with no field of a group matches none, so the
+// schema refuses both. The tool schema and the data schema of describe use this function.
 function dataSchema(data, reference, exactlyOne = []) {
   const fields = Object.entries(data);
   const schema = objectSchema(Object.fromEntries(fields.map(([key, field]) => [key, fieldSchema(field, reference)])),
     fields.filter(([, field]) => field.required).map(([key]) => key));
-  return exactlyOne.length ? { ...schema, oneOf: exactlyOne[0].map((key) => ({ required: [key] })) } : schema;
+  if (!exactlyOne.length) return schema;
+  const choices = exactlyOne.reduce((all, group) => all.flatMap((keys) => group.map((key) => [...keys, key])), [[]]);
+  return { ...schema, oneOf: choices.map((keys) => ({ required: keys })) };
 }
 
 function fillSchema(contract, reference, outer) {
@@ -391,7 +395,7 @@ function exportSchema(name, outer) {
     }
     return { $ref: `#/$defs/${target}` };
   };
-  const schema = outer ? fillSchema(contract, reference, true) : dataSchema(contract.data, reference);
+  const schema = outer ? fillSchema(contract, reference, true) : dataSchema(contract.data, reference, contract.exactly_one);
   return { $schema: FILL_SCHEMA.$schema, description: contract.description, ...schema,
     ...(definitions.size ? { $defs: Object.fromEntries(definitions) } : {}) };
 }

@@ -95,6 +95,44 @@ async function tableChecks() {
   check('table: the labels and the source columns have the same count', refused(count, 'data.columns: the column count'), refusals.get(count));
 }
 
+// A new fill with a new source removes the controls of the earlier view at once, and a late result of an earlier
+// open never comes back. The page releases the slow fetch only after the next open.
+async function staleChecks() {
+  let release;
+  const held = new Promise((done) => { release = done; });
+  const SLOW = ROWS.map((row) => ({ ...row, title: row.title.replace('Loan', 'Slow') }));
+  let slowFetches = 0;
+  bindSource(page, 'slow', { columns: COLUMNS, key: 'id', fetch: async () => { slowFetches += 1; await held; return SLOW; } });
+  const errors = [];
+  const caught = (event) => errors.push(String(event.message ?? event.error));
+  window.addEventListener('error', caught);
+  const table = mount('table', TABLE);
+  await wait(() => table.dataset.state === 'default');
+  const oldNext = table.shadowRoot.querySelector('[part="page-next"]');
+  const oldFilter = table.shadowRoot.querySelector('[part="filter"]');
+  table.fill = { component: 'table', version: '1.1.0', data: { ...TABLE, source: { ...SOURCE, source: 'slow' } }, slots: { authorship: AUTHOR } };
+  const controls = table.shadowRoot.querySelectorAll('[part="view-controls"] select, [part="view-controls"] button').length;
+  check('table: a new source removes the controls of the earlier view at once', table.dataset.state === 'loading' && controls === 0
+    && status(table) === 'Loading the rows.', `${table.dataset.state} ${controls} ${status(table)}`);
+  oldNext.click();
+  oldFilter.value = 'late';
+  oldFilter.dispatchEvent(new Event('change'));
+  check('table: a control of the earlier view does nothing and throws no error', errors.length === 0, errors);
+  // A second fill of the slow source with a new view waits on the same pending fetch.
+  const sorted = { ...SOURCE, source: 'slow', view: { sort: { column: 'due', order: 'descending' } } };
+  table.fill = { component: 'table', version: '1.1.0', data: { ...TABLE, source: sorted }, slots: { authorship: AUTHOR } };
+  check('table: two opens of a pending source start one fetch', slowFetches === 1, slowFetches);
+  const late = { ...SOURCE, view: { filter: { column: 'status', equals: 'late' } } };
+  table.fill = { component: 'table', version: '1.1.0', data: { ...TABLE, source: late }, slots: { authorship: AUTHOR } };
+  await wait(() => table.dataset.state === 'default');
+  release();
+  await held;
+  await new Promise((done) => setTimeout(done, 100));
+  window.removeEventListener('error', caught);
+  check('table: a late result of an earlier open does not come back', table.dataset.state === 'default' && rows(table).length === 10
+    && rows(table).every((row) => row[0].startsWith('Loan') && row[2] === 'late'), rows(table).slice(0, 2));
+}
+
 const column = (key, label, type, more = {}) => ({ component: 'data-grid-column', version: '1.0.0', data: { key, label, type, ...more } });
 const GRID = { label: 'Loans', columns: [column('title', 'Title', 'text'), column('due', 'Due', 'date'),
   column('status', 'Status', 'choice', { choices: STATUS })], source: SOURCE };
@@ -140,6 +178,7 @@ async function gridChecks() {
 
 try {
   await tableChecks();
+  await staleChecks();
   await gridChecks();
 } catch (error) {
   check('source: the checks ran to the end', false, error?.stack ?? error);
