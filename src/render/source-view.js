@@ -35,6 +35,8 @@ export class SourceView {
   #columns = null;
   #run = 0;
   #opening = false;
+  #abort = null;
+  #wait;
   #label;
   #bar = el('div', { class: 'view-controls', part: 'view-controls' });
   #selects = [];
@@ -47,8 +49,10 @@ export class SourceView {
   // host is the element. operations is the list that its contract declares. show(result) paints the rows, and
   // fail(errors) refuses the fill. check(columns) gives the errors of the component for the declared columns.
   // label(name) gives the text of a column for a control. With sortSelect, the bar has a sort select, for a
-  // component that has no sort control of its own.
-  constructor(host, operations, { show, fail, check = () => [], label = (name) => name, sortSelect = false }) {
+  // component that has no sort control of its own. wait() removes the shown rows and sets the loading state when a
+  // new fetch starts, so an element that moves under another root shows no row of the earlier root.
+  constructor(host, operations, { show, fail, check = () => [], label = (name) => name, sortSelect = false, wait = () => {} }) {
+    this.#wait = wait;
     this.#label = label;
     this.#sortSelect = sortSelect;
     this.#host = host;
@@ -131,7 +135,10 @@ export class SourceView {
     const run = this.#run;
     this.#status.textContent = 'Loading the rows.';
     this.#opening = true;
-    openView(root, start, this.#operations).then((view) => {
+    this.#wait();
+    // A new open or a close aborts this signal, so the fetch of the page can stop.
+    this.#abort = new AbortController();
+    openView(root, start, this.#operations, { signal: this.#abort.signal }).then((view) => {
       if (run !== this.#run) return;
       this.#opening = false;
       this.#view = view;
@@ -145,6 +152,12 @@ export class SourceView {
     });
   }
 
+  // Abort a pending fetch when the host leaves the page, so a removed element holds no request. A shown view stays,
+  // and the next connect opens the source again when it has no view.
+  suspend() {
+    if (this.#opening) this.#reset();
+  }
+
   close() {
     this.#reset();
     this.#value = null;
@@ -154,6 +167,8 @@ export class SourceView {
   }
 
   #reset() {
+    this.#abort?.abort();
+    this.#abort = null;
     this.#run += 1;
     this.#opening = false;
     this.#bar.replaceChildren();

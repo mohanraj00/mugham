@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { getEventListeners } from 'node:events';
 import {
   applyView, bindSource, checkView, looksLikeCode, openView, resolveSource, rowErrors,
 } from '../src/render/source.js';
@@ -171,34 +172,31 @@ test('a fetch result gets the same check as bound rows', async () => {
   await assert.rejects(resolveSource(root, 'other'), /no source with the name "other"/);
 });
 
-test('the opens of a source share one pending fetch, and a later open fetches again', async () => {
+test('each open calls the fetch of the page with its own signal, and an aborted open gives no rows', async () => {
   const root = {};
-  let calls = 0;
+  const signals = [];
   let release;
-  bindSource(root, 'slow', { columns: LOAN_COLUMNS, key: 'id', fetch: () => {
-    calls += 1;
+  bindSource(root, 'slow', { columns: LOAN_COLUMNS, key: 'id', fetch: ({ signal }) => {
+    signals.push(signal);
     return new Promise((done) => { release = () => done(LOANS); });
   } });
-  const opens = [1, 2, 3].map(() => resolveSource(root, 'slow'));
-  await Promise.resolve();
-  assert.equal(calls, 1);
+  // A new session calls the fetch again, also while an earlier fetch is pending, so the page checks the principal.
+  const first = new AbortController();
+  const earlier = resolveSource(root, 'slow', { signal: first.signal });
+  const again = resolveSource(root, 'slow');
+  assert.equal(signals.length, 2);
+  assert.equal(signals[0], first.signal);
+  assert.ok(signals[1] instanceof AbortSignal && !signals[1].aborted);
+  first.abort();
   release();
-  const results = await Promise.all(opens);
-  assert.ok(results.every((rows) => rows === results[0]));
-  const later = resolveSource(root, 'slow');
-  await Promise.resolve();
-  assert.equal(calls, 2);
-  release();
-  assert.deepEqual(await later, LOANS);
-  let failures = 0;
-  bindSource(root, 'flaky', { columns: LOAN_COLUMNS, fetch: async () => {
-    failures += 1;
-    if (failures === 1) throw new Error('offline');
-    return LOANS;
-  } });
-  await assert.rejects(resolveSource(root, 'flaky'), /the fetch failed/);
-  assert.deepEqual(await resolveSource(root, 'flaky'), LOANS);
-  // A fetch that throws before it gives a promise is not kept either.
+  await assert.rejects(earlier, /source slow: the open was cancelled/);
+  assert.deepEqual(await again, LOANS);
+  // An open with a signal that is already aborted calls no fetch.
+  await assert.rejects(resolveSource(root, 'slow', { signal: AbortSignal.abort() }), /the open was cancelled/);
+  assert.equal(signals.length, 2);
+  const view = openView(root, { source: 'slow', columns: ['title'] }, ALL, { signal: AbortSignal.abort() });
+  await assert.rejects(view, /the open was cancelled/);
+  // A fetch that throws, also before it gives a promise, fails only its own open.
   let throws = 0;
   bindSource(root, 'sudden', { columns: LOAN_COLUMNS, fetch: () => {
     throws += 1;
@@ -208,6 +206,146 @@ test('the opens of a source share one pending fetch, and a later open fetches ag
   await assert.rejects(resolveSource(root, 'sudden'), /the fetch failed/);
   assert.deepEqual(await resolveSource(root, 'sudden'), LOANS);
   assert.equal(throws, 2);
+});
+
+test('a bound source makes at most 4 fetch calls at the same time, and an open that waits can be aborted', async () => {
+  const root = {};
+  const calls = [];
+  bindSource(root, 'busy', { columns: LOAN_COLUMNS, key: 'id', fetch: ({ signal }) => new Promise((done) => {
+    calls.push({ signal, done: () => done(LOANS) });
+  }) });
+  const tick = () => new Promise((done) => setTimeout(done, 0));
+  const controllers = Array.from({ length: 10 }, () => new AbortController());
+  const opens = controllers.map(({ signal }) => resolveSource(root, 'busy', { signal }));
+  opens.forEach((open) => open.catch(() => {}));
+  await tick();
+  assert.equal(calls.length, 4);
+  // An open that waits and is aborted leaves the queue and calls no fetch.
+  controllers[5].abort();
+  await assert.rejects(opens[5], /source busy: the open was cancelled/);
+  // An open that ends gives its place to the next open in the queue.
+  calls[0].done();
+  assert.deepEqual(await opens[0], LOANS);
+  await tick();
+  assert.equal(calls.length, 5);
+  assert.equal(calls[4].signal, controllers[4].signal);
+  // An aborted open with a pending call stops at once, and its call keeps the place until it settles.
+  controllers[1].abort();
+  await assert.rejects(opens[1], /the open was cancelled/);
+  await tick();
+  assert.equal(calls.length, 5);
+  calls[1].done();
+  await tick();
+  assert.equal(calls.length, 6);
+  assert.equal(calls[5].signal, controllers[6].signal);
+  for (let index = 2; index < 10; index += 1) {
+    calls.forEach((call) => call.done());
+    await tick();
+  }
+  assert.equal(calls.length, 9);
+  for (const index of [2, 3, 4, 6, 7, 8, 9]) assert.deepEqual(await opens[index], LOANS);
+  // Aborted opens leave no entry in the queue and hold no place: when the calls end, 4 new opens start at once,
+  // and only live opens get a later place.
+  const held = Array.from({ length: 4 }, () => new AbortController());
+  held.forEach(({ signal }) => resolveSource(root, 'busy', { signal }).catch(() => {}));
+  const queued = Array.from({ length: 50 }, () => new AbortController());
+  const waiting = queued.map(({ signal }) => resolveSource(root, 'busy', { signal }));
+  waiting.forEach((open) => open.catch(() => {}));
+  queued.forEach((controller) => controller.abort());
+  await Promise.allSettled(waiting);
+  const last = resolveSource(root, 'busy');
+  await tick();
+  assert.equal(calls.length, 13);
+  held.forEach((controller) => controller.abort());
+  await tick();
+  assert.equal(calls.length, 13);
+  calls.slice(9, 13).forEach((call) => call.done());
+  await tick();
+  assert.equal(calls.length, 14);
+  calls[13].done();
+  assert.deepEqual(await last, LOANS);
+  const fresh = Array.from({ length: 4 }, () => resolveSource(root, 'busy'));
+  await tick();
+  assert.equal(calls.length, 18);
+  calls.slice(14).forEach((call) => call.done());
+  for (const open of fresh) assert.deepEqual(await open, LOANS);
+});
+
+test('a fetch that ignores the abort keeps its place until it settles', async () => {
+  const root = {};
+  const pending = [];
+  // This fetch does not read the signal, as a page fetch that was written with no signal.
+  bindSource(root, 'deaf', { columns: LOAN_COLUMNS, key: 'id', fetch: () => new Promise((done) => { pending.push(() => done(LOANS)); }) });
+  const tick = () => new Promise((done) => setTimeout(done, 0));
+  for (let round = 0; round < 20; round += 1) {
+    const controller = new AbortController();
+    const open = resolveSource(root, 'deaf', { signal: controller.signal });
+    controller.abort();
+    await assert.rejects(open, /the open was cancelled/);
+  }
+  await tick();
+  assert.equal(pending.length, 4);
+  // A live open waits until a call settles.
+  const live = resolveSource(root, 'deaf');
+  await tick();
+  assert.equal(pending.length, 4);
+  pending[0]();
+  await tick();
+  assert.equal(pending.length, 5);
+  pending[4]();
+  assert.deepEqual(await live, LOANS);
+  pending.slice(1, 4).forEach((done) => done());
+});
+
+test('a sync throw and a reject after the abort free the place, and the next queued open starts', async () => {
+  const root = {};
+  const modes = [];
+  const calls = [];
+  bindSource(root, 'mixed', { columns: LOAN_COLUMNS, key: 'id', fetch: ({ signal }) => {
+    if (modes.shift() === 'throw') throw new Error('offline');
+    return new Promise((done, fail) => {
+      calls.push({ signal, done: () => done(LOANS), fail: () => fail(new Error('aborted')) });
+    });
+  } });
+  const tick = () => new Promise((done) => setTimeout(done, 0));
+  const controllers = Array.from({ length: 4 }, () => new AbortController());
+  const active = controllers.map(({ signal }) => resolveSource(root, 'mixed', { signal }));
+  active.forEach((open) => open.catch(() => {}));
+  await tick();
+  assert.equal(calls.length, 4);
+  // The next open throws at once when it starts. The open after it waits for a place.
+  modes.push('throw', 'pending');
+  const thrower = resolveSource(root, 'mixed');
+  const next = resolveSource(root, 'mixed');
+  await tick();
+  assert.equal(calls.length, 4);
+  // A call that rejects after its abort gives its place to the thrower. The sync throw gives its place to next.
+  controllers[0].abort();
+  await assert.rejects(active[0], /the open was cancelled/);
+  await tick();
+  assert.equal(calls.length, 4);
+  calls[0].fail();
+  await assert.rejects(thrower, /the fetch failed/);
+  await tick();
+  assert.equal(calls.length, 5);
+  calls[4].done();
+  assert.deepEqual(await next, LOANS);
+  calls.slice(1, 4).forEach((call) => call.done());
+});
+
+test('an open leaves no abort listener on the signal when its fetch ends', async () => {
+  const root = {};
+  let fail = false;
+  bindSource(root, 'reused', { columns: LOAN_COLUMNS, key: 'id', fetch: async () => {
+    if (fail) throw new Error('offline');
+    return LOANS;
+  } });
+  const shared = new AbortController();
+  for (let index = 0; index < 12; index += 1) assert.deepEqual(await resolveSource(root, 'reused', { signal: shared.signal }), LOANS);
+  fail = true;
+  await assert.rejects(resolveSource(root, 'reused', { signal: shared.signal }), /the fetch failed/);
+  assert.equal(getEventListeners(shared.signal, 'abort').length, 0);
+  shared.abort();
 });
 
 test('a view of an unknown source is refused', () => {

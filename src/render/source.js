@@ -17,6 +17,8 @@ const MAX_FILTERS = 8;
 const MAX_CHOICES = 20;
 const MAX_ENUM = 100;
 const MAX_PAGE_SIZE = 100;
+// The most fetch calls of one bound source at the same time. A later open waits for a free place.
+const MAX_FETCHES = 4;
 const MAX_PAGE_INDEX = 10000;
 const MAX_DEPTH = 6;
 const MAX_ITEMS = 500;
@@ -385,36 +387,97 @@ export function sourceColumns(root, name) {
   return source ? Object.freeze({ key: source.key, columns: source.columns }) : null;
 }
 
-// The pending fetch of each bound source. While a fetch is pending, each open of the source waits on it, so a
-// series of new fills starts one fetch of the page and not one for each fill. When the fetch settles, the entry
-// goes: a later open fetches fresh rows, and a failed fetch is not kept.
-const fetching = new WeakMap();
+// The fetch places of each bound source: { active, waiting }. An entry of waiting is the start function of an open.
+const places = new WeakMap();
 
-function fetchRows(source) {
-  if (!fetching.has(source)) {
-    const pending = (async () => {
-      // Call the fetch only after the entry is set, so that a fetch that throws at once also removes its entry.
-      await null;
-      try {
-        return checkedRows(source, await source.fetch());
-      } catch (cause) {
-        if (cause instanceof SourceError) throw cause;
-        throw new Error(`source ${source.name}: the fetch failed`, { cause });
-      } finally {
-        if (fetching.get(source) === pending) fetching.delete(source);
-      }
-    })();
-    fetching.set(source, pending);
+// Take a free fetch place of source, or give a promise that resolves when an earlier open gives its place. An
+// abort of signal removes the open from the queue, and the promise rejects.
+function takePlace(source, signal) {
+  let place = places.get(source);
+  if (!place) places.set(source, place = { active: 0, waiting: [] });
+  if (place.active < MAX_FETCHES) {
+    place.active += 1;
+    return null;
   }
-  return fetching.get(source);
+  return new Promise((resolve, reject) => {
+    const start = () => {
+      signal.removeEventListener('abort', leave);
+      resolve();
+    };
+    const leave = () => {
+      place.waiting.splice(place.waiting.indexOf(start), 1);
+      reject(new Error('cancelled'));
+    };
+    place.waiting.push(start);
+    signal.addEventListener('abort', leave, { once: true });
+  });
 }
 
-// Give the frozen rows of a bound source. A fetch result gets the same check as bound rows.
-export async function resolveSource(root, name) {
+// Give the place to the first open that waits, or free it.
+function givePlace(source) {
+  const place = places.get(source);
+  const next = place.waiting.shift();
+  if (next) next();
+  else place.active -= 1;
+}
+
+// Give the frozen rows of a bound source. A fetch result gets the same check as bound rows. Each open calls the
+// fetch of the page with its own signal, so the page checks the session at each call, and no open gets the rows of
+// another open. When the signal aborts, the open stops at once with an error and gives no rows. A source has at
+// most MAX_FETCHES calls at the same time. A later open waits until a call settles. An abort stops the open at
+// once, but its call keeps the place until the fetch of the page settles, so the bound holds for each page fetch.
+export async function resolveSource(root, name, { signal } = {}) {
   const source = bound(root, name);
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
   if (source.rows) return source.rows;
-  return fetchRows(source);
+  const cancelled = () => new Error(`source ${source.name}: the open was cancelled`);
+  if (signal?.aborted) throw cancelled();
+  const own = signal ?? new AbortController().signal;
+  const wait = takePlace(source, own);
+  if (wait) {
+    try {
+      await wait;
+    } catch {
+      throw cancelled();
+    }
+  }
+  let held = true;
+  const free = () => {
+    if (!held) return;
+    held = false;
+    givePlace(source);
+  };
+  if (own.aborted) {
+    free();
+    throw cancelled();
+  }
+  // An abort stops the open at once. The call keeps its place until the fetch of the page settles, so a fetch that
+  // ignores the abort still counts in MAX_FETCHES. The open removes its abort listener when it ends, so a signal
+  // that many opens use keeps no listener.
+  let onAbort;
+  const stop = new Promise((_, reject) => {
+    onAbort = () => reject(cancelled());
+    own.addEventListener('abort', onAbort, { once: true });
+  });
+  stop.catch(() => {});
+  let rows;
+  try {
+    let call;
+    try {
+      call = Promise.resolve(source.fetch({ signal: own }));
+    } catch (error) {
+      call = Promise.reject(error);
+    }
+    call.then(free, free);
+    rows = await Promise.race([call, stop]);
+  } catch (cause) {
+    if (own.aborted) throw cancelled();
+    throw new Error(`source ${source.name}: the fetch failed`, { cause });
+  } finally {
+    own.removeEventListener('abort', onAbort);
+  }
+  if (own.aborted) throw cancelled();
+  return checkedRows(source, rows);
 }
 
 function operationsOf(input) {
@@ -719,14 +782,14 @@ export function applyView(root, rows, value, operations) {
 
 // Resolve the source one time, then apply each view change of the person to those rows.
 // A change never calls the model and never fetches again.
-export async function openView(root, value, operations) {
+export async function openView(root, value, operations, { signal } = {}) {
   // Copy the operations and the value before the fetch. After the fetch, use only these frozen copies.
   const declared = Object.freeze([...operationsOf(operations)]);
   const checked = checkedCopy(root, value, declared);
   if (checked.errors.length) throw new SourceError(checked.errors.join('; '));
   const start = checked.value;
   const source = bound(root, start.source);
-  const rows = await resolveSource(root, start.source);
+  const rows = await resolveSource(root, start.source, { signal });
   const base = { source: start.source, columns: start.columns };
   let current = Object.freeze(start.view === undefined ? base : { ...base, view: start.view });
   let result = applyChecked(source, rows, current);

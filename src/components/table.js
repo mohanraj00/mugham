@@ -59,9 +59,11 @@ export class MuTable extends MuElement {
   #source = new SourceView(this, CONTRACTS.table?.data.source?.operations ?? [], {
     show: (result) => this.#showSource(result),
     fail: (errors) => this.refuse(errors),
+    wait: () => this.#waitSource(),
     label: (name) => this.#label(name),
   });
   #paint = null;
+  #clear = null;
 
   // The contract format cannot compare a row length, a status or a sort key with another field.
   check(data) {
@@ -100,6 +102,10 @@ export class MuTable extends MuElement {
     if (this.fill?.data.source) this.#source.open(this.fill.data.source);
   }
 
+  disconnectedCallback() {
+    this.#source.suspend();
+  }
+
   rendered() {
     this.#source.open(this.fill?.data.source ?? null);
   }
@@ -117,6 +123,12 @@ export class MuTable extends MuElement {
     return index >= 0 ? data.columns[index] : name;
   }
 
+  #waitSource() {
+    if (!this.#clear) return;
+    this.#clear();
+    this.dataset.state = 'loading';
+  }
+
   #showSource(result) {
     if (!this.#paint || !this.fill) return;
     this.dataset.state = result.page.total ? 'default' : 'empty';
@@ -125,6 +137,7 @@ export class MuTable extends MuElement {
 
   render(data) {
     this.#paint = null;
+    this.#clear = null;
     if (data.source) return this.#renderSource(data);
     let key = data.sort_key;
     let direction = data.sort_direction ?? 'ascending';
@@ -194,6 +207,10 @@ export class MuTable extends MuElement {
       });
       return el('th', { scope: 'col' }, button);
     });
+    this.#clear = () => {
+      body.replaceChildren();
+      empty.hidden = true;
+    };
     this.#paint = (result) => {
       const sort = this.#source.view?.sort;
       if (sorts) headers.forEach((header, index) => {
