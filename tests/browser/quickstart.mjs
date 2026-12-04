@@ -43,8 +43,11 @@ function pages(folder) {
   }).sort();
 }
 
-// Opens a page and gives each request of the page, with its status or its error.
-async function load(session, sessionId, url) {
+// Opens a page and gives each request of the page, with its status or its error. If the caller gives `until`, the
+// quiet time counts only after until(requests) is true. A page can do work with no network event before its first
+// API call: for example, the queue page waits until its service worker caches its files, and those requests are
+// not events of the page session.
+async function load(session, sessionId, url, until = () => true) {
   const requests = new Map();
   let last = Date.now();
   const listener = (message) => {
@@ -63,7 +66,8 @@ async function load(session, sessionId, url) {
     await open(session, sessionId, url);
     const start = Date.now();
     while (Date.now() - start < LIMIT) {
-      if (Date.now() - last > QUIET && ![...requests.values()].some((request) => request.open)) break;
+      const values = [...requests.values()];
+      if (Date.now() - last > QUIET && !values.some((request) => request.open) && until(values)) break;
       await sleep(50);
     }
   } finally {
@@ -104,7 +108,8 @@ async function main() {
     await session.send('Network.setCacheDisabled', { cacheDisabled: true }, sessionId);
     let total = 0;
     for (const page of list) {
-      const requests = await load(session, sessionId, `${origin}/${page}`);
+      const asks = (requests) => requests.some((request) => apiCall(request.url));
+      const requests = await load(session, sessionId, `${origin}/${page}`, NEEDS.has(page) ? asks : undefined);
       const files = requests.filter((request) => file(request.url));
       if (NEEDS.has(page)) {
         const calls = requests.filter((request) => apiCall(request.url));
