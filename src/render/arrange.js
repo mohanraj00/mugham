@@ -151,6 +151,11 @@ export function arrangeErrors(value, declaration, catalog) {
       if (own(item, 'action')) errors.push(`${path}.action: ${name} does not take an action`);
       return;
     }
+    // A data grid with a bound source is read-only, so it is not an action item and it takes no action.
+    if (name === 'data-grid' && own(fill.data, 'source')) {
+      if (own(item, 'action')) errors.push(`${path}.action: a data-grid with a source does not take an action`);
+      return;
+    }
     if (!own(item, 'action')) return errors.push(`${path}.action: a bound action is necessary for ${name}`);
     if (typeof action !== 'string' || !own(actions, action)) {
       return errors.push(`${path}.action: the page bound no action with the id ${shown(action)}`);

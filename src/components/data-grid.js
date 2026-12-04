@@ -1,10 +1,13 @@
 // An editable grid with typed cells (catalog/data-grid.json). A person moves between the cells with the
 // keyboard and edits one cell in place. Each saved change goes to the application as one action. The cell
 // shows a text marker until the receipt comes back. The kit computes no formula: the application sends each
-// new value in a new fill. src/components/data-grid.md gives the rules.
+// new value in a new fill. src/components/data-grid.md gives the rules. Instead of rows, a fill can name a
+// source that the page bound in code. Such a grid is read-only (mohanraj00/mugham#278).
 import { MuElement } from '../primitives/base.js';
 import { ActionState, BINDING_KEYS } from '../actions/action.js';
 import { el, sheet } from '../render/dom.js';
+import { CONTRACTS } from '../render/registry.js';
+import { SourceView, cellText } from '../render/source-view.js';
 import { isDate } from '../render/validate.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { REFERENCE_CSS, showReference } from './receipt.js';
@@ -20,6 +23,8 @@ const MARKERS = Object.freeze({ changed: 'Changed', pending: 'Pending', error: '
 const SENT = Object.freeze({ row: 'Row', column: 'Column', value: 'Value' });
 const READ_ONLY = 'This cell is read-only.';
 const TYPES = Object.freeze(['text', 'number', 'date', 'choice']);
+// The column type of a bound source that each cell type shows.
+const SOURCE_TYPES = Object.freeze({ text: 'text', number: 'number', date: 'date', choice: 'enum' });
 // The keys of a binding.
 const KEYS = BINDING_KEYS['data-grid'];
 // The limits of the contracts: 200 rows, 30 columns, 20 choices, a key of 40 characters and a label of 80 characters.
@@ -139,6 +144,11 @@ export class MuDataGrid extends MuElement {
       background: var(--mu-color-surface); color: var(--mu-color-text); font: var(--mu-type-body); cursor: pointer;
     }
     .muted { font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
+    .view-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mu-space-2); margin-block-end: var(--mu-space-2); }
+    .view-controls:empty { display: none; }
+    .view-control { display: inline-flex; align-items: center; gap: var(--mu-space-1); font: var(--mu-type-caption); }
+    .view-controls select, .view-controls button { font: inherit; min-height: var(--mu-size-control); }
+    .view-controls [aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
     @media (forced-colors: active) {
       .scroll, th, td, .editor { border-color: CanvasText; }
       thead th, thead td { color: CanvasText; }
@@ -171,6 +181,15 @@ export class MuDataGrid extends MuElement {
   #pending = null;
   #timer = new ReceiptTimer();
   #patience = PATIENCE;
+  #source = new SourceView(this, CONTRACTS['data-grid']?.data.source?.operations ?? [], {
+    show: (result) => this.#showSource(result),
+    fail: (errors) => this.refuse(errors),
+    check: (declared) => this.#sourceErrors(declared),
+    label: (name) => this.fill?.data.columns.find(({ data: column }) => column.key === name)?.data.label ?? name,
+    sortSelect: true,
+  });
+  #rowsHost = null;
+  #empty = null;
 
   // The state of the action can only be read. Only the binding, a saved change and a receipt change it.
   get action() {
@@ -298,6 +317,15 @@ export class MuDataGrid extends MuElement {
       if (bound && column.type !== bound.type) return [`${at}.type: the type is not the type of the application`];
       if (bound && !sameList(choices ?? [], bound.choices)) return [`${at}.choices: the choices are not the choices of the application`];
     }
+    if (data.source) {
+      // A grid with a source is read-only. The page check of the source gives the type of each column.
+      if (policy) return ['data.source: a grid with a source is read-only, so it has no action binding'];
+      const names = data.source.columns;
+      if (names.length !== data.columns.length) return ['data.columns: the column count must equal the count of data.source.columns'];
+      const index = data.columns.findIndex(({ data: column }, at) => column.key !== names[at]);
+      if (index >= 0) return [`data.columns[${index}].data.key: must be the source column ${names[index]}`];
+      return [];
+    }
     const rows = new Set();
     for (const [index, { data: row }] of data.rows.entries()) {
       const at = `data.rows[${index}].data`;
@@ -319,6 +347,7 @@ export class MuDataGrid extends MuElement {
   }
 
   state(data) {
+    if (data.source) return 'loading';
     if (this.#sent) return 'pending';
     if ([...this.#changes.values()].some((change) => change.state === 'error')) return 'error';
     if (!data.rows.length) return 'empty';
@@ -327,11 +356,36 @@ export class MuDataGrid extends MuElement {
 
   refuse(errors) {
     this.#editing = null;
+    this.#source.close();
+    this.#rowsHost = null;
     super.refuse(errors);
+  }
+
+  connectedCallback() {
+    if (this.fill?.data.source) this.#source.open(this.fill.data.source);
   }
 
   rendered() {
     this.#flush();
+    this.#source.open(this.fill?.data.source ?? null);
+  }
+
+  // The source needs a key column: the key and the label of each row are its key cell. Each column of the
+  // grid shows a source column of the same type, and a choice column has the values of an enum column.
+  #sourceErrors(declared) {
+    if (declared.key === null) return ['data.source.source: a grid needs a source with a key column'];
+    const types = new Map(declared.columns.map((column) => [column.name, column]));
+    const errors = [];
+    for (const [index, { data: column }] of this.fill.data.columns.entries()) {
+      const source = types.get(column.key);
+      const at = `data.columns[${index}].data`;
+      if (source.type !== SOURCE_TYPES[column.type]) {
+        errors.push(`${at}.type: the source column ${column.key} has the type ${source.type}`);
+      } else if (column.type === 'choice' && !sameList(column.choices, source.values)) {
+        errors.push(`${at}.choices: must be the values of the source column ${column.key}`);
+      }
+    }
+    return errors;
   }
 
   render(data) {
@@ -345,26 +399,9 @@ export class MuDataGrid extends MuElement {
     const fresh = json !== this.#seen;
     if (fresh) this.#confirmed.clear();
     this.#seen = json;
-    const policy = this.#policy;
-    const bound = policy !== null;
-    // A person can edit a cell only if the application binds its row key and its column key.
-    this.#columns = data.columns.map(({ data: column }) => ({ key: column.key, label: column.label, type: column.type,
-      locked: column.read_only === true || !bound || !Object.hasOwn(policy.columns, column.key), choices: column.choices ?? [] }));
-    const body = el('tbody');
-    this.#rows = data.rows.map(({ data: item }) => {
-      const row = { key: item.key, label: item.label, cells: [] };
-      const line = el('tr', {}, el('th', { scope: 'row' }, item.label));
-      for (const [index, column] of this.#columns.entries()) {
-        const source = item.cells[index].data;
-        const editable = bound && Object.hasOwn(policy.rows, row.key) && !column.locked && source.read_only !== true;
-        const td = el('td', { class: column.type, part: 'cell', tabindex: '-1', 'aria-readonly': editable ? 'false' : 'true' });
-        const cell = { id: JSON.stringify([row.key, column.key]), row, column, td, editable, value: source.value ?? '' };
-        row.cells.push(cell);
-        line.append(td);
-      }
-      body.append(line);
-      return row;
-    });
+    this.#rowsHost = null;
+    if (data.source) return this.#renderSource(data);
+    this.#table(data);
     // A change stays if its cell is in the new data and a person can edit it. A change that waits for its
     // receipt also stays on a cell that is now read-only, so the receipt can show its result. A change that
     // is not done on such a cell stays until the application sends new data.
@@ -376,32 +413,6 @@ export class MuDataGrid extends MuElement {
     // The state of the grid agrees with the changes that stay.
     this.dataset.state = this.state(data);
     for (const row of this.#rows) for (const cell of row.cells) this.#paint(cell);
-    const start = (this.#current && this.#find(this.#current.row, this.#current.column)) ?? this.#rows[0]?.cells[0];
-    if (start) {
-      start.td.setAttribute('tabindex', '0');
-      this.#current = { row: start.row.key, column: start.column.key };
-    } else {
-      this.#current = null;
-    }
-    const table = el('table', { role: 'grid', 'aria-label': data.label, 'aria-readonly': bound ? 'false' : 'true' },
-      el('thead', {}, el('tr', {}, el('td'), ...this.#columns.map((column) => el('th', { scope: 'col', class: column.type }, column.label)))), body);
-    table.addEventListener('keydown', (event) => this.#key(event));
-    table.addEventListener('focusin', (event) => this.#focused(event));
-    table.addEventListener('focusout', (event) => {
-      // The focus left the editor, for example with Tab or a click. A valid value is saved.
-      if (this.#editing && event.target === this.#editing.input) this.#commit(false);
-    });
-    table.addEventListener('mousedown', (event) => {
-      const cell = this.#cellOf(event.target);
-      this.#armed = Boolean(cell) && this.shadowRoot.activeElement === cell.td;
-    });
-    // The first click moves the focus to a cell. A click on the cell that has the focus opens its editor.
-    table.addEventListener('click', (event) => {
-      const cell = this.#cellOf(event.target);
-      if (cell && this.#armed && !this.#editing) this.#open(cell);
-      this.#armed = false;
-    });
-    this.#scroll = el('div', { class: 'scroll', part: 'scroll' }, table);
     this.#status = el('p', { class: 'status', id: 'status', role: 'status', 'aria-live': 'polite', part: 'status' });
     this.#reference = el('div', { class: 'reference-row' });
     const detail = el('p', { class: 'muted', role: 'status', part: 'pending' });
@@ -435,6 +446,94 @@ export class MuDataGrid extends MuElement {
       data.rows.length ? null : el('p', { part: 'empty' }, 'No rows. Change the request, or try again later.'),
       this.#status, this.#reference, detail, exits,
       el('p', { class: 'muted', part: 'authorship' }, `Author: ${author.type} ${author.id}${name}`))];
+  }
+
+  // Make the columns, the rows, the cells and the table of data. #paint gives each cell its text.
+  #table(data) {
+    const policy = this.#policy;
+    const bound = policy !== null;
+    // A person can edit a cell only if the application binds its row key and its column key.
+    this.#columns = data.columns.map(({ data: column }) => ({ key: column.key, label: column.label, type: column.type,
+      locked: column.read_only === true || !bound || !Object.hasOwn(policy.columns, column.key), choices: column.choices ?? [] }));
+    const body = el('tbody');
+    this.#rows = data.rows.map(({ data: item }) => {
+      const row = { key: item.key, label: item.label, cells: [] };
+      const line = el('tr', {}, el('th', { scope: 'row' }, item.label));
+      for (const [index, column] of this.#columns.entries()) {
+        const source = item.cells[index].data;
+        const editable = bound && Object.hasOwn(policy.rows, row.key) && !column.locked && source.read_only !== true;
+        const td = el('td', { class: column.type, part: 'cell', tabindex: '-1', 'aria-readonly': editable ? 'false' : 'true' });
+        const cell = { id: JSON.stringify([row.key, column.key]), row, column, td, editable, value: source.value ?? '' };
+        row.cells.push(cell);
+        line.append(td);
+      }
+      body.append(line);
+      return row;
+    });
+    const start = (this.#current && this.#find(this.#current.row, this.#current.column)) ?? this.#rows[0]?.cells[0];
+    if (start) {
+      start.td.setAttribute('tabindex', '0');
+      this.#current = { row: start.row.key, column: start.column.key };
+    } else {
+      this.#current = null;
+    }
+    const table = el('table', { role: 'grid', 'aria-label': data.label, 'aria-readonly': bound ? 'false' : 'true' },
+      el('thead', {}, el('tr', {}, el('td'), ...this.#columns.map((column) => el('th', { scope: 'col', class: column.type }, column.label)))), body);
+    table.addEventListener('keydown', (event) => this.#key(event));
+    table.addEventListener('focusin', (event) => this.#focused(event));
+    table.addEventListener('focusout', (event) => {
+      // The focus left the editor, for example with Tab or a click. A valid value is saved.
+      if (this.#editing && event.target === this.#editing.input) this.#commit(false);
+    });
+    table.addEventListener('mousedown', (event) => {
+      const cell = this.#cellOf(event.target);
+      this.#armed = Boolean(cell) && this.shadowRoot.activeElement === cell.td;
+    });
+    // The first click moves the focus to a cell. A click on the cell that has the focus opens its editor.
+    table.addEventListener('click', (event) => {
+      const cell = this.#cellOf(event.target);
+      if (cell && this.#armed && !this.#editing) this.#open(cell);
+      this.#armed = false;
+    });
+    this.#scroll = el('div', { class: 'scroll', part: 'scroll' }, table);
+  }
+
+  // The rows of a bound source. The grid is read-only, so it has no pending part and no action.
+  #renderSource(data) {
+    this.#pending = null;
+    this.#scroll = null;
+    this.#rows = [];
+    this.#columns = [];
+    this.#current = null;
+    this.#rowsHost = el('div', { class: 'source-rows', part: 'source-rows' });
+    this.#empty = el('p', { part: 'empty' }, 'No rows. Change the filter, or try again later.');
+    this.#empty.hidden = true;
+    this.#status = el('p', { class: 'status', id: 'status', role: 'status', 'aria-live': 'polite', part: 'status' });
+    this.#reference = el('div', { class: 'reference-row' });
+    const author = this.fill.slots.authorship;
+    const name = author.name ? ` (${author.name})` : '';
+    return [this.#source.bar, el('div', { class: 'grid', role: 'group', 'aria-label': data.label, part: 'data-grid' },
+      el('p', { class: 'title', part: 'title' }, data.label), this.#rowsHost, this.#empty, this.#source.status,
+      this.#status, this.#reference, el('p', { class: 'muted', part: 'authorship' }, `Author: ${author.type} ${author.id}${name}`))];
+  }
+
+  // Each row of the view is a row of read-only cells. A view change keeps the focus on the same cell.
+  #showSource(result) {
+    if (!this.#rowsHost || !this.fill) return;
+    const data = this.fill.data;
+    const active = this.shadowRoot.activeElement;
+    const keep = active && this.#current && this.#scroll?.contains(active) ? { ...this.#current } : null;
+    const rows = result.rows.map((row, index) => ({ data: { key: String(result.keys[index]), label: cellText(result.keys[index]),
+      cells: data.columns.map(({ data: column }) => ({ component: `${column.type}-cell`,
+        data: row[column.key] === null ? {} : { value: row[column.key] } })) } }));
+    this.#table({ ...data, rows });
+    for (const row of this.#rows) for (const cell of row.cells) this.#paint(cell);
+    this.#rowsHost.replaceChildren(this.#scroll);
+    this.#empty.hidden = result.page.total > 0;
+    this.dataset.state = result.page.total ? 'default' : 'empty';
+    if (!keep) return;
+    const cell = this.#find(keep.row, keep.column) ?? this.#rows[0]?.cells[0];
+    if (cell) this.#focus(cell);
   }
 
   #restore(keep) {

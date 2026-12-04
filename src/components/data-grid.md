@@ -33,6 +33,10 @@ The element refuses a fill in these conditions, because the contract format cann
 
 Each header, each value and each marker shows as text. A fill has no tool, no formula and no style.
 
+## Bound source
+
+Instead of `rows`, a fill can give `source`: the name of a source that the page bound with `bindSource`, the shown columns and a start view. A fill gives exactly one of the two fields. Such a grid is read-only, and the page binds no action to it. The source has a key column, and the key cell of each row is the row key and the row label. The key of each grid column is the source column at the same place, and its type agrees: `text`, `number`, `date`, and `choice` for an `enum` column with the same values. The bar above the grid has a sort select, a select for each `enum` column, and the Previous page and Next page buttons. The grid shows 25 rows on each page if the fill gives no page. [docs/guides/adaptive.md](../../docs/guides/adaptive.md#bind-a-data-source) gives the rules.
+
 ## Keyboard
 
 The grid follows the ARIA grid pattern. The table has the role `grid`. Each column header and each row header is a header cell, so a screen reader reads the two headers of a cell. One cell has the Tab stop.
@@ -139,6 +143,7 @@ A grid of 50 rows and 12 columns has 600 cells. The grid scrolls inside its own 
 |---|---|
 | `default` | A person can edit each cell that is not read-only. |
 | `empty` | The grid has no rows. It shows the column headers and `No rows. Change the request, or try again later.` |
+| `loading` | A grid with a bound source waits for its rows. |
 | `disabled` | The grid has no binding. Each cell is read-only, and the keys still move the focus. |
 | `pending` | A request waits for its receipt. Its cell shows `Pending`. |
 | `error` | The last receipt of a cell has `ok` set to `false`. The cell shows `Not done`. |

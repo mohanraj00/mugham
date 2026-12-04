@@ -16,7 +16,7 @@ class TableContractTest(unittest.TestCase):
         for data in [DATA, {**DATA, 'rows': []},
                      {'label': 'Sample rows', 'columns': ['Name'], 'rows': [fill('table-row', {'cells': ['']})]}]:
             self.assertEqual(catalog.fill_errors(outer('table', data), CATALOG), [])
-        self.assertEqual(CATALOG['table']['states'], ['default', 'empty', 'refused'])
+        self.assertEqual(CATALOG['table']['states'], ['default', 'empty', 'loading', 'refused'])
 
     def test_limits_and_types(self):
         cases = [({'columns': ['Name'] * 13}, 'data.columns: more than 12 items'),

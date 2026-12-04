@@ -29,6 +29,7 @@ A contract is one JSON file in `catalog/`, for example `catalog/card.json`. The 
 | `slots` | Optional. The provenance slots: `authorship`, `citation` or the two. Each slot has the `required` key. See "Slots". |
 | `parts` | Optional. The part names that a page can use in `::part()` rules. See "Parts". |
 | `data` | The data fields. Each field has a type, a label and the `required` key. |
+| `exactly_one` | Optional. A list of one group of 2 or 3 optional field names. A fill gives exactly one field of the group, for example `[["rows", "source"]]`. |
 | `states` | The states of the component: `default`, `empty`, `loading`, `disabled`, `confirm`, `pending`, `done`, `error`, `refused`, `expanded`, `collapsed` or `open`. A component shows `confirm` while a person decides on a confirm step. A collapsible card or an accordion uses `expanded` and `collapsed`. A dialog or drawer uses `open` while it is modal. A menu, tooltip or toast uses `open` while its popover shows. |
 | `tokens` | The design tokens that the component uses. |
 | `accessibility` | The role, the accessible name (not for the role `none`), the keys, and support for forced colors and reduced motion. |
@@ -65,6 +66,7 @@ A contract, a part and a data field can have the optional key `deprecated`. Its 
 | `enum` | One string from `values`. | |
 | `list` | An array of items. An item is a scalar field, a record or a component field. | `max_items` is necessary. Use `min_items` for a lower limit and `unique_items` to require distinct items. |
 | `record` | An object with the scalar fields declared in `fields`. | For list items only. Include each required field. Each key must be in `fields`. |
+| `source` | A bound data source: `{ source, columns, view }`. The page binds the source in code. The fill gives the source name, the shown columns and an optional start view. | `operations` is necessary: 1 to 5 of `sort`, `filter`, `group`, `expand` and `page`. The view can use only these operations. A value that looks like an expression, a formula or a function name is refused. [docs/guides/adaptive.md](../../docs/guides/adaptive.md#bind-a-data-source) gives the shapes. |
 | `component` | A fill of the named component. | `name` names one component. `names` names 2 to 12 components, and the fill can be of each of them. Each named component must be in the catalog. Use `field: true` in place of `name` or `names` to accept components whose contracts declare `field: true`. |
 
 A field with `editable: true` is a form input. A component field cannot be editable.

@@ -272,6 +272,7 @@ function sample(field) {
       const name = field.field ? 'field' : field.name ?? field.names[0];
       return fill(name, sampleData(CATALOG[name]));
     }
+    case 'source': return { source: 'loans', columns: ['title'] };
     default: assert.fail(`Unknown field type ${field.type}`);
   }
 }
@@ -286,7 +287,9 @@ function sampleData(contract) {
   if (Object.hasOwn(TEMPORAL_SAMPLES, contract.name)) return TEMPORAL_SAMPLES[contract.name];
   if (contract.name === 'multi-choice-field') return { label: 'Plants', choices: ['Mist fern'], value: ['Mist fern'] };
   if (contract.name === 'range-field') return { label: 'Loan period in days', minimum: 7, maximum: 28, step: 7, value: 14 };
-  return Object.fromEntries(Object.entries(contract.data).map(([key, field]) => [key, sample(field)]));
+  // A fill gives exactly one field of each exactly_one group: the sample gives the first.
+  const skipped = new Set((contract.exactly_one ?? []).flatMap((group) => group.slice(1)));
+  return Object.fromEntries(Object.entries(contract.data).filter(([key]) => !skipped.has(key)).map(([key, field]) => [key, sample(field)]));
 }
 
 for (const [name, contract] of Object.entries(CATALOG)) {
@@ -303,6 +306,16 @@ for (const [name, contract] of Object.entries(CATALOG)) {
     assert.deepEqual(instanceErrors(valid.data, dataSchema), []);
     assert.notDeepEqual(instanceErrors(invalid, schema), []);
     assert.notDeepEqual(instanceErrors(invalid.data, dataSchema), []);
+    // Each exported schema refuses a fill that gives two fields of an exactly_one group, or no field of the group.
+    for (const [first, second] of contract.exactly_one ?? []) {
+      const both = { ...valid.data, [second]: sample(contract.data[second]) };
+      const neither = Object.fromEntries(Object.entries(valid.data).filter(([key]) => key !== first));
+      for (const data of [both, neither]) {
+        assert.notDeepEqual(validateFill({ ...valid, data }), []);
+        assert.notDeepEqual(instanceErrors({ ...valid, data }, schema), []);
+        assert.notDeepEqual(instanceErrors(data, dataSchema), []);
+      }
+    }
   });
 }
 

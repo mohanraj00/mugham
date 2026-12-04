@@ -1,18 +1,25 @@
 {
   "name": "table",
-  "description": "Text columns and rows with optional status text. Columns must not be empty. Each row has one cell per column. Each status is in status_values. The sort key is a zero-based column index. Sort direction needs a sort key. Equal cells keep their input order. A new fill resets the sort.",
+  "description": "Text columns and rows with optional status text. Each row has one cell per column, and each status is in status_values. The sort key is a zero-based column index. Equal cells keep their order. Instead of rows, a table can show a source that the page bound, and a person can sort, filter and page it.",
+  "version": "1.1.0",
   "parts": [
     {"name": "authorship", "description": "Type and ID of the author, with a name when available.", "guardrail": true},
     {"name": "copy", "description": "Button that copies text.", "guardrail": true},
     {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
     {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
     {"name": "empty", "description": "Message that shows when there are no items.", "guardrail": false},
+    {"name": "filter", "description": "Select that filters the rows of a bound source by one column.", "guardrail": false},
     {"name": "icon", "description": "Decorative SVG icon of a sort mark.", "guardrail": false},
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
+    {"name": "page-next", "description": "Button that shows the next page of rows of a bound source.", "guardrail": false},
+    {"name": "page-previous", "description": "Button that shows the previous page of rows of a bound source.", "guardrail": false},
     {"name": "reason", "description": "Reason for a refusal or an edit error.", "guardrail": true},
+    {"name": "sort", "description": "Select that sorts the rows of a bound source.", "guardrail": false},
     {"name": "sort-mark", "description": "Mark after a column label. It shows that the column can sort, and the sort direction.", "guardrail": false},
     {"name": "sort-status", "description": "Text that gives the sort column and direction.", "guardrail": true},
-    {"name": "table", "description": "Scroll area that contains the table.", "guardrail": false}
+    {"name": "table", "description": "Scroll area that contains the table.", "guardrail": false},
+    {"name": "view-controls", "description": "Controls that change the view of a bound source.", "guardrail": false},
+    {"name": "view-status", "description": "Text that gives the shown rows and the page of a bound source.", "guardrail": true}
   ],
   "data": {
     "label": {"type": "text", "label": "Table name", "required": true, "min_length": 1, "size": "title"},
@@ -25,7 +32,6 @@
     },
     "rows": {
       "type": "list",
-      "required": true,
       "max_items": 500,
       "items": {"type": "component", "label": "Row", "name": "table-row"}
     },
@@ -36,9 +42,11 @@
       "label": "Allowed row status values",
       "max_items": 20,
       "items": {"type": "text", "label": "Status", "min_length": 1, "size": "line"}
-    }
+    },
+    "source": {"type": "source", "label": "Bound source", "operations": ["sort", "filter", "page"]}
   },
-  "states": ["+empty", "+refused"],
+  "exactly_one": [["rows", "source"]],
+  "states": ["+empty", "+loading", "+refused"],
   "tokens": [
     "color.text", "color.text-muted", "color.border", "color.surface", "size.column-narrow", "size.column-wide",
     "space.1", "space.2", "space.3", "type.body", "type.caption", "type.weight-strong", "color.surface-subtle", "radius.1", "size.control",

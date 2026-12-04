@@ -22,6 +22,7 @@ const SRC = [
   'render/arrange.js', 'render/catalog.js', 'render/dom.js', 'render/range.js', 'render/registry.js', 'render/resolve.js',
   'render/rich-text-value.js', 'render/rich-text.js', 'render/rules.js', 'render/validate.js', 'styles/page.css', 'thread/index.js', 'tokens/tokens.css',
   'render/source.js',
+  'render/source-view.js',
 ];
 const CATALOG = [
   'accordion.json', 'action-button.json', 'action-queue.json', 'app-shell.json', 'approval-queue.json', 'avatar.json', 'badge.json', 'breadcrumbs.json', 'button.json', 'card-grid.json', 'card.json', 'chart-series.json',

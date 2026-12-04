@@ -124,8 +124,11 @@ class ChangedSetTest(unittest.TestCase):
             value['cases'][1]['since'] = '1.2.0'
         self.change('catalog/fills.json', later)
         self.write_manifest('1.2.0')
-        count = len(json.loads((self.set / 'catalog/fills.json').read_text(encoding='utf-8'))['cases'])
-        for since, expected in ((None, count), ('1.2.0', count), ('1.1.0', count - 1), ('1.0.0', count - 2)):
+        cases = json.loads((self.set / 'catalog/fills.json').read_text(encoding='utf-8'))['cases']
+        # The set can have other cases of a later release than 1.0.0, so count the cases of each release.
+        upto = lambda since: sum(1 for case in cases if run.version(case['since']) <= run.version(since))
+        self.assertEqual(upto('1.1.0') - upto('1.0.0'), 1)
+        for since, expected in ((None, len(cases)), ('1.2.0', upto('1.2.0')), ('1.1.0', upto('1.1.0')), ('1.0.0', upto('1.0.0'))):
             with self.subTest(since=since):
                 report = run.run(self.set, VALIDATOR, since=since, kinds=['fill'])
                 self.assertEqual((report['passed'], report['cases']), (True, {'fill': expected}))

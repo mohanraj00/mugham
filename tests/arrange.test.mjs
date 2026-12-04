@@ -111,6 +111,17 @@ test('an item uses only a binding whose keys its component uses', () => {
     ['items[0].action: data-grid does not use the key label of the binding of the action upload']);
 });
 
+test('a data grid with a bound source is read-only, so it needs no action and takes none', () => {
+  const desk = { regions: [{ name: 'answer', allow: ['data-grid'], max: 1 }], actions: { ...DESK.actions }, actor: DESK.actor };
+  const grid = fill('data-grid', { label: 'Overdue loans',
+    columns: [fill('data-grid-column', { key: 'title', label: 'Title', type: 'text' })],
+    source: { source: 'loans', columns: ['title'] } });
+  const check = (item) => validateArrange({ arrange: 'answer', items: [item] }, desk);
+  assert.deepEqual(check(grid), []);
+  assert.deepEqual(check({ ...grid, action: 'renew-due' }),
+    ['items[0].action: a data-grid with a source does not take an action']);
+});
+
 test('an invalid declaration causes a TypeError', () => {
   assert.throws(() => validateArrange({ arrange: 'answer', items: [card('a')] }, { regions: [] }),
     /surface: regions: must be a list of 1 to 20 regions/);

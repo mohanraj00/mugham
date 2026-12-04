@@ -12,7 +12,7 @@ import { bindSource, checkView } from '../src/render/source.js';
 
 const GUIDES = ['adaptive.md', 'design.md'];
 const BLOCK = /^```(\w*)\n([\s\S]*?)^```$/gm;
-// The view operations that the table declares in adaptive.md, "Bind a data source and its view operations".
+// The view operations that the table declares in adaptive.md, "Bind a data source".
 const OPERATIONS = ['sort', 'filter', 'page'];
 const OPERATIONS_TEXT = 'the table declares the operations `sort`, `filter` and `page`';
 
@@ -102,7 +102,7 @@ test('each code block of the adaptive screens guide is accepted, or refused with
   assert.ok(text('adaptive.md').includes(OPERATIONS_TEXT));
   const counts = check('adaptive.md');
   assert.deepEqual(counts, {
-    declaration: 1, arrange: 5, source: 1, view: 2, 'follow-up binding': 1, 'follow-up': 2,
+    declaration: 1, arrange: 5, source: 1, view: 2, fill: 2, 'follow-up binding': 1, 'follow-up': 2,
   });
 });
 
@@ -115,5 +115,5 @@ test('a refused sample has a text block, and an accepted sample has none', () =>
     const refused = samples(name).filter((sample) => sample.expected.length);
     for (const sample of refused) assert.ok(sample.expected.every((line) => line.length > 0), `${name}:${sample.line}`);
   }
-  assert.equal(samples('adaptive.md').filter((sample) => sample.expected.length).length, 5);
+  assert.equal(samples('adaptive.md').filter((sample) => sample.expected.length).length, 6);
 });

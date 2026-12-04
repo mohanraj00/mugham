@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>Bound loans</title>
+  <link rel="stylesheet" href="../../src/tokens/tokens.css">
+  <link rel="stylesheet" href="../../src/styles/page.css">
+  <script type="module" src="loans-source.js"></script>
+  <script type="module" src="../frame.js"></script>
+</head>
+<body>
+  <main id="loans">
+    <h1>Bound loans</h1>
+    <p>The page binds the source <code>loans</code> in code. The two fills name the source, so the model never gives the rows. Sort, filter and page the rows. A view change calls no model and fetches no rows again.</p>
+    <h2>Table</h2>
+    <mu-table></mu-table>
+    <h2>Data grid</h2>
+    <mu-data-grid></mu-data-grid>
+    <p id="fetches" aria-live="polite"></p>
+  </main>
+</body>
+</html>

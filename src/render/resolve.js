@@ -73,6 +73,7 @@ export function resolveContract(contract, { defaults = DEFAULTS, checked = true 
     ...(own(contract, 'parts') ? { parts: contract.parts } : {}),
     data: Object.fromEntries(Object.entries(contract.data).map(([key, field]) =>
       [key, resolvedField(key, field, 'data.' + key, defaults, errors)])),
+    ...(own(contract, 'exactly_one') ? { exactly_one: contract.exactly_one } : {}),
     states: mergedList(stated(contract, 'states', undefined), base.states, 'states', errors),
     tokens: mergedList(stated(contract, 'tokens', undefined), base.tokens, 'tokens', errors),
     accessibility: Object.fromEntries(Object.keys(CONTRACT_SCHEMA.properties.accessibility.properties)

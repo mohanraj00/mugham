@@ -88,7 +88,7 @@ test('each bound row agrees with the columns', () => {
   ];
   assert.throws(() => page(bad), (error) => {
     for (const part of ['rows[0].due', 'rows[1].title', 'rows[1].fee', 'rows[2].fee: the cell is missing',
-      'rows[3]."shelf"', 'rows[3].id: two rows have the key', 'rows[4].id: the key cell cannot be null']) {
+      'rows[3]: the source has no column "shelf"', 'rows[3].id: two rows have the key', 'rows[4].id: the key cell cannot be null']) {
       assert.ok(error.message.includes(part), part);
     }
     return error instanceof TypeError;
@@ -169,6 +169,45 @@ test('a fetch result gets the same check as bound rows', async () => {
   await assert.rejects(resolveSource(root, 'down'), (error) => error.message === 'source down: the fetch failed'
     && error.cause.message === 'offline');
   await assert.rejects(resolveSource(root, 'other'), /no source with the name "other"/);
+});
+
+test('the opens of a source share one pending fetch, and a later open fetches again', async () => {
+  const root = {};
+  let calls = 0;
+  let release;
+  bindSource(root, 'slow', { columns: LOAN_COLUMNS, key: 'id', fetch: () => {
+    calls += 1;
+    return new Promise((done) => { release = () => done(LOANS); });
+  } });
+  const opens = [1, 2, 3].map(() => resolveSource(root, 'slow'));
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  release();
+  const results = await Promise.all(opens);
+  assert.ok(results.every((rows) => rows === results[0]));
+  const later = resolveSource(root, 'slow');
+  await Promise.resolve();
+  assert.equal(calls, 2);
+  release();
+  assert.deepEqual(await later, LOANS);
+  let failures = 0;
+  bindSource(root, 'flaky', { columns: LOAN_COLUMNS, fetch: async () => {
+    failures += 1;
+    if (failures === 1) throw new Error('offline');
+    return LOANS;
+  } });
+  await assert.rejects(resolveSource(root, 'flaky'), /the fetch failed/);
+  assert.deepEqual(await resolveSource(root, 'flaky'), LOANS);
+  // A fetch that throws before it gives a promise is not kept either.
+  let throws = 0;
+  bindSource(root, 'sudden', { columns: LOAN_COLUMNS, fetch: () => {
+    throws += 1;
+    if (throws === 1) throw new Error('offline');
+    return Promise.resolve(LOANS);
+  } });
+  await assert.rejects(resolveSource(root, 'sudden'), /the fetch failed/);
+  assert.deepEqual(await resolveSource(root, 'sudden'), LOANS);
+  assert.equal(throws, 2);
 });
 
 test('a view of an unknown source is refused', () => {
@@ -302,7 +341,7 @@ test('a view operation that the component does not declare is refused', () => {
   const value = { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: 'overdue' }, tab: { index: 1 } } };
   assert.deepEqual(checkView(root, value, ['sort', 'page']), [
     'value.view.filter: the component does not declare the operation filter',
-    'value.view."tab": unknown view operation',
+    'value.view: unknown view operation "tab"',
   ]);
   assert.match(checkView(root, value, ['sort', 'formula']).join('; '), /^operations:/);
   assert.match(checkView(root, value, ['sort', 'sort']).join('; '), /^operations:/);
@@ -331,7 +370,7 @@ test('a view value is checked against the column type and the operator', () => {
     'value.view.filter[3].at-most: must be a date in the form YYYY-MM-DD, as the column type is date',
     'value.view.filter[4].one-of: must be a list of 1 to 20 values',
     'value.view.filter[5]: give exactly one operator from equals, not-equals, one-of, at-least, at-most, contains',
-    'value.view.filter[6]."like": unknown operator',
+    'value.view.filter[6]: unknown operator "like"',
     'value.view.filter[6]: give exactly one operator from equals, not-equals, one-of, at-least, at-most, contains',
     'value.view.sort.order: must be ascending or descending',
     'value.view.page.size: must be an integer from 1 to 100',

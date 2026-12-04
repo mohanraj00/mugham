@@ -188,11 +188,11 @@ items[1].action: the fill names the action renew-due two times
 - The fill removes a pending action or an open confirm step.
 - A new action item has the operation of an element that stays on the page.
 
-## Bind a data source and its view operations
+## Bind a data source
 
-The component wiring follows. This section gives the engine, `src/render/source.js` (mohanraj00/mugham#278). A table component will declare its view operations, and the person will change the view with the controls of the component.
+A `table` or a `data-grid` can show the rows of a data source instead of the rows of its fill (mohanraj00/mugham#278). The page binds the source in code. The fill names the source, the shown columns and the start view. The person then sorts, filters and pages the rows with the controls of the component. A view change calls no model and fetches no rows again. The engine is `src/render/source.js`.
 
-The page binds each source in code, with `bindSource(root, name, spec)`. The spec gives the columns, an optional key column, and the rows or an async `fetch`. The page checks the access of the person before it gives the rows. This spec binds the source `loans`:
+The page binds each source in code, with `bindSource(root, name, spec)` from `src/kit.js`. The root is a node of the page, for example the element that holds the components. The spec gives the columns, an optional key column, and the rows or an async `fetch`. The page checks the access of the person before it gives the rows. While a fetch is pending, each element that opens the source waits on that fetch, so a series of new fills starts one fetch. An open after the fetch ends calls `fetch` again, and a failed fetch is not kept. This spec binds the source `loans`:
 
 <!-- source: tests/adaptive-guide.test.mjs -->
 ```json
@@ -258,6 +258,63 @@ This value names a column that the source does not have, and an operation that t
 value.columns[1]: the source loans has no column "shelf"
 value.view.group: the component does not declare the operation group
 ```
+
+### Show the source in a table or a data grid
+
+A `table` and a `data-grid` declare the operations `sort`, `filter` and `page`. A fill gives exactly one of the fields `rows` and `source`. In a `table`, the labels of `columns` are the labels of the source columns, in the same order. This fill shows the overdue loans:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "component": "table",
+  "version": "1.1.0",
+  "data": {
+    "label": "Overdue loans",
+    "columns": ["Title", "Due", "Fee"],
+    "source": {
+      "source": "loans",
+      "columns": ["title", "due", "fee"],
+      "view": { "filter": { "column": "status", "equals": "overdue" } }
+    }
+  },
+  "slots": { "authorship": { "type": "agent", "id": "loans-agent" } }
+}
+```
+
+The element looks for the source when it connects to the page. It goes up through the parent nodes, and from a shadow root to its host, to the nearest root that has a source with that name. If the element moves, it looks again. A source that the page bound under a different root is not visible to it. Then the element refuses its fill with the error `data.source.source: no source with the name "loans" is bound above this element`.
+
+The element shows the state `loading` until the rows come. Then it shows 25 rows on each page if the fill gives no page. The controls are a select for each `enum` column, the Previous page and Next page buttons, and the status text of the shown rows. In a `table`, a column header sorts the rows. A `data-grid` has a sort select.
+
+A `data-grid` with a source is read-only. It has these rules:
+
+- The source has a key column. The key cell of each row is the row key and the row label.
+- The key of each grid column is the name of the source column at the same place.
+- Each grid column has the type of its source column: `text` shows `text`, `number` shows `number`, `date` shows `date`, and `choice` shows `enum`. The choices of a `choice` column are the values of the `enum` column.
+- The page binds no action to the grid. The grid refuses a fill if the page binds one.
+
+This fill gives the rows and a source, so the kit refuses it:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "component": "table",
+  "version": "1.1.0",
+  "data": {
+    "label": "Overdue loans",
+    "columns": ["Title"],
+    "rows": [],
+    "source": { "source": "loans", "columns": ["title"] }
+  },
+  "slots": { "authorship": { "type": "agent", "id": "loans-agent" } }
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+data: give exactly one of the fields rows and source
+```
+
+`examples/apps/loans-source.html` binds a source and shows it in a table and in a data grid.
 
 ## Bind a follow-up action
 

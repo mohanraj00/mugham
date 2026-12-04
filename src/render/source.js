@@ -223,7 +223,7 @@ function columnsOf(columns) {
     if (!isPlain(column)) throw new SourceError(`${path}: must be an object`);
     for (const key of Object.keys(column)) {
       if (key !== 'name' && key !== 'type' && !(key === 'values' && column.type === 'enum')) {
-        throw new SourceError(`${path}.${shown(key)}: unknown key`);
+        throw new SourceError(`${path}: unknown key ${shown(key)}`);
       }
     }
     if (typeof column.name !== 'string' || !NAME.test(column.name)) {
@@ -274,7 +274,7 @@ function checkRows(source, rows) {
     const path = `rows[${index}]`;
     if (!isPlain(row)) return add(`${path}: must be an object`);
     for (const name of Object.keys(row)) {
-      if (!source.types.has(name)) add(`${path}.${shown(name)}: the source has no such column`);
+      if (!source.types.has(name)) add(`${path}: the source has no column ${shown(name)}`);
     }
     for (const [name, type] of source.types) {
       if (!Object.hasOwn(row, name)) add(`${path}.${name}: the cell is missing`);
@@ -329,7 +329,7 @@ function bind(root, name, spec) {
   if (sources.has(name)) throw new SourceError(`name: the source ${name} is already bound on this root`);
   if (!isPlain(spec)) throw new SourceError('spec: must be an object');
   for (const key of Object.keys(spec)) {
-    if (!['columns', 'key', 'rows', 'fetch'].includes(key)) throw new SourceError(`spec.${shown(key)}: unknown key`);
+    if (!['columns', 'key', 'rows', 'fetch'].includes(key)) throw new SourceError(`spec: unknown key ${shown(key)}`);
   }
   // Read each field one time, and check only copies of the data.
   const hasKey = Object.hasOwn(spec, 'key');
@@ -368,18 +368,53 @@ function bound(root, name) {
   return (typeof name === 'string' && sources?.get(name)) || null;
 }
 
+// Give the nearest node at or above node where a source with this name is bound, or null. The walk goes up the
+// parents, and from a shadow root to its host. Thus a component finds a source that its page bound above it, and
+// a source that the page bound on another root is not visible to it.
+export function sourceRoot(node, name) {
+  for (let at = node; at; at = at.parentNode ?? at.host ?? null) {
+    if (bound(at, name)) return at;
+  }
+  return null;
+}
+
+// Give the declared columns and the key column of a bound source: { key, columns }, or null. Each column is
+// { name, type } with the values of an enum column. A component reads them to make its view controls.
+export function sourceColumns(root, name) {
+  const source = bound(root, name);
+  return source ? Object.freeze({ key: source.key, columns: source.columns }) : null;
+}
+
+// The pending fetch of each bound source. While a fetch is pending, each open of the source waits on it, so a
+// series of new fills starts one fetch of the page and not one for each fill. When the fetch settles, the entry
+// goes: a later open fetches fresh rows, and a failed fetch is not kept.
+const fetching = new WeakMap();
+
+function fetchRows(source) {
+  if (!fetching.has(source)) {
+    const pending = (async () => {
+      // Call the fetch only after the entry is set, so that a fetch that throws at once also removes its entry.
+      await null;
+      try {
+        return checkedRows(source, await source.fetch());
+      } catch (cause) {
+        if (cause instanceof SourceError) throw cause;
+        throw new Error(`source ${source.name}: the fetch failed`, { cause });
+      } finally {
+        if (fetching.get(source) === pending) fetching.delete(source);
+      }
+    })();
+    fetching.set(source, pending);
+  }
+  return fetching.get(source);
+}
+
 // Give the frozen rows of a bound source. A fetch result gets the same check as bound rows.
 export async function resolveSource(root, name) {
   const source = bound(root, name);
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
   if (source.rows) return source.rows;
-  let rows;
-  try {
-    rows = await source.fetch();
-  } catch (cause) {
-    throw new Error(`source ${name}: the fetch failed`, { cause });
-  }
-  return checkedRows(source, rows);
+  return fetchRows(source);
 }
 
 function operationsOf(input) {
@@ -407,7 +442,7 @@ function dataErrors(value, path, add, state = { count: 0 }, depth = 0) {
     value.forEach((item, index) => dataErrors(item, `${path}[${index}]`, add, state, depth + 1));
   } else if (isPlain(value)) {
     for (const key of Object.keys(value)) {
-      if (looksLikeCode(key)) add(`${path}.${shown(key)}: looks like an expression, a formula or a function name, which a view cannot contain`);
+      if (looksLikeCode(key)) add(`${path}: the key ${shown(key)} looks like an expression, a formula or a function name, which a view cannot contain`);
       else dataErrors(value[key], `${path}.${key}`, add, state, depth + 1);
     }
   } else if (!(value === null || typeof value === 'boolean' || Number.isFinite(value))) {
@@ -423,7 +458,7 @@ function exactKeys(value, keys, path, add) {
   let good = true;
   for (const key of Object.keys(value)) {
     if (!keys.includes(key)) {
-      add(`${path}.${shown(key)}: unknown key`);
+      add(`${path}: unknown key ${shown(key)}`);
       good = false;
     }
   }
@@ -436,7 +471,17 @@ function exactKeys(value, keys, path, add) {
   return good;
 }
 
+// A stand-in source for the shape check of a fill with no page. It accepts each column name, and each value that
+// is a short text, a finite number, true or false. The page check reads the bound source later.
+const ANY_SOURCE = Object.freeze({ shape: true });
+const ANY_VALUE = `a text of ${MAX_VALUE} characters at most, a finite number, true or false`;
+
 function columnError(source, column, path, add) {
+  if (source.shape) {
+    if (typeof column === 'string' && NAME.test(column)) return 'any';
+    add(`${path}: must be a column name, a lowercase name of 1 to 64 characters`);
+    return null;
+  }
   if (typeof column !== 'string' || !source.types.has(column)) {
     add(`${path}: the source ${source.name} has no column ${shown(column)}`);
     return null;
@@ -445,19 +490,25 @@ function columnError(source, column, path, add) {
 }
 
 function valueError(type, value, path, add, choices) {
+  if (type === 'any') {
+    if (!((typeof value === 'string' && value.length <= MAX_VALUE) || Number.isFinite(value) || typeof value === 'boolean')) {
+      add(`${path}: must be ${ANY_VALUE}`);
+    }
+    return;
+  }
   if (!ofType(type, value, MAX_VALUE, choices)) add(`${path}: must be ${TYPE_TEXT[type](MAX_VALUE)}, as the column type is ${type}`);
 }
 
 function filterErrors(source, filter, path, add) {
   if (!isPlain(filter)) return add(`${path}: must be an object`);
   const operators = Object.keys(filter).filter((key) => key !== 'column');
-  for (const key of operators) if (!FILTER_OPERATORS.includes(key)) add(`${path}.${shown(key)}: unknown operator`);
+  for (const key of operators) if (!FILTER_OPERATORS.includes(key)) add(`${path}: unknown operator ${shown(key)}`);
   const type = columnError(source, filter.column, `${path}.column`, add);
   const known = operators.filter((key) => FILTER_OPERATORS.includes(key));
   if (known.length !== 1) return add(`${path}: give exactly one operator from ${FILTER_OPERATORS.join(', ')}`);
   if (!type) return;
   const [operator] = known;
-  const choices = source.choices.get(filter.column);
+  const choices = source.shape ? undefined : source.choices.get(filter.column);
   const at = `${path}.${operator}`;
   const value = filter[operator];
   if (operator === 'one-of') {
@@ -466,10 +517,10 @@ function filterErrors(source, filter, path, add) {
     }
     value.forEach((item, index) => valueError(type, item, `${at}[${index}]`, add, choices));
   } else if (operator === 'contains') {
-    if (type !== 'text') add(`${at}: works only on a text column, and ${filter.column} is ${type}`);
+    if (type !== 'text' && type !== 'any') add(`${at}: works only on a text column, and ${filter.column} is ${type}`);
     else valueError(type, value, at, add, choices);
   } else if (operator === 'at-least' || operator === 'at-most') {
-    if (!COMPARES.has(type)) add(`${at}: works only on a number or date column, and ${filter.column} is ${type}`);
+    if (!COMPARES.has(type) && type !== 'any') add(`${at}: works only on a number or date column, and ${filter.column} is ${type}`);
     else valueError(type, value, at, add, choices);
   } else {
     valueError(type, value, at, add, choices);
@@ -492,6 +543,7 @@ const OPERATION_CHECKS = {
   },
   expand(source, expand, path, add) {
     if (!exactKeys(expand, ['key'], path, add)) return;
+    if (source.shape) return valueError('any', expand.key, `${path}.key`, add);
     if (!source.key) return add(`${path}: the source ${source.name} declares no key column, so a row cannot expand`);
     valueError(source.types.get(source.key), expand.key, `${path}.key`, add);
   },
@@ -528,44 +580,68 @@ function checkedCopy(root, value, operations) {
   }
 }
 
-function viewErrors(root, value, declared) {
+// Check a copied value. The root ANY_SOURCE checks only the shape, with no page. base is the path of the value.
+function viewErrors(root, value, declared, base = 'value') {
   const errors = [];
   const add = adder(errors);
-  dataErrors(value, 'value', add);
+  dataErrors(value, base, add);
   if (errors.length) return errors;
-  if (!isPlain(value)) return ['value: must be an object'];
+  if (!isPlain(value)) return [`${base}: must be an object`];
   for (const key of Object.keys(value)) {
-    if (!['source', 'columns', 'view'].includes(key)) add(`value.${shown(key)}: unknown key`);
+    if (!['source', 'columns', 'view'].includes(key)) add(`${base}: unknown key ${shown(key)}`);
   }
-  const source = bound(root, value.source);
-  if (!source) {
-    add(`value.source: no source with the name ${shown(value.source)} is bound on this page`);
-    return errors;
+  let source;
+  if (root === ANY_SOURCE) {
+    source = ANY_SOURCE;
+    if (typeof value.source !== 'string' || !NAME.test(value.source)) {
+      add(`${base}.source: must be a source name, a lowercase name of 1 to 64 characters`);
+    }
+  } else {
+    source = bound(root, value.source);
+    if (!source) {
+      add(`${base}.source: no source with the name ${shown(value.source)} is bound on this page`);
+      return errors;
+    }
   }
   const columns = value.columns;
   if (!Array.isArray(columns) || columns.length < 1 || columns.length > MAX_COLUMNS) {
-    add(`value.columns: must be a list of 1 to ${MAX_COLUMNS} column names`);
+    add(`${base}.columns: must be a list of 1 to ${MAX_COLUMNS} column names`);
   } else {
     const seen = new Set();
     columns.forEach((column, index) => {
-      if (columnError(source, column, `value.columns[${index}]`, add) && seen.has(column)) {
-        add(`value.columns[${index}]: the column ${column} is in the list two times`);
+      if (columnError(source, column, `${base}.columns[${index}]`, add) && seen.has(column)) {
+        add(`${base}.columns[${index}]: the column ${column} is in the list two times`);
       }
       seen.add(column);
     });
   }
   if (!Object.hasOwn(value, 'view')) return errors;
   if (!isPlain(value.view)) {
-    add('value.view: must be an object');
+    add(`${base}.view: must be an object`);
     return errors;
   }
   for (const [operation, state] of Object.entries(value.view)) {
-    const path = `value.view.${shown(operation)}`;
-    if (!VIEW_OPERATIONS.includes(operation)) add(`${path}: unknown view operation`);
-    else if (!declared.has(operation)) add(`value.view.${operation}: the component does not declare the operation ${operation}`);
-    else OPERATION_CHECKS[operation](source, state, `value.view.${operation}`, add);
+    if (!VIEW_OPERATIONS.includes(operation)) add(`${base}.view: unknown view operation ${shown(operation)}`);
+    else if (!declared.has(operation)) add(`${base}.view.${operation}: the component does not declare the operation ${operation}`);
+    else OPERATION_CHECKS[operation](source, state, `${base}.view.${operation}`, add);
   }
   return errors;
+}
+
+// Check the shape of a fill value { source, columns, view } with no page: the keys, the names, the declared
+// operations, the operators and the plain values, and no text that looks like code. The page check, checkView,
+// also reads the bound source. Give a list of error texts that start with path. The fill check calls it for a
+// field of the type source.
+export function sourceShapeErrors(value, operations, path) {
+  try {
+    const declared = operationsOf(operations);
+    const copy = boundedCopy(value);
+    if (!copy) return [`${path}: ${NOT_DATA}`];
+    if (copy.errors.length) return copy.errors.slice(0, MAX_ERRORS).map((error) => path + error.slice('value'.length));
+    return viewErrors(ANY_SOURCE, copy.copy, declared, path);
+  } catch (error) {
+    return [failText(error, path)];
+  }
 }
 
 function matches(filter, cell) {

@@ -5,6 +5,7 @@
  ],
  "functions": {
   "src/kit.js": [
+   "bindSource",
    "createKit",
    "createRunSteps",
    "describe",

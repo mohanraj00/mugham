@@ -30,6 +30,18 @@
       "propertyNames": {"$ref": "#/$defs/field_name"},
       "additionalProperties": {"$ref": "#/$defs/field"}
     },
+    "exactly_one": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 3,
+        "uniqueItems": true,
+        "items": {"$ref": "#/$defs/field_name"}
+      }
+    },
     "states": {
       "type": "array",
       "minItems": 1,
@@ -99,7 +111,8 @@
         {"$ref": "#/$defs/list_field"},
         {"$ref": "#/$defs/component_field"},
         {"$ref": "#/$defs/components_field"},
-        {"$ref": "#/$defs/input_component"}
+        {"$ref": "#/$defs/input_component"},
+        {"$ref": "#/$defs/source_field"}
       ]
     },
     "scalar_field": {
@@ -162,6 +175,24 @@
         "deprecated": {"$ref": "#/$defs/deprecated"},
         "required": {"type": "boolean"},
         "editable": {"type": "boolean"}
+      }
+    },
+    "source_field": {
+      "type": "object",
+      "required": ["type", "label", "required", "operations"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "source"},
+        "label": {"$ref": "#/$defs/label"},
+        "deprecated": {"$ref": "#/$defs/deprecated"},
+        "required": {"type": "boolean"},
+        "operations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": {"enum": ["sort", "filter", "group", "expand", "page"]}
+        }
       }
     },
     "date_field": {
