@@ -5,6 +5,7 @@
  ],
  "functions": {
   "src/kit.js": [
+   "bindFollowUp",
    "bindSource",
    "createKit",
    "createRunSteps",
@@ -19,7 +20,8 @@
    "toolSchema",
    "validateArrange",
    "validateComposition",
-   "validateFill"
+   "validateFill",
+   "validateFollowUp"
   ],
   "src/envelope/envelope.js": [
    "readEnvelope",

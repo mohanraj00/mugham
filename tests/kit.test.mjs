@@ -26,10 +26,10 @@ test('fill uses the contract version and retains stated versions and slots', () 
   const value = fill('card', { title: 'Loan' }, { version: '2.0.0', slots: { citation: CITATION } });
   assert.equal(value.version, '2.0.0');
   assert.deepEqual(value.slots, { citation: CITATION });
-  assert.equal(CATALOG.card.version, '1.0.0');
-  assert.equal(toolSchema('card').properties.version.const, '1.0.0');
-  assert.equal(toolSchema('card-grid').$defs.card.properties.version.const, '1.0.0');
-  assert.deepEqual(validateFill(value), ['version: must have the major version 1 and a minor version of 0 maximum']);
+  assert.equal(CATALOG.card.version, '1.1.0');
+  assert.equal(toolSchema('card').properties.version.const, '1.1.0');
+  assert.equal(toolSchema('card-grid').$defs.card.properties.version.const, '1.1.0');
+  assert.deepEqual(validateFill(value), ['version: must have the major version 1 and a minor version of 1 maximum']);
 });
 
 test('validateFill returns readable errors for missing data, slots and unknown names', () => {
@@ -273,6 +273,7 @@ function sample(field) {
       return fill(name, sampleData(CATALOG[name]));
     }
     case 'source': return { source: 'loans', columns: ['title'] };
+    case 'follow_up': return { followUp: 'explain-row', label: 'Explain' };
     default: assert.fail(`Unknown field type ${field.type}`);
   }
 }

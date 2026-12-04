@@ -28,6 +28,8 @@ Use the `expand-all` and `collapse-all` parts to style the buttons. The `icon` p
 
 Set `control-display="text"` on a card, its grid or an ancestor to show the text labels. The card keeps its chevron after the label. Set the attribute on an ancestor before the fill or before you attach the filled element. An attribute change on a card or grid updates its controls. A grid also updates its nested cards. Read the [control display rules](../../docs/guides/theme.md#control-display).
 
+A card fill can give `follow_up`, a follow-up that the page bound with `bindFollowUp`. The card then shows one button after its content. The values of the template are the text, number and date fields of the card. [docs/guides/adaptive.md](../../docs/guides/adaptive.md#attach-a-follow-up-to-a-row-or-a-card) gives the rules.
+
 Instead of `cards`, a grid fill can give `source`: the name of a source that the page bound with `bindSource`, the shown columns and a start view. A fill gives exactly one of the fields `cards` and `source`. Each row of the view is a card. The first source column gives the title, and each other column gives a fact. The field `labels` gives one label for each source column, so a grid shows 6 facts at most. A text that is longer than its card field is cut, with an ellipsis. A source grid has no collapse controls. The bar above the list has a sort select, a select for each `enum` column, and the Previous page and Next page buttons. [docs/guides/adaptive.md](../../docs/guides/adaptive.md#show-the-source-in-a-chart-or-a-card-grid) gives the rules.
 
 [examples/cards/loans.html](../../examples/cards/loans.html) shows a collapsible card and a grid with both controls.

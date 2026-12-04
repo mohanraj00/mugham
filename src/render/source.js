@@ -148,7 +148,7 @@ function failText(error, path) {
 }
 
 // Give a short text for an error. Never convert an object to text, because that runs the code of the object.
-function shown(value) {
+export function shown(value) {
   if (typeof value === 'string') return JSON.stringify(value.length > 40 ? `${value.slice(0, 40)}...` : value);
   if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return String(value);
   return `a value of type ${typeof value}`;

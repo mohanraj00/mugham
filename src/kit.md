@@ -115,6 +115,10 @@ const errors = validateArrange({ arrange: 'sidebar', items: [] }, { regions: [{ 
 // ['arrange: no region has the name sidebar', 'items: must be a list of 1 to 20 fills']
 ```
 
+## `bindFollowUp(root, id, { label, template })` and `validateFollowUp(root, reference)`
+
+`bindFollowUp` binds a follow-up on a node of the page, for example a thread. The page owns the label and the message template. A `data-grid`, a `table` or a `card` below the node shows a follow-up button when its fill names the id in `data.follow_up`. `validateFollowUp` gives the errors of a reference `{ followUp, label }` for the bindings of a root. [src/thread/README.md](thread/README.md#follow-ups) gives the rules.
+
 ## `bindSource(root, name, spec)`
 
 Binds a data source to a node of the page. The spec gives `columns`, an optional `key` column, and `rows` or an async `fetch`. A `table` or a `data-grid` below the node shows the source when its fill names it in `data.source`. The function gives `{ errors, source }`. If `errors` is empty, the source is bound. Each open calls `fetch({ signal })`. A new fill, a move or a removal of the element aborts the signal of the earlier open. A source has at most 4 fetch calls at the same time (`MAX_FETCHES` in `src/render/source.js`). A later open waits until an earlier call settles, and an open that aborts while it waits calls no fetch. An abort stops the open at once, but its call keeps its place until the fetch of the page settles. The fetch must settle when its signal aborts. A fetch that never settles holds its place, and later opens of the source wait. A second bind of the same name on the same node is refused. [docs/guides/adaptive.md](../docs/guides/adaptive.md#bind-a-data-source) gives the rules.

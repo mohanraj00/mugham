@@ -18,6 +18,7 @@ check:
 	$(NODE) tests/browser/token-alias.mjs
 	$(NODE) tests/browser/phone-queue.mjs
 	$(NODE) tests/browser/media-modes.mjs
+	$(NODE) tests/browser/follow-up.mjs
 
 # Write the README screenshots to docs/screenshots/ again.
 screenshots:

@@ -28,7 +28,7 @@ def errors(**change):
 
 class DataGridContractTest(unittest.TestCase):
     def test_the_contract_declares_the_columns_the_rows_and_the_cells(self):
-        self.assertEqual(list(CATALOG['data-grid']['data']), ['label', 'columns', 'rows', 'source'])
+        self.assertEqual(list(CATALOG['data-grid']['data']), ['label', 'columns', 'rows', 'source', 'follow_up'])
         self.assertEqual(list(CATALOG['data-grid-column']['data']), ['key', 'label', 'type', 'read_only', 'choices'])
         self.assertEqual(CATALOG['data-grid-column']['data']['type']['values'], ['text', 'number', 'date', 'choice'])
         self.assertEqual(list(CATALOG['data-grid-row']['data']), ['key', 'label', 'cells'])

@@ -8,10 +8,13 @@ import { ActionState, BINDING_KEYS } from '../actions/action.js';
 import { el, sheet } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { SourceView, cellText } from '../render/source-view.js';
+import { checkFollowUp, followUpButton, markFollowUp, pressFollowUp, refText } from '../render/follow-up-view.js';
 import { isDate } from '../render/validate.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { REFERENCE_CSS, showReference } from './receipt.js';
 
+// The key of the follow-up column. A symbol is never equal to the key of a column of a fill.
+const FOLLOW_UP = Symbol('follow-up');
 const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 // The maximum number of code points of a text value. It is the limit of catalog/text-cell.json.
 const MAX_TEXT = 500;
@@ -149,6 +152,8 @@ export class MuDataGrid extends MuElement {
     .view-control { display: inline-flex; align-items: center; gap: var(--mu-space-1); font: var(--mu-type-caption); }
     .view-controls select, .view-controls button { font: inherit; min-height: var(--mu-size-control); }
     .view-controls [aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+    [part="follow-up"] { font: inherit; min-height: var(--mu-size-control); min-width: var(--mu-size-control); }
+    [part="follow-up"][aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
     @media (forced-colors: active) {
       .scroll, th, td, .editor { border-color: CanvasText; }
       thead th, thead td { color: CanvasText; }
@@ -191,6 +196,9 @@ export class MuDataGrid extends MuElement {
   });
   #rowsHost = null;
   #empty = null;
+  // The key column of the source and the template slots of the follow-up, after the check of the binding.
+  #keyColumn = null;
+  #slots = [];
 
   // The state of the action can only be read. Only the binding, a saved change and a receipt change it.
   get action() {
@@ -327,6 +335,10 @@ export class MuDataGrid extends MuElement {
       if (index >= 0) return [`data.columns[${index}].data.key: must be the source column ${names[index]}`];
       return [];
     }
+    if (data.follow_up && this.isConnected) {
+      const errors = this.#followUpErrors(data, data.columns.map(({ data: column }) => column.key));
+      if (errors.length) return errors;
+    }
     const rows = new Set();
     for (const [index, { data: row }] of data.rows.entries()) {
       const at = `data.rows[${index}].data`;
@@ -363,7 +375,21 @@ export class MuDataGrid extends MuElement {
   }
 
   connectedCallback() {
-    if (this.fill?.data.source) this.#source.open(this.fill.data.source);
+    const data = this.fill?.data;
+    if (data?.source) this.#source.open(data.source);
+    else if (data?.follow_up && this.dataset.state !== 'refused') {
+      // A grid gets its fill before it connects, so the binding above it is checked here.
+      const errors = this.#followUpErrors(data, data.columns.map(({ data: column }) => column.key));
+      if (errors.length) this.refuse(errors);
+      else for (const button of this.shadowRoot.querySelectorAll('[part="follow-up"]')) markFollowUp(button);
+    }
+  }
+
+  // Check the follow-up binding above the grid. columns gives the names of the row values.
+  #followUpErrors(data, columns) {
+    const { errors, slots } = checkFollowUp(this, data.follow_up, columns);
+    this.#slots = slots;
+    return errors;
   }
 
   disconnectedCallback() {
@@ -379,6 +405,7 @@ export class MuDataGrid extends MuElement {
   // grid shows a source column of the same type, and a choice column has the values of an enum column.
   #sourceErrors(declared) {
     if (declared.key === null) return ['data.source.source: a grid needs a source with a key column'];
+    this.#keyColumn = declared.key;
     const types = new Map(declared.columns.map((column) => [column.name, column]));
     const errors = [];
     for (const [index, { data: column }] of this.fill.data.columns.entries()) {
@@ -389,6 +416,10 @@ export class MuDataGrid extends MuElement {
       } else if (column.type === 'choice' && !sameList(column.choices, source.values)) {
         errors.push(`${at}.choices: must be the values of the source column ${column.key}`);
       }
+    }
+    // A row of a follow-up has the shown columns and the key column.
+    if (!errors.length && this.fill.data.follow_up) {
+      return this.#followUpErrors(this.fill.data, [...this.fill.data.source.columns, declared.key]);
     }
     return errors;
   }
@@ -460,11 +491,25 @@ export class MuDataGrid extends MuElement {
     // A person can edit a cell only if the application binds its row key and its column key.
     this.#columns = data.columns.map(({ data: column }) => ({ key: column.key, label: column.label, type: column.type,
       locked: column.read_only === true || !bound || !Object.hasOwn(policy.columns, column.key), choices: column.choices ?? [] }));
+    // A follow-up is the last column. Its cell has a button, and Enter or Space on the cell presses it.
+    const followUp = data.follow_up;
+    const component = followUp ? refText(data.label) : '';
+    if (followUp) this.#columns.push({ key: FOLLOW_UP, label: followUp.label, type: 'follow-up', locked: true, choices: [], followUp: true });
     const body = el('tbody');
     this.#rows = data.rows.map(({ data: item }) => {
       const row = { key: item.key, label: item.label, cells: [] };
       const line = el('tr', {}, el('th', { scope: 'row' }, item.label));
       for (const [index, column] of this.#columns.entries()) {
+        if (column.followUp) {
+          const values = item.values ?? Object.fromEntries(this.#columns.filter((each) => !each.followUp)
+            .map((each, at) => [each.key, item.cells[at].data.value]));
+          const button = followUpButton(this, followUp, () => this.#slots, values, { component, row: refText(item.key) }, item.label);
+          button.tabIndex = -1;
+          const td = el('td', { class: 'follow-up', part: 'follow-up-cell', tabindex: '-1', 'aria-readonly': 'true' }, button);
+          row.cells.push({ id: null, row, column, td, editable: false, value: '', button });
+          line.append(td);
+          continue;
+        }
         const source = item.cells[index].data;
         const editable = bound && Object.hasOwn(policy.rows, row.key) && !column.locked && source.read_only !== true;
         const td = el('td', { class: column.type, part: 'cell', tabindex: '-1', 'aria-readonly': editable ? 'false' : 'true' });
@@ -539,6 +584,7 @@ export class MuDataGrid extends MuElement {
     const active = this.shadowRoot.activeElement;
     const keep = active && this.#current && this.#scroll?.contains(active) ? { ...this.#current } : null;
     const rows = result.rows.map((row, index) => ({ data: { key: String(result.keys[index]), label: cellText(result.keys[index]),
+      values: { ...Object.fromEntries(data.source.columns.map((name) => [name, row[name]])), [this.#keyColumn]: result.keys[index] },
       cells: data.columns.map(({ data: column }) => ({ component: `${column.type}-cell`,
         data: row[column.key] === null ? {} : { value: row[column.key] } })) } }));
     this.#table({ ...data, rows });
@@ -585,7 +631,7 @@ export class MuDataGrid extends MuElement {
 
   // Each value and each marker goes into a text node.
   #paint(cell) {
-    if (this.#editing?.cell === cell) return;
+    if (cell.column.followUp || this.#editing?.cell === cell) return;
     const change = this.#changes.get(cell.id);
     cell.td.dataset.state = change ? change.state : 'default';
     cell.td.replaceChildren(el('span', { part: 'value' }, String(this.#shown(cell))),
@@ -676,6 +722,14 @@ export class MuDataGrid extends MuElement {
       if (target !== cell) this.#focus(target);
       return;
     }
+    // Enter or Space on a follow-up cell presses its button, for a key of the person only.
+    if (cell.column.followUp) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        pressFollowUp(cell.button, event);
+      }
+      return;
+    }
     // Enter opens the editor with the value. A typed character opens the editor with that character.
     const typed = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
     if (event.key !== 'Enter' && !typed) return;
@@ -707,7 +761,7 @@ export class MuDataGrid extends MuElement {
   }
 
   #open(cell, text) {
-    if (this.#editing) return;
+    if (this.#editing || cell.column.followUp) return;
     if (!cell.editable) {
       this.#say(READ_ONLY);
       return;

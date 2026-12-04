@@ -477,6 +477,8 @@ def value_errors(value, field, path, catalog, depth):
         return fill_errors(value, catalog, path, depth + 1)
     if kind == 'source':
         return source_shape.source_shape_errors(value, field['operations'], path)
+    if kind == 'follow_up':
+        return follow_up_shape_errors(value, path)
     raise ValueError('unknown field type ' + kind)
 
 
@@ -497,6 +499,27 @@ def exactly_one_errors(contract, data, prefix):
     """Return an error for each group of exactly_one where the fill does not give exactly one field."""
     return ['%sdata: give exactly one of the fields %s' % (prefix, ' and '.join(group))
             for group in contract.get('exactly_one', []) if sum(key in data for key in group) != 1]
+
+
+FOLLOW_UP_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}')
+
+
+def follow_up_shape_errors(value, path):
+    """Return the shape errors of a follow-up reference, as followUpShapeErrors in src/actions/follow-up.js."""
+    if not isinstance(value, dict):
+        return ['%s: must be an object with the keys followUp and label' % path]
+    unknown = [key for key in value if key not in ('followUp', 'label')]
+    if unknown:
+        return ['%s: unknown key %s' % (path, source_shape.shown(key)) for key in unknown]
+    errors = []
+    ident = value.get('followUp')
+    if not isinstance(ident, str) or not FOLLOW_UP_ID.fullmatch(ident):
+        errors.append('%s.followUp: the id must be 1 to 64 letters, digits, ".", "_" or "-", and start with a letter '
+                      'or a digit' % path)
+    label = value.get('label')
+    if not isinstance(label, str) or not 1 <= len(label) <= 80:
+        errors.append('%s.label: must be a text of 1 to 80 characters' % path)
+    return errors
 
 
 def columns_of_errors(contract, data, prefix):
