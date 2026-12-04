@@ -1,0 +1,20 @@
+/* The layout of the guided tour. src/styles/page.css gives the page style. */
+.tour { display: grid; gap: var(--mu-space-5); grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr); align-items: start; }
+.tour-steps { margin: 0; padding-inline-start: var(--mu-space-5); display: grid; gap: var(--mu-space-2); }
+.tour-steps a[aria-current="step"] { font-weight: var(--mu-type-weight-strong); }
+.tour-step { display: grid; gap: var(--mu-space-3); min-width: 0; margin-block: 0; }
+.tour-count, .tour-needs { font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
+.tour-live {
+  inline-size: 100%; block-size: 36rem; background: var(--mu-color-surface);
+  border: 1px solid var(--mu-color-border); border-radius: var(--mu-radius-2);
+}
+.tour-fill pre { max-block-size: 20rem; overflow: auto; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tour-links { margin: 0; padding-inline-start: var(--mu-space-5); }
+.tour-next { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--mu-space-3); }
+@media (max-width: 48rem) {
+  .tour { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active) {
+  .tour-live { border-color: CanvasText; }
+  .tour-count, .tour-needs { color: CanvasText; }
+}

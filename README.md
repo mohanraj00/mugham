@@ -35,7 +35,7 @@ python3 tools/serve.py
 
    The server prints `http://127.0.0.1:8000/examples/`. It listens on `127.0.0.1` only. It gives only the files of `src/`, `catalog/` and `examples/`, and the fixture APIs of the examples below `/api/`. Each other path gives 404. If port 8000 is in use, it takes a free port and prints that URL. To choose the port, use `python3 tools/serve.py --port 8001`. You start no other command: the server starts each fixture API the first time that a page needs it, and it stops each API when it stops. `python3 tools/serve.py --list` prints each API, its path and its state.
 
-3. Open `http://localhost:8000/examples/` in the browser. The index lists each example in groups. Each example page has a docs panel with the element name, the contract keys, the events, the actions and a sample fill.
+3. Open `http://localhost:8000/examples/` in the browser. The index lists each example in groups. To learn the kit in order, open the guided tour at `http://localhost:8000/examples/tour/`. Each example page has a docs panel with the element name, the contract keys, the events, the actions and a sample fill.
 
 4. Make your first page. Save this HTML as `examples/hello.html`, then open `http://localhost:8000/examples/hello.html`. The function in `onAction` acts as a synthetic API. In an application, return the receipt of your API.
 
