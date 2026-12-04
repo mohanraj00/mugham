@@ -320,7 +320,7 @@ data: give exactly one of the fields rows and source
 
 A `chart` and a `card-grid` also declare the operations `sort`, `filter` and `page`. A `chart` fill gives exactly one of the fields `series` and `source`, and a `card-grid` fill gives exactly one of the fields `cards` and `source`. Each has a sort select, a select for each `enum` column, and the Previous page and Next page buttons. The field `labels` gives the labels of the source columns, and the fill check counts them:
 
-- In a `chart`, the first source column gives the categories. Its type is `text`, `date`, `enum` or `number`. Each other column is a series of type `number`, with no empty cell. `labels` has one label for each column after the first, and a chart has 6 series at most. A page has 50 categories at most, and a source chart has no field `categories`.
+- In a `chart`, the first source column gives the categories. Its type is `text`, `date`, `enum` or `number`. Each other column is a series of type `number`, with no empty cell. Each value is from -1e12 to 1e12, as in a `chart-series` fill, or the chart refuses the rows. `labels` has one label for each column after the first, and a chart has 6 series at most. A page has 50 categories at most, and a source chart has no field `categories`.
 - In a `card-grid`, each row is a card. The first source column gives the title, and each other column gives a fact. `labels` has one label for each column, and a card has 6 facts at most. A text that is longer than its card field is cut, with an ellipsis. A source card grid has no collapse controls.
 
 This fill shows the fee of each loan in a bar chart:

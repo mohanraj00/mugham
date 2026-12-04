@@ -4,6 +4,7 @@ import { MuElement } from '../primitives/base.js';
 import { EDGE, el, sheet, text } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { SourceView, cellText, cut } from '../render/source-view.js';
+import { fillErrors } from '../render/validate.js';
 import { MuTable } from './table.js';
 
 // A chart shows 50 categories at most, so a page of a bound source has 50 rows at most.
@@ -184,16 +185,24 @@ export class MuChart extends MuElement {
       this.refuse([`data.source: a row of the view has no value in the series column ${missing}`]);
       return;
     }
+    // A source accepts each finite number. A series column must also obey the limits of the chart-series contract.
+    // The check is the one that a chart fill applies to each of its series: a nested fill, at depth 1.
+    const version = CONTRACTS['chart-series'].version;
+    const series = names.map((name, index) => ({ component: 'chart-series', version,
+      data: { label: data.labels[index], values: result.rows.map((row) => row[name]) } }));
+    const errors = series.flatMap((item, index) => fillErrors(item, CONTRACTS, `data.series[${index}]`, 1)
+      .map((error) => `data.source: the series column ${names[index]}: ${error}`));
+    if (errors.length) {
+      this.refuse(errors);
+      return;
+    }
     this.dataset.state = result.rows.length ? 'default' : 'empty';
     this.#empty.hidden = result.rows.length > 0;
     if (!result.rows.length) {
       this.#host.replaceChildren();
       return;
     }
-    const version = CONTRACTS['chart-series'].version;
-    const shown = { ...data, categories: result.rows.map((row) => cut(cellText(row[first]) || 'No value', 80)),
-      series: names.map((name, index) => ({ component: 'chart-series', version,
-        data: { label: data.labels[index], values: result.rows.map((row) => row[name]) } })) };
+    const shown = { ...data, categories: result.rows.map((row) => cut(cellText(row[first]) || 'No value', 80)), series };
     this.#host.replaceChildren(...this.#plot(shown));
   }
 

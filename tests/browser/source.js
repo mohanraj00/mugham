@@ -28,6 +28,10 @@ const MONTH_COLUMNS = [{ name: 'month', type: 'text' }, { name: 'loans', type: '
 bindSource(page, 'monthly', { columns: MONTH_COLUMNS,
   rows: MONTHS.map((month, index) => ({ month, loans: 10 + ((index * 5) % 12), late: index % 4, flag: index % 2 === 0 })) });
 bindSource(page, 'gaps', { columns: MONTH_COLUMNS, rows: [{ month: 'Jan', loans: 4, late: 1, flag: true }, { month: 'Feb', loans: 5, late: null, flag: false }] });
+bindSource(page, 'huge', { columns: MONTH_COLUMNS, rows: [{ month: 'Jan', loans: 1e308, late: 1e308, flag: true }] });
+bindSource(page, 'largest', { columns: MONTH_COLUMNS, rows: [{ month: 'Jan', loans: 4, late: Number.MAX_VALUE, flag: true }] });
+bindSource(page, 'bound', { columns: MONTH_COLUMNS, rows: [{ month: 'Jan', loans: 1e12, late: 1e12, flag: true },
+  { month: 'Feb', loans: -1e12, late: -1e12, flag: false }] });
 
 const wait = async (test) => {
   for (let i = 0; i < 100 && !test(); i += 1) await new Promise((done) => setTimeout(done, 20));
@@ -333,6 +337,20 @@ async function chartChecks() {
   const gaps = mount('chart', { ...CHART, source: { ...CHART.source, source: 'gaps' } });
   await wait(() => gaps.dataset.state === 'refused');
   check('chart: a series cell with no value is refused', refused(gaps, 'has no value in the series column late'), refusals.get(gaps));
+  // The values of a source series obey the limits of a chart-series fill (-1e12 to 1e12).
+  const huge = mount('chart', { ...CHART, type: 'stacked_bar', source: { ...CHART.source, source: 'huge' } });
+  await wait(() => huge.dataset.state === 'refused');
+  check('chart: two stacked series of 1e308 are refused, with no plot', refused(huge, 'the series column loans')
+    && refused(huge, 'the series column late') && refused(huge, 'more than the maximum 1000000000000')
+    && !huge.shadowRoot.querySelector('[part="chart"]'), refusals.get(huge));
+  const largest = mount('chart', { ...CHART, type: 'stacked_bar', source: { ...CHART.source, source: 'largest' } });
+  await wait(() => largest.dataset.state === 'refused');
+  check('chart: a series value of Number.MAX_VALUE is refused, with no plot', refused(largest, 'the series column late')
+    && !largest.shadowRoot.querySelector('[part="chart"]'), refusals.get(largest));
+  const bound = mount('chart', { ...CHART, type: 'stacked_bar', source: { ...CHART.source, source: 'bound' } });
+  await wait(() => bound.dataset.state === 'default');
+  check('chart: series values at the limits plot', bound.dataset.state === 'default'
+    && bound.shadowRoot.querySelector('[part="chart"]') !== null && plotted(bound).join() === 'Jan,Feb', bound.dataset.state);
   const large = mount('chart', { ...CHART, source: { ...CHART.source, view: { page: { size: 60, index: 0 } } } });
   check('chart: a page of more than 50 categories is refused', refused(large, 'a chart shows 50 categories at most'), refusals.get(large));
   const categories = mount('chart', { ...CHART, categories: ['Jan'] });
