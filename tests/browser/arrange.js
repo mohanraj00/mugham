@@ -249,6 +249,18 @@ async function singleOwner() {
   // A fill of the left region removes its default upload, so the same action can take its place.
   result.ownDefault = desk.arrange({ arrange: 'left', items: [upload] });
   root.remove();
+
+  // A second surface over the same root binds the action again with a confirm step. The same item gives a new
+  // element with the new binding, because the earlier element is from the first surface.
+  root = page('<section data-mu-region="left"></section><section data-mu-region="right"></section>');
+  surface(root, declaration).arrange({ arrange: 'left', items: [form] });
+  const old = root.firstElementChild.firstElementChild;
+  const confirm = { message: 'Renew the due loans?', label: 'Yes, renew' };
+  desk = surface(root, { ...declaration, actions: { renew: { ...renew, confirm }, attach } });
+  result.newSurface = desk.arrange({ arrange: 'left', items: [form] });
+  const now = root.firstElementChild.firstElementChild;
+  result.newBinding = now !== old && !old.isConnected && now.action.confirm?.label === confirm.label;
+  root.remove();
   return result;
 }
 
@@ -327,7 +339,7 @@ export async function arrangeExampleChecks(session, sessionId, base, { evaluate,
     ok: owner.left.length === 0 && JSON.stringify(owner.otherRegion) === outside(1, 'renew') && owner.rightEmpty
       && owner.keptPending.length === 0 && owner.keptNode
       && JSON.stringify(owner.pageForm) === outside(0, 'renew') && JSON.stringify(owner.pageUpload) === outside(0, 'attach')
-      && owner.ownDefault.length === 0,
+      && owner.ownDefault.length === 0 && owner.newSurface.length === 0 && owner.newBinding,
     detail: JSON.stringify(owner) });
   return steps;
 }

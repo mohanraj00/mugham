@@ -108,7 +108,8 @@ export function validateArrange(value, declaration) {
   return arrangeErrors(value, declarationOf(declaration), CONTRACTS);
 }
 
-// The arrange item that made each element of a region, as a stable text.
+// The surface and the arrange item that made each element of a region: { owner, key }. The key is the item as
+// a stable text.
 const arranged = new WeakMap();
 const BUSY = new Set(['pending', 'confirm']);
 
@@ -182,6 +183,9 @@ export function surface(root, declaration) {
     const inner = place.querySelector('[data-mu-region]');
     if (inner) throw new TypeError(`surface: the region ${name} holds the region ${String(inner.dataset.muRegion).slice(0, 40)}`);
   }
+  // The identity of this surface. A second surface() over the same root can bind an action id again with a
+  // different binding or actor. Thus an arrange fill keeps only the elements that this surface made.
+  const owner = {};
   return Object.freeze({
     regions: Object.freeze(bounds.regions.map(({ name }) => name)),
     arrange(value) {
@@ -191,10 +195,10 @@ export function surface(root, declaration) {
       // An element that an earlier arrange fill made keeps its node if the new fill has the same item. Thus it
       // keeps the state that a person or the page gave it: the idempotency key of an action, an open confirm
       // step, a receipt, the confirmed values of a data grid or a collapsed card.
-      const earlier = [...place.children].filter((node) => arranged.has(node));
+      const earlier = [...place.children].filter((node) => arranged.get(node)?.owner === owner);
       const keys = value.items.map((item) => stable(item));
       const nodes = keys.map((key) => {
-        const index = earlier.findIndex((node) => arranged.get(node) === key);
+        const index = earlier.findIndex((node) => arranged.get(node).key === key);
         return index < 0 ? null : earlier.splice(index, 1)[0];
       });
       // A busy action stays on the page until it ends. The check reads each node that the fill does not keep, at
@@ -220,7 +224,7 @@ export function surface(root, declaration) {
           if (nodes[index]) return;
           const element = mount(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
             ...(action === undefined ? {} : { action: bounds.actions[action] }) });
-          arranged.set(element, keys[index]);
+          arranged.set(element, { owner, key: keys[index] });
           nodes[index] = element;
           // An element can also refuse a fill for a rule of its own, for example a description that is not the
           // description of the binding. It shows a refusal and does not throw.
