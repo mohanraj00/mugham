@@ -31,6 +31,8 @@ The guides give the full steps, with code that a check runs:
 - [Assemble a page](../docs/guides/assemble.md)
 - [Theme the kit](../docs/guides/theme.md)
 - [For coding agents](../docs/guides/agents.md)
+- [Adaptive screens](../docs/guides/adaptive.md)
+- [Design](../docs/guides/design.md)
 
 ## Checks
 
