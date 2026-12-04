@@ -22,11 +22,11 @@ Show the messages of people and agents in one conversation. Each message names i
 thread.bind = (fill) => (fill.component === 'action-button' ? RENEW : undefined);
 // The API decides. Its response is the receipt.
 thread.perform = async (request) => {
-  const response = await fetch('/actions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request) });
+  const response = await fetch('/api/thread/actions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request) });
   if (!response.ok) throw new Error('the API did not accept the request');
   return response.json();
 };
-thread.read(events('/events'));
+thread.read(events('/api/thread/events'));
 ```
 
 Run it with `python3 tools/thread_server.py`, then open the URL that the server prints.

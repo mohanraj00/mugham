@@ -39,9 +39,22 @@ def receipt(request, number):
 class FileHandler(BaseHTTPRequestHandler):
     """Gives the files of src/, catalog/ and examples/ only. It has no API. tools/serve.py uses it."""
     server_version = 'mugham-examples'
+    # The path where tools/serve.py mounts the API of a server, for example /api/thread. A server alone also
+    # accepts each of its paths below this prefix, so one page path works with tools/serve.py and with the server
+    # alone. The file server has no API and no prefix.
+    mount = ''
 
     def log_message(self, format, *args):
         pass
+
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        if self.mount and (self.path == self.mount or self.path.startswith((self.mount + '/', self.mount + '?'))):
+            self.path = self.path[len(self.mount):]
+            if not self.path.startswith('/'):
+                self.path = '/' + self.path
+        return True
 
     def send(self, status, body, content_type):
         self.send_response(status)
@@ -75,6 +88,7 @@ class FileHandler(BaseHTTPRequestHandler):
 
 class Handler(FileHandler):
     server_version = 'mugham-thread-example'
+    mount = '/api/thread'
     delay = 1.0
     counter = 0
     lock = threading.Lock()

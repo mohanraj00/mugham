@@ -9,7 +9,7 @@ import { createKit } from '../../src/kit.js';
 define();
 
 const TICKET = 'T-2041';
-const FILES = `/api/tickets/${TICKET}/files`;
+const FILES = `/api/upload/api/tickets/${TICKET}/files`;
 const AGENT = { type: 'agent', id: 'agent-desk', name: 'Desk helper' };
 // The label names the target of the upload. The application gives it, and a fill cannot show a different label.
 const LABEL = `Attach receipts to ticket ${TICKET}`;

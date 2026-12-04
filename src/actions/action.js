@@ -108,6 +108,18 @@ function isKnownTimeZone(name) {
   }
 }
 
+// The keys of an action binding that each action component uses. This is the one list: the binding check of
+// each component and the check of an arrange fill read it. A binding with a key that a component does not use
+// is not a binding of that component, for example a form binding with editable fields on an action button.
+const ACTION_KEYS = ['tool', 'arguments', 'label', 'confirm'];
+export const BINDING_KEYS = Object.freeze({
+  'action-button': Object.freeze([...ACTION_KEYS, 'description', 'icon', 'display']),
+  'editable-form': Object.freeze([...ACTION_KEYS, 'title', 'icon', 'display', 'editable', 'time_zones', 'typed', 'editor']),
+  'form-card': Object.freeze([...ACTION_KEYS, 'title', 'editable', 'typed', 'editor']),
+  upload: Object.freeze(['tool', 'arguments', 'label', 'accept', 'max_size', 'max_files']),
+  'data-grid': Object.freeze(['tool', 'arguments', 'title', 'rows', 'columns']),
+});
+
 export function bindingErrors(binding) {
   if (binding === null || typeof binding !== 'object' || Array.isArray(binding)) return ['the action must be an object'];
   const errors = [];
@@ -285,6 +297,11 @@ export class ActionState {
   // the value is null.
   get arguments() {
     return this.#binding ? this.#binding.arguments : null;
+  }
+
+  // The tool of the binding. Without a binding, the value is null.
+  get tool() {
+    return this.#binding ? this.#binding.tool : null;
   }
 
   // The names of the extra values that a request can carry, each with its label. The application gives

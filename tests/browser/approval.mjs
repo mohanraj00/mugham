@@ -131,7 +131,7 @@ async function main() {
       const fetchFromApi = window.fetch.bind(window);
       window.fetch = async (path, options) => {
         const response = await fetchFromApi(path, options);
-        if (path !== '/api/decisions' || !response.ok) return response;
+        if (path !== '/api/approval/api/decisions' || !response.ok) return response;
         const { decisions } = await response.json();
         const { author, ...decision } = decisions[0];
         return Response.json({ decisions: [

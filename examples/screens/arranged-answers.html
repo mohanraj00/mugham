@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>Arranged answers</title>
+  <link rel="stylesheet" href="../../src/tokens/tokens.css">
+  <link rel="stylesheet" href="../../src/styles/page.css">
+  <link rel="stylesheet" href="../page.css">
+  <script type="module" src="arranged-answers.js"></script>
+  <script type="module" src="../frame.js"></script>
+</head>
+<body>
+  <main id="main">
+    <h1>Library desk</h1>
+    <div role="group" aria-label="Ask the desk" id="questions"></div>
+    <p role="status" id="result"></p>
+    <section aria-label="Answer" data-mu-region="answer">
+      <p>Select a question. The desk helper arranges the answer.</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,5 +1,6 @@
 """Tests of tools/serve.py, the file server of the README quickstart. Each expected result comes from
-issue #111: the server gives the files of src/, catalog/ and examples/ only, on 127.0.0.1 only, with no API.
+issue #111: the server gives the files of src/, catalog/ and examples/ only, on 127.0.0.1 only. Issue #288 adds
+the fixture APIs below /api/, and tests/test_serve_apis.py tests them.
 Its listen queue holds the connections of one example page."""
 import http.client
 import os
@@ -58,9 +59,10 @@ class ServeTest(unittest.TestCase):
                      '/docs/screenshots/', '/examples/../README.md']:
             self.assertEqual(self.call('GET', path)[0], 404, path)
 
-    def test_the_server_has_no_api(self):
+    def test_the_server_has_no_api_outside_its_mounts(self):
+        # tests/test_serve_apis.py tests the APIs that the server mounts below /api/ (#288).
         self.assertEqual(self.call('GET', '/events')[0], 404)
-        self.assertEqual(self.call('POST', '/actions')[0], 501)
+        self.assertEqual(self.call('POST', '/actions')[0], 404)
 
     def test_a_different_host_name_is_refused(self):
         self.assertEqual(self.call('GET', serve.START, {'Host': 'example.test:%d' % self.port})[0], 403)

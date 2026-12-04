@@ -1,0 +1,1362 @@
+{
+  "note": "Each case checks one arrange fill against the surface declaration of this file. A case with no error is an arrange fill that the kit shows. Each permitted component has model content, or each of its visible texts comes from the binding of the page. docs/contracts/tree.md gives the rules.",
+  "catalog": {
+    "action-button": {
+      "format": 2,
+      "name": "action-button",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A button that can ask for confirmation. A pending action can offer retry and cancel. The icon and display must match the binding. The icon display shows the label on hover and focus. After a successful receipt, the button shows Done and uses a check in an icon display.",
+      "ai_content": false,
+      "parts": [
+        {
+          "name": "accept",
+          "description": "Button that confirms the action. In the icon display, it is a check only for a check action. For a different action, it keeps its text.",
+          "guardrail": true
+        },
+        {
+          "name": "button",
+          "description": "Button that starts the action.",
+          "guardrail": false
+        },
+        {
+          "name": "cancel",
+          "description": "Button that cancels a confirmation or an action.",
+          "guardrail": true
+        },
+        {
+          "name": "confirm",
+          "description": "Question and controls for confirmation.",
+          "guardrail": true
+        },
+        {
+          "name": "copy",
+          "description": "Button that copies text.",
+          "guardrail": true
+        },
+        {
+          "name": "copy-status",
+          "description": "Result of the copy operation.",
+          "guardrail": true
+        },
+        {
+          "name": "details",
+          "description": "Control and technical details of a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "exit",
+          "description": "Controls for a pending action.",
+          "guardrail": true
+        },
+        {
+          "name": "icon",
+          "description": "Graphic of the action button.",
+          "guardrail": true
+        },
+        {
+          "name": "next",
+          "description": "Next step after a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "reason",
+          "description": "Reason for a refusal or an edit error.",
+          "guardrail": true
+        },
+        {
+          "name": "reference",
+          "description": "Reference from the receipt.",
+          "guardrail": true
+        },
+        {
+          "name": "retry",
+          "description": "Button that tries the pending action again.",
+          "guardrail": true
+        },
+        {
+          "name": "status",
+          "description": "State of the action.",
+          "guardrail": true
+        },
+        {
+          "name": "tooltip",
+          "description": "Label that shows on hover and focus in icon display.",
+          "guardrail": true
+        }
+      ],
+      "data": {
+        "label": {
+          "type": "text",
+          "label": "Label",
+          "required": true,
+          "min_length": 1,
+          "max_length": 40
+        },
+        "description": {
+          "type": "text",
+          "label": "Description",
+          "required": false,
+          "max_length": 200
+        },
+        "icon": {
+          "type": "enum",
+          "label": "Icon",
+          "required": false,
+          "values": [
+            "check",
+            "cross",
+            "edit",
+            "delete",
+            "send",
+            "retry"
+          ]
+        },
+        "display": {
+          "type": "enum",
+          "label": "Display",
+          "required": false,
+          "values": [
+            "text",
+            "icon",
+            "both"
+          ]
+        }
+      },
+      "states": [
+        "default",
+        "disabled",
+        "confirm",
+        "pending",
+        "done",
+        "error"
+      ],
+      "tokens": [
+        "color.accent",
+        "color.on-accent",
+        "color.surface",
+        "color.text",
+        "color.border",
+        "color.text-muted",
+        "color.danger",
+        "color.success",
+        "color.focus",
+        "space.1",
+        "space.2",
+        "space.3",
+        "radius.2",
+        "type.body",
+        "type.caption",
+        "motion.fast",
+        "size.control",
+        "radius.1",
+        "color.on-success",
+        "size.icon"
+      ],
+      "accessibility": {
+        "role": "button",
+        "name": {
+          "field": "label"
+        },
+        "keyboard": [
+          "Tab",
+          "Shift+Tab",
+          "Enter",
+          "Space",
+          "Escape"
+        ],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "badge": {
+      "format": 2,
+      "name": "badge",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A short label with a tone. The text gives its meaning.",
+      "ai_content": false,
+      "parts": [
+        {
+          "name": "copy",
+          "description": "Button that copies text.",
+          "guardrail": true
+        },
+        {
+          "name": "copy-status",
+          "description": "Result of the copy operation.",
+          "guardrail": true
+        },
+        {
+          "name": "details",
+          "description": "Control and technical details of a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "label",
+          "description": "Visible badge text.",
+          "guardrail": true
+        },
+        {
+          "name": "next",
+          "description": "Next step after a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "reason",
+          "description": "Reason for a refusal.",
+          "guardrail": true
+        }
+      ],
+      "data": {
+        "text": {
+          "type": "text",
+          "label": "Text",
+          "required": true,
+          "min_length": 1,
+          "max_length": 40
+        },
+        "tone": {
+          "type": "enum",
+          "label": "Tone",
+          "required": true,
+          "values": [
+            "neutral",
+            "info",
+            "success",
+            "warning",
+            "danger"
+          ]
+        }
+      },
+      "states": [
+        "default",
+        "refused"
+      ],
+      "tokens": [
+        "color.text",
+        "color.border",
+        "type.body",
+        "color.surface",
+        "color.info",
+        "color.on-info",
+        "color.success",
+        "color.on-success",
+        "color.warning",
+        "color.on-warning",
+        "color.danger",
+        "radius.2",
+        "space.1",
+        "space.2",
+        "type.caption"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "card": {
+      "format": 2,
+      "name": "card",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A labeled card with a title, optional details and an optional collapse control. Each fact label and its value align on the baseline. In a thread, the card uses a subtle surface. If the author is the message actor, the visible line is shorter and a screen reader reads the full author.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        },
+        "citation": {
+          "required": false
+        }
+      },
+      "parts": [
+        {
+          "name": "actions",
+          "description": "Area for action buttons.",
+          "guardrail": false
+        },
+        {
+          "name": "authorship",
+          "description": "Type and ID of the author, with a name when available.",
+          "guardrail": true
+        },
+        {
+          "name": "body",
+          "description": "Content that shows when the card is expanded.",
+          "guardrail": true
+        },
+        {
+          "name": "card",
+          "description": "Card container.",
+          "guardrail": false
+        },
+        {
+          "name": "citation",
+          "description": "Source of the content.",
+          "guardrail": true
+        },
+        {
+          "name": "collapsed-summary",
+          "description": "Short text that shows when the card is collapsed.",
+          "guardrail": false
+        },
+        {
+          "name": "copy",
+          "description": "Button that copies text.",
+          "guardrail": true
+        },
+        {
+          "name": "copy-status",
+          "description": "Result of the copy operation.",
+          "guardrail": true
+        },
+        {
+          "name": "details",
+          "description": "Control and technical details of a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "facts",
+          "description": "List of facts.",
+          "guardrail": false
+        },
+        {
+          "name": "icon",
+          "description": "Chevron of the collapse control.",
+          "guardrail": true
+        },
+        {
+          "name": "locator",
+          "description": "Location in the source.",
+          "guardrail": true
+        },
+        {
+          "name": "next",
+          "description": "Next step after a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "open",
+          "description": "Button that opens the source.",
+          "guardrail": true
+        },
+        {
+          "name": "provenance",
+          "description": "Group that shows the author and the source.",
+          "guardrail": true
+        },
+        {
+          "name": "reason",
+          "description": "Reason for a refusal or an edit error.",
+          "guardrail": true
+        },
+        {
+          "name": "status",
+          "description": "State text of the card.",
+          "guardrail": true
+        },
+        {
+          "name": "title",
+          "description": "Title of the card.",
+          "guardrail": false
+        },
+        {
+          "name": "toggle",
+          "description": "Button with a chevron that expands or collapses the card. It keeps its name and expanded state in text display.",
+          "guardrail": true
+        },
+        {
+          "name": "tooltip",
+          "description": "Name of the icon control on hover or focus. Escape closes it.",
+          "guardrail": true
+        }
+      ],
+      "data": {
+        "title": {
+          "type": "text",
+          "label": "Title",
+          "required": true,
+          "min_length": 1,
+          "max_length": 120
+        },
+        "summary": {
+          "type": "text",
+          "label": "Summary",
+          "required": false,
+          "max_length": 1000
+        },
+        "date": {
+          "type": "date",
+          "label": "Date",
+          "required": false
+        },
+        "date_label": {
+          "type": "text",
+          "label": "Date label",
+          "required": false,
+          "max_length": 40
+        },
+        "facts": {
+          "type": "list",
+          "label": "Facts",
+          "required": false,
+          "max_items": 6,
+          "items": {
+            "type": "component",
+            "label": "Fact",
+            "required": true,
+            "name": "fact"
+          }
+        },
+        "collapsible": {
+          "type": "boolean",
+          "label": "Collapse control",
+          "required": false
+        },
+        "collapsed": {
+          "type": "boolean",
+          "label": "Start collapsed",
+          "required": false
+        },
+        "status": {
+          "type": "text",
+          "label": "Status",
+          "required": false,
+          "max_length": 120
+        },
+        "collapsed_summary": {
+          "type": "text",
+          "label": "Collapsed summary",
+          "required": false,
+          "max_length": 200
+        }
+      },
+      "states": [
+        "default",
+        "expanded",
+        "collapsed"
+      ],
+      "tokens": [
+        "color.surface",
+        "color.surface-subtle",
+        "color.text",
+        "color.text-muted",
+        "color.border",
+        "space.1",
+        "space.2",
+        "space.3",
+        "space.4",
+        "radius.2",
+        "type.body",
+        "type.caption",
+        "type.weight-strong",
+        "color.focus",
+        "motion.fast",
+        "size.control",
+        "size.icon"
+      ],
+      "accessibility": {
+        "role": "article",
+        "name": {
+          "field": "title"
+        },
+        "keyboard": [
+          "Tab",
+          "Enter",
+          "Space",
+          "Escape"
+        ],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "fact": {
+      "format": 2,
+      "name": "fact",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A label and a value in a card.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "label": {
+          "type": "text",
+          "label": "Label",
+          "required": true,
+          "max_length": 40
+        },
+        "value": {
+          "type": "text",
+          "label": "Value",
+          "required": true,
+          "max_length": 200
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "type.body",
+        "type.caption"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "upload": {
+      "format": 2,
+      "name": "upload",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A person picks or drops files. Page code binds the tool and the limits. The control checks each file before the application sends it. A file with no receipt offers Retry and Cancel after the wait limit. Done shows only after a successful receipt. The receipt can show a reference with a copy control.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [
+        {
+          "name": "authorship",
+          "description": "Type and ID of the author, with a name when available.",
+          "guardrail": true
+        },
+        {
+          "name": "cancel",
+          "description": "Button that cancels a pending upload.",
+          "guardrail": true
+        },
+        {
+          "name": "choose",
+          "description": "Button that opens the file picker.",
+          "guardrail": false
+        },
+        {
+          "name": "copy",
+          "description": "Button that copies text.",
+          "guardrail": true
+        },
+        {
+          "name": "copy-status",
+          "description": "Result of the copy operation.",
+          "guardrail": true
+        },
+        {
+          "name": "details",
+          "description": "Control and technical details of a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "drop",
+          "description": "Area where a person can drop files.",
+          "guardrail": false
+        },
+        {
+          "name": "file",
+          "description": "Row for one file.",
+          "guardrail": false
+        },
+        {
+          "name": "files",
+          "description": "List of files.",
+          "guardrail": false
+        },
+        {
+          "name": "help",
+          "description": "Instructions for the upload.",
+          "guardrail": false
+        },
+        {
+          "name": "label",
+          "description": "Label of the upload.",
+          "guardrail": false
+        },
+        {
+          "name": "limits",
+          "description": "Accepted file types and limits.",
+          "guardrail": true
+        },
+        {
+          "name": "name",
+          "description": "Name of a file.",
+          "guardrail": false
+        },
+        {
+          "name": "next",
+          "description": "Next step after a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "problems",
+          "description": "Reasons that files were refused.",
+          "guardrail": true
+        },
+        {
+          "name": "reason",
+          "description": "Reason for a refusal or an edit error.",
+          "guardrail": true
+        },
+        {
+          "name": "reference",
+          "description": "Reference from the receipt.",
+          "guardrail": true
+        },
+        {
+          "name": "remove",
+          "description": "Button that removes a file from the list.",
+          "guardrail": false
+        },
+        {
+          "name": "retry",
+          "description": "Button that tries a pending upload again.",
+          "guardrail": true
+        },
+        {
+          "name": "send",
+          "description": "Button that sends the files.",
+          "guardrail": false
+        },
+        {
+          "name": "size",
+          "description": "Size of a file.",
+          "guardrail": false
+        },
+        {
+          "name": "state",
+          "description": "State of a file.",
+          "guardrail": true
+        },
+        {
+          "name": "status",
+          "description": "Upload summary and file problems.",
+          "guardrail": true
+        },
+        {
+          "name": "upload",
+          "description": "Group that contains the upload.",
+          "guardrail": false
+        }
+      ],
+      "data": {
+        "label": {
+          "type": "text",
+          "label": "Label",
+          "required": true,
+          "min_length": 1,
+          "max_length": 80
+        },
+        "help": {
+          "type": "text",
+          "label": "Help text",
+          "required": false,
+          "min_length": 1,
+          "max_length": 200
+        },
+        "accept": {
+          "type": "list",
+          "label": "Accepted types",
+          "required": false,
+          "max_items": 20,
+          "items": {
+            "type": "text",
+            "label": "Accepted type",
+            "required": true,
+            "min_length": 2,
+            "max_length": 80
+          }
+        },
+        "max_size": {
+          "type": "integer",
+          "label": "Size limit in bytes",
+          "required": false,
+          "minimum": 1,
+          "maximum": 1000000000
+        },
+        "max_files": {
+          "type": "integer",
+          "label": "File count",
+          "required": false,
+          "minimum": 1,
+          "maximum": 20
+        }
+      },
+      "states": [
+        "default",
+        "disabled",
+        "pending",
+        "done",
+        "error",
+        "refused"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "color.surface",
+        "color.border",
+        "color.accent",
+        "color.on-accent",
+        "color.danger",
+        "color.success",
+        "space.1",
+        "space.2",
+        "space.3",
+        "radius.1",
+        "radius.2",
+        "type.body",
+        "type.caption",
+        "type.weight-strong",
+        "size.control"
+      ],
+      "accessibility": {
+        "role": "group",
+        "name": {
+          "field": "label"
+        },
+        "keyboard": [
+          "Tab",
+          "Shift+Tab",
+          "Enter",
+          "Space"
+        ],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    }
+  },
+  "surface": {
+    "regions": [
+      {
+        "name": "answer",
+        "allow": [
+          "card",
+          "fact",
+          "upload",
+          "action-button"
+        ],
+        "max": 3
+      },
+      {
+        "name": "side",
+        "allow": [
+          "fact"
+        ],
+        "max": 1
+      }
+    ],
+    "actions": {
+      "attach": {
+        "tool": "loans.attach_note",
+        "label": "Attach a renewal note",
+        "accept": [
+          ".txt"
+        ],
+        "max_size": 10000,
+        "max_files": 1
+      },
+      "renew": {
+        "tool": "loans.renew",
+        "label": "Renew",
+        "description": "Renew each loan that is due this week."
+      },
+      "call": {
+        "tool": "desk.call",
+        "label": "Call the desk"
+      },
+      "call-desk": {
+        "tool": "desk.call",
+        "label": "Call the desk"
+      },
+      "note": {
+        "tool": "loans.note",
+        "label": "Add a note",
+        "title": "Add a note to the loan",
+        "editable": {
+          "note": "Note"
+        }
+      }
+    },
+    "actor": {
+      "type": "agent",
+      "id": "desk-helper",
+      "name": "Desk helper"
+    }
+  },
+  "cases": [
+    {
+      "name": "a card, a fact and a bound action in a permitted region",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loans due this week",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "label": "Due",
+                    "value": "3"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0001",
+              "value": "Due on 4 December"
+            }
+          },
+          {
+            "component": "upload",
+            "version": "1.0.0",
+            "data": {
+              "label": "Attach a renewal note"
+            },
+            "action": "attach"
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "one item in a second region",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "side",
+        "items": [
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0001",
+              "value": "Due on 4 December"
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "a component that the region does not permit",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "badge",
+            "version": "1.0.0",
+            "data": {
+              "text": "Due soon",
+              "tone": "warning"
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].component: the region answer does not permit badge"
+      ]
+    },
+    {
+      "name": "more items than the maximum of the region",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0001",
+              "value": "Due on 4 December"
+            }
+          },
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0001",
+              "value": "Due on 4 December"
+            }
+          },
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0001",
+              "value": "Due on 4 December"
+            }
+          },
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0001",
+              "value": "Due on 4 December"
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items: must be a list of 1 to 3 fills"
+      ]
+    },
+    {
+      "name": "an empty list of items",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": []
+      },
+      "errors": [
+        "items: must be a list of 1 to 3 fills"
+      ]
+    },
+    {
+      "name": "one item that is not valid refuses the full fill",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0001",
+              "value": "Due on 4 December"
+            }
+          },
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0002"
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[1].data.value: a required field is missing"
+      ]
+    },
+    {
+      "name": "a region that the page did not declare",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "footer",
+        "items": [
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0001",
+              "value": "Due on 4 December"
+            }
+          }
+        ]
+      },
+      "errors": [
+        "arrange: no region has the name footer"
+      ]
+    },
+    {
+      "name": "a fill with no region",
+      "since": "1.2.0",
+      "arrange": {
+        "items": [
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0001",
+              "value": "Due on 4 December"
+            }
+          }
+        ]
+      },
+      "errors": [
+        "arrange: a required field is missing"
+      ]
+    },
+    {
+      "name": "a fill with no items",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer"
+      },
+      "errors": [
+        "items: a required field is missing"
+      ]
+    },
+    {
+      "name": "a fill that is not an object",
+      "since": "1.2.0",
+      "arrange": [
+        "answer"
+      ],
+      "errors": [
+        "(arrange): must be an object"
+      ]
+    },
+    {
+      "name": "a script key in the fill",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0001",
+              "value": "Due on 4 December"
+            }
+          }
+        ],
+        "script": "show()"
+      },
+      "errors": [
+        "script: unknown key"
+      ]
+    },
+    {
+      "name": "a handler key in an item",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0001",
+              "value": "Due on 4 December"
+            },
+            "onclick": "renew()"
+          }
+        ]
+      },
+      "errors": [
+        "items[0]: unknown key onclick"
+      ]
+    },
+    {
+      "name": "an action that the page did not bind",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "upload",
+            "version": "1.0.0",
+            "data": {
+              "label": "Attach a renewal note"
+            },
+            "action": "delete"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].action: the page bound no action with the id delete"
+      ]
+    },
+    {
+      "name": "an action with a label that is not the label of the binding",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "upload",
+            "version": "1.0.0",
+            "data": {
+              "label": "Attach any file"
+            },
+            "action": "attach"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.label: must be equal to the label of the bound action attach"
+      ]
+    },
+    {
+      "name": "an action component with no bound action",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "upload",
+            "version": "1.0.0",
+            "data": {
+              "label": "Attach a renewal note"
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].action: a bound action is necessary for upload"
+      ]
+    },
+    {
+      "name": "an action on a component that takes no action",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0001",
+              "value": "Due on 4 December"
+            },
+            "action": "attach"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].action: fact does not take an action"
+      ]
+    },
+    {
+      "name": "an item that sets its own actor",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "fact",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loan L-0001",
+              "value": "Due on 4 December"
+            },
+            "slots": {
+              "authorship": {
+                "type": "human",
+                "id": "member-1"
+              }
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].slots.authorship: the page gives the actor, so a fill cannot set it"
+      ]
+    },
+    {
+      "name": "an action button that agrees with its binding",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Renew",
+              "description": "Renew each loan that is due this week."
+            },
+            "action": "renew"
+          },
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Call the desk"
+            },
+            "action": "call"
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "an action button with a description that its binding does not give",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Call the desk",
+              "description": "Your loans are paid."
+            },
+            "action": "call"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.description: must be equal to the description of the bound action call"
+      ]
+    },
+    {
+      "name": "an action button with a label that is not the label of its binding",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Renew all",
+              "description": "Renew each loan that is due this week."
+            },
+            "action": "renew"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.label: must be equal to the label of the bound action renew"
+      ]
+    },
+    {
+      "name": "two equal items of one bound action",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Call the desk"
+            },
+            "action": "call"
+          },
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Call the desk"
+            },
+            "action": "call"
+          }
+        ]
+      },
+      "errors": [
+        "items[1].action: the fill names the action call two times"
+      ]
+    },
+    {
+      "name": "two different items of one bound action",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "upload",
+            "version": "1.0.0",
+            "data": {
+              "label": "Call the desk"
+            },
+            "action": "call"
+          },
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Call the desk"
+            },
+            "action": "call"
+          }
+        ]
+      },
+      "errors": [
+        "items[1].action: the fill names the action call two times"
+      ]
+    },
+    {
+      "name": "two action ids with one tool and the same arguments",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Call the desk"
+            },
+            "action": "call"
+          },
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Call the desk"
+            },
+            "action": "call-desk"
+          }
+        ]
+      },
+      "errors": [
+        "items[1].action: the action call-desk has the tool and the arguments of the action call"
+      ]
+    },
+    {
+      "name": "a form binding on an action button",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Add a note"
+            },
+            "action": "note"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].action: action-button does not use the key title of the binding of the action note"
+      ]
+    },
+    {
+      "name": "an upload binding on an action button",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Attach a renewal note"
+            },
+            "action": "attach"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].action: action-button does not use the key accept of the binding of the action attach"
+      ]
+    }
+  ]
+}

@@ -291,6 +291,7 @@ ROUTES = [
 
 class Handler(FileHandler):
     server_version = 'mugham-apps-example'
+    mount = '/api/apps'
 
     def json(self, status, body):
         self.send(status, json.dumps(body).encode(), 'application/json')

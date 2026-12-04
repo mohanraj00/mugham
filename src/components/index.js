@@ -3,7 +3,7 @@ import { MuElement } from '../primitives/base.js';
 import { APPROVAL_MARK_CSS, approvalMark, badgeLabel } from '../primitives/badge.js';
 import { ReadMoreElement, READ_MORE_CSS } from '../primitives/read-more.js';
 import { define as definePrimitives, FIELDS } from '../primitives/index.js';
-import { ActionState, bindingErrors, copyActionValue, isActionValue, isEditType } from '../actions/action.js';
+import { ActionState, BINDING_KEYS, bindingErrors, copyActionValue, isActionValue, isEditType } from '../actions/action.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, EDGE, FLOATING_TOOLTIP_CSS, LIFT, compactControls, controlIcon, textDisplayOf,
   el, floatingTooltip, icon, setDisclosure, sheet } from '../render/dom.js';
@@ -216,7 +216,7 @@ class ActionElement extends MuElement {
   }
 
   set action(binding) {
-    if (!['action-button', 'editable-form'].includes(this.constructor.component) && binding
+    if (!BINDING_KEYS[this.constructor.component]?.includes('icon') && binding
       && (Object.hasOwn(binding, 'icon') || Object.hasOwn(binding, 'display'))) {
       throw new TypeError('action: only an action button or an editable form accepts icon and display');
     }

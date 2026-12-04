@@ -3,6 +3,7 @@ import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type
 import { deliverReceipt } from './actions/action.js';
 import { CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillErrors } from './render/validate.js';
+import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -86,6 +87,168 @@ export function queueActions(root, queue) {
 
 export function validateFill(value) {
   return fillErrors(value, CONTRACTS);
+}
+
+// A copy of a valid surface declaration, so that a later change of the page object does not change the bounds.
+function declarationOf(declaration) {
+  const errors = declarationErrors(declaration, CONTRACTS);
+  if (declaration?.actor != null) errors.push(...actorErrors(declaration.actor).map((error) => 'actor: ' + error));
+  if (errors.length) throw new TypeError('surface: ' + errors.join('; '));
+  return Object.freeze({
+    regions: declaration.regions.map(({ name, allow, max }) => Object.freeze({ name, allow: Object.freeze([...allow]), max })),
+    actions: Object.freeze(Object.fromEntries(Object.entries(declaration.actions ?? {})
+      .map(([id, binding]) => [id, structuredClone(binding)]))),
+    ...(declaration.actor == null ? {} : { actor: actorOf(declaration.actor) }),
+  });
+}
+
+// Check an arrange fill against a surface declaration { regions, actions, actor }. docs/contracts/tree.md gives
+// the rules. Returns a list of errors with paths, or an empty list. An invalid declaration causes a TypeError.
+export function validateArrange(value, declaration) {
+  return arrangeErrors(value, declarationOf(declaration), CONTRACTS);
+}
+
+// The surface and the arrange item that made each element of a region: { owner, key }. The key is the item as
+// a stable text.
+const arranged = new WeakMap();
+const BUSY = new Set(['pending', 'confirm']);
+
+// Returns true if node, or an element below it at any depth, is busy: an action that is pending or that waits
+// for a confirm step. The walk also goes into the open shadow root of each element, because a component can
+// hold action elements of its own, for example the decision buttons of an approval queue.
+function hasBusy(node) {
+  if (node.nodeType !== 1) return false;
+  const roots = [node];
+  while (roots.length) {
+    const root = roots.pop();
+    const elements = root === node ? [node, ...node.querySelectorAll('*')] : [...root.querySelectorAll('*')];
+    for (const element of elements) {
+      if (BUSY.has(element.dataset?.state)) return true;
+      if (element.shadowRoot) roots.push(element.shadowRoot);
+    }
+  }
+  return false;
+}
+
+// The service operation of an action element, as a stable text of its tool and its bound arguments, or null if
+// the element has no bound action.
+function elementOperation(element) {
+  const action = element.action;
+  if (action === null || typeof action !== 'object' || typeof action.tool !== 'string') return null;
+  return operationOf(action.tool, action.arguments);
+}
+
+// The operations of the bound action elements below root that stay on the page after a fill of place: each
+// element outside place, and each element in a node of place that the fill keeps. A kept node with its own
+// binding is the element of its item, so it does not count. The walk does not go into an action element, because
+// its controls belong to its own action.
+function stayingOperations(root, place, kept) {
+  const found = new Set();
+  const walk = (node) => {
+    if (node === place) {
+      for (const child of place.children) {
+        if (kept.includes(child) && elementOperation(child) === null) walk(child);
+      }
+      return;
+    }
+    const operation = elementOperation(node);
+    if (operation !== null) {
+      found.add(operation);
+      return;
+    }
+    for (const child of node.children) walk(child);
+    if (node.shadowRoot) for (const child of node.shadowRoot.children) walk(child);
+  };
+  for (const child of root.children) walk(child);
+  if (root.shadowRoot) for (const child of root.shadowRoot.children) walk(child);
+  return found;
+}
+
+// Declare the regions of a surface below root. Each region is the element with the attribute data-mu-region and
+// the name of the region. Its children are the default content of the page. surface.arrange(value) checks an
+// arrange fill. With no error, it puts the items in the region in their order. With an error, the region keeps
+// its earlier content. Returns the list of errors.
+export function surface(root, declaration) {
+  if (typeof root?.querySelectorAll !== 'function') throw new TypeError('surface: root must be an element');
+  const bounds = declarationOf(declaration);
+  const places = new Map();
+  for (const { name } of bounds.regions) {
+    const found = [...root.querySelectorAll('[data-mu-region]')].filter((each) => each.dataset.muRegion === name);
+    if (found.length !== 1) throw new TypeError(`surface: the region ${name} must have exactly one element`);
+    places.set(name, found[0]);
+  }
+  // A fill of a region removes its earlier content. Thus a region element cannot hold another region element,
+  // because a fill of the outer region would remove the inner region from the page.
+  for (const [name, place] of places) {
+    const inner = place.querySelector('[data-mu-region]');
+    if (inner) throw new TypeError(`surface: the region ${name} holds the region ${String(inner.dataset.muRegion).slice(0, 40)}`);
+  }
+  // The identity of this surface. A second surface() over the same root can bind an action id again with a
+  // different binding or actor. Thus an arrange fill keeps only the elements that this surface made.
+  const owner = {};
+  return Object.freeze({
+    regions: Object.freeze(bounds.regions.map(({ name }) => name)),
+    arrange(value) {
+      const errors = arrangeErrors(value, bounds, CONTRACTS);
+      if (errors.length) return errors;
+      const place = places.get(value.arrange);
+      // An element that an earlier arrange fill made keeps its node if the new fill has the same item. Thus it
+      // keeps the state that a person or the page gave it: the idempotency key of an action, an open confirm
+      // step, a receipt, the confirmed values of a data grid or a collapsed card.
+      const earlier = [...place.children].filter((node) => arranged.get(node)?.owner === owner);
+      const keys = value.items.map((item) => stable(item));
+      const nodes = keys.map((key) => {
+        const index = earlier.findIndex((node) => arranged.get(node).key === key);
+        return index < 0 ? null : earlier.splice(index, 1)[0];
+      });
+      // A busy action stays on the page until it ends. The check reads each node that the fill does not keep, at
+      // each depth: the default content of the page, an arranged node and the elements in them.
+      if ([...place.childNodes].some((node) => !nodes.includes(node) && hasBusy(node))) {
+        return ['(arrange): the region has a pending action or an open confirm step, and the fill does not keep it'];
+      }
+      // The page binding is the one owner of an action. If an element that stays below root already has the
+      // operation of an item, a second element would send the same action with a second idempotency key.
+      const staying = stayingOperations(root, place, nodes.filter(Boolean));
+      const doubled = value.items.flatMap(({ action }, index) => {
+        if (action === undefined || nodes[index]) return [];
+        const { tool, arguments: args } = bounds.actions[action];
+        return staying.has(operationOf(tool, args))
+          ? [`items[${index}].action: an element outside this fill already has the action ${action}`] : [];
+      });
+      if (doubled.length) return doubled;
+      // The kit fills the new elements in a container that is not on the page. Thus the earlier content stays
+      // on the page during the checks of the elements, and no event of a refused element reaches the page.
+      const holder = document.createElement('div');
+      try {
+        value.items.forEach(({ action, component, version, data, slots }, index) => {
+          if (nodes[index]) return;
+          const element = mount(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
+            ...(action === undefined ? {} : { action: bounds.actions[action] }) });
+          arranged.set(element, { owner, key: keys[index] });
+          nodes[index] = element;
+          // An element can also refuse a fill for a rule of its own, for example a description that is not the
+          // description of the binding. It shows a refusal and does not throw.
+          if (element.dataset.state === 'refused') {
+            const own = typeof element.check === 'function' ? element.check(data) : [];
+            errors.push(...(own.length ? own.map((error) => `items[${index}].${error}`)
+              : [`items[${index}]: the component refused the fill`]));
+          }
+        });
+      } catch (error) {
+        return [`(arrange): ${error.message}`];
+      }
+      if (errors.length) return errors;
+      // Remove the earlier content that the fill does not keep, then put each item in its order. A kept element
+      // that is already in its place does not move, so it keeps its open confirm step.
+      for (const node of [...place.childNodes]) if (!nodes.includes(node)) node.remove();
+      let next = place.firstChild;
+      for (const node of nodes) {
+        if (node === next) next = next.nextSibling;
+        else place.insertBefore(node, next);
+      }
+      return [];
+    },
+  });
 }
 
 function objectSchema(properties, required = Object.keys(properties)) {

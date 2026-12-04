@@ -11,6 +11,7 @@ const EXAMPLES = [
   'docs.js', 'docs.json', 'examples.json', 'frame.css', 'frame.js', 'page.css',
 ];
 const SRC = [
+  'actions/follow-up.js',
   'actions/action.js', 'actions/service.js', 'components/chart.js', 'components/data-grid.js', 'components/dialog.js', 'components/image.js',
   'components/index.js', 'components/navigation.js', 'components/page-states.js', 'components/panels.js', 'components/pending.js', 'components/popovers.js', 'components/progress.js', 'components/receipt.js', 'components/rich-text.js', 'components/run-steps.js', 'components/service-status.js', 'components/status.js',
   'components/table.js', 'components/upload.js', 'envelope/envelope.js', 'envelope/run-steps-events.js', 'kit.js', 'narration/check.js',
@@ -18,7 +19,7 @@ const SRC = [
   'primitives/fields.js', 'primitives/index.js',
   'primitives/multi-choice-field.js',
   'primitives/range-field.js', 'primitives/read-more.js', 'primitives/rich-text-field-edit.js', 'primitives/rich-text-field-model.js', 'primitives/rich-text-field.js', 'primitives/select-field.js',
-  'render/catalog.js', 'render/dom.js', 'render/range.js', 'render/registry.js', 'render/resolve.js',
+  'render/arrange.js', 'render/catalog.js', 'render/dom.js', 'render/range.js', 'render/registry.js', 'render/resolve.js',
   'render/rich-text-value.js', 'render/rich-text.js', 'render/validate.js', 'styles/page.css', 'thread/index.js', 'tokens/tokens.css',
 ];
 const CATALOG = [

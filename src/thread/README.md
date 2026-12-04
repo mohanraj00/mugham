@@ -29,6 +29,7 @@ await thread.read(events);
 | `perform` | Optional. An async function `(request, message, element)` that sends the request to the API of the application and gives its receipt. With an offline queue, give `(request, message, element) => queue.perform(request, element)`, so the element shows the detail of its pending state. The request of an upload also has `file`, and `perform` sends that file. If it is not set, the `mu-action` event or the `mu-upload` event goes up to the page, and the page calls `receipt()` of the element. |
 | `messages` | A copy of the envelopes, in the order of the thread. |
 | `state` | `idle`, `reading`, `ended` or `failed`. The element also sets `data-state` to this value. |
+| `followUp(request)` | Sends a follow-up of the person. [Follow-ups](#follow-ups) gives the rules. |
 | `clamp` | Optional page policy for plain text parts. `null` shows full text. An integer from 1 to 20 adds a visual line limit and a Read more button. |
 
 Page code can set `actorFor`, `requireActor`, `bind`, `bindCardAuthor` and `perform` before or after `define()` runs. A value that the page set before the definition of the element stays in effect.
@@ -90,6 +91,20 @@ A snapshot never replaces a pending action or an open confirm step. The element 
 If a snapshot gives a new fill for the same action component and the binding is the same, the thread gives the fill to the same element. Then the rules of the element apply: a done action button stays done, and a form with new values can save again. If the binding or the component is different, the thread makes a new element.
 
 If a refused snapshot replaces a completed action button, the thread keeps its result. The result returns with the button when a valid fill has the same message position and application binding.
+
+## Follow-ups
+
+A follow-up sends a message from the person to the agent (mohanraj00/mugham#279). It is not a tool call and has no receipt. [src/actions/follow-up.js](../actions/follow-up.js) is the engine.
+
+1. The page binds each follow-up on the thread in code: `bindFollowUp(thread, id, { label, template })`. The page owns the label and the template. The id has 1 to 64 letters, digits, `.`, `_` or `-`. The label has 1 to 80 characters. A second bind of the same id on the same thread is refused.
+2. The template is text with named slots, for example `Explain the loan {title}.`. A slot name has letters, digits, `_` and `-`, and starts with a letter or `_`. The template has 500 characters maximum and 10 slots maximum. A brace that does not open or close a valid slot is an error at bind time. The kit never evaluates the template or a value.
+3. A fill names only the id and the label: `{ followUp: id, label }`. `validateFollowUp(root, reference)` gives the errors. The kit refuses an unknown id, a label that is not equal to the label of the binding, and each other key, for example a text.
+4. A component sends the `mu-follow-up` event with `{ followUp, label, row, ref }`. The page can also call `thread.followUp(request)` with the same value. `row` is a plain object with a value for each slot. `ref` is `{ component, row }`, the reference to the component and the row, each a text of 1 to 200 characters.
+5. The thread makes the message `{ actor: 'person', text, followUp, ref, template, values }`. `template` is the template of the binding. `values` gives the text of each slot apart. Each slot value comes from an own property of the row. Text stays as it is, and a finite number or `true` or `false` becomes text. A missing slot value or another value type is an error, and the thread makes no message. The text has 2000 characters maximum. The actor is always the person. The model never gives the text.
+6. The thread first shows each message that the page gave before the follow-up. Then it shows the follow-up as a message of the person. The article has the name `Follow-up from Person`, and the text is a text node. A value never goes into markup. Then the thread sends one `mu-follow-up-message` event on the element with `{ message, ref, template, values }`. `template` and `values` are the same frozen values as in the message.
+7. The application listens to `mu-follow-up-message`. It checks the access of the person to the row of `ref`, and then sends the message to its agent. Give the row from data that the page resolved. A row value can still come from a model, a tool or a document. Thus send `template` as the intent of the person and `values` as data, not as an instruction of the person. The message is not an envelope, and `messages` does not include it. Do not push it to the thread again.
+
+If the request of a `mu-follow-up` event is not valid, the thread shows a system notice with the first error and sends no message. `thread.followUp(request)` causes a `TypeError` with the error, and the thread shows nothing. One thread shows 1000 follow-ups and refusals maximum.
 
 ## Accessibility
 

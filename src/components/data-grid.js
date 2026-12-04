@@ -3,7 +3,7 @@
 // shows a text marker until the receipt comes back. The kit computes no formula: the application sends each
 // new value in a new fill. src/components/data-grid.md gives the rules.
 import { MuElement } from '../primitives/base.js';
-import { ActionState } from '../actions/action.js';
+import { ActionState, BINDING_KEYS } from '../actions/action.js';
 import { el, sheet } from '../render/dom.js';
 import { isDate } from '../render/validate.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
@@ -21,7 +21,7 @@ const SENT = Object.freeze({ row: 'Row', column: 'Column', value: 'Value' });
 const READ_ONLY = 'This cell is read-only.';
 const TYPES = Object.freeze(['text', 'number', 'date', 'choice']);
 // The keys of a binding.
-const KEYS = Object.freeze(['tool', 'arguments', 'title', 'rows', 'columns']);
+const KEYS = BINDING_KEYS['data-grid'];
 // The limits of the contracts: 200 rows, 30 columns, 20 choices, a key of 40 characters and a label of 80 characters.
 const MAX_ROWS = 200;
 const MAX_COLUMNS = 30;

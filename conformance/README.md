@@ -24,6 +24,8 @@ conformance/
       generate.py      the script that writes the two envelope files
     queue/
       records.json     stored records of the offline queue, with the state that the queue shows
+    arrange/
+      arranges.json    arrange fills for one surface declaration, with the expected errors
     surface/
       parts.json       each element, each declared part with its guardrail value, and the exported parts
       tokens.json      the token names and the values of the page attributes
@@ -99,6 +101,7 @@ The runner makes one request for each case. The `kind` of the request tells what
 | `envelope` | `envelope/envelopes.json` | `envelope`, optional `options` | `result` |
 | `stream` | `envelope/streams.json` | `events` | `result` |
 | `record` | `queue/records.json` | `record` | `state` |
+| `arrange` | `arrange/arranges.json` | `catalog`, `surface`, `arrange` | `errors` |
 
 - `fill`: validate `fill` against the contracts in `catalog`. `errors` is the list of the errors.
 - `contract`: validate `contract` as a contract in the full form. `catalog` holds the contracts that it can refer to.
@@ -107,6 +110,7 @@ The runner makes one request for each case. The `kind` of the request tells what
 - `envelope`: read `envelope` with the catalog of the kit. If the request has `options`, give them to the reader, for example `{"requireActor": true}`. `result` is the envelope that the reader gives.
 - `stream`: read `events` with the catalog of the kit. `result` has the keys `runs`, `messages`, `ignored` and `errors`.
 - `record`: open an offline queue on a store that holds only `record`, for the principal of the record and with no connection. `state` is the state of the entry that the queue shows: `queued` for a record that stays a pending action, and `unreadable` for a record that the queue does not send. A record with rich text of the contract version `0.1.0` stays `queued`, because an earlier kit stored that version.
+- `arrange`: check the arrange fill `arrange` against the surface declaration `surface` and the contracts in `catalog`. `errors` is the list of the errors. The [tree contract](../docs/contracts/tree.md) gives the rules.
 
 A validator that does not have a reader for a kind cannot pass that kind. Select the kinds that it has with `--kind`.
 
