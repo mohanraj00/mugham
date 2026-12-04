@@ -1,0 +1,69 @@
+{
+  "note": "The steps of the guided tour, in order. examples/tour/tour.js shows them. page is a path of examples/examples.json. component names the docs of examples/docs.json: its sample is the fill that the step shows, and its catalog contract is the link of the step. guide is a key of the guides of examples/docs.json. Add a step when its example page is on the main branch. Synthetic data only.",
+  "steps": [
+    {
+      "id": "card-action",
+      "title": "A card and an action",
+      "text": "A card shows the fill of a model. An action button sends a request only after a person selects it, and it shows Done only after the receipt of the API.",
+      "page": "cards/loans.html",
+      "component": "action-button",
+      "guide": "contracts"
+    },
+    {
+      "id": "forms",
+      "title": "Forms",
+      "text": "A form card shows fields in sections. A person edits one field in place, and the form sends its values only when the person saves.",
+      "page": "forms/membership.html",
+      "component": "form-card",
+      "guide": "assemble"
+    },
+    {
+      "id": "tables",
+      "title": "Tables and grids",
+      "text": "A data grid shows typed cells and a total row that the page computes. A person moves between the cells with the keyboard.",
+      "page": "tables/budget.html",
+      "component": "data-grid",
+      "guide": "assemble"
+    },
+    {
+      "id": "evidence",
+      "title": "Evidence",
+      "text": "A citation shows the source of a claim. The kit refuses a citation that does not agree with its contract, and it shows the refusal.",
+      "page": "evidence/citation.html",
+      "component": "citation",
+      "guide": "contracts"
+    },
+    {
+      "id": "thread",
+      "title": "The thread",
+      "text": "Two people and two agents talk in one thread. Each message shows its actor, and an action in a message shows Done only after its receipt.",
+      "page": "thread/thread.html",
+      "component": "card",
+      "guide": "assemble"
+    },
+    {
+      "id": "apps",
+      "title": "An app",
+      "text": "A support desk puts a queue, a thread and a form on one page. A person corrects the reply that an agent drafts, then sends it.",
+      "page": "apps/support/",
+      "component": "editable-form",
+      "guide": "assemble"
+    },
+    {
+      "id": "fill",
+      "title": "Adaptive screens: the fill",
+      "text": "A model gives a fill, and the kit checks it against the catalog contract. The kit shows a valid fill and refuses each fill that does not match.",
+      "page": "guides/contracts.html",
+      "component": "card",
+      "guide": "contracts"
+    },
+    {
+      "id": "themes",
+      "title": "Theme packs",
+      "text": "One screen shows the default theme and each theme pack, in the light mode and the dark mode. The tokens change, and the components stay the same.",
+      "page": "screens/library-desk.html",
+      "component": "card-grid",
+      "guide": "theme"
+    }
+  ]
+}

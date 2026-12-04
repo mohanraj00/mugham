@@ -1,0 +1,339 @@
+# Adaptive screens
+
+Release: v1.2.0
+
+This guide is for an application author. A model can show an answer as a screen of kit components. The page sets the bounds in code, and the kit checks each answer of the model against these bounds before it shows any part of it. The [tree contract](../contracts/tree.md) gives the rules. This guide tells you how to use them together.
+
+`tests/adaptive-guide.test.mjs` checks each code block of this guide. A JSON block is a declaration or a fill. If a `text` block follows a JSON block, the kit refuses that JSON block, and the `text` block gives the error texts in their order.
+
+## Select a level
+
+| Level | What the model gives | What the page owns | Use it when |
+|---|---|---|---|
+| Fill | The data of one component that page code placed. | The screen, each component and its position, each action and each data source. | The screen has a fixed form, for example a card for each loan. |
+| Arrange | For one region that the page declared, an ordered list of fills of permitted components. | The regions, the permitted components of each region, the maximum number of items, each action binding and the actor. | The best form of the answer changes with the question, for example a table for a list and a card for a how-to. |
+| Compose | A tree of layout parts and components. | The surface policy, the fixed regions, each bound value, each data source and each action. | The draft only. The kit has no code for Compose yet. |
+
+Start with Fill. Use Arrange only for a region where the form of the answer must change. Each level keeps the same rule: the model gives data only. It never gives markup, a style, a script, a tool name or the actor.
+
+## What the page owns
+
+At each level, the page owns these parts, and a model cannot change them:
+
+- The code of the page, each element outside a region, and the default content of each region.
+- Each action binding: the tool, the bound arguments, the label, the description, the title and the editable fields. A fill names only the id of a binding.
+- The actor of the model. The kit puts the actor of the page in each authorship slot.
+- Each data source and the access check of the person. A view of a source can only narrow the rows that the page resolved.
+- Each follow-up binding and its message template. The model never writes the text of a follow-up message.
+
+## Declare a surface policy
+
+For Arrange, the page declares a surface in code with `surface(root, declaration)` from `src/kit.js`. `validateArrange(value, declaration)` checks an arrange fill against the same declaration with no page. This declaration has two regions and two bound actions:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "regions": [
+    { "name": "summary", "allow": ["fact", "card"], "max": 2 },
+    { "name": "answer", "allow": ["card", "table", "action-button"], "max": 4 }
+  ],
+  "actions": {
+    "renew-due": {
+      "tool": "loans.renew",
+      "label": "Renew the due loans",
+      "description": "Renews each loan that is due this week for 14 days.",
+      "arguments": { "due": "this-week" }
+    },
+    "ask-desk": { "tool": "desk.ask", "label": "Ask the desk" }
+  },
+  "actor": { "type": "agent", "id": "desk-helper", "name": "Desk helper" }
+}
+```
+
+The declaration has these parts:
+
+- **Regions.** Each region has a lowercase `name`, the list `allow` and the integer `max`. A surface has 1 to 20 regions. The element of each region is below `root` and has the attribute `data-mu-region` with the name of the region. Its children are the default content. A region element cannot hold another region element.
+- **Permitted components.** Each permitted component must have model content (`ai_content: true` in its contract) or be `action-button`. A component with no model content, for example `steps`, `badge` or `empty-state`, shows its text as content of the page, so a region cannot permit it.
+- **Maximum.** `max` is the maximum number of items in the region, from 1 to 20.
+- **Bound actions.** `actions` maps each action id to an action binding. An action id is a lowercase name of 1 to 40 characters. A surface has 40 actions at most.
+- **Actor.** `actor` is the trusted actor of the model. Give it from trusted page data. It is necessary if a permitted component has an authorship slot.
+
+An invalid declaration, a region with no element or a region with more than one element causes a `TypeError` from `surface` or `validateArrange`. The kit keeps a copy of the declaration, so a later change of the page object does not change the bounds.
+
+## The rules for actions in a region
+
+- **A bound action is necessary.** An item of an action component (`action-button`, `editable-form`, `form-card`, `data-grid` or `upload`) must name a bound action with the key `action`. An item of a different component cannot have the key `action`.
+- **The action-button rule.** An `action-button` has no model content, so its binding fixes each visible text. Its `label` must be equal to the label of the binding. It gives a `description` only if the binding has one, and then it must be equal to the description of the binding.
+- **The label rule.** The label of each action item must be equal to the label of its binding: `label` of `action-button` and `upload`, and `submit_label` of `editable-form` and `form-card`.
+- **The binding-key rule.** An item uses only a binding whose keys its component uses. For example, an `action-button` cannot use a form binding with `editable` fields or `title`, or an upload binding with `accept`.
+- **One operation, one element.** An operation is a tool with its bound arguments. A fill names each operation one time, also with two action ids. The kit also refuses a new action item if an element below the surface root that stays on the page has the same operation. Two elements would have two idempotency keys.
+- **A busy action stays.** `surface.arrange` refuses a fill that removes a pending action or an open confirm step, at any depth of the region.
+
+## What the model can give
+
+An arrange fill names one declared region and gives its items in order. Each item is a fill of a permitted component, with the keys `component`, `version`, `data` and the optional slot `citation`. An action item also has the key `action`. An item never has the `authorship` slot.
+
+The kit accepts this arrange fill for the declaration above:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "answer",
+  "items": [
+    {
+      "component": "card",
+      "version": "1.0.0",
+      "data": { "title": "Renew a loan", "summary": "Select Renew the due loans. The desk renews each due loan for 14 days." }
+    },
+    {
+      "component": "action-button",
+      "version": "1.0.0",
+      "data": { "label": "Renew the due loans", "description": "Renews each loan that is due this week for 14 days." },
+      "action": "renew-due"
+    }
+  ]
+}
+```
+
+`surface.arrange(value)` gives an empty list and shows the items in the region. If it gives errors, the region keeps its earlier content, and the kit shows no part of the fill.
+
+## The refusal texts
+
+The kit refuses the full fill if one check fails. Each error starts with its path. Give the errors to the model with its next request, so that it can correct the fill. These are the refusals of the declaration above:
+
+| The fill | The error text |
+|---|---|
+| names a region that the page did not declare | `arrange: no region has the name sidebar` |
+| has no item or more items than `max` | `items: must be a list of 1 to 4 fills` |
+| has a key that is not in the contract | `script: unknown key` |
+| names a component that the region does not permit | `items[0].component: the region answer does not permit badge` |
+| sets the authorship slot | `items[0].slots.authorship: the page gives the actor, so a fill cannot set it` |
+| names an action that the page did not bind | `items[0].action: the page bound no action with the id delete` |
+| gives an action component no action | `items[0].action: a bound action is necessary for action-button` |
+| gives an action to a component that takes none | `items[0].action: card does not take an action` |
+| gives an action label that is not the label of its binding | `items[0].data.label: must be equal to the label of the bound action renew-due` |
+| names one action two times | `items[1].action: the fill names the action renew-due two times` |
+
+This fill puts a component that the region does not permit next to a valid card:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "answer",
+  "items": [
+    { "component": "card", "version": "1.0.0", "data": { "title": "Loans due this week" } },
+    { "component": "badge", "version": "1.0.0", "data": { "label": "Due" } }
+  ]
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+items[1].component: the region answer does not permit badge
+```
+
+This fill gives an action button a label of its own:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "answer",
+  "items": [
+    {
+      "component": "action-button",
+      "version": "1.0.0",
+      "data": { "label": "Renew all loans now", "description": "Renews each loan that is due this week for 14 days." },
+      "action": "renew-due"
+    }
+  ]
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+items[0].data.label: must be equal to the label of the bound action renew-due
+```
+
+This fill shows the same operation two times:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "answer",
+  "items": [
+    {
+      "component": "action-button",
+      "version": "1.0.0",
+      "data": { "label": "Renew the due loans", "description": "Renews each loan that is due this week for 14 days." },
+      "action": "renew-due"
+    },
+    {
+      "component": "action-button",
+      "version": "1.0.0",
+      "data": { "label": "Renew the due loans", "description": "Renews each loan that is due this week for 14 days." },
+      "action": "renew-due"
+    }
+  ]
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+items[1].action: the fill names the action renew-due two times
+```
+
+`surface.arrange` also refuses these fills, which `validateArrange` cannot find with no page:
+
+- The element of an item refuses its data for a rule of its component, for example an `editable-form` title that is not the title of its binding.
+- The fill removes a pending action or an open confirm step.
+- A new action item has the operation of an element that stays on the page.
+
+## Bind a data source and its view operations
+
+The component wiring follows. This section gives the engine, `src/render/source.js` (mohanraj00/mugham#278). A table component will declare its view operations, and the person will change the view with the controls of the component.
+
+The page binds each source in code, with `bindSource(root, name, spec)`. The spec gives the columns, an optional key column, and the rows or an async `fetch`. The page checks the access of the person before it gives the rows. This spec binds the source `loans`:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "columns": [
+    { "name": "id", "type": "text" },
+    { "name": "title", "type": "text" },
+    { "name": "due", "type": "date" },
+    { "name": "status", "type": "enum", "values": ["overdue", "open", "returned"] },
+    { "name": "fee", "type": "number" }
+  ],
+  "key": "id",
+  "rows": [
+    { "id": "L-1", "title": "Field guide to moss", "due": "2026-05-04", "status": "open", "fee": 0 },
+    { "id": "L-2", "title": "Tide tables", "due": "2026-05-06", "status": "overdue", "fee": 0 },
+    { "id": "L-3", "title": "Bread at home", "due": "2026-05-07", "status": "overdue", "fee": 0.5 }
+  ]
+}
+```
+
+The column types are `text`, `number`, `date` (`YYYY-MM-DD`), `boolean` and `enum`. An `enum` column declares its values, and it sorts in the declared order. A cell is a value of its column type or `null`.
+
+A fill names the source, the shown columns and the start view. In this guide, the table declares the operations `sort`, `filter` and `page`. `checkView(root, value, operations)` gives an empty list for this value:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "source": "loans",
+  "columns": ["title", "due", "fee"],
+  "view": {
+    "filter": { "column": "status", "equals": "overdue" },
+    "sort": { "column": "due", "order": "ascending" },
+    "page": { "size": 20, "index": 0 }
+  }
+}
+```
+
+The view operations have these shapes:
+
+| Operation | Shape |
+|---|---|
+| `sort` | `{ column, order: 'ascending' \| 'descending' }` |
+| `filter` | `{ column, <operator>: value }`, or a list of 1 to 8 filters that must all agree. The operators are `equals`, `not-equals`, `one-of`, `at-least`, `at-most` and `contains`. |
+| `group` | `{ column }` |
+| `page` | `{ size: 1 to 100, index: 0 to 10000 }` |
+| `expand` | `{ key }`, the key of one row. Only a source with a key column permits it. |
+
+A view only filters, orders, groups or pages the rows that the page resolved. A view value is data. The engine never evaluates it, and it refuses a value that looks like an expression, a formula or a function name. A person changes the view with no model call and no new fetch.
+
+This value names a column that the source does not have, and an operation that the table does not declare:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "source": "loans",
+  "columns": ["title", "shelf"],
+  "view": { "group": { "column": "status" } }
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+value.columns[1]: the source loans has no column "shelf"
+value.view.group: the component does not declare the operation group
+```
+
+## Bind a follow-up action
+
+The component wiring follows. This section gives the engine, `src/actions/follow-up.js` (mohanraj00/mugham#279).
+
+A follow-up sends a message from the person to the agent, for example "Explain the loan Tide tables." It is not a tool call. The page binds each follow-up in code, with `bindFollowUp(thread, id, { label, template })`. The page owns the label and the template. A slot of the template is a name in braces. This binding has the id `explain-loan`:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "id": "explain-loan",
+  "label": "Explain this loan",
+  "template": "Explain the loan {title}. It is due on {due}."
+}
+```
+
+A fill names only the id and the label. `validateFollowUp(root, reference)` gives an empty list for this reference:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{ "followUp": "explain-loan", "label": "Explain this loan" }
+```
+
+When the person selects the control, the thread makes the message from the template and the values of one row, with the person as the actor. The application checks the access of the person to that row before it sends the message to the agent.
+
+This reference gives a label of its own:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{ "followUp": "explain-loan", "label": "Explain each loan" }
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+label: the label must equal the label of the binding
+```
+
+## A complete example
+
+A synthetic library desk page answers questions about loans. It uses the declaration of "Declare a surface policy".
+
+1. The page declares the surface in code. The `summary` and `answer` elements have the attribute `data-mu-region`. The page binds `renew-due` and `ask-desk`, and it gives the actor `desk-helper`.
+2. The page sends a request to the model. The request gives the question of the person, the regions, and the id, the label and the description of each action. It never gives a tool name. For each permitted component, the request gives `describe(name)` from `src/kit.js`, the short description of its fill.
+3. The request tells the model these rules: give one arrange fill as JSON, name one declared region, use only the permitted components of that region, give `max` items or fewer, name an action only by its id, copy the label and the description of the action exactly, and give no markup, style, script or formula.
+4. The person asks "Which loans are due this week?" The model gives this arrange fill:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "answer",
+  "items": [
+    {
+      "component": "table",
+      "version": "1.0.0",
+      "data": {
+        "label": "Loans due this week",
+        "columns": ["Title", "Due", "Fee"],
+        "rows": [
+          { "component": "table-row", "version": "1.0.0", "data": { "cells": ["Field guide to moss", "4 May", "0.00"] } },
+          { "component": "table-row", "version": "1.0.0", "data": { "cells": ["Tide tables", "6 May", "0.00"] } },
+          { "component": "table-row", "version": "1.0.0", "data": { "cells": ["Bread at home", "7 May", "0.50"] } }
+        ]
+      }
+    },
+    {
+      "component": "action-button",
+      "version": "1.0.0",
+      "data": { "label": "Renew the due loans", "description": "Renews each loan that is due this week for 14 days." },
+      "action": "renew-due"
+    }
+  ]
+}
+```
+
+5. The page calls `surface.arrange(value)`. The list of errors is empty, so the `answer` region shows the table and the button. The `summary` region keeps its earlier content.
+6. The person selects "Renew the due loans". The kit sends `loans.renew` with the bound arguments `{ "due": "this-week" }`. The button shows `Done` only after the receipt of the service.
+7. If the list of errors is not empty, the page sends the errors to the model with the next request. The region keeps its earlier content.
+
+The [arranged answers screen](../../examples/screens/arranged-answers.html) shows a page that arranges a region. The [composition cases](../../cases/README.md) score a model on the same rules.

@@ -1,0 +1,530 @@
+// Tests of the bound sources and the view engine (mohanraj00/mugham#278). The records are synthetic.
+// The view shape is the same as in the composition cases cases/compose-filter-view.json and
+// cases/compose-orders-overview.json, so the cases and the engine agree.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  applyView, bindSource, checkView, looksLikeCode, openView, resolveSource, rowErrors,
+} from '../src/render/source.js';
+
+const LOAN_COLUMNS = [
+  { name: 'id', type: 'text' },
+  { name: 'title', type: 'text' },
+  { name: 'due', type: 'date' },
+  { name: 'status', type: 'enum', values: ['overdue', 'open', 'returned'] },
+  { name: 'fee', type: 'number' },
+];
+const LOANS = [
+  { id: 'L-1', title: 'River maps', due: '2026-12-10', status: 'open', fee: 0 },
+  { id: 'L-2', title: 'Bread at home', due: '2026-11-28', status: 'overdue', fee: 1.5 },
+  { id: 'L-3', title: 'Night birds', due: null, status: 'open', fee: 0 },
+  { id: 'L-4', title: 'Clay pots', due: '2026-11-20', status: 'overdue', fee: 3 },
+  { id: 'L-5', title: 'Old trains', due: '2026-12-01', status: 'returned', fee: 0 },
+];
+const ALL = ['sort', 'filter', 'group', 'expand', 'page'];
+
+// A bind gives error texts and does not throw. This test helper throws, so that a test can expect a bad page.
+function page(rows = LOANS) {
+  const root = {};
+  const { errors } = bindSource(root, 'loans', { columns: LOAN_COLUMNS, key: 'id', rows });
+  if (errors.length) throw new TypeError(errors.join('; '));
+  return root;
+}
+
+// The errors of a bind or of an apply, as one text.
+const bindError = (...args) => bindSource(...args).errors.join('; ');
+const applyError = (...args) => applyView(...args).errors.join('; ');
+
+// The result of an apply that must have no errors.
+function applied(...args) {
+  const { errors, result } = applyView(...args);
+  assert.deepEqual(errors, []);
+  return result;
+}
+
+function caseOf(name) {
+  return JSON.parse(readFileSync(new URL(`../cases/${name}.json`, import.meta.url), 'utf8'));
+}
+
+// The table node of a case example, as a fill value and the operations that the policy declares.
+function tableOf(item) {
+  const table = item.example.root.children.find((node) => node.component === 'table');
+  return {
+    value: { source: table.data.rows.source, columns: table.data.rows.columns, view: table.view },
+    operations: item.policy.views.table,
+  };
+}
+
+test('a page binds a source one time on each root', () => {
+  const root = page();
+  assert.match(bindError(root, 'loans', { columns: LOAN_COLUMNS, rows: [] }), /already bound/);
+  const other = {};
+  const handle = bindSource(other, 'loans', { columns: LOAN_COLUMNS, rows: [] }).source;
+  assert.deepEqual(handle.columns.map((column) => column.name), ['id', 'title', 'due', 'status', 'fee']);
+  assert.ok(Object.isFrozen(handle) && Object.isFrozen(handle.columns));
+});
+
+test('a bind checks the columns, the key and the source of the rows', () => {
+  const root = {};
+  assert.match(bindError(root, 'Loans', { columns: LOAN_COLUMNS, rows: [] }), /^name:/);
+  assert.match(bindError(root, 'a', { columns: [{ name: 'x', type: 'money' }], rows: [] }), /columns\[0\]\.type/);
+  assert.match(bindError(root, 'b', { columns: [{ name: 'x', type: 'text' }, { name: 'x', type: 'text' }], rows: [] }),
+    /two columns/);
+  assert.match(bindError(root, 'c', { columns: LOAN_COLUMNS, key: 'nothing', rows: [] }), /^key:/);
+  assert.match(bindError(root, 'd', { columns: LOAN_COLUMNS }), /rows or fetch/);
+  assert.match(bindError(root, 'e', { columns: LOAN_COLUMNS, rows: [], fetch: async () => [] }), /rows or fetch/);
+  assert.match(bindError(root, 'f', { columns: LOAN_COLUMNS, fetch: 'url' }), /^fetch:/);
+  assert.match(bindError(root, 'g', { columns: LOAN_COLUMNS, rows: [], query: 'all' }), /unknown key/);
+});
+
+test('each bound row agrees with the columns', () => {
+  const bad = [
+    { id: 'L-1', title: 'River maps', due: '2026-02-30', status: 'open', fee: 0 },
+    { id: 'L-2', title: 7, due: null, status: 'open', fee: 'free' },
+    { id: 'L-3', title: 'Night birds', due: null, status: 'open' },
+    { id: 'L-1', title: 'Clay pots', due: null, status: 'open', fee: 0, shelf: 'A' },
+    { id: null, title: 'No key', due: null, status: 'open', fee: 0 },
+  ];
+  assert.throws(() => page(bad), (error) => {
+    for (const part of ['rows[0].due', 'rows[1].title', 'rows[1].fee', 'rows[2].fee: the cell is missing',
+      'rows[3]."shelf"', 'rows[3].id: two rows have the key', 'rows[4].id: the key cell cannot be null']) {
+      assert.ok(error.message.includes(part), part);
+    }
+    return error instanceof TypeError;
+  });
+  assert.deepEqual(rowErrors({ types: new Map([['x', 'number']]), choices: new Map(), key: null }, [{ x: Infinity }]),
+    ['rows[0].x: must be a finite number or null']);
+});
+
+test('a fetch result gets the same check as bound rows', async () => {
+  const root = {};
+  bindSource(root, 'good', { columns: LOAN_COLUMNS, key: 'id', fetch: async () => LOANS });
+  bindSource(root, 'bad', { columns: LOAN_COLUMNS, fetch: async () => [{ id: 'L-9' }] });
+  bindSource(root, 'down', { columns: LOAN_COLUMNS, fetch: async () => { throw new Error('offline'); } });
+  const rows = await resolveSource(root, 'good');
+  assert.deepEqual(rows, LOANS);
+  assert.ok(Object.isFrozen(rows) && Object.isFrozen(rows[0]));
+  await assert.rejects(resolveSource(root, 'bad'), /source bad: rows\[0\]\.title: the cell is missing/);
+  await assert.rejects(resolveSource(root, 'down'), (error) => error.message === 'source down: the fetch failed'
+    && error.cause.message === 'offline');
+  await assert.rejects(resolveSource(root, 'other'), /no source with the name "other"/);
+});
+
+test('a view of an unknown source is refused', () => {
+  const errors = checkView(page(), { source: 'members', columns: ['name'] }, ALL);
+  assert.deepEqual(errors, ['value.source: no source with the name "members" is bound on this page']);
+  assert.deepEqual(checkView({}, { source: 'loans', columns: ['title'] }, ALL).length, 1);
+});
+
+test('a view with an unknown column is refused', () => {
+  const root = page();
+  const errors = checkView(root, {
+    source: 'loans',
+    columns: ['title', 'shelf'],
+    view: { sort: { column: 'author', order: 'ascending' }, filter: { column: 'branch', equals: 'north' }, group: { column: 'kind' } },
+  }, ALL);
+  assert.deepEqual(errors, [
+    'value.columns[1]: the source loans has no column "shelf"',
+    'value.view.sort.column: the source loans has no column "author"',
+    'value.view.filter.column: the source loans has no column "branch"',
+    'value.view.group.column: the source loans has no column "kind"',
+  ]);
+});
+
+test('an object in a name field gives an error text and does not stop the check', async () => {
+  const root = page();
+  const bad = { toString: null };
+  assert.deepEqual(checkView(root, { source: bad, columns: ['title'] }, ALL),
+    ['value.source: no source with the name a value of type object is bound on this page']);
+  assert.deepEqual(checkView(root, {
+    source: 'loans',
+    columns: ['title', bad],
+    view: { sort: { column: bad, order: 'ascending' }, group: { column: [bad] } },
+  }, ALL), [
+    'value.columns[1]: the source loans has no column a value of type object',
+    'value.view.sort.column: the source loans has no column a value of type object',
+    'value.view.group.column: the source loans has no column a value of type object',
+  ]);
+  const view = await openView(root, { source: 'loans', columns: ['title'] }, ALL);
+  assert.deepEqual(view.change({ sort: { column: bad, order: 'ascending' } }),
+    ['value.view.sort.column: the source loans has no column a value of type object']);
+  await assert.rejects(resolveSource(root, bad), /no source with the name a value of type object/);
+});
+
+// Values that are not plain data. Some of them cannot be copied: a function, a symbol, a getter that
+// throws and a revoked proxy. The test has no DOM, so a revoked proxy stands for a value of the platform.
+function badInputs() {
+  const cycle = { a: 1 };
+  cycle.self = cycle;
+  const throwing = {};
+  Object.defineProperty(throwing, 'x', { enumerable: true, get: () => { throw new Error('getter'); } });
+  const { proxy, revoke } = Proxy.revocable({}, {});
+  revoke();
+  return [
+    ['null', null], ['an array', [1, 'two']], ['a nested object', { a: { b: { c: [1, { d: 'x' }] } } }],
+    ['an object with no toString', { toString: null }], ['a function', () => 'x'], ['a symbol', Symbol('x')],
+    ['a getter that throws', throwing], ['a cycle', cycle], ['a revoked proxy', proxy],
+  ];
+}
+
+// Call a function. Give the result, the rejection or the throw.
+async function outcome(call) {
+  let value;
+  try {
+    value = call();
+  } catch (error) {
+    return { threw: error };
+  }
+  if (!(value instanceof Promise)) return { value };
+  try {
+    return { resolved: await value };
+  } catch (error) {
+    return { rejected: error };
+  }
+}
+
+test('each public function gives error texts or a rejected promise for each bad input, and never throws', async () => {
+  const source = { name: 'loans', types: new Map([['id', 'text']]), choices: new Map(), key: 'id' };
+  const value = { source: 'loans', columns: ['id'], view: { sort: { column: 'id', order: 'ascending' } } };
+  const opened = await openView(page(), value, ALL);
+  // Each call gives a bad input in one place. Each object, also a function, is a valid root for a bind.
+  const calls = [
+    ['looksLikeCode', (bad) => looksLikeCode(bad)],
+    ['rowErrors source', (bad) => rowErrors(bad, [{ id: 'L-1' }])],
+    ['rowErrors rows', (bad) => rowErrors(source, bad)],
+    ['bindSource root', (bad) => bindSource(bad, 'probe', { columns: LOAN_COLUMNS, rows: [] }),
+      (label) => !['null', 'a symbol'].includes(label)],
+    ['bindSource name', (bad) => bindSource({}, bad, { columns: LOAN_COLUMNS, rows: [] })],
+    ['bindSource spec', (bad) => bindSource({}, 'probe', bad)],
+    ['bindSource columns', (bad) => bindSource({}, 'probe', { columns: bad, rows: [] })],
+    ['bindSource rows', (bad) => bindSource({}, 'probe', { columns: LOAN_COLUMNS, rows: bad })],
+    ['resolveSource root', (bad) => resolveSource(bad, 'loans')],
+    ['resolveSource name', (bad) => resolveSource(page(), bad)],
+    ['checkView root', (bad) => checkView(bad, value, ALL)],
+    ['checkView value', (bad) => checkView(page(), bad, ALL)],
+    ['checkView operations', (bad) => checkView(page(), value, bad)],
+    ['applyView root', (bad) => applyView(bad, LOANS, value, ALL)],
+    ['applyView rows', (bad) => applyView(page(), bad, value, ALL)],
+    ['applyView value', (bad) => applyView(page(), LOANS, bad, ALL)],
+    ['applyView operations', (bad) => applyView(page(), LOANS, value, bad)],
+    ['openView root', (bad) => openView(bad, value, ALL)],
+    ['openView value', (bad) => openView(page(), bad, ALL)],
+    ['openView operations', (bad) => openView(page(), value, bad)],
+    ['change', (bad) => opened.change(bad)],
+  ];
+  for (const [name, call, valid = () => false] of calls) {
+    for (const [label, bad] of badInputs()) {
+      const where = `${name} with ${label}`;
+      const result = await outcome(() => call(bad));
+      assert.ok(!('threw' in result), `${where} threw ${result.threw}`);
+      assert.ok(!('resolved' in result), `${where} did not reject`);
+      if ('rejected' in result) {
+        assert.ok(result.rejected instanceof Error && typeof result.rejected.message === 'string'
+          && result.rejected.message.length > 0, where);
+        continue;
+      }
+      if (name === 'looksLikeCode') {
+        assert.equal(result.value, false, where);
+        continue;
+      }
+      const errors = Array.isArray(result.value) ? result.value : result.value.errors;
+      assert.ok(Array.isArray(errors) && errors.every((error) => typeof error === 'string'), where);
+      if (!valid(label)) assert.ok(errors.length > 0, `${where} gave no error`);
+    }
+  }
+  // The bad inputs did not change the open view.
+  assert.deepEqual(opened.result().keys, ['L-1', 'L-2', 'L-3', 'L-4', 'L-5']);
+});
+
+test('a view operation that the component does not declare is refused', () => {
+  const root = page();
+  const value = { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: 'overdue' }, tab: { index: 1 } } };
+  assert.deepEqual(checkView(root, value, ['sort', 'page']), [
+    'value.view.filter: the component does not declare the operation filter',
+    'value.view."tab": unknown view operation',
+  ]);
+  assert.match(checkView(root, value, ['sort', 'formula']).join('; '), /^operations:/);
+  assert.match(checkView(root, value, ['sort', 'sort']).join('; '), /^operations:/);
+});
+
+test('a view value is checked against the column type and the operator', () => {
+  const root = page();
+  const view = {
+    filter: [
+      { column: 'fee', equals: '3' },
+      { column: 'fee', contains: 3 },
+      { column: 'status', 'at-least': 'open' },
+      { column: 'due', 'at-most': '2026-13-01' },
+      { column: 'status', 'one-of': [] },
+      { column: 'status', equals: 'open', 'not-equals': 'returned' },
+      { column: 'status', like: 'open' },
+    ],
+    sort: { column: 'due', order: 'up' },
+    page: { size: 0, index: -1 },
+  };
+  assert.deepEqual(checkView(root, { source: 'loans', columns: ['title', 'title'], view }, ALL), [
+    'value.columns[1]: the column title is in the list two times',
+    'value.view.filter[0].equals: must be a finite number, as the column type is number',
+    'value.view.filter[1].contains: works only on a text column, and fee is number',
+    'value.view.filter[2].at-least: works only on a number or date column, and status is enum',
+    'value.view.filter[3].at-most: must be a date in the form YYYY-MM-DD, as the column type is date',
+    'value.view.filter[4].one-of: must be a list of 1 to 20 values',
+    'value.view.filter[5]: give exactly one operator from equals, not-equals, one-of, at-least, at-most, contains',
+    'value.view.filter[6]."like": unknown operator',
+    'value.view.filter[6]: give exactly one operator from equals, not-equals, one-of, at-least, at-most, contains',
+    'value.view.sort.order: must be ascending or descending',
+    'value.view.page.size: must be an integer from 1 to 100',
+    'value.view.page.index: must be an integer from 0 to 10000',
+  ]);
+});
+
+test('an enum column permits only its declared values', () => {
+  const root = page();
+  const status = (value) => checkView(root, { source: 'loans', columns: ['title'], view: { filter: { column: 'status', ...value } } }, ALL);
+  assert.deepEqual(status({ equals: 'lost' }),
+    ['value.view.filter.equals: must be one of the values that the column declares, as the column type is enum']);
+  assert.deepEqual(status({ 'one-of': ['open', 'Open'] }),
+    ['value.view.filter.one-of[1]: must be one of the values that the column declares, as the column type is enum']);
+  assert.deepEqual(status({ contains: 'open' }), ['value.view.filter.contains: works only on a text column, and status is enum']);
+  assert.deepEqual(status({ 'not-equals': 'returned' }), []);
+  assert.throws(() => page([{ ...LOANS[0], status: 'lost' }]), /rows\[0\]\.status: must be one of the values that the column declares or null/);
+  const other = {};
+  assert.match(bindError(other, 'a', { columns: [{ name: 'x', type: 'enum' }], rows: [] }), /columns\[0\]\.values/);
+  assert.match(bindError(other, 'b', { columns: [{ name: 'x', type: 'enum', values: ['a', 'a'] }], rows: [] }),
+    /columns\[0\]\.values/);
+  assert.match(bindError(other, 'c', { columns: [{ name: 'x', type: 'text', values: ['a'] }], rows: [] }), /unknown key/);
+  assert.match(bindError(other, 'd', { columns: LOAN_COLUMNS, key: 'status', rows: [] }), /^key:/);
+  const handle = bindSource(other, 'e', { columns: LOAN_COLUMNS, rows: [] }).source;
+  assert.deepEqual(handle.columns[3], { name: 'status', type: 'enum', values: ['overdue', 'open', 'returned'] });
+  const sorted = applied(root, LOANS, { source: 'loans', columns: ['id'], view: { sort: { column: 'status', order: 'ascending' } } }, ALL);
+  assert.deepEqual(sorted.rows.map((row) => row.id), ['L-2', 'L-4', 'L-1', 'L-3', 'L-5']);
+});
+
+test('the code check of a long text is linear in the length of the text', () => {
+  // A quadratic check took about 0.5 s for 32K characters and 7 s for 64K characters, and blocked the page.
+  const root = page();
+  const long = ['a'.repeat(65536), `${'a1_'.repeat(30000)} x`, `${'a '.repeat(40000)}(`, `function${' '.repeat(65536)}x`,
+    `new A${' '.repeat(65536)}x`, `${'a.'.repeat(30000)}!`, `${' '.repeat(65536)}x`];
+  for (const text of long) {
+    const start = performance.now();
+    assert.equal(looksLikeCode(text), false);
+    const errors = checkView(root, { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: text } } }, ALL);
+    assert.ok(performance.now() - start < 250, `${text.length} characters`);
+    assert.ok(errors.length > 0);
+  }
+  assert.ok(looksLikeCode(`${'a'.repeat(65536)}(`));
+});
+
+test('a fill with an expression, a formula or a function name in any field is refused', () => {
+  const root = page();
+  const code = ['=SUM(A1:A9)', '+1+1', '@cmd', 'Math.max', 'row => row.due', '${title}', '{{ title }}',
+    'fetch(url)', 'eval', 'a && b', 'due >= today', 'function () {}', 'new Date (0)', 'javascript:go', '<script>'];
+  for (const text of code) {
+    assert.ok(looksLikeCode(text), text);
+    const fields = [
+      { source: text, columns: ['title'] },
+      { source: 'loans', columns: ['title', text] },
+      { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: text } } },
+      { source: 'loans', columns: ['title'], view: { sort: { column: text, order: 'ascending' } } },
+      { source: 'loans', columns: ['title'], view: { expand: { key: text } } },
+      { source: 'loans', columns: ['title'], view: { [text]: {} } },
+    ];
+    for (const value of fields) {
+      const errors = checkView(root, value, ALL);
+      assert.equal(errors.length, 1, `${text}: ${errors}`);
+      assert.match(errors[0], /looks like an expression, a formula or a function name/);
+    }
+  }
+  for (const text of ['overdue', 'Smith (Jr)', 'new arrivals', 'return desk', 'Q&A', 'A-1', '2026-12-01']) {
+    assert.equal(looksLikeCode(text), false, text);
+  }
+  // A name before "(" can start with a digit, if it has a letter, "_" or "$". A number before "(" is not a name.
+  for (const text of ['a1(', '1a(', '_(', '$x(2)', 'id: x9(']) assert.ok(looksLikeCode(text), text);
+  for (const text of ['12(', '3 (x)', 'x (y)', '(a)']) assert.equal(looksLikeCode(text), false, text);
+  // A function cannot be copied. The kit does not read the input again to find the path.
+  const call = () => 'overdue';
+  assert.deepEqual(checkView(root, { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: call } } }, ALL),
+    ['value: must be plain data: text, a finite number, true, false, null, a list or an object']);
+  assert.deepEqual(checkView(root, { source: 'loans', columns: ['title'], view: { page: new Date(0) } }, ALL),
+    ['value.view.page: must be plain data: text, a finite number, true, false, null, a list or an object']);
+});
+
+test('the filter view of the composition case shows only overdue loans', () => {
+  const { value, operations } = tableOf(caseOf('compose-filter-view'));
+  assert.deepEqual(value.view, { filter: { column: 'status', equals: 'overdue' } });
+  const root = page();
+  assert.deepEqual(checkView(root, value, operations), []);
+  const result = applied(root, LOANS, value, operations);
+  assert.deepEqual(result.rows, [
+    { title: 'Bread at home', due: '2026-11-28', status: 'overdue' },
+    { title: 'Clay pots', due: '2026-11-20', status: 'overdue' },
+  ]);
+  assert.deepEqual(result.keys, ['L-2', 'L-4']);
+});
+
+test('the sort view of the composition case orders by pickup', () => {
+  const { value, operations } = tableOf(caseOf('compose-orders-overview'));
+  assert.deepEqual(value.view, { sort: { column: 'pickup', order: 'ascending' } });
+  const root = {};
+  const columns = [{ name: 'customer', type: 'text' }, { name: 'item', type: 'text' }, { name: 'pickup', type: 'text' }];
+  const rows = [
+    { customer: 'Ana', item: 'Rye', pickup: '16:00' },
+    { customer: 'Ben', item: 'Spelt', pickup: '09:30' },
+    { customer: 'Cy', item: 'Oat', pickup: '12:15' },
+  ];
+  bindSource(root, 'orders', { columns, rows });
+  assert.deepEqual(applied(root, rows, value, operations).rows.map((row) => row.customer), ['Ben', 'Cy', 'Ana']);
+  assert.deepEqual(checkView(root, { ...value, view: { filter: { column: 'item', equals: 'Rye' } } }, operations),
+    ['value.view.filter: the component does not declare the operation filter']);
+});
+
+test('a sort keeps a null cell last in each order, and keeps the order of equal rows', () => {
+  const root = page();
+  const sorted = (order) => applied(root, LOANS, { source: 'loans', columns: ['id'], view: { sort: { column: 'due', order } } }, ALL)
+    .rows.map((row) => row.id);
+  assert.deepEqual(sorted('ascending'), ['L-4', 'L-2', 'L-5', 'L-1', 'L-3']);
+  assert.deepEqual(sorted('descending'), ['L-1', 'L-5', 'L-2', 'L-4', 'L-3']);
+  const byFee = applied(root, LOANS, { source: 'loans', columns: ['id'], view: { sort: { column: 'fee', order: 'ascending' } } }, ALL);
+  assert.deepEqual(byFee.rows.map((row) => row.id), ['L-1', 'L-3', 'L-5', 'L-2', 'L-4']);
+});
+
+test('the filter operators narrow the rows', () => {
+  const root = page();
+  const ids = (filter) => applied(root, LOANS, { source: 'loans', columns: ['id'], view: { filter } }, ALL).rows.map((row) => row.id);
+  assert.deepEqual(ids({ column: 'status', 'not-equals': 'open' }), ['L-2', 'L-4', 'L-5']);
+  assert.deepEqual(ids({ column: 'status', 'one-of': ['returned', 'overdue'] }), ['L-2', 'L-4', 'L-5']);
+  assert.deepEqual(ids({ column: 'fee', 'at-least': 1.5 }), ['L-2', 'L-4']);
+  assert.deepEqual(ids({ column: 'due', 'at-most': '2026-11-30' }), ['L-2', 'L-4']);
+  assert.deepEqual(ids({ column: 'title', contains: 'BIRD' }), ['L-3']);
+  assert.deepEqual(ids([{ column: 'status', equals: 'open' }, { column: 'due', 'at-least': '2026-12-01' }]), ['L-1']);
+});
+
+test('a page, a group and an expanded row come only from the narrowed rows', () => {
+  const root = page();
+  const value = {
+    source: 'loans',
+    columns: ['title', 'status'],
+    view: { sort: { column: 'id', order: 'ascending' }, page: { size: 2, index: 1 }, group: { column: 'status' } },
+  };
+  const result = applied(root, LOANS, value, ALL);
+  assert.deepEqual(result.page, { index: 1, size: 2, count: 3, total: 5 });
+  assert.deepEqual(result.rows, [{ title: 'Night birds', status: 'open' }, { title: 'Clay pots', status: 'overdue' }]);
+  assert.deepEqual(result.groups, [
+    { value: 'open', rows: [{ title: 'Night birds', status: 'open' }] },
+    { value: 'overdue', rows: [{ title: 'Clay pots', status: 'overdue' }] },
+  ]);
+  const late = applied(root, LOANS, { ...value, view: { ...value.view, page: { size: 2, index: 40 } } }, ALL);
+  assert.equal(late.page.index, 2);
+  assert.deepEqual(late.keys, ['L-5']);
+  const expand = (filter) => applied(root, LOANS, { source: 'loans', columns: ['title'], view: { filter, expand: { key: 'L-4' } } }, ALL)
+    .expanded;
+  assert.deepEqual(expand({ column: 'status', equals: 'overdue' }), LOANS[3]);
+  assert.equal(expand({ column: 'status', equals: 'open' }), null);
+  const plain = {};
+  bindSource(plain, 'loans', { columns: LOAN_COLUMNS, rows: LOANS });
+  assert.deepEqual(checkView(plain, { source: 'loans', columns: ['title'], view: { expand: { key: 'L-4' } } }, ALL),
+    ['value.view.expand: the source loans declares no key column, so a row cannot expand']);
+});
+
+test('a view result never adds a row or a column to the resolved rows', () => {
+  const root = page();
+  const result = applied(root, LOANS, { source: 'loans', columns: ['title', 'due'] }, ALL);
+  assert.equal(result.rows.length, LOANS.length);
+  result.rows.forEach((row, index) => assert.deepEqual(row, { title: LOANS[index].title, due: LOANS[index].due }));
+  assert.ok(Object.isFrozen(result) && Object.isFrozen(result.rows) && Object.isFrozen(result.rows[0]));
+  assert.match(applyError(root, [{ id: 'L-9' }], { source: 'loans', columns: ['title'] }, ALL), /source loans: rows\[0\]/);
+  assert.match(applyError(root, LOANS, { source: 'loans', columns: ['title'], view: { sort: 'due' } }, ALL),
+    /value\.view\.sort: must be an object/);
+});
+
+test('a person changes the view state with no model call and no new fetch', async () => {
+  const root = {};
+  let fetches = 0;
+  bindSource(root, 'loans', { columns: LOAN_COLUMNS, key: 'id', fetch: async () => { fetches += 1; return LOANS; } });
+  // A model call goes over the network. Count each network call after the open.
+  let networkCalls = 0;
+  const saved = globalThis.fetch;
+  const start = { source: 'loans', columns: ['title', 'status'], view: { sort: { column: 'due', order: 'ascending' } } };
+  const view = await openView(root, start, ['sort', 'filter', 'page']);
+  globalThis.fetch = async () => { networkCalls += 1; throw new Error('no network in this test'); };
+  try {
+    assert.deepEqual(view.result().rows.map((row) => row.title).slice(0, 2), ['Clay pots', 'Bread at home']);
+
+    assert.deepEqual(view.change({ sort: { column: 'title', order: 'descending' }, filter: { column: 'status', equals: 'open' } }), []);
+    assert.deepEqual(view.result().rows.map((row) => row.title), ['River maps', 'Night birds']);
+    assert.deepEqual(view.value().view.filter, { column: 'status', equals: 'open' });
+
+    const before = view.result();
+    assert.deepEqual(view.change({ group: { column: 'status' } }), ['value.view.group: the component does not declare the operation group']);
+    assert.deepEqual(view.change({ filter: { column: 'status', equals: 'title()' } }).length, 1);
+    assert.equal(view.result(), before);
+
+    const state = { page: { size: 1, index: 0 } };
+    assert.deepEqual(view.change(state), []);
+    state.page.index = 3;
+    assert.equal(view.result().page.index, 0);
+  } finally {
+    globalThis.fetch = saved;
+  }
+  assert.equal(fetches, 1);
+  assert.equal(networkCalls, 0);
+});
+
+test('a change of the input during the fetch does not change the checked view', async () => {
+  const root = {};
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  bindSource(root, 'loans', { columns: LOAN_COLUMNS, key: 'id', fetch: async () => { await gate; return LOANS; } });
+  const value = { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: 'overdue' } } };
+  const opening = openView(root, value, ['filter']);
+  value.columns.push('shelf');
+  value.view.filter.equals = 'open';
+  value.view.group = { column: 'status' };
+  release();
+  const view = await opening;
+  assert.deepEqual(view.value(), { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: 'overdue' } } });
+  assert.deepEqual(view.result().rows, [{ title: 'Bread at home' }, { title: 'Clay pots' }]);
+});
+
+test('the kit reads each input one time, so a getter cannot change a checked value', () => {
+  const root = page();
+  let reads = 0;
+  const filter = { column: 'status' };
+  Object.defineProperty(filter, 'equals', { enumerable: true, get: () => (reads++ === 0 ? 'overdue' : 'open') });
+  const result = applied(root, LOANS, { source: 'loans', columns: ['id'], view: { filter } }, ALL);
+  assert.equal(reads, 1);
+  assert.deepEqual(result.keys, ['L-2', 'L-4']);
+
+  let cellReads = 0;
+  const row = { ...LOANS[0] };
+  Object.defineProperty(row, 'status', { enumerable: true, get: () => (cellReads++ === 0 ? 'open' : 'lost') });
+  const other = {};
+  bindSource(other, 'loans', { columns: LOAN_COLUMNS, key: 'id', rows: [row] });
+  assert.equal(cellReads, 1);
+  assert.deepEqual(applied(other, [{ ...LOANS[0] }], { source: 'loans', columns: ['status'] }, ALL).rows, [{ status: 'open' }]);
+  // A new read gives the value lost. The kit checks that copy, and refuses it.
+  assert.match(applyError(other, [row], { source: 'loans', columns: ['status'] }, ALL), /rows\[0\]\.status: must be one of the values/);
+  assert.equal(cellReads, 2);
+});
+
+test('the open view keeps a frozen copy of the operations and the checked state', async () => {
+  const root = page();
+  const operations = ['sort'];
+  const view = await openView(root, { source: 'loans', columns: ['id'], view: { sort: { column: 'id', order: 'descending' } } }, operations);
+  operations.push('filter', 'group');
+  assert.deepEqual(view.change({ filter: { column: 'status', equals: 'open' } }),
+    ['value.view.filter: the component does not declare the operation filter']);
+  const copy = view.value();
+  copy.view.sort.order = 'ascending';
+  assert.deepEqual(view.result().keys, ['L-5', 'L-4', 'L-3', 'L-2', 'L-1']);
+});
+
+test('a bind reads each field of the spec one time', () => {
+  let reads = 0;
+  const column = { type: 'text' };
+  Object.defineProperty(column, 'name', { enumerable: true, get: () => (reads++ === 0 ? 'title' : 'Title()') });
+  const handle = bindSource({}, 'books', { columns: [column], rows: [{ title: 'River maps' }] }).source;
+  assert.equal(reads, 1);
+  assert.deepEqual(handle.columns, [{ name: 'title', type: 'text' }]);
+});
