@@ -128,17 +128,23 @@ const arranged = new WeakMap();
 const newest = new WeakMap();
 const BUSY = new Set(['pending', 'confirm']);
 
-// The reuse key of an arrange item: the item as a stable text, with each fill version as its version key. Thus
-// two items that the version rule finds equal have one key, and a kept action keeps its state.
+// The reuse key of an arrange item: the item as a stable text, with the version of each fill as its version key.
+// The walk follows the contract of each fill, as the fill check does. Thus only a fill gets a version key, and a
+// data field with the name version keeps its text. Two items that the version rule finds equal have one key, and a
+// kept action keeps its state. The item passed the fill check, so each value has the shape of its field.
 function itemKey(item) {
-  const keyed = (value) => {
-    if (Array.isArray(value)) return value.map(keyed);
-    if (value === null || typeof value !== 'object') return value;
-    const copy = Object.fromEntries(Object.entries(value).map(([key, part]) => [key, keyed(part)]));
-    if (typeof value.component === 'string' && typeof value.version === 'string') copy.version = versionKey(value.version);
-    return copy;
+  const keyedValue = (value, field) => {
+    if (field?.type === 'component') return keyedFill(value);
+    if (field?.type === 'list' && Array.isArray(value)) return value.map((each) => keyedValue(each, field.items));
+    if (field?.type === 'record') return keyedData(value, field.fields);
+    return value;
   };
-  return stable(keyed(item));
+  const keyedData = (data, fields) => (data !== null && typeof data === 'object' && !Array.isArray(data)
+    ? Object.fromEntries(Object.entries(data).map(([key, value]) => [key, keyedValue(value, fields?.[key])])) : data);
+  const keyedFill = (fill) => ({ ...fill,
+    ...(typeof fill.version === 'string' ? { version: versionKey(fill.version) } : {}),
+    data: keyedData(fill.data, CONTRACTS[fill.component]?.data) });
+  return stable(keyedFill(item));
 }
 
 // Returns true for an element of the kit with a fill: its render, not page markup, gives its data-state.
