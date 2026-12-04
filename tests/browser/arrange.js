@@ -264,6 +264,116 @@ async function singleOwner() {
   return result;
 }
 
+// The bounds of a surface. Only the newest surface over a root arranges its regions. A region that page code
+// moves out of the root is not a region of the surface. An item that differs only in its patch number keeps its
+// node and its done action. A data-state in page markup does not block a fill.
+async function surfaceBounds() {
+  const { define } = await import(new URL('../../src/components/index.js', location.href).href);
+  define();
+  const { fill, onAction, surface } = await import(new URL('../../src/kit.js', location.href).href);
+  const actor = { type: 'agent', id: 'desk-helper' };
+  const renew = { tool: 'loans.renew', arguments: { due: 'this-week' }, label: 'Renew', title: 'Renew the due loans',
+    editable: { note: 'Note' } };
+  const confirm = { message: 'Renew the due loans?', label: 'Yes, renew' };
+  const declaration = { regions: [{ name: 'left', allow: ['card', 'editable-form'], max: 2 }], actions: { renew }, actor };
+  const form = (version, fieldVersion) => ({ ...fill('editable-form', { title: 'Renew the due loans', submit_label: 'Renew',
+    fields: [fill('field', { name: 'note', label: 'Note', value: '' }, fieldVersion === undefined ? undefined : { version: fieldVersion })] },
+  version === undefined ? undefined : { version }), action: 'renew' });
+  const card = fill('card', { title: 'Loans due this week' });
+  const page = (html) => {
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    document.body.append(root);
+    return root;
+  };
+  const wait = async (test) => {
+    for (let i = 0; i < 100 && !test(); i += 1) await new Promise((done) => setTimeout(done, 20));
+  };
+  const result = {};
+
+  // A late response for an older surface over the same root.
+  let root = page('<section data-mu-region="left"></section>');
+  const older = surface(root, declaration);
+  const newer = surface(root, { ...declaration, actions: { renew: { ...renew, confirm } } });
+  result.newer = newer.arrange({ arrange: 'left', items: [form()] });
+  const control = root.firstElementChild.firstElementChild;
+  result.older = older.arrange({ arrange: 'left', items: [form()] });
+  result.olderKeeps = root.firstElementChild.children.length === 1 && root.firstElementChild.firstElementChild === control
+    && control.action.confirm?.label === confirm.label;
+  root.remove();
+
+  // A region that page code moves below another element.
+  root = page('<section data-mu-region="left"><p>Default</p></section>');
+  const other = page('');
+  const moved = surface(root, declaration);
+  const region = root.firstElementChild;
+  other.append(region);
+  result.moved = moved.arrange({ arrange: 'left', items: [card] });
+  result.movedKeeps = region.children.length === 1 && region.firstElementChild.localName === 'p';
+  root.remove();
+  other.remove();
+
+  // A done action and an item that differs only in its patch number.
+  root = page('<section data-mu-region="left"></section>');
+  const desk = surface(root, declaration);
+  const waiting = [];
+  onAction(root, (tool, args, id) => new Promise((done) => waiting.push(() => done({ ok: true, id }))));
+  result.first = desk.arrange({ arrange: 'left', items: [form()] });
+  const sent = root.firstElementChild.firstElementChild;
+  sent.shadowRoot.querySelector('button[type="submit"]').click();
+  await wait(() => sent.dataset.state === 'pending');
+  while (waiting.length) waiting.shift()();
+  await wait(() => sent.dataset.state === 'done');
+  const [major, minor, patch] = form().version.split('.').map(Number);
+  result.patch = desk.arrange({ arrange: 'left', items: [form(`${major}.${minor}.${patch + 1}`)] });
+  result.patchKeeps = root.firstElementChild.firstElementChild === sent && sent.dataset.state === 'done';
+  // A child fill in a component field that differs only in its patch number keeps the node too.
+  const [fieldMajor, fieldMinor, fieldPatch] = fill('field', {}).version.split('.').map(Number);
+  result.nested = desk.arrange({ arrange: 'left', items: [form(undefined, `${fieldMajor}.${fieldMinor}.${fieldPatch + 1}`)] });
+  result.nestedKeeps = root.firstElementChild.firstElementChild === sent && sent.dataset.state === 'done';
+  root.remove();
+
+  // A data field with the name version is data, not the version of a fill. A new value gives a new node.
+  const { MuElement, register } = await import(new URL('../../src/components/index.js', location.href).href);
+  const { el } = await import(new URL('../../src/render/dom.js', location.href).href);
+  class EngineNote extends MuElement {
+    static component = 'engine-note';
+
+    render(data) {
+      return [el('p', {}, `${data.component} ${data.version}`)];
+    }
+  }
+  register({
+    format: 2, name: 'engine-note', version: '1.0.0', kind: 'component', description: 'The version of one engine.',
+    ai_content: true, slots: { authorship: { required: true } },
+    data: {
+      component: { type: 'text', label: 'Engine', required: true, max_length: 40 },
+      version: { type: 'text', label: 'Version', required: true, max_length: 20 },
+    },
+    states: ['default', 'refused'], tokens: ['color.text', 'type.body'],
+    accessibility: { role: 'article', name: { field: 'component' }, keyboard: [], forced_colors: true, reduced_motion: true },
+  }, EngineNote);
+  root = page('<section data-mu-region="notes"></section>');
+  const notes = surface(root, { regions: [{ name: 'notes', allow: ['engine-note'], max: 1 }], actor });
+  const engine = (version) => fill('engine-note', { component: 'engine', version });
+  result.engineFirst = notes.arrange({ arrange: 'notes', items: [engine('1.0.1')] });
+  const shown = root.firstElementChild.firstElementChild;
+  result.engineSecond = notes.arrange({ arrange: 'notes', items: [engine('1.0.2')] });
+  const now = root.firstElementChild.firstElementChild;
+  result.engineNew = now !== shown && now.shadowRoot.textContent === 'engine 1.0.2';
+  root.remove();
+
+  // A data-state in page markup: on a plain element, on an element in it and on a kit element with no fill.
+  root = page('<section data-mu-region="left"><div data-state="pending"><span data-state="confirm">Held</span></div>'
+    + '<mu-card data-state="pending"></mu-card></section>');
+  const markup = root.querySelector('mu-card');
+  result.markup = surface(root, declaration).arrange({ arrange: 'left', items: [card] });
+  result.markupReplaced = root.firstElementChild.children.length === 1 && root.firstElementChild.firstElementChild !== markup
+    && root.firstElementChild.firstElementChild.fill !== null;
+  root.remove();
+  return result;
+}
+
 // The layout parts: density from the scale of the fill, and one column below the declared width (30rem).
 async function layoutParts() {
   const { define } = await import(new URL('../../src/components/index.js', location.href).href);
@@ -384,6 +494,17 @@ export async function arrangeExampleChecks(session, sessionId, base, { evaluate,
       && JSON.stringify(owner.pageForm) === outside(0, 'renew') && JSON.stringify(owner.pageUpload) === outside(0, 'attach')
       && owner.ownDefault.length === 0 && owner.newSurface.length === 0 && owner.newBinding,
     detail: JSON.stringify(owner) });
+  const bounds = await page(`(${surfaceBounds})()`);
+  steps.push({ page: HELD_PAGE, step: 'only the newest surface over a root arranges a region below it, a patch number keeps a done action, a data field named version is data, and page markup does not hold a region',
+    ok: bounds.newer.length === 0
+      && JSON.stringify(bounds.older) === JSON.stringify(['(arrange): a newer surface replaces this surface, so it cannot arrange a region'])
+      && bounds.olderKeeps
+      && JSON.stringify(bounds.moved) === JSON.stringify(['(arrange): the region left is not below the root of this surface'])
+      && bounds.movedKeeps && bounds.first.length === 0 && bounds.patch.length === 0 && bounds.patchKeeps
+      && bounds.nested.length === 0 && bounds.nestedKeeps
+      && bounds.markup.length === 0 && bounds.markupReplaced
+      && bounds.engineFirst.length === 0 && bounds.engineSecond.length === 0 && bounds.engineNew,
+    detail: JSON.stringify(bounds) });
   const layout = await page(`(${layoutParts})()`);
   steps.push({ page: HELD_PAGE, step: 'a layout part uses the density of its fill and shows one column below 30rem',
     ok: layout.wideRow.columns > 1 && layout.wideRow.density === 'compact' && layout.wideRow.space === '0.375rem'
