@@ -41,7 +41,8 @@ Open `http://localhost:8000/examples/screens/arranged-answers.html` after `pytho
 - The form sends `loans.renew` with the arguments of the binding. A fill gives only the action id `renew-due`, never a tool.
 - An element keeps its node, and its state, if the next fill has the same item. Thus a second press cannot send the action again with a new key, and a data grid keeps the values that a receipt confirmed.
 - The kit refuses a fill that removes a pending action or an open confirm step, at any depth of the region. This includes the default content of the page and an action that the page put in an arranged card.
-- One bound action has one element. A fill names each action id one time, and the kit refuses a new action item if another element below the surface root has the same action.
+- An item uses only a binding whose keys its component uses. A form binding or an upload binding cannot go on an action button.
+- One bound operation, a tool with its bound arguments, has one element. A fill names each operation one time, also with two action ids, and the kit refuses a new action item if another element below the surface root has the same operation.
 - The kit puts the actor of the page in each authorship slot.
 
 ## Security

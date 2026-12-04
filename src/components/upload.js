@@ -4,12 +4,12 @@
 // It sends no data. The application sends each file with its own transport and gives the receipt.
 // src/components/upload.md gives the rules.
 import { MuElement } from '../primitives/base.js';
-import { ActionState, bindingErrors } from '../actions/action.js';
+import { ActionState, BINDING_KEYS, bindingErrors } from '../actions/action.js';
 import { el, sheet } from '../render/dom.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { ACTION_RESULT_CSS, REFERENCE_CSS, showReference } from './receipt.js';
 
-const KEYS = new Set(['tool', 'arguments', 'label', 'accept', 'max_size', 'max_files']);
+const KEYS = new Set(BINDING_KEYS.upload);
 // The values of a file that each request sends. A bound argument cannot have one of these names.
 const SENT = Object.freeze(['name', 'size', 'type']);
 const MIME = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,62}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,62}$/;

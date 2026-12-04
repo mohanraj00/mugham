@@ -759,7 +759,12 @@
     "actions": {
       "attach": {
         "tool": "loans.attach_note",
-        "label": "Attach a renewal note"
+        "label": "Attach a renewal note",
+        "accept": [
+          ".txt"
+        ],
+        "max_size": 10000,
+        "max_files": 1
       },
       "renew": {
         "tool": "loans.renew",
@@ -769,6 +774,18 @@
       "call": {
         "tool": "desk.call",
         "label": "Call the desk"
+      },
+      "call-desk": {
+        "tool": "desk.call",
+        "label": "Call the desk"
+      },
+      "note": {
+        "tool": "loans.note",
+        "label": "Add a note",
+        "title": "Add a note to the loan",
+        "editable": {
+          "note": "Note"
+        }
       }
     },
     "actor": {
@@ -1255,10 +1272,78 @@
             "component": "upload",
             "version": "1.0.0",
             "data": {
-              "label": "Attach a renewal note"
+              "label": "Call the desk"
             },
-            "action": "attach"
+            "action": "call"
           },
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Call the desk"
+            },
+            "action": "call"
+          }
+        ]
+      },
+      "errors": [
+        "items[1].action: the fill names the action call two times"
+      ]
+    },
+    {
+      "name": "two action ids with one tool and the same arguments",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Call the desk"
+            },
+            "action": "call"
+          },
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Call the desk"
+            },
+            "action": "call-desk"
+          }
+        ]
+      },
+      "errors": [
+        "items[1].action: the action call-desk has the tool and the arguments of the action call"
+      ]
+    },
+    {
+      "name": "a form binding on an action button",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Add a note"
+            },
+            "action": "note"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].action: action-button does not use the key title of the binding of the action note"
+      ]
+    },
+    {
+      "name": "an upload binding on an action button",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
           {
             "component": "action-button",
             "version": "1.0.0",
@@ -1270,7 +1355,7 @@
         ]
       },
       "errors": [
-        "items[1].action: the fill names the action attach two times"
+        "items[0].action: action-button does not use the key accept of the binding of the action attach"
       ]
     }
   ]

@@ -1,10 +1,11 @@
 // The check of an arrange fill and of the surface declaration that bounds it (docs/contracts/tree.md, "Arrange").
 // It gives the same errors in a browser and in Node.js. The check never changes its arguments.
-import { bindingErrors } from '../actions/action.js';
+import { BINDING_KEYS, bindingErrors } from '../actions/action.js';
 import { fillErrors } from './validate.js';
 
-// The components that take an action binding of the page. An item of one of these components names a bound action.
-export const ACTION_COMPONENTS = new Set(['action-button', 'editable-form', 'form-card', 'data-grid', 'upload']);
+// The components that take an action binding of the page: each component with a list of binding keys. An item of
+// one of these components names a bound action.
+export const ACTION_COMPONENTS = new Set(Object.keys(BINDING_KEYS));
 // The data field that must give the label of the bound action, for each action component that has one.
 const LABEL_FIELDS = { 'action-button': 'label', 'editable-form': 'submit_label', 'form-card': 'submit_label', upload: 'label' };
 // A component with no model content that a region can still permit, because the binding of the page fixes each
@@ -22,6 +23,19 @@ const ARRANGE_KEYS = new Set(['arrange', 'items']);
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isName = (value) => typeof value === 'string' && value.length <= MAX_NAME && NAME.test(value);
+// The text of a value with its keys in order, so that two equal values give the same text.
+export function stable(value) {
+  if (Array.isArray(value)) return '[' + value.map(stable).join(',') + ']';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stable(value[key])).join(',') + '}';
+}
+
+// The service operation of an action: its tool and its bound arguments, as a stable text. Two actions with the
+// same operation send the same request, so a page shows one element for each operation.
+export function operationOf(tool, args) {
+  return stable({ tool, arguments: args ?? {} });
+}
+
 const shown = (value) => (typeof value === 'string' ? value.slice(0, MAX_NAME) : String(value));
 const isCount = (value, limit) => Number.isInteger(value) && value >= 1 && value <= limit;
 
@@ -104,9 +118,10 @@ export function arrangeErrors(value, declaration, catalog) {
   }
   if (!region) return errors;
   const actions = isObject(declaration.actions) ? declaration.actions : {};
-  // One bound action has one element on the page. Two elements would have two idempotency keys, so two presses
-  // could send the same action two times.
-  const named = new Set();
+  // One bound operation has one element on the page. Two elements would have two idempotency keys, so two
+  // presses could send the same request two times. The check compares the operation, not only the action id,
+  // because the page can bind two ids to one tool and the same arguments.
+  const named = new Map();
   value.items.forEach((item, index) => {
     const path = `items[${index}]`;
     if (!isObject(item)) return errors.push(`${path}: must be an object`);
@@ -131,8 +146,20 @@ export function arrangeErrors(value, declaration, catalog) {
     if (typeof action !== 'string' || !own(actions, action)) {
       return errors.push(`${path}.action: the page bound no action with the id ${shown(action)}`);
     }
-    if (named.has(action)) return errors.push(`${path}.action: the fill names the action ${action} two times`);
-    named.add(action);
+    // An item can use only a binding whose keys its component uses. Thus a model cannot put a form, upload or
+    // data grid binding on an action button, which would send the action with no fields and no file.
+    const unused = Object.keys(actions[action])
+      .find((key) => actions[action][key] !== undefined && !BINDING_KEYS[name].includes(key));
+    if (unused !== undefined) {
+      return errors.push(`${path}.action: ${name} does not use the key ${shown(unused)} of the binding of the action ${action}`);
+    }
+    const operation = operationOf(actions[action].tool, actions[action].arguments);
+    const first = named.get(operation);
+    if (first === action) return errors.push(`${path}.action: the fill names the action ${action} two times`);
+    if (first !== undefined) {
+      return errors.push(`${path}.action: the action ${action} has the tool and the arguments of the action ${first}`);
+    }
+    named.set(operation, action);
     const label = actions[action].label;
     const field = LABEL_FIELDS[name];
     if (field && label !== undefined && fill.data[field] !== label) {

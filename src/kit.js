@@ -3,7 +3,7 @@ import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type
 import { deliverReceipt } from './actions/action.js';
 import { CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillErrors } from './render/validate.js';
-import { arrangeErrors, declarationErrors } from './render/arrange.js';
+import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -108,13 +108,6 @@ export function validateArrange(value, declaration) {
   return arrangeErrors(value, declarationOf(declaration), CONTRACTS);
 }
 
-// The text of a value with its keys in order, so that two equal values give the same text.
-function stable(value) {
-  if (Array.isArray(value)) return '[' + value.map(stable).join(',') + ']';
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stable(value[key])).join(',') + '}';
-}
-
 // The arrange item that made each element of a region, as a stable text.
 const arranged = new WeakMap();
 const BUSY = new Set(['pending', 'confirm']);
@@ -138,10 +131,10 @@ function hasBusy(node) {
 
 // The service operation of an action element, as a stable text of its tool and its bound arguments, or null if
 // the element has no bound action.
-function operationOf(element) {
+function elementOperation(element) {
   const action = element.action;
   if (action === null || typeof action !== 'object' || typeof action.tool !== 'string') return null;
-  return stable({ tool: action.tool, arguments: action.arguments ?? {} });
+  return operationOf(action.tool, action.arguments);
 }
 
 // The operations of the bound action elements below root that stay on the page after a fill of place: each
@@ -153,11 +146,11 @@ function stayingOperations(root, place, kept) {
   const walk = (node) => {
     if (node === place) {
       for (const child of place.children) {
-        if (kept.includes(child) && operationOf(child) === null) walk(child);
+        if (kept.includes(child) && elementOperation(child) === null) walk(child);
       }
       return;
     }
-    const operation = operationOf(node);
+    const operation = elementOperation(node);
     if (operation !== null) {
       found.add(operation);
       return;
@@ -215,7 +208,7 @@ export function surface(root, declaration) {
       const doubled = value.items.flatMap(({ action }, index) => {
         if (action === undefined || nodes[index]) return [];
         const { tool, arguments: args } = bounds.actions[action];
-        return staying.has(stable({ tool, arguments: args ?? {} }))
+        return staying.has(operationOf(tool, args))
           ? [`items[${index}].action: an element outside this fill already has the action ${action}`] : [];
       });
       if (doubled.length) return doubled;

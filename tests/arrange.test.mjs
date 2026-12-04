@@ -79,6 +79,37 @@ test('a fill cannot name one bound action on two items', () => {
     ['items[1].action: the fill names the action renew-due two times']);
 });
 
+test('a fill cannot name one operation on two items with two action ids', () => {
+  const desk = { ...DESK, actions: { ...DESK.actions, 'renew-all': { ...DESK.actions['renew-due'] } } };
+  assert.deepEqual(validateArrange({ arrange: 'answer', items: [form(), { ...form(), action: 'renew-all' }] }, desk),
+    ['items[1].action: the action renew-all has the tool and the arguments of the action renew-due']);
+  const other = { ...desk, actions: { ...desk.actions, 'renew-all': { ...DESK.actions['renew-due'], arguments: { due: 'all' } } } };
+  assert.deepEqual(validateArrange({ arrange: 'answer', items: [form(), { ...form(), action: 'renew-all' }] }, other), []);
+});
+
+test('an item uses only a binding whose keys its component uses', () => {
+  const grid = { tool: 'budget.set_cell', title: 'Synthetic budget', rows: { rent: 'Rent' },
+    columns: { jan: { label: 'January', type: 'number' } } };
+  const upload = { tool: 'loans.attach_note', label: 'Attach a note', accept: ['.txt'], max_size: 10000, max_files: 1 };
+  const desk = { regions: [{ name: 'answer', allow: ['action-button', 'editable-form', 'upload', 'data-grid'], max: 2 }],
+    actions: { ...DESK.actions, upload, grid }, actor: DESK.actor };
+  const button = (label, action) => ({ ...fill('action-button', { label }), action });
+  const check = (...items) => validateArrange({ arrange: 'answer', items }, desk);
+  assert.deepEqual(check(button('Renew the due loans', 'renew-due')),
+    ['items[0].action: action-button does not use the key title of the binding of the action renew-due']);
+  assert.deepEqual(check(button('Attach a note', 'upload')),
+    ['items[0].action: action-button does not use the key accept of the binding of the action upload']);
+  assert.deepEqual(check(button('Renew the due loans', 'grid')),
+    ['items[0].action: action-button does not use the key title of the binding of the action grid']);
+  assert.deepEqual(check(form(), { ...fill('upload', { label: 'Attach a note' }), action: 'upload' }), []);
+  const table = { ...fill('data-grid', { label: 'Synthetic budget',
+    columns: [fill('data-grid-column', { key: 'jan', label: 'January', type: 'number' })],
+    rows: [fill('data-grid-row', { key: 'rent', label: 'Rent', cells: [fill('number-cell', { value: 900 })] })] }), action: 'grid' };
+  assert.deepEqual(check(table), []);
+  assert.deepEqual(check({ ...table, action: 'upload' }),
+    ['items[0].action: data-grid does not use the key label of the binding of the action upload']);
+});
+
 test('an invalid declaration causes a TypeError', () => {
   assert.throws(() => validateArrange({ arrange: 'answer', items: [card('a')] }, { regions: [] }),
     /surface: regions: must be a list of 1 to 20 regions/);

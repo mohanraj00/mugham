@@ -63,7 +63,8 @@ Each region is one element below `root` with the attribute `data-mu-region` and 
 - An item is not a valid fill of its contract, with the actor of the page in its authorship slot.
 - An item of an action component has no `action`, or names an action id that the page did not bind.
 - An item of a component that takes no action has an `action`.
-- Two items name the same action id. One bound action has one element, because two elements have two idempotency keys.
+- The binding of the `action` of an item has a key that the component of the item does not use. For example, a form binding with `editable` fields, or an upload binding with `accept`, cannot go on an `action-button`. The kit has one list of the binding keys of each action component, and the binding check of each component reads the same list.
+- Two items name the same operation: the same action id, or two action ids that the page bound to one tool and the same arguments. One operation has one element, because two elements have two idempotency keys.
 - The label of an action item is not equal to the label of its bound action: `label` of `action-button` and `upload`, and `submit_label` of `editable-form` and `form-card`.
 - An `action-button` item gives a `description` that is not the description of its binding, or gives no description when the binding has one. An action button has no model content, so the binding must fix each visible text of it.
 - `surface.arrange` only: the element of an item refuses its fill for a rule of its component, for example an `editable-form` with a `title` that is not the title of its binding. `validateArrange` has no page, so it cannot find this error.
