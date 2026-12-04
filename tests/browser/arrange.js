@@ -1,10 +1,11 @@
 // The flow of the arrange example: two questions give two arrangements of the answer region, a fill that is not
 // valid leaves the region as it was, and the bound action of an item sends its request (docs/contracts/tree.md).
-// The last two checks use a second region below the page: an item that its element refuses, and an action that
-// keeps its node while it is pending or done.
+// The last three checks use a second region below the page: an item that its element refuses, an action that
+// keeps its node while it is pending or done, and the state that a busy action or a kept node holds.
 import { waitFor } from './wait.js';
 
 export const ARRANGE_PAGE = 'examples/screens/arranged-answers.html';
+const HELD_PAGE = 'tests/browser/arrange.html';
 
 function readRegion() {
   const region = document.querySelector('[data-mu-region="answer"]');
@@ -92,6 +93,96 @@ async function keptAction() {
   return { pending, again, keptPending, dropped, stayed, done, afterDone, keptDone, sent: keys.length };
 }
 
+// The state that a person or the page gave to the content of a region stays while an action is busy, and an
+// arranged node keeps its state when the same item comes again. A busy action can be in the default content of
+// the page, in an element that the page put in an arranged card, or in the shadow root of an arranged card. The
+// region refuses a fill that does not keep it. A data grid keeps the values that a receipt confirmed.
+async function heldState() {
+  const { define } = await import(new URL('../../src/components/index.js', location.href).href);
+  define();
+  const { fill, mount, onAction, surface } = await import(new URL('../../src/kit.js', location.href).href);
+  const root = document.createElement('div');
+  root.innerHTML = '<section aria-label="Held state" data-mu-region="work"></section>';
+  document.body.append(root);
+  const region = root.firstElementChild;
+  const waiting = [];
+  onAction(root, (tool, args, id) => new Promise((done) => waiting.push(() => done({ ok: true, id }))));
+  const release = () => { while (waiting.length) waiting.shift()(); };
+  const wait = async (test) => {
+    for (let i = 0; i < 100 && !test(); i += 1) await new Promise((done) => setTimeout(done, 20));
+  };
+  const renew = { tool: 'loans.renew', label: 'Renew', title: 'Renew the due loans', editable: { note: 'Note' } };
+  const actor = { type: 'agent', id: 'desk-helper' };
+  const grid = { tool: 'budget.set_cell', title: 'Synthetic budget', rows: { rent: 'Rent' },
+    columns: { jan: { label: 'January', type: 'number' } } };
+  const work = surface(root, {
+    regions: [{ name: 'work', allow: ['card', 'data-grid'], max: 2 }],
+    actions: { grid }, actor,
+  });
+  const busy = '(arrange): the region has a pending action or an open confirm step, and the fill does not keep it';
+  const card = (title) => fill('card', { title });
+  const result = {};
+
+  // A busy form in the default content of the page.
+  const page = mount('editable-form', { title: 'Renew the due loans', submit_label: 'Renew',
+    fields: [fill('field', { name: 'note', label: 'Note', value: 'Due this week' })] }, { action: renew, actor, parent: region });
+  page.shadowRoot.querySelector('button[type="submit"]').click();
+  await wait(() => page.dataset.state === 'pending');
+  result.defaultBusy = work.arrange({ arrange: 'work', items: [card('Loans due this week')] });
+  result.defaultStays = region.firstElementChild === page && region.children.length === 1;
+  release();
+  await wait(() => page.dataset.state === 'done');
+  result.defaultDone = work.arrange({ arrange: 'work', items: [card('Loans due this week')] });
+
+  // A busy button that the page put in the actions slot of an arranged card.
+  const first = region.firstElementChild;
+  const button = mount('action-button', { label: 'Call the desk' }, { action: { tool: 'desk.call', label: 'Call the desk' },
+    parent: first, slot: 'actions' });
+  button.shadowRoot.querySelector('button').click();
+  await wait(() => button.dataset.state === 'pending');
+  result.nestedBusy = work.arrange({ arrange: 'work', items: [card('Due loans')] });
+  result.nestedStays = region.firstElementChild === first;
+  result.nestedKept = work.arrange({ arrange: 'work', items: [card('Due loans'), card('Loans due this week')] });
+  result.nestedKeptNode = region.children[1] === first && button.dataset.state === 'pending';
+  release();
+  await wait(() => button.dataset.state === 'done');
+  button.remove();
+
+  // A busy button in the shadow root of an arranged card.
+  const inner = mount('action-button', { label: 'Call the desk' }, { action: { tool: 'desk.call', label: 'Call the desk' },
+    parent: first.shadowRoot });
+  inner.shadowRoot.querySelector('button').click();
+  await wait(() => inner.dataset.state === 'pending');
+  result.shadowBusy = work.arrange({ arrange: 'work', items: [card('Due loans')] });
+  release();
+  await wait(() => inner.dataset.state === 'done');
+  inner.remove();
+
+  // A data grid keeps the values that a receipt confirmed when the same item comes again.
+  const cells = (value) => [fill('number-cell', { value })];
+  const table = (value) => ({ ...fill('data-grid', { label: 'Synthetic budget',
+    columns: [fill('data-grid-column', { key: 'jan', label: 'January', type: 'number' })],
+    rows: [fill('data-grid-row', { key: 'rent', label: 'Rent', cells: cells(value) })] }), action: 'grid' });
+  result.gridArranged = work.arrange({ arrange: 'work', items: [table(900)] });
+  const sheet = region.firstElementChild;
+  const td = () => region.firstElementChild.shadowRoot.querySelector('tbody td');
+  const press = (name) => sheet.shadowRoot.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+  td().focus();
+  press('Enter');
+  sheet.shadowRoot.querySelector('input').value = '950';
+  press('Enter');
+  await wait(() => sheet.dataset.state === 'pending');
+  result.gridBusy = work.arrange({ arrange: 'work', items: [card('Due loans')] });
+  release();
+  await wait(() => sheet.dataset.state === 'default' && td().textContent === '950');
+  result.gridSame = work.arrange({ arrange: 'work', items: [table(900)] });
+  result.gridKept = region.firstElementChild === sheet && td().textContent === '950';
+  result.gridChanged = work.arrange({ arrange: 'work', items: [table(960)] });
+  result.gridReplaced = region.firstElementChild !== sheet && td().textContent === '960';
+  root.remove();
+  return { ...result, busy };
+}
+
 export async function arrangeExampleChecks(session, sessionId, base, { evaluate, open, key, pageRules }, problems) {
   const steps = [];
   const page = (code) => evaluate(session, sessionId, code);
@@ -148,5 +239,16 @@ export async function arrangeExampleChecks(session, sessionId, base, { evaluate,
       && kept.done === 'done' && kept.afterDone.length === 0 && kept.keptDone && kept.sent === 1,
     detail: JSON.stringify(kept) });
   steps.push(...await pageRules(session, sessionId, ARRANGE_PAGE));
+  // This check mounts components that the example does not show, so it runs on a blank test page. Then the docs
+  // panel check of the example does not see them.
+  await open(session, sessionId, `${base}/${HELD_PAGE}`, problems);
+  const held = await page(`(${heldState})()`);
+  const refusedBusy = (errors) => JSON.stringify(errors) === JSON.stringify([held.busy]);
+  steps.push({ page: HELD_PAGE, step: 'a busy action at each depth stays, and a kept node keeps its state',
+    ok: refusedBusy(held.defaultBusy) && held.defaultStays && held.defaultDone.length === 0
+      && refusedBusy(held.nestedBusy) && held.nestedStays && held.nestedKept.length === 0 && held.nestedKeptNode
+      && refusedBusy(held.shadowBusy) && held.gridArranged.length === 0 && refusedBusy(held.gridBusy)
+      && held.gridSame.length === 0 && held.gridKept && held.gridChanged.length === 0 && held.gridReplaced,
+    detail: JSON.stringify(held) });
   return steps;
 }

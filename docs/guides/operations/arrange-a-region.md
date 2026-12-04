@@ -39,7 +39,8 @@ Open `http://localhost:8000/examples/screens/arranged-answers.html` after `pytho
 
 - "Which loans are due this week?" gives a card, a table and a form. "How do I renew a loan?" gives one card in place of them.
 - The form sends `loans.renew` with the arguments of the binding. A fill gives only the action id `renew-due`, never a tool.
-- A pending, confirm or done form keeps its node if the next fill has the same item. Thus a second press cannot send the action again with a new key.
+- An element keeps its node, and its state, if the next fill has the same item. Thus a second press cannot send the action again with a new key, and a data grid keeps the values that a receipt confirmed.
+- The kit refuses a fill that removes a pending action or an open confirm step, at any depth of the region. This includes the default content of the page and an action that the page put in an arranged card.
 - The kit puts the actor of the page in each authorship slot.
 
 ## Security

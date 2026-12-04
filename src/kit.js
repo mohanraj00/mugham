@@ -3,7 +3,7 @@ import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type
 import { deliverReceipt } from './actions/action.js';
 import { CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillErrors } from './render/validate.js';
-import { ACTION_COMPONENTS, arrangeErrors, declarationErrors } from './render/arrange.js';
+import { arrangeErrors, declarationErrors } from './render/arrange.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -115,10 +115,26 @@ function stable(value) {
   return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stable(value[key])).join(',') + '}';
 }
 
-// The arrange item that made each action element of a region, as a stable text.
+// The arrange item that made each element of a region, as a stable text.
 const arranged = new WeakMap();
 const BUSY = new Set(['pending', 'confirm']);
-const KEPT = new Set(['pending', 'confirm', 'done']);
+
+// Returns true if node, or an element below it at any depth, is busy: an action that is pending or that waits
+// for a confirm step. The walk also goes into the open shadow root of each element, because a component can
+// hold action elements of its own, for example the decision buttons of an approval queue.
+function hasBusy(node) {
+  if (node.nodeType !== 1) return false;
+  const roots = [node];
+  while (roots.length) {
+    const root = roots.pop();
+    const elements = root === node ? [node, ...node.querySelectorAll('*')] : [...root.querySelectorAll('*')];
+    for (const element of elements) {
+      if (BUSY.has(element.dataset?.state)) return true;
+      if (element.shadowRoot) roots.push(element.shadowRoot);
+    }
+  }
+  return false;
+}
 
 // Declare the regions of a surface below root. Each region is the element with the attribute data-mu-region and
 // the name of the region. Its children are the default content of the page. surface.arrange(value) checks an
@@ -139,16 +155,18 @@ export function surface(root, declaration) {
       const errors = arrangeErrors(value, bounds, CONTRACTS);
       if (errors.length) return errors;
       const place = places.get(value.arrange);
-      // An action element that is pending, waits for a confirm step or is done keeps its node, and thus its
-      // idempotency key, if the new fill has the same item. Then a second press cannot send the action again.
-      const kept = [...place.children].filter((node) => arranged.has(node) && KEPT.has(node.dataset.state));
-      const keys = value.items.map((item) => (ACTION_COMPONENTS.has(item.component) ? stable(item) : null));
+      // An element that an earlier arrange fill made keeps its node if the new fill has the same item. Thus it
+      // keeps the state that a person or the page gave it: the idempotency key of an action, an open confirm
+      // step, a receipt, the confirmed values of a data grid or a collapsed card.
+      const earlier = [...place.children].filter((node) => arranged.has(node));
+      const keys = value.items.map((item) => stable(item));
       const nodes = keys.map((key) => {
-        const index = key === null ? -1 : kept.findIndex((node) => arranged.get(node) === key);
-        return index < 0 ? null : kept.splice(index, 1)[0];
+        const index = earlier.findIndex((node) => arranged.get(node) === key);
+        return index < 0 ? null : earlier.splice(index, 1)[0];
       });
-      // A busy action stays on the page until it ends.
-      if (kept.some((node) => BUSY.has(node.dataset.state))) {
+      // A busy action stays on the page until it ends. The check reads each node that the fill does not keep, at
+      // each depth: the default content of the page, an arranged node and the elements in them.
+      if ([...place.childNodes].some((node) => !nodes.includes(node) && hasBusy(node))) {
         return ['(arrange): the region has a pending action or an open confirm step, and the fill does not keep it'];
       }
       // The kit fills the new elements in a container that is not on the page. Thus the earlier content stays
@@ -159,7 +177,7 @@ export function surface(root, declaration) {
           if (nodes[index]) return;
           const element = mount(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
             ...(action === undefined ? {} : { action: bounds.actions[action] }) });
-          if (keys[index] !== null) arranged.set(element, keys[index]);
+          arranged.set(element, keys[index]);
           nodes[index] = element;
           // An element can also refuse a fill for a rule of its own, for example a description that is not the
           // description of the binding. It shows a refusal and does not throw.

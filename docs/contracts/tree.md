@@ -66,13 +66,15 @@ Each region is one element below `root` with the attribute `data-mu-region` and 
 - The label of an action item is not equal to the label of its bound action: `label` of `action-button` and `upload`, and `submit_label` of `editable-form` and `form-card`.
 - An `action-button` item gives a `description` that is not the description of its binding, or gives no description when the binding has one. An action button has no model content, so the binding must fix each visible text of it.
 - `surface.arrange` only: the element of an item refuses its fill for a rule of its component, for example an `editable-form` with a `title` that is not the title of its binding. `validateArrange` has no page, so it cannot find this error.
-- `surface.arrange` only: the region has an action element that is pending or waits for a confirm step, and the fill does not keep it.
+- `surface.arrange` only: the region has an action element that is pending or waits for a confirm step, at any depth, and the fill does not keep it.
 
 A refused fill gives a list of errors. Each error starts with its path, for example `items[1].data.value: a required field is missing`. Stable error codes come later (mohanraj00/mugham#272).
 
 If the fill is valid, the kit puts the items in the region in their order, in place of the earlier content. The kit fills the new elements in a container that is not on the page, so the earlier content stays on the page during the checks, and no event of a refused element reaches the page. Each item of an action component gets its bound action. If the fill is refused, the region keeps its earlier content: the content of the last valid fill, or the default content of the page before the first valid fill. The kit never shows a part of a refused fill.
 
-An action element that is pending, waits for a confirm step or is done stays the same node if the new fill has the same item: the same component, the same fill and the same action id. Thus it keeps its state and its idempotency key, and a second press cannot send the same action again. A busy action element stays on the page until its action ends, so the kit refuses a fill that does not keep it.
+An element of an earlier arrange fill stays the same node if the new fill has the same item: the same component, the same fill and the same action id. Thus it keeps the state that a person or the page gave it, in each state of the element: the idempotency key of an action, an open confirm step, a receipt, the values that a receipt of a data grid confirmed, or a collapsed card. A second press then cannot send the same action again. An element of a changed item is a new node with its own state.
+
+A busy action element stays on the page until its action ends. A busy action element is pending or waits for a confirm step. The kit reads each node that the fill does not keep, at each depth and in each open shadow root: the default content of the page, an arranged element and each element that the page put in them. If one of these nodes has a busy action element, the kit refuses the fill. A busy action element in a kept node stays with that node. The kit removes the other content that the fill does not keep, with the input that a person did not send. Thus put content that a person edits outside a region, or keep it in the next fill.
 
 ## The surface policy of Compose (draft)
 
