@@ -150,7 +150,7 @@ def data_errors(value, path, errors, state, depth=0):
     elif isinstance(value, dict):
         for key, item in value.items():
             if looks_like_code(key):
-                errors.add('%s.%s: %s' % (path, shown(key), CODE_TEXT))
+                errors.add('%s: the key %s %s' % (path, shown(key), CODE_TEXT))
             else:
                 data_errors(item, '%s.%s' % (path, key), errors, state, depth + 1)
     elif not (value is None or isinstance(value, bool) or is_number(value)):
@@ -164,7 +164,7 @@ def exact_keys(value, keys, path, errors):
     good = True
     for key in value:
         if key not in keys:
-            errors.add('%s.%s: unknown key' % (path, shown(key)))
+            errors.add('%s: unknown key %s' % (path, shown(key)))
             good = False
     for key in keys:
         if key not in value:
@@ -193,7 +193,7 @@ def filter_errors(item, path, errors):
     operators = [key for key in item if key != 'column']
     for key in operators:
         if key not in FILTER_OPERATORS:
-            errors.add('%s.%s: unknown operator' % (path, shown(key)))
+            errors.add('%s: unknown operator %s' % (path, shown(key)))
     kind = column_error(item.get('column'), path + '.column', errors)
     known = [key for key in operators if key in FILTER_OPERATORS]
     if len(known) != 1:
@@ -258,7 +258,7 @@ def source_shape_errors(value, operations, path):
         return [path + ': must be an object']
     for key in value:
         if key not in ('source', 'columns', 'view'):
-            errors.add('%s.%s: unknown key' % (path, shown(key)))
+            errors.add('%s: unknown key %s' % (path, shown(key)))
     name = value.get('source')
     if not (isinstance(name, str) and NAME.fullmatch(name)):
         errors.add(path + '.source: must be a source name, a lowercase name of 1 to 64 characters')
@@ -281,7 +281,7 @@ def source_shape_errors(value, operations, path):
         return errors.items
     for operation, state in view.items():
         if operation not in VIEW_OPERATIONS:
-            errors.add('%s.view.%s: unknown view operation' % (path, shown(operation)))
+            errors.add('%s.view: unknown view operation %s' % (path, shown(operation)))
         elif operation not in operations:
             errors.add('%s.view.%s: the component does not declare the operation %s' % (path, operation, operation))
         else:

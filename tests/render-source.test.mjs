@@ -88,7 +88,7 @@ test('each bound row agrees with the columns', () => {
   ];
   assert.throws(() => page(bad), (error) => {
     for (const part of ['rows[0].due', 'rows[1].title', 'rows[1].fee', 'rows[2].fee: the cell is missing',
-      'rows[3]."shelf"', 'rows[3].id: two rows have the key', 'rows[4].id: the key cell cannot be null']) {
+      'rows[3]: the source has no column "shelf"', 'rows[3].id: two rows have the key', 'rows[4].id: the key cell cannot be null']) {
       assert.ok(error.message.includes(part), part);
     }
     return error instanceof TypeError;
@@ -302,7 +302,7 @@ test('a view operation that the component does not declare is refused', () => {
   const value = { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: 'overdue' }, tab: { index: 1 } } };
   assert.deepEqual(checkView(root, value, ['sort', 'page']), [
     'value.view.filter: the component does not declare the operation filter',
-    'value.view."tab": unknown view operation',
+    'value.view: unknown view operation "tab"',
   ]);
   assert.match(checkView(root, value, ['sort', 'formula']).join('; '), /^operations:/);
   assert.match(checkView(root, value, ['sort', 'sort']).join('; '), /^operations:/);
@@ -331,7 +331,7 @@ test('a view value is checked against the column type and the operator', () => {
     'value.view.filter[3].at-most: must be a date in the form YYYY-MM-DD, as the column type is date',
     'value.view.filter[4].one-of: must be a list of 1 to 20 values',
     'value.view.filter[5]: give exactly one operator from equals, not-equals, one-of, at-least, at-most, contains',
-    'value.view.filter[6]."like": unknown operator',
+    'value.view.filter[6]: unknown operator "like"',
     'value.view.filter[6]: give exactly one operator from equals, not-equals, one-of, at-least, at-most, contains',
     'value.view.sort.order: must be ascending or descending',
     'value.view.page.size: must be an integer from 1 to 100',

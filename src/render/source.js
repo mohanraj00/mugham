@@ -223,7 +223,7 @@ function columnsOf(columns) {
     if (!isPlain(column)) throw new SourceError(`${path}: must be an object`);
     for (const key of Object.keys(column)) {
       if (key !== 'name' && key !== 'type' && !(key === 'values' && column.type === 'enum')) {
-        throw new SourceError(`${path}.${shown(key)}: unknown key`);
+        throw new SourceError(`${path}: unknown key ${shown(key)}`);
       }
     }
     if (typeof column.name !== 'string' || !NAME.test(column.name)) {
@@ -274,7 +274,7 @@ function checkRows(source, rows) {
     const path = `rows[${index}]`;
     if (!isPlain(row)) return add(`${path}: must be an object`);
     for (const name of Object.keys(row)) {
-      if (!source.types.has(name)) add(`${path}.${shown(name)}: the source has no such column`);
+      if (!source.types.has(name)) add(`${path}: the source has no column ${shown(name)}`);
     }
     for (const [name, type] of source.types) {
       if (!Object.hasOwn(row, name)) add(`${path}.${name}: the cell is missing`);
@@ -329,7 +329,7 @@ function bind(root, name, spec) {
   if (sources.has(name)) throw new SourceError(`name: the source ${name} is already bound on this root`);
   if (!isPlain(spec)) throw new SourceError('spec: must be an object');
   for (const key of Object.keys(spec)) {
-    if (!['columns', 'key', 'rows', 'fetch'].includes(key)) throw new SourceError(`spec.${shown(key)}: unknown key`);
+    if (!['columns', 'key', 'rows', 'fetch'].includes(key)) throw new SourceError(`spec: unknown key ${shown(key)}`);
   }
   // Read each field one time, and check only copies of the data.
   const hasKey = Object.hasOwn(spec, 'key');
@@ -424,7 +424,7 @@ function dataErrors(value, path, add, state = { count: 0 }, depth = 0) {
     value.forEach((item, index) => dataErrors(item, `${path}[${index}]`, add, state, depth + 1));
   } else if (isPlain(value)) {
     for (const key of Object.keys(value)) {
-      if (looksLikeCode(key)) add(`${path}.${shown(key)}: looks like an expression, a formula or a function name, which a view cannot contain`);
+      if (looksLikeCode(key)) add(`${path}: the key ${shown(key)} looks like an expression, a formula or a function name, which a view cannot contain`);
       else dataErrors(value[key], `${path}.${key}`, add, state, depth + 1);
     }
   } else if (!(value === null || typeof value === 'boolean' || Number.isFinite(value))) {
@@ -440,7 +440,7 @@ function exactKeys(value, keys, path, add) {
   let good = true;
   for (const key of Object.keys(value)) {
     if (!keys.includes(key)) {
-      add(`${path}.${shown(key)}: unknown key`);
+      add(`${path}: unknown key ${shown(key)}`);
       good = false;
     }
   }
@@ -484,7 +484,7 @@ function valueError(type, value, path, add, choices) {
 function filterErrors(source, filter, path, add) {
   if (!isPlain(filter)) return add(`${path}: must be an object`);
   const operators = Object.keys(filter).filter((key) => key !== 'column');
-  for (const key of operators) if (!FILTER_OPERATORS.includes(key)) add(`${path}.${shown(key)}: unknown operator`);
+  for (const key of operators) if (!FILTER_OPERATORS.includes(key)) add(`${path}: unknown operator ${shown(key)}`);
   const type = columnError(source, filter.column, `${path}.column`, add);
   const known = operators.filter((key) => FILTER_OPERATORS.includes(key));
   if (known.length !== 1) return add(`${path}: give exactly one operator from ${FILTER_OPERATORS.join(', ')}`);
@@ -570,7 +570,7 @@ function viewErrors(root, value, declared, base = 'value') {
   if (errors.length) return errors;
   if (!isPlain(value)) return [`${base}: must be an object`];
   for (const key of Object.keys(value)) {
-    if (!['source', 'columns', 'view'].includes(key)) add(`${base}.${shown(key)}: unknown key`);
+    if (!['source', 'columns', 'view'].includes(key)) add(`${base}: unknown key ${shown(key)}`);
   }
   let source;
   if (root === ANY_SOURCE) {
@@ -603,8 +603,7 @@ function viewErrors(root, value, declared, base = 'value') {
     return errors;
   }
   for (const [operation, state] of Object.entries(value.view)) {
-    const path = `${base}.view.${shown(operation)}`;
-    if (!VIEW_OPERATIONS.includes(operation)) add(`${path}: unknown view operation`);
+    if (!VIEW_OPERATIONS.includes(operation)) add(`${base}.view: unknown view operation ${shown(operation)}`);
     else if (!declared.has(operation)) add(`${base}.view.${operation}: the component does not declare the operation ${operation}`);
     else OPERATION_CHECKS[operation](source, state, `${base}.view.${operation}`, add);
   }

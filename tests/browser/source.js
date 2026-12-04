@@ -1,0 +1,160 @@
+// A table and a data grid that show a source that the page bound in code (mohanraj00/mugham#278).
+// Expected results come from catalog/table.json, catalog/data-grid.json and docs/guides/adaptive.md. All data is synthetic.
+import { define } from '../../src/components/index.js';
+import { bindSource } from '../../src/kit.js';
+
+define();
+const results = [];
+const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail: String(detail) });
+const AUTHOR = { type: 'agent', id: 'agent-check' };
+const STATUS = ['open', 'late', 'returned'];
+const COLUMNS = [{ name: 'id', type: 'text' }, { name: 'title', type: 'text' }, { name: 'due', type: 'date' },
+  { name: 'status', type: 'enum', values: STATUS }, { name: 'fee', type: 'number' }];
+const pad = (value) => String(value).padStart(2, '0');
+const ROWS = Array.from({ length: 30 }, (_, index) => ({ id: `L-${pad(index + 1)}`, title: `Loan ${pad(index + 1)}`,
+  due: `2026-12-${pad(((index * 7) % 28) + 1)}`, status: STATUS[index % 3], fee: index % 5 }));
+const stage = document.getElementById('stage');
+const page = document.createElement('section');
+const other = document.createElement('section');
+stage.append(page, other);
+let fetches = 0;
+const bound = bindSource(page, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => { fetches += 1; return ROWS; } });
+check('source: the page binds a source in code', bound.errors.length === 0 && bound.source.key === 'id', bound.errors);
+bindSource(page, 'notes', { columns: [{ name: 'title', type: 'text' }], rows: [{ title: 'Note one' }] });
+
+const wait = async (test) => {
+  for (let i = 0; i < 100 && !test(); i += 1) await new Promise((done) => setTimeout(done, 20));
+  return test();
+};
+const refusals = new Map();
+function mount(name, data, parent = page) {
+  const node = document.createElement(`mu-${name}`);
+  node.actor = AUTHOR;
+  node.addEventListener('mu-refused', (event) => refusals.set(node, event.detail.errors));
+  parent.append(node);
+  node.fill = { component: name, version: '1.1.0', data, slots: { authorship: AUTHOR } };
+  return node;
+}
+const SOURCE = { source: 'loans', columns: ['title', 'due', 'status'] };
+const TABLE = { label: 'Loans', columns: ['Title', 'Due', 'Status'], source: SOURCE };
+const rows = (node) => [...node.shadowRoot.querySelectorAll('tbody tr')].map((tr) => [...tr.cells].map((td) => td.textContent));
+const status = (node) => node.shadowRoot.querySelector('[part="view-status"]').textContent;
+const refused = (node, text) => node.dataset.state === 'refused' && (refusals.get(node) ?? []).some((error) => error.includes(text));
+
+async function tableChecks() {
+  const table = mount('table', TABLE);
+  check('table: a source fill waits in the loading state', table.dataset.state === 'loading', table.dataset.state);
+  await wait(() => table.dataset.state === 'default');
+  const before = JSON.stringify(table.fill);
+  check('table: the bound rows show in pages of 25', rows(table).length === 25 && rows(table)[0].join('|') === 'Loan 01|2026-12-01|open'
+    && status(table) === 'Rows 1 to 25 of 30. Page 1 of 2.', status(table));
+  const next = table.shadowRoot.querySelector('[part="page-next"]');
+  next.focus();
+  next.click();
+  check('table: Next page shows the last rows and keeps the focus', rows(table).length === 5 && status(table) === 'Rows 26 to 30 of 30. Page 2 of 2.'
+    && table.shadowRoot.activeElement === next && next.getAttribute('aria-disabled') === 'true', status(table));
+  const due = table.shadowRoot.querySelectorAll('th button')[1];
+  due.click();
+  const dates = rows(table).map((row) => row[1]);
+  check('table: a header sorts the source and goes to the first page', due.closest('th').getAttribute('aria-sort') === 'ascending'
+    && dates.every((date, index) => index === 0 || dates[index - 1] <= date) && status(table).startsWith('Rows 1 to 25'), dates.slice(0, 3));
+  const filter = table.shadowRoot.querySelector('[part="filter"]');
+  filter.value = 'late';
+  filter.dispatchEvent(new Event('change'));
+  check('table: the status filter shows only late loans', rows(table).length === 10 && rows(table).every((row) => row[2] === 'late'), rows(table).length);
+  check('table: a view change fetches no rows again and does not change the fill', fetches === 1 && JSON.stringify(table.fill) === before, fetches);
+
+  // A source bound on the page is not visible under a different root.
+  const away = mount('table', TABLE, other);
+  await wait(() => away.dataset.state === 'refused');
+  check('table: a source bound under a different root is not visible', refused(away, 'data.source.source: no source with the name "loans" is bound above this element'),
+    refusals.get(away));
+  // The element looks for the source again when it moves. A new fill shows it.
+  page.append(away);
+  away.fill = { component: 'table', version: '1.1.0', data: TABLE, slots: { authorship: AUTHOR } };
+  await wait(() => away.dataset.state === 'default');
+  check('table: a moved element finds the source above its new place', away.dataset.state === 'default' && rows(away).length === 25, away.dataset.state);
+  const moved = mount('table', TABLE);
+  await wait(() => moved.dataset.state === 'default');
+  other.append(moved);
+  await wait(() => moved.dataset.state === 'refused');
+  check('table: an element that moves away from its source is refused', refused(moved, 'is bound above this element'), refusals.get(moved));
+
+  const unknown = mount('table', { ...TABLE, columns: ['Title', 'Shelf'], source: { source: 'loans', columns: ['title', 'shelf'] } });
+  await wait(() => unknown.dataset.state === 'refused');
+  check('table: an unknown column is refused', refused(unknown, 'shelf'), refusals.get(unknown));
+  const both = mount('table', { ...TABLE, rows: [] });
+  check('table: a fill with rows and a source is refused', refused(both, 'data: give exactly one of the fields rows and source'), refusals.get(both));
+  const neither = mount('table', { label: 'Loans', columns: ['Title'] });
+  check('table: a fill with no rows and no source is refused', refused(neither, 'data: give exactly one of the fields rows and source'), refusals.get(neither));
+  const group = mount('table', { ...TABLE, source: { ...SOURCE, view: { group: { column: 'status' } } } });
+  check('table: a view operation that the contract does not declare is refused', refused(group, 'does not declare the operation group'), refusals.get(group));
+  const formula = mount('table', { ...TABLE, source: { ...SOURCE, view: { filter: { column: 'title', equals: '=SUM(A1:A9)' } } } });
+  check('table: a formula in a view value is refused', refused(formula, 'looks like an expression'), refusals.get(formula));
+  const count = mount('table', { ...TABLE, columns: ['Title'] });
+  check('table: the labels and the source columns have the same count', refused(count, 'data.columns: the column count'), refusals.get(count));
+}
+
+const column = (key, label, type, more = {}) => ({ component: 'data-grid-column', version: '1.0.0', data: { key, label, type, ...more } });
+const GRID = { label: 'Loans', columns: [column('title', 'Title', 'text'), column('due', 'Due', 'date'),
+  column('status', 'Status', 'choice', { choices: STATUS })], source: SOURCE };
+
+async function gridChecks() {
+  const grid = mount('data-grid', GRID);
+  await wait(() => grid.dataset.state === 'default');
+  const root = grid.shadowRoot;
+  const first = root.querySelector('tbody tr');
+  check('grid: the bound rows show with the key as the row header', root.querySelectorAll('tbody tr').length === 25
+    && first.querySelector('th').textContent === 'L-01' && first.querySelector('td').textContent === 'Loan 01', first?.textContent);
+  check('grid: each cell of a source grid is read-only', [...root.querySelectorAll('td[part="cell"]')].every((td) => td.getAttribute('aria-readonly') === 'true'));
+  const cell = root.querySelector('td[part="cell"]');
+  cell.focus();
+  cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+  check('grid: Enter on a source cell opens no editor', !root.querySelector('[part="editor"]')
+    && root.querySelector('[part="status"]').textContent === 'This cell is read-only.');
+  const sort = root.querySelector('[part="sort"]');
+  const fetched = fetches;
+  sort.value = JSON.stringify(['due', 'descending']);
+  sort.dispatchEvent(new Event('change'));
+  const dates = [...root.querySelectorAll('tbody tr')].map((tr) => tr.cells[2].textContent);
+  check('grid: the sort select sorts the source', dates.every((date, index) => index === 0 || dates[index - 1] >= date), dates.slice(0, 3));
+  check('grid: a view change of the grid fetches no rows again', fetches === fetched, fetches - fetched);
+
+  const typed = mount('data-grid', { ...GRID, columns: [column('title', 'Title', 'number'), GRID.columns[1], GRID.columns[2]] });
+  await wait(() => typed.dataset.state === 'refused');
+  check('grid: a column type must agree with the source column', refused(typed, 'the source column title has the type text'), refusals.get(typed));
+  const choices = mount('data-grid', { ...GRID, columns: [GRID.columns[0], GRID.columns[1], column('status', 'Status', 'choice', { choices: ['open', 'late'] })] });
+  await wait(() => choices.dataset.state === 'refused');
+  check('grid: the choices must be the values of the enum column', refused(choices, 'must be the values of the source column status'), refusals.get(choices));
+  const keyless = mount('data-grid', { label: 'Notes', columns: [column('title', 'Title', 'text')], source: { source: 'notes', columns: ['title'] } });
+  await wait(() => keyless.dataset.state === 'refused');
+  check('grid: a source grid needs a source with a key column', refused(keyless, 'needs a source with a key column'), refusals.get(keyless));
+  const order = mount('data-grid', { ...GRID, columns: [GRID.columns[1], GRID.columns[0], GRID.columns[2]] });
+  check('grid: the column keys are the source columns in their order', refused(order, 'must be the source column title'), refusals.get(order));
+  const edit = mount('data-grid', GRID);
+  await wait(() => edit.dataset.state === 'default');
+  edit.action = { tool: 'loans.set_cell', arguments: { list_id: 'S-1' }, title: 'Loans', rows: { 'L-01': 'L-01' },
+    columns: { title: { label: 'Title', type: 'text' } } };
+  check('grid: a source grid with an action binding is refused', refused(edit, 'a grid with a source is read-only'), refusals.get(edit));
+}
+
+try {
+  await tableChecks();
+  await gridChecks();
+} catch (error) {
+  check('source: the checks ran to the end', false, error?.stack ?? error);
+}
+// These checks moved the focus. Move the start point of Tab to the top of the page, before the keyboard target.
+const top = document.createElement('span');
+top.tabIndex = -1;
+document.getElementById('keyboard').before(top);
+top.focus();
+top.blur();
+// The runner sends real Tab, Enter and Space keys to this target.
+const target = document.createElement('mu-button');
+target.fill = { component: 'button', version: '1.0.0', data: { label: 'Keyboard target' } };
+let presses = 0;
+target.addEventListener('mu-press', () => { presses += 1; });
+document.getElementById('keyboard').append(target);
+window.muPresses = () => presses;
+window.muChecks = { mode: new URLSearchParams(location.search).get('mode') ?? 'light', results };

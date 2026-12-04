@@ -21,7 +21,8 @@ test('each fill case of release 1.1 gives its expected errors', async () => {
   const { fillErrors } = await import('../src/render/validate.js');
   const set = JSON.parse(readFileSync(new URL('../conformance/v1/catalog/fills.json', import.meta.url), 'utf8'));
   const older = set.cases.filter(({ since }) => ['1.0.0', '1.1.0'].includes(since));
-  assert.equal(older.length, set.cases.length);
+  // Release 1.1 has 125 fill cases. A later release adds cases with a later since value.
+  assert.equal(older.length, 125);
   for (const each of older) {
     const errors = fillErrors(each.fill, set.catalog);
     assert.deepEqual(errors, each.errors, each.name);

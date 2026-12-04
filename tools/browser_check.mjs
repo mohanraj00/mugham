@@ -67,6 +67,7 @@ const PAGES = {
   'tests/browser/card.html': [['button', 'Keyboard target'], ['article', 'Keyboard card'], ['button', 'Collapse Keyboard card'],
     ['button', 'Expand all'], ['button', 'Collapse all']],
   'tests/browser/chart.html': [['button', 'Keyboard target'], ['group', 'Weekly tickets'], ['image', 'Received, Week 1: 12 tickets'], ['table', 'Weekly tickets'], ['columnheader', 'Received'], ['cell', '12 tickets']],
+  'tests/browser/source.html': [['button', 'Keyboard target'], ['table', 'Loans'], ['columnheader', 'Title'], ['button', 'Next page'], ['grid', 'Loans'], ['rowheader', 'L-01']],
   'tests/browser/table.html': [['button', 'Keyboard target'], ['group', 'Sample rows'], ['table', 'Sample rows'], ['columnheader', 'Name'], ['columnheader', 'Status'], ['cell', 'Ready']],
   'tests/browser/status.html': [['button', 'Keyboard target'], ['group', 'Synthetic check A.'], ['group', 'Synthetic check B.'], ['group', 'Synthetic check C.'], ['group', 'Synthetic check D.']],
   'tests/browser/image.html': [['button', 'Keyboard target'], ['group', 'Image'], ['button', 'Open image at full size: Two rooms with a door.']],

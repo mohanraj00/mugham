@@ -9,6 +9,8 @@
 - `render/catalog.js`: the contracts that the kit knows, in the full form.
 - `render/resolve.js`: the resolver of the short form of a contract. It gives the same full form as `tools/catalog.py` for each case in `conformance/v1/catalog/short.json`.
 - `render/registry.js`: the registration call for an application contract and its element. [catalog/README.md](../catalog/README.md#application-contracts) gives the rules.
+- `render/source.js`: the data source engine. A page binds a source in code with `bindSource`. The engine checks the view value of a fill and applies the view to the resolved rows. [docs/guides/adaptive.md](../docs/guides/adaptive.md#bind-a-data-source) gives the rules.
+- `render/source-view.js`: the view of a bound source in `mu-table` and `mu-data-grid`. It finds the source above the element, and it makes the sort, filter and page controls.
 - `primitives/`: the custom elements `mu-text`, `mu-button`, `mu-stack` and `mu-grid`. `primitives/fields.js` has the input fields `mu-field`, `mu-long-text-field`, `mu-number-field`, `mu-date-field` and `mu-choice-field`.
 - `components/`: the custom elements `mu-card`, `mu-action-button`, `mu-editable-form`, `mu-form-card`, `mu-card-grid`, `mu-citation`, `mu-excerpt`, `mu-diff`, `mu-source-status` and `mu-action-queue`.
 - `envelope/envelope.js`: the message envelope and the reader of an AG-UI 1.0 stream. [docs/contracts/envelope.md](../docs/contracts/envelope.md) gives the rules. A component part goes to `render/validate.js`.
