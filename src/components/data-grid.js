@@ -183,6 +183,7 @@ export class MuDataGrid extends MuElement {
   #patience = PATIENCE;
   #source = new SourceView(this, CONTRACTS['data-grid']?.data.source?.operations ?? [], {
     show: (result) => this.#showSource(result),
+    wait: () => this.#waitSource(),
     fail: (errors) => this.refuse(errors),
     check: (declared) => this.#sourceErrors(declared),
     label: (name) => this.fill?.data.columns.find(({ data: column }) => column.key === name)?.data.label ?? name,
@@ -515,6 +516,16 @@ export class MuDataGrid extends MuElement {
     return [this.#source.bar, el('div', { class: 'grid', role: 'group', 'aria-label': data.label, part: 'data-grid' },
       el('p', { class: 'title', part: 'title' }, data.label), this.#rowsHost, this.#empty, this.#source.status,
       this.#status, this.#reference, el('p', { class: 'muted', part: 'authorship' }, `Author: ${author.type} ${author.id}${name}`))];
+  }
+
+  #waitSource() {
+    if (!this.#rowsHost) return;
+    this.#rowsHost.replaceChildren();
+    this.#empty.hidden = true;
+    this.#scroll = null;
+    this.#rows = [];
+    this.#current = null;
+    this.dataset.state = 'loading';
   }
 
   // Each row of the view is a row of read-only cells. A view change keeps the focus on the same cell.

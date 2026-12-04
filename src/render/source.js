@@ -385,36 +385,27 @@ export function sourceColumns(root, name) {
   return source ? Object.freeze({ key: source.key, columns: source.columns }) : null;
 }
 
-// The pending fetch of each bound source. While a fetch is pending, each open of the source waits on it, so a
-// series of new fills starts one fetch of the page and not one for each fill. When the fetch settles, the entry
-// goes: a later open fetches fresh rows, and a failed fetch is not kept.
-const fetching = new WeakMap();
-
-function fetchRows(source) {
-  if (!fetching.has(source)) {
-    const pending = (async () => {
-      // Call the fetch only after the entry is set, so that a fetch that throws at once also removes its entry.
-      await null;
-      try {
-        return checkedRows(source, await source.fetch());
-      } catch (cause) {
-        if (cause instanceof SourceError) throw cause;
-        throw new Error(`source ${source.name}: the fetch failed`, { cause });
-      } finally {
-        if (fetching.get(source) === pending) fetching.delete(source);
-      }
-    })();
-    fetching.set(source, pending);
-  }
-  return fetching.get(source);
-}
-
-// Give the frozen rows of a bound source. A fetch result gets the same check as bound rows.
-export async function resolveSource(root, name) {
+// Give the frozen rows of a bound source. A fetch result gets the same check as bound rows. Each open calls the
+// fetch of the page with its own signal, so the page checks the session at each call, and no open gets the rows of
+// another open. When the signal aborts, the open stops at once with an error and gives no rows.
+export async function resolveSource(root, name, { signal } = {}) {
   const source = bound(root, name);
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
   if (source.rows) return source.rows;
-  return fetchRows(source);
+  const cancelled = () => new Error(`source ${source.name}: the open was cancelled`);
+  if (signal?.aborted) throw cancelled();
+  const own = signal ?? new AbortController().signal;
+  const stop = new Promise((_, reject) => own.addEventListener('abort', () => reject(cancelled()), { once: true }));
+  stop.catch(() => {});
+  let rows;
+  try {
+    rows = await Promise.race([source.fetch({ signal: own }), stop]);
+  } catch (cause) {
+    if (own.aborted) throw cancelled();
+    throw new Error(`source ${source.name}: the fetch failed`, { cause });
+  }
+  if (own.aborted) throw cancelled();
+  return checkedRows(source, rows);
 }
 
 function operationsOf(input) {
@@ -719,14 +710,14 @@ export function applyView(root, rows, value, operations) {
 
 // Resolve the source one time, then apply each view change of the person to those rows.
 // A change never calls the model and never fetches again.
-export async function openView(root, value, operations) {
+export async function openView(root, value, operations, { signal } = {}) {
   // Copy the operations and the value before the fetch. After the fetch, use only these frozen copies.
   const declared = Object.freeze([...operationsOf(operations)]);
   const checked = checkedCopy(root, value, declared);
   if (checked.errors.length) throw new SourceError(checked.errors.join('; '));
   const start = checked.value;
   const source = bound(root, start.source);
-  const rows = await resolveSource(root, start.source);
+  const rows = await resolveSource(root, start.source, { signal });
   const base = { source: start.source, columns: start.columns };
   let current = Object.freeze(start.view === undefined ? base : { ...base, view: start.view });
   let result = applyChecked(source, rows, current);

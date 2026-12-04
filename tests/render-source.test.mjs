@@ -171,34 +171,31 @@ test('a fetch result gets the same check as bound rows', async () => {
   await assert.rejects(resolveSource(root, 'other'), /no source with the name "other"/);
 });
 
-test('the opens of a source share one pending fetch, and a later open fetches again', async () => {
+test('each open calls the fetch of the page with its own signal, and an aborted open gives no rows', async () => {
   const root = {};
-  let calls = 0;
+  const signals = [];
   let release;
-  bindSource(root, 'slow', { columns: LOAN_COLUMNS, key: 'id', fetch: () => {
-    calls += 1;
+  bindSource(root, 'slow', { columns: LOAN_COLUMNS, key: 'id', fetch: ({ signal }) => {
+    signals.push(signal);
     return new Promise((done) => { release = () => done(LOANS); });
   } });
-  const opens = [1, 2, 3].map(() => resolveSource(root, 'slow'));
-  await Promise.resolve();
-  assert.equal(calls, 1);
+  // A new session calls the fetch again, also while an earlier fetch is pending, so the page checks the principal.
+  const first = new AbortController();
+  const earlier = resolveSource(root, 'slow', { signal: first.signal });
+  const again = resolveSource(root, 'slow');
+  assert.equal(signals.length, 2);
+  assert.equal(signals[0], first.signal);
+  assert.ok(signals[1] instanceof AbortSignal && !signals[1].aborted);
+  first.abort();
   release();
-  const results = await Promise.all(opens);
-  assert.ok(results.every((rows) => rows === results[0]));
-  const later = resolveSource(root, 'slow');
-  await Promise.resolve();
-  assert.equal(calls, 2);
-  release();
-  assert.deepEqual(await later, LOANS);
-  let failures = 0;
-  bindSource(root, 'flaky', { columns: LOAN_COLUMNS, fetch: async () => {
-    failures += 1;
-    if (failures === 1) throw new Error('offline');
-    return LOANS;
-  } });
-  await assert.rejects(resolveSource(root, 'flaky'), /the fetch failed/);
-  assert.deepEqual(await resolveSource(root, 'flaky'), LOANS);
-  // A fetch that throws before it gives a promise is not kept either.
+  await assert.rejects(earlier, /source slow: the open was cancelled/);
+  assert.deepEqual(await again, LOANS);
+  // An open with a signal that is already aborted calls no fetch.
+  await assert.rejects(resolveSource(root, 'slow', { signal: AbortSignal.abort() }), /the open was cancelled/);
+  assert.equal(signals.length, 2);
+  const view = openView(root, { source: 'slow', columns: ['title'] }, ALL, { signal: AbortSignal.abort() });
+  await assert.rejects(view, /the open was cancelled/);
+  // A fetch that throws, also before it gives a promise, fails only its own open.
   let throws = 0;
   bindSource(root, 'sudden', { columns: LOAN_COLUMNS, fetch: () => {
     throws += 1;

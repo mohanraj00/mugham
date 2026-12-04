@@ -101,8 +101,8 @@ async function staleChecks() {
   let release;
   const held = new Promise((done) => { release = done; });
   const SLOW = ROWS.map((row) => ({ ...row, title: row.title.replace('Loan', 'Slow') }));
-  let slowFetches = 0;
-  bindSource(page, 'slow', { columns: COLUMNS, key: 'id', fetch: async () => { slowFetches += 1; await held; return SLOW; } });
+  const slowSignals = [];
+  bindSource(page, 'slow', { columns: COLUMNS, key: 'id', fetch: async ({ signal }) => { slowSignals.push(signal); await held; return SLOW; } });
   const errors = [];
   const caught = (event) => errors.push(String(event.message ?? event.error));
   window.addEventListener('error', caught);
@@ -121,9 +121,10 @@ async function staleChecks() {
   // A second fill of the slow source with a new view waits on the same pending fetch.
   const sorted = { ...SOURCE, source: 'slow', view: { sort: { column: 'due', order: 'descending' } } };
   table.fill = { component: 'table', version: '1.1.0', data: { ...TABLE, source: sorted }, slots: { authorship: AUTHOR } };
-  await wait(() => slowFetches > 0);
-  await new Promise((done) => setTimeout(done, 50));
-  check('table: two opens of a pending source start one fetch', slowFetches === 1, slowFetches);
+  // A second fill of the slow source calls the fetch of the page again and cancels the earlier open.
+  await wait(() => slowSignals.length === 2);
+  check('table: a new open fetches again and cancels the earlier open', slowSignals.length === 2 && slowSignals[0].aborted
+    && !slowSignals[1].aborted, slowSignals.map((signal) => signal.aborted));
   const late = { ...SOURCE, view: { filter: { column: 'status', equals: 'late' } } };
   table.fill = { component: 'table', version: '1.1.0', data: { ...TABLE, source: late }, slots: { authorship: AUTHOR } };
   await wait(() => table.dataset.state === 'default');
@@ -133,6 +134,32 @@ async function staleChecks() {
   window.removeEventListener('error', caught);
   check('table: a late result of an earlier open does not come back', table.dataset.state === 'default' && rows(table).length === 10
     && rows(table).every((row) => row[0].startsWith('Loan') && row[2] === 'late'), rows(table).slice(0, 2));
+}
+
+// An element that moves under another root with the same source name shows no row of the earlier root while the
+// rows of the new root load.
+async function moveChecks() {
+  let release;
+  const held = new Promise((done) => { release = done; });
+  const away = document.createElement('section');
+  stage.append(away);
+  const OTHER = ROWS.map((row) => ({ ...row, title: row.title.replace('Loan', 'Other') }));
+  bindSource(away, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => { await held; return OTHER; } });
+  const shown = (node) => node.shadowRoot.querySelectorAll('tbody tr').length;
+  const table = mount('table', TABLE);
+  await wait(() => table.dataset.state === 'default');
+  away.append(table);
+  check('table: a move to another root shows no row of the earlier root while the rows load',
+    table.dataset.state === 'loading' && shown(table) === 0, `${table.dataset.state} ${shown(table)}`);
+  const grid = mount('data-grid', GRID);
+  await wait(() => grid.dataset.state === 'default');
+  away.append(grid);
+  check('grid: a move to another root shows no row of the earlier root while the rows load',
+    grid.dataset.state === 'loading' && shown(grid) === 0, `${grid.dataset.state} ${shown(grid)}`);
+  release();
+  await wait(() => table.dataset.state === 'default' && grid.dataset.state === 'default');
+  check('table: the rows of the new root show after the fetch', rows(table)[0]?.[0] === 'Other 01', rows(table)[0]);
+  away.remove();
 }
 
 const column = (key, label, type, more = {}) => ({ component: 'data-grid-column', version: '1.0.0', data: { key, label, type, ...more } });
@@ -202,6 +229,7 @@ try {
   await tableChecks();
   await staleChecks();
   await gridChecks();
+  await moveChecks();
 } catch (error) {
   check('source: the checks ran to the end', false, error?.stack ?? error);
 }
