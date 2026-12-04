@@ -582,6 +582,7 @@ class CatalogContractTest(unittest.TestCase):
             'time-field': dict.fromkeys(('value', 'earliest', 'latest'), 'must be a time as HH:MM'),
             'date-time-field': {'value': 'must be a date and time as YYYY-MM-DDTHH:MM',
                                 'time_zone': 'must have the form Area/Location'},
+            'tabs': {'selected': 'does not agree with the pattern ^[a-z][a-z0-9]*(_[a-z0-9]+)*$'},
         }
         for name, contract in CATALOG.items():
             for key, field in contract['data'].items():

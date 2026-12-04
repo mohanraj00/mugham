@@ -153,11 +153,17 @@
    "details": true,
    "empty": false,
    "expand-all": true,
+   "filter": false,
    "icon": true,
    "list": false,
    "next": true,
+   "page-next": false,
+   "page-previous": false,
    "reason": true,
-   "tooltip": true
+   "sort": false,
+   "tooltip": true,
+   "view-controls": false,
+   "view-status": true
   },
   "mu-chart": {
    "authorship": true,
@@ -166,11 +172,18 @@
    "copy": true,
    "copy-status": true,
    "details": true,
+   "empty": false,
+   "filter": false,
    "next": true,
+   "page-next": false,
+   "page-previous": false,
    "point": true,
    "reason": true,
    "segment": true,
-   "value": true
+   "sort": false,
+   "value": true,
+   "view-controls": false,
+   "view-status": true
   },
   "mu-choice-field": {
    "choices": true,

@@ -45,7 +45,7 @@ Each empty state and each refused state has a short text that tells the person w
 | --- | --- | --- |
 | `card-grid` | `empty` | `No cards. Change the request, or try again later.` |
 | `table`, `data-grid` | `empty` | `No rows. Change the request, or try again later.` |
-| `table`, `data-grid` with a bound source | `empty` | `No rows. Change the filter, or try again later.` |
+| `table`, `data-grid`, `chart`, `card-grid` with a bound source | `empty` | `No rows. Change the filter, or try again later.` |
 | `rich-text` | `empty` | `No text. Ask for the text again.` |
 | `citation` | `empty` | `No source given. Ask for the source before you use this text.` |
 | `source-status` | `empty` | `No records. Add a record, or try again later.` |

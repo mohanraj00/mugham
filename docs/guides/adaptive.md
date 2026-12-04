@@ -190,7 +190,7 @@ items[1].action: the fill names the action renew-due two times
 
 ## Bind a data source
 
-A `table` or a `data-grid` can show the rows of a data source instead of the rows of its fill (mohanraj00/mugham#278). The page binds the source in code. The fill names the source, the shown columns and the start view. The person then sorts, filters and pages the rows with the controls of the component. A view change calls no model and fetches no rows again. The engine is `src/render/source.js`.
+A `table`, a `data-grid`, a `chart` or a `card-grid` can show the rows of a data source instead of the rows of its fill (mohanraj00/mugham#278). The page binds the source in code. The fill names the source, the shown columns and the start view. The person then sorts, filters and pages the rows with the controls of the component. A view change calls no model and fetches no rows again. The engine is `src/render/source.js`.
 
 The page binds each source in code, with `bindSource(root, name, spec)` from `src/kit.js`. The root is a node of the page, for example the element that holds the components. The spec gives the columns, an optional key column, and the rows or an async `fetch`. The page checks the access of the person before it gives the rows. Each open of the source calls `fetch({ signal })` of the page, so the page checks the session at each call. A new fill, a move or a removal of the element aborts the signal of its earlier open, and the element never shows the rows of an aborted open. A source has at most 4 fetch calls at the same time (`MAX_FETCHES` in `src/render/source.js`). A later open waits until an earlier call settles, and an open that aborts while it waits calls no fetch. An abort stops the open at once, but its call keeps its place until the fetch of the page settles. The fetch must settle when its signal aborts. A fetch that never settles holds its place, and later opens of the source wait. Stop the request when the signal aborts, for example with `fetch(url, { signal })`, so the call frees its place soon. This spec binds the source `loans`:
 
@@ -315,6 +315,54 @@ data: give exactly one of the fields rows and source
 ```
 
 `examples/apps/loans-source.html` binds a source and shows it in a table and in a data grid.
+
+### Show the source in a chart or a card grid
+
+A `chart` and a `card-grid` also declare the operations `sort`, `filter` and `page`. A `chart` fill gives exactly one of the fields `series` and `source`, and a `card-grid` fill gives exactly one of the fields `cards` and `source`. Each has a sort select, a select for each `enum` column, and the Previous page and Next page buttons. The field `labels` gives the labels of the source columns, and the fill check counts them:
+
+- In a `chart`, the first source column gives the categories. Its type is `text`, `date`, `enum` or `number`. Each other column is a series of type `number`, with no empty cell. `labels` has one label for each column after the first, and a chart has 6 series at most. A page has 50 categories at most, and a source chart has no field `categories`.
+- In a `card-grid`, each row is a card. The first source column gives the title, and each other column gives a fact. `labels` has one label for each column, and a card has 6 facts at most. A text that is longer than its card field is cut, with an ellipsis. A source card grid has no collapse controls.
+
+This fill shows the fee of each loan in a bar chart:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "component": "chart",
+  "version": "1.1.0",
+  "data": {
+    "title": "Fee of each loan",
+    "type": "bar",
+    "units": "EUR",
+    "x_label": "Loan",
+    "y_label": "Fee",
+    "source": { "source": "loans", "columns": ["title", "fee"] },
+    "labels": ["Fee"]
+  },
+  "slots": { "authorship": { "type": "agent", "id": "loans-agent" } }
+}
+```
+
+This card grid gives two labels for three source columns, so the kit refuses it:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "component": "card-grid",
+  "version": "1.1.0",
+  "data": {
+    "label": "Overdue loans",
+    "source": { "source": "loans", "columns": ["title", "due", "fee"] },
+    "labels": ["Title", "Due"]
+  },
+  "slots": { "authorship": { "type": "agent", "id": "loans-agent" } }
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+data.labels: must have 3 items, one for each column of the field source
+```
 
 ## Bind a follow-up action
 

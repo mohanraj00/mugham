@@ -102,7 +102,7 @@ test('each code block of the adaptive screens guide is accepted, or refused with
   assert.ok(text('adaptive.md').includes(OPERATIONS_TEXT));
   const counts = check('adaptive.md');
   assert.deepEqual(counts, {
-    declaration: 1, arrange: 5, source: 1, view: 2, fill: 2, 'follow-up binding': 1, 'follow-up': 2,
+    declaration: 1, arrange: 5, source: 1, view: 2, fill: 4, 'follow-up binding': 1, 'follow-up': 2,
   });
 });
 
@@ -115,5 +115,5 @@ test('a refused sample has a text block, and an accepted sample has none', () =>
     const refused = samples(name).filter((sample) => sample.expected.length);
     for (const sample of refused) assert.ok(sample.expected.every((line) => line.length > 0), `${name}:${sample.line}`);
   }
-  assert.equal(samples('adaptive.md').filter((sample) => sample.expected.length).length, 6);
+  assert.equal(samples('adaptive.md').filter((sample) => sample.expected.length).length, 7);
 });

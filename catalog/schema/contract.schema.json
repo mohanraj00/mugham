@@ -233,6 +233,15 @@
         "min_items": {"type": "integer", "minimum": 0, "maximum": 500},
         "max_items": {"type": "integer", "minimum": 1, "maximum": 500},
         "unique_items": {"type": "boolean"},
+        "columns_of": {
+          "type": "object",
+          "required": ["field", "skip"],
+          "additionalProperties": false,
+          "properties": {
+            "field": {"$ref": "#/$defs/field_name"},
+            "skip": {"type": "integer", "minimum": 0, "maximum": 1}
+          }
+        },
         "items": {
           "oneOf": [
             {"$ref": "#/$defs/scalar_field"},

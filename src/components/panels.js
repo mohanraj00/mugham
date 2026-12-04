@@ -60,6 +60,8 @@ export class MuTabs extends MuElement {
   #tabs = new Map();
   #selected = null;
   #previous = null;
+  // The start tab of the last fill. A fill with a new start tab selects it.
+  #start = null;
   #observer = new MutationObserver(() => this.#watchPanel());
 
   get selected() {
@@ -78,14 +80,17 @@ export class MuTabs extends MuElement {
     this.select(value ?? this.#tabs.keys().next().value);
   }
 
-  check({ label, tabs }) {
-    return itemErrors(label, tabs, 'tabs');
+  check({ label, tabs, selected }) {
+    const errors = itemErrors(label, tabs, 'tabs');
+    if (selected !== undefined && !tabs.some(({ name }) => name === selected)) errors.push('data.selected: no tab has this name');
+    return errors;
   }
 
   refuse(errors) {
     this.#observer.disconnect();
     this.#tabs.clear();
     this.#selected = null;
+    this.#start = null;
     super.refuse(errors);
   }
 
@@ -153,7 +158,7 @@ export class MuTabs extends MuElement {
     this.#select(names[index], true);
   }
 
-  render({ label, tabs }) {
+  render({ label, tabs, selected }) {
     this.#previous = this.#selected;
     this.#tabs.clear();
     const list = el('div', { part: 'tablist', role: 'tablist', 'aria-label': label });
@@ -172,7 +177,12 @@ export class MuTabs extends MuElement {
       list.append(button);
       this.#tabs.set(name, { button, panel, slot });
     }
-    const requested = this.#previous ?? this.getAttribute('selected');
+    // At the first fill, the page attribute comes before the start tab of the fill. After that, the selection
+    // of the person stays after a new fill, and only a new start tab of a fill replaces it.
+    const start = selected ?? null;
+    const fresh = start !== null && start !== this.#start;
+    this.#start = start;
+    const requested = fresh && this.#previous !== null ? start : this.#previous ?? this.getAttribute('selected') ?? start;
     this.#selected = this.#tabs.has(requested) ? requested : tabs[0].name;
     for (const [name, tab] of this.#tabs) this.#setTab(tab, name === this.#selected);
     return [list, ...Array.from(this.#tabs.values(), ({ panel }) => panel)];

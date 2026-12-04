@@ -12,6 +12,7 @@ import { sameRichTextValue } from '../render/rich-text.js';
 import { fillErrors } from '../render/validate.js';
 import { CONTRACTS, registeredTag } from '../render/registry.js';
 import { MuTable } from './table.js';
+import { SourceView, cellText, cut } from '../render/source-view.js';
 export { MuTable } from './table.js';
 import { MuDialog, MuDrawer } from './dialog.js';
 export { MuDialog, MuDrawer } from './dialog.js';
@@ -1041,54 +1042,128 @@ export class MuCardGrid extends MuElement {
     :host { display: block; }
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--mu-space-4);
       grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--mu-size-column-medium)), 1fr)); }
-    .empty { font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
-    @media (forced-colors: active) { .empty { color: CanvasText; } }
+    .empty, .muted { font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
+    .view-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mu-space-2); margin-block-end: var(--mu-space-3); }
+    .view-controls:empty { display: none; }
+    .view-control { display: inline-flex; align-items: center; gap: var(--mu-space-1); }
+    .view-controls select, .view-controls button { font: inherit; min-height: var(--mu-size-control); }
+    .view-controls [aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+    @media (forced-colors: active) { .empty, .muted { color: CanvasText; } }
   `)];
 
   #controls;
+  // Instead of cards, a fill can name a source that the page bound in code (mohanraj00/mugham#278). Each row of the
+  // view is a card: the first column gives the title, and each other column gives a fact.
+  #source = new SourceView(this, CONTRACTS['card-grid']?.data.source?.operations ?? [], {
+    show: (result) => this.#showSource(result),
+    fail: (errors) => this.refuse(errors),
+    label: (name) => this.#label(name),
+    sortSelect: true,
+    wait: () => this.#waitSource(),
+  });
+  #list = null;
+  #empty = null;
 
   connectedCallback() {
     this.#controls?.render();
+    if (this.fill?.data.source) this.#source.open(this.fill.data.source);
   }
 
   disconnectedCallback() {
     this.#controls?.dismiss();
+    this.#source.suspend();
   }
 
   refuse(errors) {
     this.#controls?.dismiss();
     this.#controls = null;
+    this.#source.close();
+    this.#list = null;
     super.refuse(errors);
   }
 
   attributeChangedCallback() {
     this.#controls?.render();
-    this.rendered();
+    this.#update();
   }
 
   rendered() {
+    this.#update();
+    this.#source.open(this.fill?.data.source ?? null);
+  }
+
+  #update() {
     for (const card of this.shadowRoot.querySelectorAll('mu-card')) card[UPDATE_CONTROL_DISPLAY]?.();
   }
 
+  // The collapse controls act on the cards of a fill. A grid with a source changes its cards with each view.
+  check(data) {
+    return data.source && data.collapse_controls ? ['data.collapse_controls: a card grid with a source has no collapse controls'] : [];
+  }
+
   state(data) {
+    if (data.source) return 'loading';
     return data.cards.length ? 'default' : 'empty';
+  }
+
+  #label(name) {
+    const data = this.fill?.data;
+    const index = data?.source?.columns.indexOf(name) ?? -1;
+    return index < 0 ? name : data.labels[index];
+  }
+
+  #card(item) {
+    const card = document.createElement('mu-card');
+    card[CARD_MESSAGE_ACTOR] = this[CARD_MESSAGE_ACTOR];
+    card.setAttribute('exportparts', 'title: card-title, status: card-status, toggle: card-toggle, tooltip: card-tooltip');
+    card.actor = this.actor;
+    card.fill = this.fill.slots ? { ...item, slots: this.fill.slots } : item;
+    return el('li', {}, card);
+  }
+
+  #renderSource(data) {
+    this.#list = el('ul', { 'aria-label': data.label, part: 'list' });
+    this.#empty = el('p', { class: 'empty', part: 'empty' }, 'No rows. Change the filter, or try again later.');
+    this.#empty.hidden = true;
+    return [this.#source.bar, this.#list, this.#empty, this.#source.status];
+  }
+
+  // Each row of the view is a card. A text that is longer than the field of the card is cut, with an ellipsis.
+  #waitSource() {
+    if (!this.#list) return;
+    this.#list.replaceChildren();
+    this.#list.hidden = true;
+    this.#empty.hidden = true;
+    this.dataset.state = 'loading';
+  }
+
+  #showSource(result) {
+    if (!this.#list || !this.fill) return;
+    const data = this.fill.data;
+    const [title, ...names] = data.source.columns;
+    const card = CONTRACTS.card.version;
+    const fact = CONTRACTS.fact.version;
+    this.#list.replaceChildren(...result.rows.map((row) => this.#card({ component: 'card', version: card, data: {
+      title: cut(cellText(row[title]) || 'No value', 120),
+      ...(names.length ? { facts: names.map((name, index) => ({ component: 'fact', version: fact, data: {
+        label: data.labels[index + 1], value: cut(cellText(row[name]) || 'No value', 200) } })) } : {}),
+    } })));
+    this.#list.hidden = result.rows.length === 0;
+    this.#empty.hidden = result.rows.length > 0;
+    this.dataset.state = result.rows.length ? 'default' : 'empty';
+    this.#update();
   }
 
   // An empty grid shows only the empty text, and no empty list.
   render(data) {
     this.#controls?.dismiss();
     this.#controls = null;
+    this.#list = null;
+    if (data.source) return this.#renderSource(data);
     if (data.cards.length === 0) return [el('p', { class: 'empty', part: 'empty' }, 'No cards. Change the request, or try again later.')];
     const list = el('ul', { 'aria-label': data.label, part: 'list' });
     // A nested card takes the slots and the actor of the grid, so each card shows them.
-    for (const item of data.cards) {
-      const card = document.createElement('mu-card');
-      card[CARD_MESSAGE_ACTOR] = this[CARD_MESSAGE_ACTOR];
-      card.setAttribute('exportparts', 'title: card-title, status: card-status, toggle: card-toggle, tooltip: card-tooltip');
-      card.actor = this.actor;
-      card.fill = this.fill.slots ? { ...item, slots: this.fill.slots } : item;
-      list.append(el('li', {}, card));
-    }
+    for (const item of data.cards) list.append(this.#card(item));
     if (!data.collapse_controls) return [list];
     const controls = el('div', { class: 'collapse-controls', role: 'group', 'aria-label': `${data.label}: card controls` });
     const expand = el('button', { type: 'button', part: 'expand-all', 'aria-label': 'Expand all' });

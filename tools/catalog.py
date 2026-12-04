@@ -343,6 +343,16 @@ def contract_errors(contract, filename=None, catalog=None, invalid=()):
             errors.append(path + ': min_items is more than max_items')
         if field.get('minimum', -math.inf) > field.get('maximum', math.inf):
             errors.append(path + ': minimum is more than maximum')
+    for key, field in contract['data'].items():
+        if 'columns_of' not in field:
+            continue
+        name = field['columns_of']['field']
+        if contract['data'].get(name, {}).get('type') != 'source':
+            errors.append('data.%s.columns_of.field: the contract has no source field %s' % (key, name))
+        if field['required']:
+            errors.append('data.%s.columns_of: the field %s must be optional' % (key, key))
+        if field['items']['type'] != 'text':
+            errors.append('data.%s.columns_of: the items of the field %s must be text' % (key, key))
     for index, group in enumerate(contract.get('exactly_one', [])):
         for item, name in enumerate(group):
             if name not in contract['data']:
@@ -489,6 +499,29 @@ def exactly_one_errors(contract, data, prefix):
             for group in contract.get('exactly_one', []) if sum(key in data for key in group) != 1]
 
 
+def columns_of_errors(contract, data, prefix):
+    """Return the errors of each list field that labels the columns of a source field."""
+    errors = []
+    for key, field in contract['data'].items():
+        if 'columns_of' not in field:
+            continue
+        name, skip = field['columns_of']['field'], field['columns_of']['skip']
+        each = 'one for each column of the field %s%s' % (name, ' after the first' if skip else '')
+        at = '%sdata.%s' % (prefix, key)
+        if name not in data:
+            if key in data:
+                errors.append('%s: give this field only with the field %s' % (at, name))
+            continue
+        count = len(data[name]['columns']) - skip
+        if count < 1:
+            errors.append('%sdata.%s.columns: give at least %d columns' % (prefix, name, skip + 1))
+        elif key not in data:
+            errors.append('%s: give %d %s, %s' % (at, count, 'item' if count == 1 else 'items', each))
+        elif len(data[key]) != count:
+            errors.append('%s: must have %d %s, %s' % (at, count, 'item' if count == 1 else 'items', each))
+    return errors
+
+
 def version_problem(fill_version, contract_version):
     """Return the problem of a fill version for a contract version, or None.
 
@@ -523,6 +556,8 @@ def fill_errors(fill, catalog, path='', depth=0):
     errors = data_errors(data, contract['data'], prefix + 'data.', catalog, depth)
     if not errors:
         errors += exactly_one_errors(contract, data, prefix)
+    if not errors:
+        errors += columns_of_errors(contract, data, prefix)
     if (not errors and fill['component'] == 'range-field' and contract['data'].get('value', {}).get('type') == 'number-or-pair'
             and all(is_type(data.get(key), 'number') for key in ('minimum', 'maximum', 'step')) and 'value' in data):
         errors += range_errors(data, prefix + 'data.')

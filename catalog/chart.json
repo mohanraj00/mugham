@@ -1,6 +1,7 @@
 {
   "name": "chart",
-  "description": "An SVG chart with a table view. Categories and series must not be empty. Each series has one value per category. Stacks keep positive and negative totals separate. Arrow keys move through points in series order and wrap at each end. A new fill resets the point and closes the table.",
+  "description": "An SVG chart with a table view. Each series has one value per category. Stacks keep positive and negative totals separate. Arrow keys move through the points and wrap. Instead of series, a chart can show a bound source: the first column gives the categories, and each other column is a series.",
+  "version": "1.1.0",
   "parts": [
     {"name": "authorship", "description": "Type and ID of the author, with a name when available.", "guardrail": true},
     {"name": "bar", "description": "Bar in the chart.", "guardrail": true},
@@ -8,11 +9,18 @@
     {"name": "copy", "description": "Button that copies text.", "guardrail": true},
     {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
     {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
+    {"name": "empty", "description": "Message that shows when there are no items.", "guardrail": false},
+    {"name": "filter", "description": "Select that filters the rows of a bound source by one column.", "guardrail": false},
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
+    {"name": "page-next", "description": "Button that shows the next page of rows of a bound source.", "guardrail": false},
+    {"name": "page-previous", "description": "Button that shows the previous page of rows of a bound source.", "guardrail": false},
     {"name": "point", "description": "Data point that can receive focus.", "guardrail": true},
     {"name": "reason", "description": "Reason for a refusal or an edit error.", "guardrail": true},
     {"name": "segment", "description": "Line between two data points.", "guardrail": true},
-    {"name": "value", "description": "Value of the current data point.", "guardrail": true}
+    {"name": "sort", "description": "Select that sorts the rows of a bound source.", "guardrail": false},
+    {"name": "value", "description": "Value of the current data point.", "guardrail": true},
+    {"name": "view-controls", "description": "Controls that change the view of a bound source.", "guardrail": false},
+    {"name": "view-status", "description": "Text that gives the shown rows and the page of a bound source.", "guardrail": true}
   ],
   "data": {
     "title": {"type": "text", "label": "Chart title", "required": true, "min_length": 1, "size": "title"},
@@ -20,22 +28,23 @@
     "categories": {
       "type": "list",
       "label": "Categories or dates as text",
-      "required": true,
       "max_items": 50,
       "items": {"type": "text", "label": "Category", "min_length": 1, "size": "line"}
     },
     "series": {
       "type": "list",
       "label": "Data series",
-      "required": true,
       "max_items": 6,
       "items": {"type": "component", "name": "chart-series"}
     },
     "units": {"type": "text", "label": "Value units", "required": true, "min_length": 1, "size": "short"},
     "x_label": {"type": "text", "label": "Horizontal axis label", "required": true, "min_length": 1, "size": "line"},
-    "y_label": {"type": "text", "label": "Vertical axis label", "required": true, "min_length": 1, "size": "line"}
+    "y_label": {"type": "text", "label": "Vertical axis label", "required": true, "min_length": 1, "size": "line"},
+    "source": {"type": "source", "label": "Bound source", "operations": ["sort", "filter", "page"]},
+    "labels": {"type": "list", "label": "Series labels", "max_items": 6, "items": {"type": "text", "label": "Series label", "min_length": 1, "size": "line"}, "columns_of": {"field": "source", "skip": 1}}
   },
-  "states": ["+refused"],
+  "exactly_one": [["series", "source"]],
+  "states": ["+empty", "+loading", "+refused"],
   "tokens": [
     "color.text", "color.text-muted", "color.border", "color.surface", "color.focus", "space.2", "space.3", "type.body",
     "type.caption", "type.weight-strong"

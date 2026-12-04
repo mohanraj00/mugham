@@ -206,6 +206,28 @@ test('tabs select by method, attribute and click and move focus before hiding it
   assert.deepEqual(changes, [{ name: 'notifications' }, { name: 'access_rules' }, { name: 'general' }]);
 });
 
+test('a tabs fill can name the start tab, and the selection of the person stays until a new start tab', () => {
+  const tabs = new (elements.get('mu-tabs'))();
+  const changes = eventLog(tabs, 'mu-tabs-change');
+  tabs.fill = fill('tabs', { ...TABS, selected: 'notifications' });
+  assert.equal(tabs.selected, 'notifications');
+  tabs.select('access_rules');
+  tabs.fill = fill('tabs', { ...TABS, selected: 'notifications' });
+  assert.equal(tabs.selected, 'access_rules');
+  tabs.fill = fill('tabs', { ...TABS, selected: 'general' });
+  assert.equal(tabs.selected, 'general');
+  assert.deepEqual(changes, [{ name: 'access_rules' }, { name: 'general' }]);
+  tabs.fill = fill('tabs', { ...TABS, selected: 'unknown' });
+  assert.equal(tabs.dataset.state, 'refused');
+  assert.equal(tabs.selected, null);
+  const paged = new (elements.get('mu-tabs'))();
+  paged.setAttribute('selected', 'access_rules');
+  paged.fill = fill('tabs', { ...TABS, selected: 'general' });
+  assert.equal(paged.selected, 'access_rules');
+  paged.fill = fill('tabs', { ...TABS, selected: 'notifications' });
+  assert.equal(paged.selected, 'notifications');
+});
+
 test('tabs activate on arrow, Home and End keys and reverse the arrows in right to left text', () => {
   const { tabs, buttons, panels, events } = makeTabs();
   buttons[0].focus();

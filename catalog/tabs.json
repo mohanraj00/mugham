@@ -1,6 +1,7 @@
 {
   "name": "tabs",
-  "description": "A named list of tabs with one selected tab and one page content slot for each panel.",
+  "description": "A named list of tabs with one selected tab and one page content slot for each panel. A fill can name the start tab. The person then selects a tab with no model call.",
+  "version": "1.1.0",
   "ai_content": false,
   "parts": [
     {"name": "copy", "description": "Button that copies text.", "guardrail": true},
@@ -23,7 +24,8 @@
           "name": {"type": "text", "required": true, "min_length": 1, "size": "short", "format": "name"}
         }
       }
-    }
+    },
+    "selected": {"type": "text", "label": "Start tab", "min_length": 1, "size": "short", "format": "name"}
   },
   "states": ["+refused"],
   "tokens": ["+color.surface", "+color.focus", "+color.accent", "+space.2", "+space.3", "+radius.2", "+motion.fast"],

@@ -287,8 +287,10 @@ function sampleData(contract) {
   if (Object.hasOwn(TEMPORAL_SAMPLES, contract.name)) return TEMPORAL_SAMPLES[contract.name];
   if (contract.name === 'multi-choice-field') return { label: 'Plants', choices: ['Mist fern'], value: ['Mist fern'] };
   if (contract.name === 'range-field') return { label: 'Loan period in days', minimum: 7, maximum: 28, step: 7, value: 14 };
-  // A fill gives exactly one field of each exactly_one group: the sample gives the first.
+  // A fill gives exactly one field of each exactly_one group: the sample gives the first. A list that labels the
+  // columns of a source goes only with the source, so the sample leaves it out when it leaves out the source.
   const skipped = new Set((contract.exactly_one ?? []).flatMap((group) => group.slice(1)));
+  for (const [key, field] of Object.entries(contract.data)) if (skipped.has(field.columns_of?.field)) skipped.add(key);
   return Object.fromEntries(Object.entries(contract.data).filter(([key]) => !skipped.has(key)).map(([key, field]) => [key, sample(field)]));
 }
 

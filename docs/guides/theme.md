@@ -289,9 +289,9 @@ From release 1.0.0, the declared parts and the exported parts are stable. A mino
 | `mu-badge` | `copy`\*, `copy-status`\*, `details`\*, `label`\*, `next`\*, `reason`\* |
 | `mu-breadcrumbs` | `copy`\*, `copy-status`\*, `current`\*, `details`\*, `link`\*, `list`\*, `nav`\*, `next`\*, `reason`\*, `separator` |
 | `mu-button` | `button`, `copy`\*, `copy-status`\*, `details`\*, `next`\*, `reason`\* |
-| `mu-card-grid` | `card-status`\*, `card-title`, `card-toggle`\*, `card-tooltip`\*, `collapse-all`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `expand-all`\*, `icon`\*, `list`, `next`\*, `reason`\*, `tooltip`\* |
+| `mu-card-grid` | `card-status`\*, `card-title`, `card-toggle`\*, `card-tooltip`\*, `collapse-all`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `expand-all`\*, `filter`, `icon`\*, `list`, `next`\*, `page-next`, `page-previous`, `reason`\*, `sort`, `tooltip`\*, `view-controls`, `view-status`\* |
 | `mu-card` | `actions`, `authorship`\*, `body`\*, `card`, `citation`\*, `collapsed-summary`, `copy`\*, `copy-status`\*, `details`\*, `facts`, `icon`\*, `locator`\*, `next`\*, `open`\*, `provenance`\*, `reason`\*, `status`\*, `title`, `toggle`\*, `tooltip`\* |
-| `mu-chart` | `authorship`\*, `bar`\*, `chart`\*, `copy`\*, `copy-status`\*, `details`\*, `next`\*, `point`\*, `reason`\*, `segment`\*, `value`\* |
+| `mu-chart` | `authorship`\*, `bar`\*, `chart`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `filter`, `next`\*, `page-next`, `page-previous`, `point`\*, `reason`\*, `segment`\*, `sort`, `value`\*, `view-controls`, `view-status`\* |
 | `mu-choice-field` | `choices`\*, `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `label`\*, `next`\*, `problem`\*, `reason`\* |
 | `mu-citation` | `authorship`\*, `citation`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `locator`\*, `next`\*, `open`\*, `provenance`\*, `quote`, `reason`\* |
 | `mu-data-grid` | `authorship`\*, `cancel`\*, `cell`, `changed`\*, `copy`\*, `copy-status`\*, `data-grid`, `details`\*, `editor`, `empty`, `exit`\*, `filter`, `next`\*, `page-next`, `page-previous`, `pending`\*, `reason`\*, `reference`\*, `retry`\*, `scroll`, `sort`, `source-rows`, `status`\*, `title`\*, `value`, `view-controls`, `view-status`\* |

@@ -103,9 +103,9 @@ Example: a page binds `fee_before_waiver` with the label "Fee before waiver". Th
 
 ## View operations
 
-A component declares a closed list of view operations on a bound source: `tab`, `sort`, `filter`, `group`, `expand` and `page` (mohanraj00/mugham#278). A tree can set the start state of each declared operation. A person can then change the state with the controls of the component.
+A component declares a closed list of view operations on a bound source: `sort`, `filter`, `group`, `expand` and `page` (mohanraj00/mugham#278). A `tabs` fill names its start tab in the field `selected`, and the person then selects a tab with no model call. A tree can set the start state of each declared operation. A person can then change the state with the controls of the component.
 
-`table` and `data-grid` declare `sort`, `filter` and `page`. [The adaptive screens guide](../guides/adaptive.md#bind-a-data-source) gives the fill field `source` and the controls. A view operation only narrows or orders the rows that the page resolved. It never reads rows that the page did not resolve. The page checks the access of the person when it resolves a source.
+`table`, `data-grid`, `chart` and `card-grid` declare `sort`, `filter` and `page`. No component declares `group` or `expand` yet. [The adaptive screens guide](../guides/adaptive.md#bind-a-data-source) gives the fill field `source` and the controls. A view operation only narrows or orders the rows that the page resolved. It never reads rows that the page did not resolve. The page checks the access of the person when it resolves a source.
 
 ## Actions and follow-ups
 
