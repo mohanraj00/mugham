@@ -198,6 +198,16 @@ test('the opens of a source share one pending fetch, and a later open fetches ag
   } });
   await assert.rejects(resolveSource(root, 'flaky'), /the fetch failed/);
   assert.deepEqual(await resolveSource(root, 'flaky'), LOANS);
+  // A fetch that throws before it gives a promise is not kept either.
+  let throws = 0;
+  bindSource(root, 'sudden', { columns: LOAN_COLUMNS, fetch: () => {
+    throws += 1;
+    if (throws === 1) throw new Error('offline');
+    return Promise.resolve(LOANS);
+  } });
+  await assert.rejects(resolveSource(root, 'sudden'), /the fetch failed/);
+  assert.deepEqual(await resolveSource(root, 'sudden'), LOANS);
+  assert.equal(throws, 2);
 });
 
 test('a view of an unknown source is refused', () => {

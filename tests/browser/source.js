@@ -121,6 +121,8 @@ async function staleChecks() {
   // A second fill of the slow source with a new view waits on the same pending fetch.
   const sorted = { ...SOURCE, source: 'slow', view: { sort: { column: 'due', order: 'descending' } } };
   table.fill = { component: 'table', version: '1.1.0', data: { ...TABLE, source: sorted }, slots: { authorship: AUTHOR } };
+  await wait(() => slowFetches > 0);
+  await new Promise((done) => setTimeout(done, 50));
   check('table: two opens of a pending source start one fetch', slowFetches === 1, slowFetches);
   const late = { ...SOURCE, view: { filter: { column: 'status', equals: 'late' } } };
   table.fill = { component: 'table', version: '1.1.0', data: { ...TABLE, source: late }, slots: { authorship: AUTHOR } };
@@ -164,6 +166,26 @@ async function gridChecks() {
   const choices = mount('data-grid', { ...GRID, columns: [GRID.columns[0], GRID.columns[1], column('status', 'Status', 'choice', { choices: ['open', 'late'] })] });
   await wait(() => choices.dataset.state === 'refused');
   check('grid: the choices must be the values of the enum column', refused(choices, 'must be the values of the source column status'), refusals.get(choices));
+  // A new fill with the same source and a changed column gets the check again: when the view is open, and while
+  // the fetch is pending.
+  const gridFill = (data) => ({ component: 'data-grid', version: '1.1.0', data, slots: { authorship: AUTHOR } });
+  const badTitle = [column('title', 'Title', 'number'), GRID.columns[1], GRID.columns[2]];
+  const reused = mount('data-grid', GRID);
+  await wait(() => reused.dataset.state === 'default');
+  reused.fill = gridFill({ ...GRID, columns: badTitle });
+  await wait(() => reused.dataset.state === 'refused');
+  check('grid: a new fill with the same source and a wrong column type is refused', refused(reused, 'the source column title has the type text'),
+    refusals.get(reused));
+  let release;
+  const held = new Promise((done) => { release = done; });
+  bindSource(page, 'held', { columns: COLUMNS, key: 'id', fetch: async () => { await held; return ROWS; } });
+  const heldGrid = { ...GRID, source: { ...SOURCE, source: 'held' } };
+  const waiting = mount('data-grid', heldGrid);
+  waiting.fill = gridFill({ ...heldGrid, columns: badTitle });
+  release();
+  await wait(() => waiting.dataset.state === 'refused');
+  check('grid: a changed column is refused while the same source opens', refused(waiting, 'the source column title has the type text'),
+    refusals.get(waiting));
   const keyless = mount('data-grid', { label: 'Notes', columns: [column('title', 'Title', 'text')], source: { source: 'notes', columns: ['title'] } });
   await wait(() => keyless.dataset.state === 'refused');
   check('grid: a source grid needs a source with a key column', refused(keyless, 'needs a source with a key column'), refusals.get(keyless));

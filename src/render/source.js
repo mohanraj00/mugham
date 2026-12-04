@@ -393,13 +393,15 @@ const fetching = new WeakMap();
 function fetchRows(source) {
   if (!fetching.has(source)) {
     const pending = (async () => {
+      // Call the fetch only after the entry is set, so that a fetch that throws at once also removes its entry.
+      await null;
       try {
         return checkedRows(source, await source.fetch());
       } catch (cause) {
         if (cause instanceof SourceError) throw cause;
         throw new Error(`source ${source.name}: the fetch failed`, { cause });
       } finally {
-        fetching.delete(source);
+        if (fetching.get(source) === pending) fetching.delete(source);
       }
     })();
     fetching.set(source, pending);

@@ -92,12 +92,18 @@ export class SourceView {
     }
     const root = this.#host.isConnected ? sourceRoot(this.#host, value.source) : null;
     const same = this.#value !== null && JSON.stringify(this.#value) === JSON.stringify(value) && root === this.#root;
-    // A new render of the same fill shows the open view again.
-    if (same && this.#view) {
-      this.#paint();
+    // A new render with the same source keeps the view state of the person. The other fields of the new fill can
+    // change, so the check of the component runs again before the element shows the open view or waits on the fetch.
+    if (same && root && (this.#view || this.#opening)) {
+      const own = this.#check(this.#columns ?? sourceColumns(root, value.source));
+      if (own.length) {
+        this.#fail(own);
+        return;
+      }
+      if (this.#view) this.#paint();
       return;
     }
-    if (same && (!this.#host.isConnected || this.#opening)) return;
+    if (same && !this.#host.isConnected) return;
     // A new source or a new place: the controls and the status of the earlier view go, and a later result of an
     // earlier open has an old run number, so the element drops it.
     this.#reset();
