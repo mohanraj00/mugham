@@ -3,7 +3,7 @@
 // gives the message text, and the actor of the message is always the person.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bindFollowUp, followUpBinding, followUpMessage, parseTemplate, validateFollowUp } from '../src/actions/follow-up.js';
+import { bindFollowUp, followUpBinding, followUpMessage, parseTemplate, refText, validateFollowUp } from '../src/actions/follow-up.js';
 
 const EXPLAIN = { label: 'Explain', template: 'Explain the loan {title}.' };
 const REF = { component: 'open-loans', row: 'L-0001' };
@@ -213,4 +213,20 @@ test('the binding is frozen and keeps a copy of the options', () => {
   assert.equal(binding.template, 'Explain the loan {title}.');
   assert.ok(Object.isFrozen(binding) && Object.isFrozen(binding.slots));
   assert.deepEqual(binding.slots, ['title']);
+});
+
+// The engine counts the 200 characters of a reference as UTF-16 units, as String length does. A character outside
+// the Basic Multilingual Plane, for example an emoji, is 2 units.
+test('refText cuts a reference to 200 UTF-16 units, and never splits a surrogate pair', () => {
+  const emoji = '\u{1F600}';
+  assert.equal(refText(emoji.repeat(110)), emoji.repeat(100));
+  const odd = refText('a' + emoji.repeat(110));
+  assert.equal(odd, 'a' + emoji.repeat(99));
+  assert.equal(odd.length, 199);
+  assert.equal(refText('x'.repeat(250)), 'x'.repeat(200));
+  assert.equal(refText(42), '42');
+  const { binding } = page();
+  const title = refText(emoji.repeat(110));
+  const message = followUpMessage(binding, { title: 'Atlas of Rivers' }, { component: title, row: title });
+  assert.equal(message.ref.component, title);
 });

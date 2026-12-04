@@ -139,6 +139,17 @@ function valueText(value) {
   return null;
 }
 
+// Cut a reference text to the limit of refOf: 200 UTF-16 units, as String length counts them. The cut never
+// splits a surrogate pair, so a character outside the Basic Multilingual Plane stays whole or goes.
+export function refText(value) {
+  let text = '';
+  for (const char of String(value)) {
+    if (text.length + char.length > MAX_REF) break;
+    text += char;
+  }
+  return text;
+}
+
 function refOf(ref) {
   if (!isPlain(ref)) return { errors: ['ref: the reference must be a plain object'] };
   const errors = Object.keys(ref).filter((key) => !REF_KEYS.includes(key)).map((key) => `ref: the key ${key} is not known`);

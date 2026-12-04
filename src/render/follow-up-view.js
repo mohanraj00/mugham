@@ -3,13 +3,11 @@
 // row then has a button. A press of the person sends the mu-follow-up event with { followUp, label, row, ref }. The
 // thread, or the page, makes the message from the binding. The element sends the event only from a click or a key
 // of the person: a script call such as button.click() sends nothing.
-import { followUpBinding, validateFollowUp } from '../actions/follow-up.js';
+import { followUpBinding, refText, validateFollowUp } from '../actions/follow-up.js';
 import { el } from './dom.js';
 
-const MAX_REF = 200;
-
-// Cut a reference text to 200 characters, the limit of the engine.
-export const refText = (value) => [...String(value)].slice(0, MAX_REF).join('');
+// The engine cuts a reference text to its own limit.
+export { refText };
 
 // A slot value of the engine: text, a finite number, true or false.
 const isValue = (value) => typeof value === 'string' || typeof value === 'boolean'
@@ -45,15 +43,17 @@ export function sendFollowUp(host, reference, row, ref) {
 // True if each slot of the row has a value, so the thread can make the message.
 export const followUpReady = (slots, row) => slots.every((slot) => Object.hasOwn(row, slot) && isValue(row[slot]));
 
-// The press of each button: the host, the reference, the row, the ref and the slots getter.
+// The press of each button: the host, the reference, the row getter, the ref and the slots getter.
 const presses = new WeakMap();
 
 // Send the follow-up of a button for a click or a key of the person. A script call has isTrusted false and sends
-// nothing. A row with no value for a slot sends nothing.
+// nothing. A row with no value for a slot sends nothing. The row values are read at the press.
 export function pressFollowUp(button, event) {
   const press = presses.get(button);
-  if (!press || !event.isTrusted || !followUpReady(press.slots(), press.row)) return false;
-  sendFollowUp(press.host, press.reference, press.row, press.ref);
+  if (!press || !event.isTrusted) return false;
+  const row = press.row();
+  if (!followUpReady(press.slots(), row)) return false;
+  sendFollowUp(press.host, press.reference, row, press.ref);
   return true;
 }
 
@@ -61,14 +61,17 @@ export function pressFollowUp(button, event) {
 export function markFollowUp(button) {
   const press = presses.get(button);
   if (!press) return;
-  if (followUpReady(press.slots(), press.row)) button.removeAttribute('aria-disabled');
+  if (followUpReady(press.slots(), press.row())) button.removeAttribute('aria-disabled');
   else button.setAttribute('aria-disabled', 'true');
 }
 
-// The button of one row. slots() gives the template slots of the binding after the element checked it.
+// The button of one row. slots() gives the template slots of the binding after the element checked it. row is the
+// row values, or a function that gives the current row values, for a row that a person can edit.
 export function followUpButton(host, reference, slots, row, ref, rowLabel) {
   const button = el('button', { type: 'button', part: 'follow-up', 'aria-label': `${reference.label}: ${rowLabel}` }, reference.label);
-  presses.set(button, { host, reference, slots, row: Object.freeze({ ...row }), ref: Object.freeze({ ...ref }) });
+  const fixed = typeof row === 'function' ? null : Object.freeze({ ...row });
+  presses.set(button, { host, reference, slots, row: fixed ? () => fixed : () => Object.freeze({ ...row() }),
+    ref: Object.freeze({ ...ref }) });
   markFollowUp(button);
   button.addEventListener('click', (event) => pressFollowUp(button, event));
   return button;

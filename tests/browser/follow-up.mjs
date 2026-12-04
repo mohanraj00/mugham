@@ -204,6 +204,52 @@ async function main() {
     await click(`fuNodes.empty.shadowRoot.querySelector('[part="follow-up"]')`);
     step('a disabled button sends nothing', (await run('fu.messages().length')) === before, before);
 
+    // An editable grid sends the values that the grid shows after a receipt confirmed an edit.
+    const edited = await run(`(async () => {
+      const { bindFollowUp, createKit, fill } = await import('/src/kit.js');
+      const actor = { type: 'agent', id: 'loans-agent' };
+      const { outer } = createKit({ actor });
+      const region = document.createElement('section');
+      document.querySelector('main').append(region);
+      bindFollowUp(region, 'explain-amount', { label: 'Explain', template: 'Explain the amount {amount}.' });
+      window.fuRows = [];
+      region.addEventListener('mu-follow-up', (event) => fuRows.push(event.detail.row));
+      const grid = document.createElement('mu-data-grid');
+      grid.actor = actor;
+      grid.action = { tool: 'loans.set_amount', arguments: { ledger: 'S-1' }, title: 'Amounts', rows: { 'L-01': 'Loan one', 'L-02': 'Loan two' },
+        columns: { amount: { label: 'Amount', type: 'number' } } };
+      const requests = [];
+      grid.addEventListener('mu-action', (event) => requests.push(event.detail));
+      region.append(grid);
+      const row = (key, label, cell) => fill('data-grid-row', { key, label, cells: [cell] });
+      grid.fill = outer('data-grid', { label: 'Amounts', columns: [fill('data-grid-column', { key: 'amount', label: 'Amount', type: 'number' })],
+        rows: [row('L-01', 'Loan one', fill('number-cell', { value: 100 })), row('L-02', 'Loan two', fill('number-cell', {}))],
+        follow_up: { followUp: 'explain-amount', label: 'Explain' } });
+      await new Promise((done) => setTimeout(done, 100));
+      const buttons = () => [...grid.shadowRoot.querySelectorAll('[part="follow-up"]')];
+      const before = buttons().map((button) => button.getAttribute('aria-disabled'));
+      const key = (name) => grid.shadowRoot.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+      const edit = (index, text) => {
+        grid.shadowRoot.querySelectorAll('tbody td[part="cell"]')[index].focus();
+        key('Enter');
+        grid.shadowRoot.querySelector('input').value = text;
+        key('Enter');
+        grid.receipt({ id: requests[requests.length - 1].id, ok: true });
+      };
+      edit(0, '120');
+      edit(1, '50');
+      window.fuEdited = grid;
+      return { before, after: buttons().map((button) => button.getAttribute('aria-disabled')), requests: requests.length,
+        shown: [...grid.shadowRoot.querySelectorAll('tbody td[part="cell"]')].map((td) => td.textContent) };
+    })()`);
+    step('a row with an empty cell gets an enabled follow-up after a confirmed edit', edited.before.join() === ',true'
+      && edited.after.join() === ',' && edited.requests === 2 && edited.shown.join() === '120,50', edited);
+    await click(`fuEdited.shadowRoot.querySelectorAll('[part="follow-up"]')[0]`);
+    await click(`fuEdited.shadowRoot.querySelectorAll('[part="follow-up"]')[1]`);
+    const rows = await run('fuRows');
+    step('the follow-up of an edited row sends the value that the receipt confirmed', JSON.stringify(rows)
+      === '[{"amount":120},{"amount":50}]', rows);
+
     steps.push(...await pageRules(session, sessionId, PAGE));
     steps.push(...await coverSteps(session, sessionId));
     for (const problem of problems) step('no page error', false, problem);

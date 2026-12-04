@@ -404,11 +404,11 @@ label: the label must equal the label of the binding
 
 A `data-grid`, a `table` and a `card` have the optional field `follow_up`, a follow-up reference. The fill check reads only its shape: the keys `followUp` and `label`, an id of 1 to 64 letters, digits, `.`, `_` or `-`, and a label of 1 to 80 characters. The element then looks for the binding. It goes up through the parent nodes, and from a shadow root to its host, to the nearest root that binds the id. It refuses the fill if no root binds the id, if the label is not the label of the binding, or if a template slot is not a value of the rows.
 
-- In a `data-grid`, each row has a button in a last column. The values of a row are its cells, by the column keys. With a source, they are the shown columns and the key column.
+- In a `data-grid`, each row has a button in a last column. The values of a row are its cells, by the column keys. The button reads them at the press: the value of the fill, or the value of an edit that a receipt accepted. An edit with no receipt does not count. With a source, they are the shown columns and the key column.
 - A `table` gives a follow-up only with a source that has a key column. The values of a row are the shown columns and the key column.
 - A `card` has one button after its content. Its values are the text, number and date fields of the card, for example `title` and `status`.
 
-The button sends the `mu-follow-up` event only for a click or a key of the person, Enter or Space. A click or a key event from a script sends nothing. A row with no value for a slot has a disabled button. The reference of the event names the label of the component and the key of the row, or the title of a card two times.
+The button sends the `mu-follow-up` event only for a click or a key of the person, Enter or Space. A click or a key event from a script sends nothing. A row with no value for a slot has a disabled button. The reference of the event names the label of the component and the key of the row, or the title of a card two times. Each is cut to 200 UTF-16 units, the limit of the engine, and the cut never splits a character.
 
 This grid shows the button `Explain this loan` on each row:
 

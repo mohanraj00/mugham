@@ -288,6 +288,8 @@ export class MuDataGrid extends MuElement {
     if (ok) {
       this.#confirmed.set(change.id, change.value);
       if (latest) this.#changes.delete(change.id);
+      // The follow-up of the row reads the confirmed values, so its button can change from disabled.
+      for (const each of cell?.row.cells ?? []) if (each.button) markFollowUp(each.button);
     } else if (latest) {
       change.state = 'error';
     }
@@ -501,8 +503,10 @@ export class MuDataGrid extends MuElement {
       const line = el('tr', {}, el('th', { scope: 'row' }, item.label));
       for (const [index, column] of this.#columns.entries()) {
         if (column.followUp) {
-          const values = item.values ?? Object.fromEntries(this.#columns.filter((each) => !each.followUp)
-            .map((each, at) => [each.key, item.cells[at].data.value]));
+          // A source row gives its values. A fill row gives the values that the grid confirmed: the value of the
+          // fill, or the value of an edit that a receipt accepted. A change with no receipt does not count.
+          const values = item.values ?? (() => Object.fromEntries(row.cells.filter((each) => !each.column.followUp)
+            .map((each) => [each.column.key, this.#confirmed.has(each.id) ? this.#confirmed.get(each.id) : each.given])));
           const button = followUpButton(this, followUp, () => this.#slots, values, { component, row: refText(item.key) }, item.label);
           button.tabIndex = -1;
           const td = el('td', { class: 'follow-up', part: 'follow-up-cell', tabindex: '-1', 'aria-readonly': 'true' }, button);
@@ -513,7 +517,7 @@ export class MuDataGrid extends MuElement {
         const source = item.cells[index].data;
         const editable = bound && Object.hasOwn(policy.rows, row.key) && !column.locked && source.read_only !== true;
         const td = el('td', { class: column.type, part: 'cell', tabindex: '-1', 'aria-readonly': editable ? 'false' : 'true' });
-        const cell = { id: JSON.stringify([row.key, column.key]), row, column, td, editable, value: source.value ?? '' };
+        const cell = { id: JSON.stringify([row.key, column.key]), row, column, td, editable, value: source.value ?? '', given: source.value };
         row.cells.push(cell);
         line.append(td);
       }
