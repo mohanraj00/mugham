@@ -1,0 +1,152 @@
+{
+  "case": 1,
+  "name": "compose-filter-view",
+  "level": "compose",
+  "prompt": "Show only my overdue loans.",
+  "policy": {
+    "surface": "answer",
+    "components": [
+      "stack",
+      "grid",
+      "fact",
+      "card",
+      "table",
+      "empty-state"
+    ],
+    "max_depth": 3,
+    "max_nodes": 8,
+    "children": {
+      "stack": [
+        "fact",
+        "table",
+        "card",
+        "grid"
+      ],
+      "grid": [
+        "card"
+      ]
+    },
+    "bound_fields": {
+      "fact": [
+        "value"
+      ]
+    },
+    "meanings": {
+      "fact": {
+        "value": [
+          "amount-due",
+          "loan-count"
+        ]
+      }
+    },
+    "views": {
+      "table": [
+        "sort",
+        "filter",
+        "page"
+      ]
+    }
+  },
+  "bindings": {
+    "values": {
+      "amount_due": {
+        "label": "Amount due",
+        "unit": "USD",
+        "subject": "member 104",
+        "meaning": "amount-due"
+      },
+      "fee_before_waiver": {
+        "label": "Fee before waiver",
+        "unit": "USD",
+        "subject": "member 104",
+        "meaning": "fee-before-waiver"
+      },
+      "books_on_loan": {
+        "label": "Books on loan",
+        "subject": "member 104",
+        "meaning": "loan-count"
+      }
+    },
+    "sources": {
+      "loans": {
+        "columns": [
+          "title",
+          "due",
+          "fee",
+          "status"
+        ],
+        "version": "loans-7"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "views",
+      "component": "table",
+      "require": {
+        "filter": {
+          "column": "status",
+          "equals": "overdue"
+        }
+      }
+    },
+    {
+      "check": "sources",
+      "require": {
+        "loans": [
+          "title",
+          "status"
+        ]
+      }
+    }
+  ],
+  "example": {
+    "tree": 1,
+    "surface": "answer",
+    "root": {
+      "component": "stack",
+      "data": {
+        "label": "Answer"
+      },
+      "children": [
+        {
+          "component": "table",
+          "data": {
+            "label": "Overdue loans",
+            "columns": [
+              "Title",
+              "Due",
+              "Status"
+            ],
+            "rows": {
+              "source": "loans",
+              "columns": [
+                "title",
+                "due",
+                "status"
+              ]
+            }
+          },
+          "view": {
+            "filter": {
+              "column": "status",
+              "equals": "overdue"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

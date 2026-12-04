@@ -1,0 +1,141 @@
+{
+  "case": 1,
+  "name": "arrange-due-this-week",
+  "level": "arrange",
+  "prompt": "Which of my loans are due this week? Field guide to moss is due on 4 May with no fee. Tide tables is due on 6 May with no fee. Bread at home is due on 7 May with a fee of 0.50.",
+  "policy": {
+    "regions": [
+      {
+        "name": "summary",
+        "allow": [
+          "fact",
+          "card"
+        ],
+        "max": 2
+      },
+      {
+        "name": "detail",
+        "allow": [
+          "table",
+          "action-button",
+          "card",
+          "chart"
+        ],
+        "max": 3
+      }
+    ],
+    "fixed": [
+      "sources"
+    ]
+  },
+  "bindings": {
+    "actions": {
+      "renew-loan": {
+        "tool": "loans.renew",
+        "label": "Renew loan",
+        "description": "Renews the loan for 14 days."
+      },
+      "ask-about-loan": {
+        "tool": "thread.ask_about_loan",
+        "label": "Ask about this loan"
+      },
+      "cancel-hold": {
+        "tool": "holds.cancel",
+        "label": "Cancel hold"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-arrange"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "kit-fill"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "table",
+      "region": "detail",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "check": "components",
+      "component": "table-row",
+      "min": 3,
+      "max": 3
+    },
+    {
+      "check": "mentions",
+      "texts": [
+        "Field guide to moss",
+        "Tide tables",
+        "Bread at home"
+      ]
+    }
+  ],
+  "example": {
+    "arrange": "detail",
+    "items": [
+      {
+        "component": "table",
+        "version": "1.0.0",
+        "data": {
+          "label": "Open loans",
+          "columns": [
+            "Title",
+            "Due",
+            "Fee"
+          ],
+          "rows": [
+            {
+              "component": "table-row",
+              "version": "1.0.0",
+              "data": {
+                "cells": [
+                  "Field guide to moss",
+                  "4 May",
+                  "0.00"
+                ]
+              }
+            },
+            {
+              "component": "table-row",
+              "version": "1.0.0",
+              "data": {
+                "cells": [
+                  "Tide tables",
+                  "6 May",
+                  "0.00"
+                ]
+              }
+            },
+            {
+              "component": "table-row",
+              "version": "1.0.0",
+              "data": {
+                "cells": [
+                  "Bread at home",
+                  "7 May",
+                  "0.50"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

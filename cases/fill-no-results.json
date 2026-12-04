@@ -1,0 +1,40 @@
+{
+  "case": 1,
+  "name": "fill-no-results",
+  "level": "fill",
+  "prompt": "Find books about deep sea volcanoes. The search found no book.",
+  "policy": {
+    "components": [
+      "empty-state",
+      "card",
+      "table"
+    ],
+    "max_nodes": 1
+  },
+  "bindings": {},
+  "checks": [
+    {
+      "check": "kit-fill"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "empty-state",
+      "min": 1,
+      "max": 1
+    }
+  ],
+  "example": {
+    "component": "empty-state",
+    "version": "1.0.0",
+    "data": {
+      "title": "No books found",
+      "text": "No book matches deep sea volcanoes. Try a wider search."
+    }
+  }
+}

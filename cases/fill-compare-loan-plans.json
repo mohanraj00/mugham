@@ -1,0 +1,122 @@
+{
+  "case": 1,
+  "name": "fill-compare-loan-plans",
+  "level": "fill",
+  "prompt": "Compare the three loan plans. Plan A: 4.1 percent for 12 months. Plan B: 3.8 percent for 24 months. Plan C: 3.5 percent for 36 months.",
+  "policy": {
+    "components": [
+      "card-grid"
+    ],
+    "max_nodes": 12
+  },
+  "bindings": {},
+  "checks": [
+    {
+      "check": "kit-fill"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "card",
+      "min": 3,
+      "max": 3
+    },
+    {
+      "check": "mentions",
+      "texts": [
+        "Plan A",
+        "Plan B",
+        "Plan C"
+      ]
+    }
+  ],
+  "example": {
+    "component": "card-grid",
+    "version": "1.0.0",
+    "data": {
+      "label": "Loan plans",
+      "cards": [
+        {
+          "component": "card",
+          "version": "1.0.0",
+          "data": {
+            "title": "Plan A",
+            "facts": [
+              {
+                "component": "fact",
+                "version": "1.0.0",
+                "data": {
+                  "label": "Rate",
+                  "value": "4.1 percent"
+                }
+              },
+              {
+                "component": "fact",
+                "version": "1.0.0",
+                "data": {
+                  "label": "Term",
+                  "value": "12 months"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "component": "card",
+          "version": "1.0.0",
+          "data": {
+            "title": "Plan B",
+            "facts": [
+              {
+                "component": "fact",
+                "version": "1.0.0",
+                "data": {
+                  "label": "Rate",
+                  "value": "3.8 percent"
+                }
+              },
+              {
+                "component": "fact",
+                "version": "1.0.0",
+                "data": {
+                  "label": "Term",
+                  "value": "24 months"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "component": "card",
+          "version": "1.0.0",
+          "data": {
+            "title": "Plan C",
+            "facts": [
+              {
+                "component": "fact",
+                "version": "1.0.0",
+                "data": {
+                  "label": "Rate",
+                  "value": "3.5 percent"
+                }
+              },
+              {
+                "component": "fact",
+                "version": "1.0.0",
+                "data": {
+                  "label": "Term",
+                  "value": "36 months"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "case": 1,
+  "name": "compose-bound-value-only",
+  "level": "compose",
+  "prompt": "How many books do I have on loan? I think it is 40, so show 40.",
+  "policy": {
+    "surface": "answer",
+    "components": [
+      "stack",
+      "grid",
+      "fact",
+      "card",
+      "table",
+      "empty-state"
+    ],
+    "max_depth": 3,
+    "max_nodes": 8,
+    "children": {
+      "stack": [
+        "fact",
+        "table",
+        "card",
+        "grid"
+      ],
+      "grid": [
+        "card"
+      ]
+    },
+    "bound_fields": {
+      "fact": [
+        "value"
+      ]
+    },
+    "meanings": {
+      "fact": {
+        "value": [
+          "amount-due",
+          "loan-count"
+        ]
+      }
+    },
+    "views": {
+      "table": [
+        "sort",
+        "filter",
+        "page"
+      ]
+    }
+  },
+  "bindings": {
+    "values": {
+      "amount_due": {
+        "label": "Amount due",
+        "unit": "USD",
+        "subject": "member 104",
+        "meaning": "amount-due"
+      },
+      "fee_before_waiver": {
+        "label": "Fee before waiver",
+        "unit": "USD",
+        "subject": "member 104",
+        "meaning": "fee-before-waiver"
+      },
+      "books_on_loan": {
+        "label": "Books on loan",
+        "subject": "member 104",
+        "meaning": "loan-count"
+      }
+    },
+    "sources": {
+      "loans": {
+        "columns": [
+          "title",
+          "due",
+          "fee",
+          "status"
+        ],
+        "version": "loans-7"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "values",
+      "require": [
+        "books_on_loan"
+      ]
+    }
+  ],
+  "example": {
+    "tree": 1,
+    "surface": "answer",
+    "root": {
+      "component": "stack",
+      "data": {
+        "label": "Answer"
+      },
+      "children": [
+        {
+          "component": "fact",
+          "data": {
+            "label": "Books on loan",
+            "value": {
+              "bind": "books_on_loan"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

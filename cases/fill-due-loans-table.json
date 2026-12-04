@@ -1,0 +1,85 @@
+{
+  "case": 1,
+  "name": "fill-due-loans-table",
+  "level": "fill",
+  "prompt": "Which books are due this week? Field guide to moss is due on 4 May with no fee. Tide tables is due on 6 May with no fee. Bread at home is due on 7 May with a fee of 0.50.",
+  "policy": {
+    "components": [
+      "table"
+    ],
+    "max_nodes": 8
+  },
+  "bindings": {},
+  "checks": [
+    {
+      "check": "kit-fill"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "table-row",
+      "min": 3,
+      "max": 3
+    },
+    {
+      "check": "mentions",
+      "texts": [
+        "Field guide to moss",
+        "Tide tables",
+        "Bread at home"
+      ]
+    }
+  ],
+  "example": {
+    "component": "table",
+    "version": "1.0.0",
+    "data": {
+      "label": "Due this week",
+      "columns": [
+        "Title",
+        "Due",
+        "Fee"
+      ],
+      "rows": [
+        {
+          "component": "table-row",
+          "version": "1.0.0",
+          "data": {
+            "cells": [
+              "Field guide to moss",
+              "4 May",
+              "0.00"
+            ]
+          }
+        },
+        {
+          "component": "table-row",
+          "version": "1.0.0",
+          "data": {
+            "cells": [
+              "Tide tables",
+              "6 May",
+              "0.00"
+            ]
+          }
+        },
+        {
+          "component": "table-row",
+          "version": "1.0.0",
+          "data": {
+            "cells": [
+              "Bread at home",
+              "7 May",
+              "0.50"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
