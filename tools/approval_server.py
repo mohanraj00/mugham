@@ -52,6 +52,7 @@ def decide(decisions, request, number):
 
 class Handler(FileHandler):
     server_version = 'mugham-approval-example'
+    mount = '/api/approval'
 
     def json(self, status, body):
         self.send(status, json.dumps(body).encode(), 'application/json')

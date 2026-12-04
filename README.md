@@ -27,13 +27,13 @@ git clone https://github.com/mohanraj00/mugham.git
 cd mugham
 ```
 
-2. Start the file server of the examples:
+2. Start the server of the examples:
 
 ```sh
 python3 tools/serve.py
 ```
 
-   The server prints `http://127.0.0.1:8000/examples/`. It listens on `127.0.0.1` only and gives only the files of `src/`, `catalog/` and `examples/`. If port 8000 is in use, it takes a free port and prints that URL. To choose the port, use `python3 tools/serve.py --port 8001`.
+   The server prints `http://127.0.0.1:8000/examples/`. It listens on `127.0.0.1` only. It gives only the files of `src/`, `catalog/` and `examples/`, and the fixture APIs of the examples below `/api/`. Each other path gives 404. If port 8000 is in use, it takes a free port and prints that URL. To choose the port, use `python3 tools/serve.py --port 8001`. You start no other command: the server starts each fixture API the first time that a page needs it, and it stops each API when it stops. `python3 tools/serve.py --list` prints each API, its path and its state.
 
 3. Open `http://localhost:8000/examples/` in the browser. The index lists each example in groups. Each example page has a docs panel with the element name, the contract keys, the events, the actions and a sample fill.
 
@@ -134,16 +134,20 @@ All examples use synthetic data. With `python3 tools/serve.py`, open these pages
 - Apps: [library staff](examples/apps/library.html), [research](examples/apps/research.html), [note editor](examples/apps/library-note.html), [newsletter](examples/apps/newsletter.html), [town services](examples/apps/services.html).
 - Screens: [library desk](examples/screens/library-desk.html), [status page](examples/screens/service-status.html), [grant approvals](examples/screens/approval-queue.html). Each screen shows the default theme and the theme packs, in light and dark mode.
 
-Some examples need a fixture API. Run the command, and open the URL that the command prints. If the default port is in use, the server takes a free port.
+Some examples need a fixture API. `python3 tools/serve.py` mounts each API on a path of the same origin, and the `needs` field of [examples/examples.json](examples/examples.json) gives the list. The server starts an API on its first request. If an API does not start, the request gives an error with the command of the API.
 
-| Example | Command | Default port |
-|---|---|---|
-| Thread | `python3 tools/thread_server.py` | 8765 |
-| Approvals | `python3 -B tools/approval_server.py` | 8766 |
-| Upload | `python3 tools/upload_server.py` | 8767 |
-| Offline queue | `python3 -B tools/queue_server.py` | 8769 |
-| Support desk, change review and field inspection apps | `python3 tools/apps_server.py` | 8770 |
-| [Cited answer app](examples/apps/cited-answer/README.md) | `python3 -B tools/cited_answer_server.py` | 8772 |
+### Run one API alone
+
+Each fixture API also has its own command and default port. Run the command, and open the URL that the command prints. If the default port is in use, the server takes a free port. The server alone also accepts each request below the path of its mount, so a page works with each of the two commands.
+
+| Example | Command | Default port | Path in `tools/serve.py` |
+|---|---|---|---|
+| Thread | `python3 tools/thread_server.py` | 8765 | `/api/thread/` |
+| Approvals | `python3 -B tools/approval_server.py` | 8766 | `/api/approval/` |
+| Upload | `python3 tools/upload_server.py` | 8767 | `/api/upload/` |
+| Offline queue | `python3 -B tools/queue_server.py` | 8769 | `/api/queue/` |
+| Support desk, change review and field inspection apps | `python3 tools/apps_server.py` | 8770 | `/api/apps/` |
+| [Cited answer app](examples/apps/cited-answer/README.md) | `python3 -B tools/cited_answer_server.py` | 8772 | `/api/cited-answer/` |
 
 ## Build and checks
 

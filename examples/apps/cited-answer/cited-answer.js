@@ -26,7 +26,7 @@ const waiting = new Map();
 const previewed = new WeakSet();
 
 async function ask(body) {
-  const response = await fetch('/api/ask', {
+  const response = await fetch('/api/cited-answer/api/ask', {
     method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`The API gave the status ${response.status}.`);
@@ -87,7 +87,7 @@ form.addEventListener('submit', async (event) => {
 
 async function load() {
   try {
-    const response = await fetch('/api/branches', { headers: { accept: 'application/json' } });
+    const response = await fetch('/api/cited-answer/api/branches', { headers: { accept: 'application/json' } });
     if (!response.ok) throw new Error(`The API gave the status ${response.status}.`);
     const { branches } = await response.json();
     branch.replaceChildren(...branches.map((name) => node('option', { value: name }, NAMES[name] ?? name)));

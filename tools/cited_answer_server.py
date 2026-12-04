@@ -84,6 +84,7 @@ def thread_events(number, question, result):
 
 class Handler(FileHandler):
     server_version = 'mugham-cited-answer-example'
+    mount = '/api/cited-answer'
 
     def host_ok(self):
         return super().host_ok() or self.headers.get('Host') in self.server.hosts

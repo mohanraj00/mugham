@@ -3,14 +3,14 @@
 
 // Reads one JSON record of the fixture API.
 export async function api(path) {
-  const response = await fetch('/api' + path, { headers: { accept: 'application/json' } });
+  const response = await fetch('/api/apps/api' + path, { headers: { accept: 'application/json' } });
   if (!response.ok) throw new Error(`The API gave the status ${response.status}.`);
   return response.json();
 }
 
 // Sends one action request. The response of the API is the receipt. The kit does not decide.
 export async function post(request) {
-  const response = await fetch('/api/actions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request) });
+  const response = await fetch('/api/apps/api/actions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request) });
   if (!response.ok) throw new Error(`The API gave the status ${response.status}.`);
   return response.json();
 }
