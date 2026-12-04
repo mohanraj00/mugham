@@ -548,8 +548,8 @@ export class MuThread extends HTMLElement {
   // A follow-up of the person (src/actions/follow-up.js). The page binds each follow-up on the thread with
   // bindFollowUp(thread, id, { label, template }). request is { followUp, label, row, ref }. The thread checks the
   // id and the label, makes the message from the page template, shows it as a message of the person, as text, and
-  // sends one mu-follow-up-message event with { message, ref }. Returns the message. A request that is not valid
-  // causes a TypeError, and the thread shows nothing and sends no event.
+  // sends one mu-follow-up-message event with { message, ref, template, values }. Returns the message. A request
+  // that is not valid causes a TypeError, and the thread shows nothing and sends no event.
   followUp(request) {
     if (request === null || typeof request !== 'object') throw new TypeError('followUp: the request must be an object');
     // Read each field one time. A getter cannot give a different value to a later step.
@@ -559,13 +559,15 @@ export class MuThread extends HTMLElement {
     if (this.#followUps >= MAX_FOLLOW_UPS) throw new TypeError(`followUp: the thread shows ${MAX_FOLLOW_UPS} follow-ups`);
     const message = followUpMessage(followUpBinding(this, id), row, ref);
     this.#followUps += 1;
+    // Each message that the page gave before the follow-up shows before it.
+    if (this.#scheduled) this.#flush();
     // The actor is always the person. The text is a text node, never markup.
     const article = el('article', { 'aria-label': 'Follow-up from Person' },
       header('Follow-up', TYPES.human), el('p', { class: 'text' }, message.text));
     this.#list.append(el('li', { class: 'message human follow-up', 'data-state': 'final' }, article));
     this.#said.updates.push(`Follow-up, ${TYPES.human}: ${cut(message.text, MAX_SUMMARY)}`);
     this.#schedule();
-    this.dispatchEvent(new CustomEvent('mu-follow-up-message', { bubbles: true, composed: true, detail: { message, ref: message.ref } }));
+    this.dispatchEvent(new CustomEvent('mu-follow-up-message', { bubbles: true, composed: true, detail: { message, ref: message.ref, template: message.template, values: message.values } }));
     return message;
   }
 

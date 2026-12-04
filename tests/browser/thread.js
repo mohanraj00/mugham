@@ -888,6 +888,8 @@ async function followUps() {
     && !node.querySelector('img, script') && window.muUnsafe === undefined, node.innerHTML);
   check('follow-up: the thread sends one event with the message and the reference', sent.length === 1
     && sent[0].message === message && JSON.stringify(sent[0].ref) === JSON.stringify(ref), JSON.stringify(sent));
+  check('follow-up: the event gives the page template and the row values apart', sent[0]?.template === 'Explain the loan {title}.'
+    && sent[0]?.values?.title === MARKUP && Object.isFrozen(sent[0]?.values) && !sent[0].template.includes(MARKUP), JSON.stringify(sent[0]));
   check('follow-up: the live region announces the follow-up', live(thread).textContent.includes('Follow-up, Person: Explain the loan'),
     live(thread).textContent);
   // A follow-up from a component: an unknown id, a label mismatch and a missing slot value send no message.
@@ -914,6 +916,15 @@ async function followUps() {
   } catch (error) {
     thrown = error.message;
   }
+  // A follow-up shows after each message that the page gave before it, also before the next frame.
+  const ordered = mount();
+  bindFollowUp(ordered, 'explain-row', { label: 'Explain', template: 'Explain the loan {title}.' });
+  for (const event of say('o1', RENEW_AGENT, 'The loan Atlas of Rivers is due soon.', 'assistant')) ordered.push(event);
+  ordered.followUp({ followUp: 'explain-row', label: 'Explain', row: { title: 'Atlas of Rivers' }, ref });
+  await settle();
+  const order = [...ordered.shadowRoot.querySelectorAll('li.message')].map((node) => (node.classList.contains('follow-up') ? 'follow-up' : 'agent'));
+  check('follow-up: a follow-up shows after the earlier messages of the page', JSON.stringify(order) === '["agent","follow-up"]', JSON.stringify(order));
+  ordered.remove();
   check('follow-up: a page call with a missing slot value throws', thrown === 'followUp: the row has no value for the slot title', thrown);
   thread.remove();
 }
