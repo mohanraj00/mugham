@@ -14,7 +14,9 @@
    "queueActions",
    "receiptFromResponse",
    "serviceHandler",
+   "surface",
    "toolSchema",
+   "validateArrange",
    "validateFill"
   ],
   "src/envelope/envelope.js": [

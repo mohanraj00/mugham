@@ -34,6 +34,7 @@ import { COLOR_PAGE, CONTACT_PAGE, colorExampleChecks, contactExampleChecks } fr
 import { SELECT_PAGE, selectExampleChecks } from '../tests/browser/select-field.js';
 import { runStepsExampleChecks } from '../tests/browser/run-steps.js';
 import { producersExampleChecks } from '../tests/browser/producers.js';
+import { arrangeExampleChecks } from '../tests/browser/arrange.js';
 import { serviceStatusChecks } from '../tests/browser/service-status.js';
 import { pageWidthChecks } from '../tests/browser/page-width.js';
 import { tableWidthChecks } from '../tests/browser/table-width.js';
@@ -138,6 +139,8 @@ const EXAMPLES = {
   [SELECT_PAGE]: [2, 0, [['form', 'Pickup details'], ['combobox', 'Pickup branch']]],
   'examples/forms/membership.html': [2, 0, [['list', 'Thread'], ['article', 'Message from Forms agent, Agent'], ['form', 'Membership form'],
     ['group', 'Household'], ['button', 'Edit Children: 1'], ['button', 'Send changes']]],
+  'examples/screens/arranged-answers.html': [0, 0, [['heading', 'Library desk'], ['group', 'Ask the desk'],
+    ['button', 'Which loans are due this week?'], ['region', 'Answer']]],
   'examples/thread/producers.html': [1, 0, [['list', 'Thread'], ['article', 'Message from Library helper, Agent'],
     ['group', 'Ask the library'], ['button', 'Network available']]],
   'examples/cards/register.html': [4, 1, [['article', 'Tray A1'], ['list', 'Thread'], ['article', 'Message from Garden helper, Agent'], ['article', 'Tray B2']]],
@@ -1248,6 +1251,8 @@ async function main() {
       { evaluate, open, key, pageRules, axErrors }, problems));
     report.examples.push(...await producersExampleChecks(session, sessionId, base,
       { evaluate, open, key, pageRules, axErrors }, problems));
+    report.examples.push(...await arrangeExampleChecks(session, sessionId, base,
+      { evaluate, open, key, pageRules }, problems));
     report.keyboard.push(...await richTextFieldChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules }, problems));
     report.keyboard.push(...await compactControlChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules }, problems));
     report.keyboard.push(...await serviceStatusChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));

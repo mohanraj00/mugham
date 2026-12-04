@@ -22,9 +22,13 @@ If your application gets answers from more than one producer, give each agent me
 - `actorFor` gets the record in its copy of the message. No step is necessary.
 - If your theme styles the parts of `mu-thread`, the part `producer` is new. It is a guardrail part. Do not hide it.
 
-### 3. Run the conformance set
+### 3. Let a model arrange a region (optional)
 
-The manifest names release `1.2.0`. The new cases have `since` `1.2.0`. A second validator that answers the kind `envelope` or `stream` must read the producer record. To run only the cases of release 1.1.0 and the earlier releases, give `--since 1.1.0`.
+If a model must pick and order the components of a part of your page, declare a surface with `surface(root, { regions, actions, actor })`. [Arrange a region](guides/operations/arrange-a-region.md) gives the steps, and the [tree contract](contracts/tree.md) gives the rules. A page that does not call `surface` needs no change.
+
+### 4. Run the conformance set
+
+The manifest names release `1.2.0`. The new cases have `since` `1.2.0`. A second validator that answers the kind `envelope` or `stream` must read the producer record. The new kind `arrange` checks an arrange fill against a surface declaration. A validator that does not have it can select its kinds with `--kind`. To run only the cases of release 1.1.0 and the earlier releases, give `--since 1.1.0`.
 
 ## Upgrade from release 1.0.0 to release 1.1.0
 

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mohanraj00/mugham/docs/contracts/arrange-v1.schema.json",
+  "title": "Mugham arrange fill, version 1",
+  "description": "The shape of an arrange fill. The kit also checks each item against its contract and the surface declaration of the page: the region, the permitted components, the maximum number of items and the bound actions. docs/contracts/tree.md gives the rules.",
+  "type": "object",
+  "required": [
+    "arrange",
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "arrange": {
+      "description": "The name of a region that the page declared.",
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "items": {
+      "description": "The fills of the region, in their order. The region gives the maximum number, 20 or less.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "$defs": {
+    "item": {
+      "description": "A fill of a permitted component. The page gives the actor, so an item has no authorship slot. An item of an action component names an action that the page bound.",
+      "type": "object",
+      "required": [
+        "component",
+        "version",
+        "data"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+        },
+        "data": {
+          "type": "object",
+          "maxProperties": 40
+        },
+        "slots": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "citation": {
+              "type": "object",
+              "required": [
+                "source",
+                "locator"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "locator": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "pattern": "^https://[^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff/?#@]+([/?#][^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]*)?$"
+                }
+              }
+            }
+          }
+        },
+        "action": {
+          "description": "The id of an action that the page bound in the surface declaration.",
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        }
+      }
+    }
+  }
+}

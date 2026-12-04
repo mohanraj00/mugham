@@ -43,7 +43,8 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(sorted(manifest), ['files', 'format', 'kit', 'set'])
         self.assertEqual((manifest['format'], manifest['set']), (1, 1))
         self.assertEqual(sorted(manifest['files']),
-                         ['catalog/contracts.json', 'catalog/fills.json', 'catalog/resolved.json', 'catalog/short.json',
+                         ['arrange/arranges.json', 'catalog/contracts.json', 'catalog/fills.json',
+                          'catalog/resolved.json', 'catalog/short.json',
                           'envelope/envelopes.json', 'envelope/generate.py', 'envelope/streams.json',
                           'queue/records.json', 'surface/exports.json', 'surface/parts.json',
                           'surface/refusal.json', 'surface/tokens.json'])
@@ -73,7 +74,8 @@ class ManifestTest(unittest.TestCase):
             with self.subTest(case=case['id']):
                 self.assertLessEqual(run.version(case['since']), run.version(manifest['kit']))
         for name in ('catalog/fills.json', 'catalog/contracts.json', 'catalog/short.json',
-                     'envelope/envelopes.json', 'envelope/streams.json', 'queue/records.json'):
+                     'envelope/envelopes.json', 'envelope/streams.json', 'queue/records.json',
+                     'arrange/arranges.json'):
             for item in json.loads((SET / name).read_text(encoding='utf-8'))['cases']:
                 with self.subTest(file=name, case=item['name']):
                     self.assertEqual(list(item)[:2], ['name', 'since'])

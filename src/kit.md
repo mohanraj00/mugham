@@ -90,6 +90,31 @@ Get a JSON Schema (Draft 2020-12) for the full fill. The schema includes the com
 const cardFillSchema = toolSchema('card');
 ```
 
+## `surface(root, { regions, actions, actor })`
+
+Declare the regions of a surface that a model arranges. A region is `{ name, allow, max }`: a lowercase name, the permitted component names and the maximum number of items, 1 to 20. The element of each region is below `root` and has the attribute `data-mu-region` with the name of the region. Its children are the default content. A region element cannot hold another element with `data-mu-region`. `actions` maps each action id to an action binding. `actor` is the trusted actor of the model, for each authorship slot. An invalid declaration, or a region with no element or with more than one element, causes a `TypeError`.
+
+`surface.arrange(value)` checks the arrange fill `{ arrange, items }`. With no error, the region shows the items in their order, and the method gives an empty list. With an error, the region keeps its earlier content, and the method gives the errors. The method also refuses the fill if the element of an item refuses its data for a rule of its component, for example an `editable-form` title that is not the title of its binding. An element of an earlier fill keeps its node, and thus its state, if the new fill has the same item and the same surface made it. The method refuses a fill that removes a pending action or an open confirm step at any depth of the region, also in the default content of the page. A fill names each operation, the tool and the bound arguments of an action, on one item at most, also with two action ids. An item uses only a binding whose keys its component uses, so a form or upload binding cannot go on an `action-button`. The method also refuses a new action item if an element below `root` that stays on the page has the same tool and bound arguments. Each permitted component must have model content (`ai_content: true`) or be `action-button`, whose texts come from its binding. [Tree contract](../docs/contracts/tree.md) gives the rules.
+
+```js
+const desk = surface(main, {
+  regions: [{ name: 'answer', allow: ['card', 'table', 'editable-form'], max: 4 }],
+  actions: { 'renew-due': { tool: 'loans.renew', label: 'Renew the due loans', title: 'Renew the due loans',
+    editable: { note: 'Note' } } },
+  actor: { type: 'agent', id: 'desk-helper' },
+});
+const errors = desk.arrange({ arrange: 'answer', items: [fill('card', { title: 'Renew a loan' })] });
+```
+
+## `validateArrange(value, declaration)`
+
+Check an arrange fill against a surface declaration `{ regions, actions, actor }`, with no page. Get the same list of errors as `surface.arrange`. An invalid declaration causes a `TypeError`.
+
+```js
+const errors = validateArrange({ arrange: 'sidebar', items: [] }, { regions: [{ name: 'answer', allow: ['card'], max: 2 }] });
+// ['arrange: no region has the name sidebar', 'items: must be a list of 1 to 20 fills']
+```
+
 ## `validateFill(value)`
 
 Check an outer fill against the registry. Get a list of readable errors with paths, or an empty list when the fill is valid.
