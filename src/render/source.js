@@ -67,9 +67,20 @@ function freezeAll(value, seen) {
 
 const NOT_DATA = 'must be plain data: text, a finite number, true, false, null, a list or an object';
 
+// An error that the kit writes. Only the text of this error goes into an error list.
+class SourceError extends TypeError {}
+
+// No public function throws. Each one gives error texts, or a rejected promise with a text.
+// An error that the kit did not write gives a fixed text, because its text can come from the input.
+function failText(error, path) {
+  return error instanceof SourceError ? error.message : `${path}: ${NOT_DATA}`;
+}
+
+// Give a short text for an error. Never convert an object to text, because that runs the code of the object.
 function shown(value) {
-  const text = typeof value === 'string' ? value : String(value);
-  return JSON.stringify(text.length > 40 ? `${text.slice(0, 40)}...` : text);
+  if (typeof value === 'string') return JSON.stringify(value.length > 40 ? `${value.slice(0, 40)}...` : value);
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return String(value);
+  return `a value of type ${typeof value}`;
 }
 
 function isDate(value) {
@@ -110,31 +121,31 @@ function adder(errors) {
 
 function columnsOf(columns) {
   if (!Array.isArray(columns) || columns.length < 1 || columns.length > MAX_COLUMNS) {
-    throw new TypeError(`columns: must be a list of 1 to ${MAX_COLUMNS} columns`);
+    throw new SourceError(`columns: must be a list of 1 to ${MAX_COLUMNS} columns`);
   }
   const result = new Map();
   const choices = new Map();
   columns.forEach((column, index) => {
     const path = `columns[${index}]`;
-    if (!isPlain(column)) throw new TypeError(`${path}: must be an object`);
+    if (!isPlain(column)) throw new SourceError(`${path}: must be an object`);
     for (const key of Object.keys(column)) {
       if (key !== 'name' && key !== 'type' && !(key === 'values' && column.type === 'enum')) {
-        throw new TypeError(`${path}.${shown(key)}: unknown key`);
+        throw new SourceError(`${path}.${shown(key)}: unknown key`);
       }
     }
     if (typeof column.name !== 'string' || !NAME.test(column.name)) {
-      throw new TypeError(`${path}.name: must be a lowercase name of 1 to 64 characters`);
+      throw new SourceError(`${path}.name: must be a lowercase name of 1 to 64 characters`);
     }
-    if (result.has(column.name)) throw new TypeError(`${path}.name: two columns have the name ${column.name}`);
+    if (result.has(column.name)) throw new SourceError(`${path}.name: two columns have the name ${column.name}`);
     if (!COLUMN_TYPES.includes(column.type)) {
-      throw new TypeError(`${path}.type: must be one of ${COLUMN_TYPES.join(', ')}`);
+      throw new SourceError(`${path}.type: must be one of ${COLUMN_TYPES.join(', ')}`);
     }
     if (column.type === 'enum') {
       const values = column.values;
       if (!Array.isArray(values) || values.length < 1 || values.length > MAX_ENUM
         || !values.every((value) => typeof value === 'string' && value.length >= 1 && value.length <= MAX_VALUE)
         || new Set(values).size !== values.length) {
-        throw new TypeError(`${path}.values: must be a list of 1 to ${MAX_ENUM} unique texts of 1 to ${MAX_VALUE} characters`);
+        throw new SourceError(`${path}.values: must be a list of 1 to ${MAX_ENUM} unique texts of 1 to ${MAX_VALUE} characters`);
       }
       choices.set(column.name, Object.freeze([...values]));
     }
@@ -146,6 +157,14 @@ function columnsOf(columns) {
 // Give the problems of a list of rows. Each row has each declared column, and only those.
 // A cell is a value of the column type or null. A key cell is never null and is unique.
 export function rowErrors(source, rows) {
+  try {
+    return checkRows(source, rows);
+  } catch (error) {
+    return [failText(error, 'rows')];
+  }
+}
+
+function checkRows(source, rows) {
   const errors = [];
   const add = adder(errors);
   if (!Array.isArray(rows) || rows.length > MAX_ROWS) {
@@ -181,14 +200,14 @@ function frozenRows(source, rows) {
 // Copy the rows, check the copy, and give the frozen copy.
 function checkedRows(source, rows) {
   const copy = snapshot(rows);
-  const errors = copy ? rowErrors(source, copy.copy) : [`rows: ${NOT_DATA}`];
-  if (errors.length) throw new TypeError(`source ${source.name}: ${errors.join('; ')}`);
+  const errors = copy ? checkRows(source, copy.copy) : [`rows: ${NOT_DATA}`];
+  if (errors.length) throw new SourceError(`source ${source.name}: ${errors.join('; ')}`);
   return frozenRows(source, copy.copy);
 }
 
 function sourcesOf(root) {
   if (root === null || (typeof root !== 'object' && typeof root !== 'function')) {
-    throw new TypeError('root: must be an object, for example the page element');
+    throw new SourceError('root: must be an object, for example the page element');
   }
   let sources = registry.get(root);
   if (!sources) registry.set(root, sources = new Map());
@@ -197,13 +216,22 @@ function sourcesOf(root) {
 
 // Bind a source to a root in code. Give the rows, or an async fetch that gives the rows.
 // The kit checks each row against the columns. A second bind of the same name on the same root is refused.
+// Give { errors, source }. If the errors list is empty, the source is bound.
 export function bindSource(root, name, spec) {
+  try {
+    return Object.freeze({ errors: Object.freeze([]), source: bind(root, name, spec) });
+  } catch (error) {
+    return Object.freeze({ errors: Object.freeze([failText(error, 'spec')]), source: null });
+  }
+}
+
+function bind(root, name, spec) {
   const sources = sourcesOf(root);
-  if (typeof name !== 'string' || !NAME.test(name)) throw new TypeError('name: must be a lowercase name of 1 to 64 characters');
-  if (sources.has(name)) throw new TypeError(`name: the source ${name} is already bound on this root`);
-  if (!isPlain(spec)) throw new TypeError('spec: must be an object');
+  if (typeof name !== 'string' || !NAME.test(name)) throw new SourceError('name: must be a lowercase name of 1 to 64 characters');
+  if (sources.has(name)) throw new SourceError(`name: the source ${name} is already bound on this root`);
+  if (!isPlain(spec)) throw new SourceError('spec: must be an object');
   for (const key of Object.keys(spec)) {
-    if (!['columns', 'key', 'rows', 'fetch'].includes(key)) throw new TypeError(`spec.${shown(key)}: unknown key`);
+    if (!['columns', 'key', 'rows', 'fetch'].includes(key)) throw new SourceError(`spec.${shown(key)}: unknown key`);
   }
   // Read each field one time, and check only copies of the data.
   const hasKey = Object.hasOwn(spec, 'key');
@@ -212,14 +240,14 @@ export function bindSource(root, name, spec) {
   const fields = { columns: spec.columns, key: hasKey ? spec.key : null, rows: hasRows ? spec.rows : null };
   const fetch = hasFetch ? spec.fetch : null;
   const columns = snapshot(fields.columns);
-  if (!columns) throw new TypeError(`columns: ${NOT_DATA}`);
+  if (!columns) throw new SourceError(`columns: ${NOT_DATA}`);
   const { types, choices } = columnsOf(columns.copy);
   const key = fields.key;
   if (hasKey && !(typeof key === 'string' && types.has(key) && ['text', 'number', 'date'].includes(types.get(key)))) {
-    throw new TypeError('key: must name a declared column of type text, number or date');
+    throw new SourceError('key: must name a declared column of type text, number or date');
   }
-  if (hasRows === hasFetch) throw new TypeError('spec: give rows or fetch, and not both');
-  if (!hasRows && typeof fetch !== 'function') throw new TypeError('fetch: must be a function that gives a promise of rows');
+  if (hasRows === hasFetch) throw new SourceError('spec: give rows or fetch, and not both');
+  if (!hasRows && typeof fetch !== 'function') throw new SourceError('fetch: must be a function that gives a promise of rows');
   const source = {
     name,
     key: hasKey ? key : null,
@@ -245,7 +273,7 @@ function bound(root, name) {
 // Give the frozen rows of a bound source. A fetch result gets the same check as bound rows.
 export async function resolveSource(root, name) {
   const source = bound(root, name);
-  if (!source) throw new TypeError(`source: no source with the name ${shown(name)} is bound on this root`);
+  if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
   if (source.rows) return source.rows;
   let rows;
   try {
@@ -256,10 +284,11 @@ export async function resolveSource(root, name) {
   return checkedRows(source, rows);
 }
 
-function operationsOf(operations) {
+function operationsOf(input) {
+  const operations = snapshot(input)?.copy;
   if (!Array.isArray(operations) || !operations.every((item) => VIEW_OPERATIONS.includes(item))
     || new Set(operations).size !== operations.length) {
-    throw new TypeError(`operations: must be a list of unique names from ${VIEW_OPERATIONS.join(', ')}`);
+    throw new SourceError(`operations: must be a list of unique names from ${VIEW_OPERATIONS.join(', ')}`);
   }
   return new Set(operations);
 }
@@ -378,22 +407,23 @@ const OPERATION_CHECKS = {
 
 // Check a fill value { source, columns, view } against the sources bound on root and the
 // operations that the component declares. Give a list of error texts. An empty list means valid.
-// An operations list that is not valid is an error of the page, so it throws a TypeError.
+// An operations list that is not valid is an error of the page. It also gives an error text.
 export function checkView(root, value, operations) {
   return checkedCopy(root, value, operations).errors;
 }
 
 // Give the errors and the copy that the check used. Use only this copy after the check.
 function checkedCopy(root, value, operations) {
-  const declared = operationsOf(operations);
-  const copy = snapshot(value);
-  if (!copy) {
-    // The value cannot be copied, so it is not plain data. Find the path of the problem for the error text.
-    const errors = [];
-    dataErrors(value, 'value', adder(errors));
-    return { errors: errors.length ? errors : [`value: ${NOT_DATA}`], value: null };
+  try {
+    const declared = operationsOf(operations);
+    const copy = snapshot(value);
+    // A value that cannot be copied, for example a function or a symbol, is not plain data.
+    // The kit does not read the input again to find the path, because each read can run code.
+    if (!copy) return { errors: [`value: ${NOT_DATA}`], value: null };
+    return { errors: viewErrors(root, copy.copy, declared), value: copy.copy };
+  } catch (error) {
+    return { errors: [failText(error, 'value')], value: null };
   }
-  return { errors: viewErrors(root, copy.copy, declared), value: copy.copy };
 }
 
 function viewErrors(root, value, declared) {
@@ -496,11 +526,17 @@ function applyChecked(source, rows, value) {
 
 // Apply a checked view to the resolved rows of a source. The result has only rows of the
 // resolved rows, with only the shown columns. An expanded row shows each column of the source.
+// Give { errors, result }. If the errors list is empty, result has the view of the rows.
 export function applyView(root, rows, value, operations) {
+  const failed = (errors) => Object.freeze({ errors: Object.freeze(errors), result: null });
   const checked = checkedCopy(root, value, operations);
-  if (checked.errors.length) throw new TypeError(checked.errors.join('; '));
-  const source = bound(root, checked.value.source);
-  return applyChecked(source, checkedRows(source, rows), checked.value);
+  if (checked.errors.length) return failed(checked.errors);
+  try {
+    const source = bound(root, checked.value.source);
+    return Object.freeze({ errors: Object.freeze([]), result: applyChecked(source, checkedRows(source, rows), checked.value) });
+  } catch (error) {
+    return failed([failText(error, 'rows')]);
+  }
 }
 
 // Resolve the source one time, then apply each view change of the person to those rows.
@@ -509,7 +545,7 @@ export async function openView(root, value, operations) {
   // Copy the operations and the value before the fetch. After the fetch, use only these frozen copies.
   const declared = Object.freeze([...operationsOf(operations)]);
   const checked = checkedCopy(root, value, declared);
-  if (checked.errors.length) throw new TypeError(checked.errors.join('; '));
+  if (checked.errors.length) throw new SourceError(checked.errors.join('; '));
   const start = checked.value;
   const source = bound(root, start.source);
   const rows = await resolveSource(root, start.source);
@@ -523,8 +559,13 @@ export async function openView(root, value, operations) {
     change(view) {
       const next = checkedCopy(root, { ...base, view }, declared);
       if (next.errors.length) return next.errors;
-      current = Object.freeze({ ...base, view: next.value.view });
-      result = applyChecked(source, rows, current);
+      try {
+        const state = Object.freeze({ ...base, view: next.value.view });
+        result = applyChecked(source, rows, state);
+        current = state;
+      } catch (error) {
+        return [failText(error, 'value.view')];
+      }
       return [];
     },
   });

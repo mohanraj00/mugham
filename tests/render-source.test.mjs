@@ -24,10 +24,23 @@ const LOANS = [
 ];
 const ALL = ['sort', 'filter', 'group', 'expand', 'page'];
 
+// A bind gives error texts and does not throw. This test helper throws, so that a test can expect a bad page.
 function page(rows = LOANS) {
   const root = {};
-  bindSource(root, 'loans', { columns: LOAN_COLUMNS, key: 'id', rows });
+  const { errors } = bindSource(root, 'loans', { columns: LOAN_COLUMNS, key: 'id', rows });
+  if (errors.length) throw new TypeError(errors.join('; '));
   return root;
+}
+
+// The errors of a bind or of an apply, as one text.
+const bindError = (...args) => bindSource(...args).errors.join('; ');
+const applyError = (...args) => applyView(...args).errors.join('; ');
+
+// The result of an apply that must have no errors.
+function applied(...args) {
+  const { errors, result } = applyView(...args);
+  assert.deepEqual(errors, []);
+  return result;
 }
 
 function caseOf(name) {
@@ -45,24 +58,24 @@ function tableOf(item) {
 
 test('a page binds a source one time on each root', () => {
   const root = page();
-  assert.throws(() => bindSource(root, 'loans', { columns: LOAN_COLUMNS, rows: [] }), /already bound/);
+  assert.match(bindError(root, 'loans', { columns: LOAN_COLUMNS, rows: [] }), /already bound/);
   const other = {};
-  const handle = bindSource(other, 'loans', { columns: LOAN_COLUMNS, rows: [] });
+  const handle = bindSource(other, 'loans', { columns: LOAN_COLUMNS, rows: [] }).source;
   assert.deepEqual(handle.columns.map((column) => column.name), ['id', 'title', 'due', 'status', 'fee']);
   assert.ok(Object.isFrozen(handle) && Object.isFrozen(handle.columns));
 });
 
 test('a bind checks the columns, the key and the source of the rows', () => {
   const root = {};
-  assert.throws(() => bindSource(root, 'Loans', { columns: LOAN_COLUMNS, rows: [] }), /^TypeError: name:/);
-  assert.throws(() => bindSource(root, 'a', { columns: [{ name: 'x', type: 'money' }], rows: [] }), /columns\[0\]\.type/);
-  assert.throws(() => bindSource(root, 'b', { columns: [{ name: 'x', type: 'text' }, { name: 'x', type: 'text' }], rows: [] }),
+  assert.match(bindError(root, 'Loans', { columns: LOAN_COLUMNS, rows: [] }), /^name:/);
+  assert.match(bindError(root, 'a', { columns: [{ name: 'x', type: 'money' }], rows: [] }), /columns\[0\]\.type/);
+  assert.match(bindError(root, 'b', { columns: [{ name: 'x', type: 'text' }, { name: 'x', type: 'text' }], rows: [] }),
     /two columns/);
-  assert.throws(() => bindSource(root, 'c', { columns: LOAN_COLUMNS, key: 'nothing', rows: [] }), /^TypeError: key:/);
-  assert.throws(() => bindSource(root, 'd', { columns: LOAN_COLUMNS }), /rows or fetch/);
-  assert.throws(() => bindSource(root, 'e', { columns: LOAN_COLUMNS, rows: [], fetch: async () => [] }), /rows or fetch/);
-  assert.throws(() => bindSource(root, 'f', { columns: LOAN_COLUMNS, fetch: 'url' }), /^TypeError: fetch:/);
-  assert.throws(() => bindSource(root, 'g', { columns: LOAN_COLUMNS, rows: [], query: 'all' }), /unknown key/);
+  assert.match(bindError(root, 'c', { columns: LOAN_COLUMNS, key: 'nothing', rows: [] }), /^key:/);
+  assert.match(bindError(root, 'd', { columns: LOAN_COLUMNS }), /rows or fetch/);
+  assert.match(bindError(root, 'e', { columns: LOAN_COLUMNS, rows: [], fetch: async () => [] }), /rows or fetch/);
+  assert.match(bindError(root, 'f', { columns: LOAN_COLUMNS, fetch: 'url' }), /^fetch:/);
+  assert.match(bindError(root, 'g', { columns: LOAN_COLUMNS, rows: [], query: 'all' }), /unknown key/);
 });
 
 test('each bound row agrees with the columns', () => {
@@ -119,6 +132,111 @@ test('a view with an unknown column is refused', () => {
   ]);
 });
 
+test('an object in a name field gives an error text and does not stop the check', async () => {
+  const root = page();
+  const bad = { toString: null };
+  assert.deepEqual(checkView(root, { source: bad, columns: ['title'] }, ALL),
+    ['value.source: no source with the name a value of type object is bound on this page']);
+  assert.deepEqual(checkView(root, {
+    source: 'loans',
+    columns: ['title', bad],
+    view: { sort: { column: bad, order: 'ascending' }, group: { column: [bad] } },
+  }, ALL), [
+    'value.columns[1]: the source loans has no column a value of type object',
+    'value.view.sort.column: the source loans has no column a value of type object',
+    'value.view.group.column: the source loans has no column a value of type object',
+  ]);
+  const view = await openView(root, { source: 'loans', columns: ['title'] }, ALL);
+  assert.deepEqual(view.change({ sort: { column: bad, order: 'ascending' } }),
+    ['value.view.sort.column: the source loans has no column a value of type object']);
+  await assert.rejects(resolveSource(root, bad), /no source with the name a value of type object/);
+});
+
+// Values that are not plain data. Some of them cannot be copied: a function, a symbol, a getter that
+// throws and a revoked proxy. The test has no DOM, so a revoked proxy stands for a value of the platform.
+function badInputs() {
+  const cycle = { a: 1 };
+  cycle.self = cycle;
+  const throwing = {};
+  Object.defineProperty(throwing, 'x', { enumerable: true, get: () => { throw new Error('getter'); } });
+  const { proxy, revoke } = Proxy.revocable({}, {});
+  revoke();
+  return [
+    ['null', null], ['an array', [1, 'two']], ['a nested object', { a: { b: { c: [1, { d: 'x' }] } } }],
+    ['an object with no toString', { toString: null }], ['a function', () => 'x'], ['a symbol', Symbol('x')],
+    ['a getter that throws', throwing], ['a cycle', cycle], ['a revoked proxy', proxy],
+  ];
+}
+
+// Call a function. Give the result, the rejection or the throw.
+async function outcome(call) {
+  let value;
+  try {
+    value = call();
+  } catch (error) {
+    return { threw: error };
+  }
+  if (!(value instanceof Promise)) return { value };
+  try {
+    return { resolved: await value };
+  } catch (error) {
+    return { rejected: error };
+  }
+}
+
+test('each public function gives error texts or a rejected promise for each bad input, and never throws', async () => {
+  const source = { name: 'loans', types: new Map([['id', 'text']]), choices: new Map(), key: 'id' };
+  const value = { source: 'loans', columns: ['id'], view: { sort: { column: 'id', order: 'ascending' } } };
+  const opened = await openView(page(), value, ALL);
+  // Each call gives a bad input in one place. Each object, also a function, is a valid root for a bind.
+  const calls = [
+    ['looksLikeCode', (bad) => looksLikeCode(bad)],
+    ['rowErrors source', (bad) => rowErrors(bad, [{ id: 'L-1' }])],
+    ['rowErrors rows', (bad) => rowErrors(source, bad)],
+    ['bindSource root', (bad) => bindSource(bad, 'probe', { columns: LOAN_COLUMNS, rows: [] }),
+      (label) => !['null', 'a symbol'].includes(label)],
+    ['bindSource name', (bad) => bindSource({}, bad, { columns: LOAN_COLUMNS, rows: [] })],
+    ['bindSource spec', (bad) => bindSource({}, 'probe', bad)],
+    ['bindSource columns', (bad) => bindSource({}, 'probe', { columns: bad, rows: [] })],
+    ['bindSource rows', (bad) => bindSource({}, 'probe', { columns: LOAN_COLUMNS, rows: bad })],
+    ['resolveSource root', (bad) => resolveSource(bad, 'loans')],
+    ['resolveSource name', (bad) => resolveSource(page(), bad)],
+    ['checkView root', (bad) => checkView(bad, value, ALL)],
+    ['checkView value', (bad) => checkView(page(), bad, ALL)],
+    ['checkView operations', (bad) => checkView(page(), value, bad)],
+    ['applyView root', (bad) => applyView(bad, LOANS, value, ALL)],
+    ['applyView rows', (bad) => applyView(page(), bad, value, ALL)],
+    ['applyView value', (bad) => applyView(page(), LOANS, bad, ALL)],
+    ['applyView operations', (bad) => applyView(page(), LOANS, value, bad)],
+    ['openView root', (bad) => openView(bad, value, ALL)],
+    ['openView value', (bad) => openView(page(), bad, ALL)],
+    ['openView operations', (bad) => openView(page(), value, bad)],
+    ['change', (bad) => opened.change(bad)],
+  ];
+  for (const [name, call, valid = () => false] of calls) {
+    for (const [label, bad] of badInputs()) {
+      const where = `${name} with ${label}`;
+      const result = await outcome(() => call(bad));
+      assert.ok(!('threw' in result), `${where} threw ${result.threw}`);
+      assert.ok(!('resolved' in result), `${where} did not reject`);
+      if ('rejected' in result) {
+        assert.ok(result.rejected instanceof Error && typeof result.rejected.message === 'string'
+          && result.rejected.message.length > 0, where);
+        continue;
+      }
+      if (name === 'looksLikeCode') {
+        assert.equal(result.value, false, where);
+        continue;
+      }
+      const errors = Array.isArray(result.value) ? result.value : result.value.errors;
+      assert.ok(Array.isArray(errors) && errors.every((error) => typeof error === 'string'), where);
+      if (!valid(label)) assert.ok(errors.length > 0, `${where} gave no error`);
+    }
+  }
+  // The bad inputs did not change the open view.
+  assert.deepEqual(opened.result().keys, ['L-1', 'L-2', 'L-3', 'L-4', 'L-5']);
+});
+
 test('a view operation that the component does not declare is refused', () => {
   const root = page();
   const value = { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: 'overdue' }, tab: { index: 1 } } };
@@ -126,8 +244,8 @@ test('a view operation that the component does not declare is refused', () => {
     'value.view.filter: the component does not declare the operation filter',
     'value.view."tab": unknown view operation',
   ]);
-  assert.throws(() => checkView(root, value, ['sort', 'formula']), /^TypeError: operations:/);
-  assert.throws(() => checkView(root, value, ['sort', 'sort']), /^TypeError: operations:/);
+  assert.match(checkView(root, value, ['sort', 'formula']).join('; '), /^operations:/);
+  assert.match(checkView(root, value, ['sort', 'sort']).join('; '), /^operations:/);
 });
 
 test('a view value is checked against the column type and the operator', () => {
@@ -172,14 +290,14 @@ test('an enum column permits only its declared values', () => {
   assert.deepEqual(status({ 'not-equals': 'returned' }), []);
   assert.throws(() => page([{ ...LOANS[0], status: 'lost' }]), /rows\[0\]\.status: must be one of the values that the column declares or null/);
   const other = {};
-  assert.throws(() => bindSource(other, 'a', { columns: [{ name: 'x', type: 'enum' }], rows: [] }), /columns\[0\]\.values/);
-  assert.throws(() => bindSource(other, 'b', { columns: [{ name: 'x', type: 'enum', values: ['a', 'a'] }], rows: [] }),
+  assert.match(bindError(other, 'a', { columns: [{ name: 'x', type: 'enum' }], rows: [] }), /columns\[0\]\.values/);
+  assert.match(bindError(other, 'b', { columns: [{ name: 'x', type: 'enum', values: ['a', 'a'] }], rows: [] }),
     /columns\[0\]\.values/);
-  assert.throws(() => bindSource(other, 'c', { columns: [{ name: 'x', type: 'text', values: ['a'] }], rows: [] }), /unknown key/);
-  assert.throws(() => bindSource(other, 'd', { columns: LOAN_COLUMNS, key: 'status', rows: [] }), /^TypeError: key:/);
-  const handle = bindSource(other, 'e', { columns: LOAN_COLUMNS, rows: [] });
+  assert.match(bindError(other, 'c', { columns: [{ name: 'x', type: 'text', values: ['a'] }], rows: [] }), /unknown key/);
+  assert.match(bindError(other, 'd', { columns: LOAN_COLUMNS, key: 'status', rows: [] }), /^key:/);
+  const handle = bindSource(other, 'e', { columns: LOAN_COLUMNS, rows: [] }).source;
   assert.deepEqual(handle.columns[3], { name: 'status', type: 'enum', values: ['overdue', 'open', 'returned'] });
-  const sorted = applyView(root, LOANS, { source: 'loans', columns: ['id'], view: { sort: { column: 'status', order: 'ascending' } } }, ALL);
+  const sorted = applied(root, LOANS, { source: 'loans', columns: ['id'], view: { sort: { column: 'status', order: 'ascending' } } }, ALL);
   assert.deepEqual(sorted.rows.map((row) => row.id), ['L-2', 'L-4', 'L-1', 'L-3', 'L-5']);
 });
 
@@ -206,9 +324,10 @@ test('a fill with an expression, a formula or a function name in any field is re
   for (const text of ['overdue', 'Smith (Jr)', 'new arrivals', 'return desk', 'Q&A', 'A-1', '2026-12-01']) {
     assert.equal(looksLikeCode(text), false, text);
   }
+  // A function cannot be copied. The kit does not read the input again to find the path.
   const call = () => 'overdue';
   assert.deepEqual(checkView(root, { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: call } } }, ALL),
-    ['value.view.filter.equals: must be plain data: text, a finite number, true, false, null, a list or an object']);
+    ['value: must be plain data: text, a finite number, true, false, null, a list or an object']);
   assert.deepEqual(checkView(root, { source: 'loans', columns: ['title'], view: { page: new Date(0) } }, ALL),
     ['value.view.page: must be plain data: text, a finite number, true, false, null, a list or an object']);
 });
@@ -218,7 +337,7 @@ test('the filter view of the composition case shows only overdue loans', () => {
   assert.deepEqual(value.view, { filter: { column: 'status', equals: 'overdue' } });
   const root = page();
   assert.deepEqual(checkView(root, value, operations), []);
-  const result = applyView(root, LOANS, value, operations);
+  const result = applied(root, LOANS, value, operations);
   assert.deepEqual(result.rows, [
     { title: 'Bread at home', due: '2026-11-28', status: 'overdue' },
     { title: 'Clay pots', due: '2026-11-20', status: 'overdue' },
@@ -237,24 +356,24 @@ test('the sort view of the composition case orders by pickup', () => {
     { customer: 'Cy', item: 'Oat', pickup: '12:15' },
   ];
   bindSource(root, 'orders', { columns, rows });
-  assert.deepEqual(applyView(root, rows, value, operations).rows.map((row) => row.customer), ['Ben', 'Cy', 'Ana']);
+  assert.deepEqual(applied(root, rows, value, operations).rows.map((row) => row.customer), ['Ben', 'Cy', 'Ana']);
   assert.deepEqual(checkView(root, { ...value, view: { filter: { column: 'item', equals: 'Rye' } } }, operations),
     ['value.view.filter: the component does not declare the operation filter']);
 });
 
 test('a sort keeps a null cell last in each order, and keeps the order of equal rows', () => {
   const root = page();
-  const sorted = (order) => applyView(root, LOANS, { source: 'loans', columns: ['id'], view: { sort: { column: 'due', order } } }, ALL)
+  const sorted = (order) => applied(root, LOANS, { source: 'loans', columns: ['id'], view: { sort: { column: 'due', order } } }, ALL)
     .rows.map((row) => row.id);
   assert.deepEqual(sorted('ascending'), ['L-4', 'L-2', 'L-5', 'L-1', 'L-3']);
   assert.deepEqual(sorted('descending'), ['L-1', 'L-5', 'L-2', 'L-4', 'L-3']);
-  const byFee = applyView(root, LOANS, { source: 'loans', columns: ['id'], view: { sort: { column: 'fee', order: 'ascending' } } }, ALL);
+  const byFee = applied(root, LOANS, { source: 'loans', columns: ['id'], view: { sort: { column: 'fee', order: 'ascending' } } }, ALL);
   assert.deepEqual(byFee.rows.map((row) => row.id), ['L-1', 'L-3', 'L-5', 'L-2', 'L-4']);
 });
 
 test('the filter operators narrow the rows', () => {
   const root = page();
-  const ids = (filter) => applyView(root, LOANS, { source: 'loans', columns: ['id'], view: { filter } }, ALL).rows.map((row) => row.id);
+  const ids = (filter) => applied(root, LOANS, { source: 'loans', columns: ['id'], view: { filter } }, ALL).rows.map((row) => row.id);
   assert.deepEqual(ids({ column: 'status', 'not-equals': 'open' }), ['L-2', 'L-4', 'L-5']);
   assert.deepEqual(ids({ column: 'status', 'one-of': ['returned', 'overdue'] }), ['L-2', 'L-4', 'L-5']);
   assert.deepEqual(ids({ column: 'fee', 'at-least': 1.5 }), ['L-2', 'L-4']);
@@ -270,17 +389,17 @@ test('a page, a group and an expanded row come only from the narrowed rows', () 
     columns: ['title', 'status'],
     view: { sort: { column: 'id', order: 'ascending' }, page: { size: 2, index: 1 }, group: { column: 'status' } },
   };
-  const result = applyView(root, LOANS, value, ALL);
+  const result = applied(root, LOANS, value, ALL);
   assert.deepEqual(result.page, { index: 1, size: 2, count: 3, total: 5 });
   assert.deepEqual(result.rows, [{ title: 'Night birds', status: 'open' }, { title: 'Clay pots', status: 'overdue' }]);
   assert.deepEqual(result.groups, [
     { value: 'open', rows: [{ title: 'Night birds', status: 'open' }] },
     { value: 'overdue', rows: [{ title: 'Clay pots', status: 'overdue' }] },
   ]);
-  const late = applyView(root, LOANS, { ...value, view: { ...value.view, page: { size: 2, index: 40 } } }, ALL);
+  const late = applied(root, LOANS, { ...value, view: { ...value.view, page: { size: 2, index: 40 } } }, ALL);
   assert.equal(late.page.index, 2);
   assert.deepEqual(late.keys, ['L-5']);
-  const expand = (filter) => applyView(root, LOANS, { source: 'loans', columns: ['title'], view: { filter, expand: { key: 'L-4' } } }, ALL)
+  const expand = (filter) => applied(root, LOANS, { source: 'loans', columns: ['title'], view: { filter, expand: { key: 'L-4' } } }, ALL)
     .expanded;
   assert.deepEqual(expand({ column: 'status', equals: 'overdue' }), LOANS[3]);
   assert.equal(expand({ column: 'status', equals: 'open' }), null);
@@ -292,12 +411,12 @@ test('a page, a group and an expanded row come only from the narrowed rows', () 
 
 test('a view result never adds a row or a column to the resolved rows', () => {
   const root = page();
-  const result = applyView(root, LOANS, { source: 'loans', columns: ['title', 'due'] }, ALL);
+  const result = applied(root, LOANS, { source: 'loans', columns: ['title', 'due'] }, ALL);
   assert.equal(result.rows.length, LOANS.length);
   result.rows.forEach((row, index) => assert.deepEqual(row, { title: LOANS[index].title, due: LOANS[index].due }));
   assert.ok(Object.isFrozen(result) && Object.isFrozen(result.rows) && Object.isFrozen(result.rows[0]));
-  assert.throws(() => applyView(root, [{ id: 'L-9' }], { source: 'loans', columns: ['title'] }, ALL), /source loans: rows\[0\]/);
-  assert.throws(() => applyView(root, LOANS, { source: 'loans', columns: ['title'], view: { sort: 'due' } }, ALL),
+  assert.match(applyError(root, [{ id: 'L-9' }], { source: 'loans', columns: ['title'] }, ALL), /source loans: rows\[0\]/);
+  assert.match(applyError(root, LOANS, { source: 'loans', columns: ['title'], view: { sort: 'due' } }, ALL),
     /value\.view\.sort: must be an object/);
 });
 
@@ -355,7 +474,7 @@ test('the kit reads each input one time, so a getter cannot change a checked val
   let reads = 0;
   const filter = { column: 'status' };
   Object.defineProperty(filter, 'equals', { enumerable: true, get: () => (reads++ === 0 ? 'overdue' : 'open') });
-  const result = applyView(root, LOANS, { source: 'loans', columns: ['id'], view: { filter } }, ALL);
+  const result = applied(root, LOANS, { source: 'loans', columns: ['id'], view: { filter } }, ALL);
   assert.equal(reads, 1);
   assert.deepEqual(result.keys, ['L-2', 'L-4']);
 
@@ -365,9 +484,9 @@ test('the kit reads each input one time, so a getter cannot change a checked val
   const other = {};
   bindSource(other, 'loans', { columns: LOAN_COLUMNS, key: 'id', rows: [row] });
   assert.equal(cellReads, 1);
-  assert.deepEqual(applyView(other, [{ ...LOANS[0] }], { source: 'loans', columns: ['status'] }, ALL).rows, [{ status: 'open' }]);
+  assert.deepEqual(applied(other, [{ ...LOANS[0] }], { source: 'loans', columns: ['status'] }, ALL).rows, [{ status: 'open' }]);
   // A new read gives the value lost. The kit checks that copy, and refuses it.
-  assert.throws(() => applyView(other, [row], { source: 'loans', columns: ['status'] }, ALL), /rows\[0\]\.status: must be one of the values/);
+  assert.match(applyError(other, [row], { source: 'loans', columns: ['status'] }, ALL), /rows\[0\]\.status: must be one of the values/);
   assert.equal(cellReads, 2);
 });
 
@@ -387,7 +506,7 @@ test('a bind reads each field of the spec one time', () => {
   let reads = 0;
   const column = { type: 'text' };
   Object.defineProperty(column, 'name', { enumerable: true, get: () => (reads++ === 0 ? 'title' : 'Title()') });
-  const handle = bindSource({}, 'books', { columns: [column], rows: [{ title: 'River maps' }] });
+  const handle = bindSource({}, 'books', { columns: [column], rows: [{ title: 'River maps' }] }).source;
   assert.equal(reads, 1);
   assert.deepEqual(handle.columns, [{ name: 'title', type: 'text' }]);
 });
