@@ -97,6 +97,66 @@ test('each bound row agrees with the columns', () => {
     ['rows[0].x: must be a finite number or null']);
 });
 
+test('a list with an empty place is refused, because forEach and every skip that place', () => {
+  const root = page();
+  // A filter list with only an empty place gave every row, with no filter and no error.
+  const sparse = { source: 'loans', columns: ['title'], view: { filter: new Array(1) } };
+  assert.deepEqual(checkView(root, sparse, ALL), ['value.view.filter[0]: a list cannot have an empty place']);
+  assert.equal(applyError(root, LOANS, sparse, ALL), 'value.view.filter[0]: a list cannot have an empty place');
+  assert.deepEqual(checkView(root, { source: 'loans', columns: ['title', , 'due'] }, ALL),
+    ['value.columns[1]: a list cannot have an empty place']);
+  assert.deepEqual(checkView(root, { source: 'loans', columns: ['title'], view: { filter: { column: 'status', in: ['open', , 'overdue'] } } }, ALL),
+    ['value.view.filter.in[1]: a list cannot have an empty place']);
+  assert.equal(bindError({}, 'loans', { columns: [LOAN_COLUMNS[0], , LOAN_COLUMNS[1]], rows: [] }),
+    'columns[1]: a list cannot have an empty place');
+  assert.match(bindError({}, 'loans', { columns: [{ name: 'status', type: 'enum', values: ['open', , 'overdue'] }], rows: [] }),
+    /columns\[0\]\.values: must be a list of 1 to/);
+  assert.equal(bindError({}, 'loans', { columns: LOAN_COLUMNS, key: 'id', rows: [LOANS[0], , LOANS[1]] }),
+    'source loans: rows[1]: a list cannot have an empty place');
+  // A long sparse list stops at the item limit, before the kit looks at each place.
+  assert.deepEqual(checkView(root, { source: 'loans', columns: ['title'], view: { filter: new Array(1e9) } }, ALL),
+    ['value.view.filter: the value has more than 500 items']);
+});
+
+test('a view value over the item limit is refused before the kit copies all of it', () => {
+  const root = page();
+  const view = (filter) => ({ source: 'loans', columns: ['title'], view: { filter } });
+  // A list of 4,000,000 items gets its error with no full copy. Before the limit, the copy took seconds.
+  const large = new Array(4e6).fill(0);
+  const start = performance.now();
+  assert.deepEqual(checkView(root, view(large), ALL), ['value.view.filter: the value has more than 500 items']);
+  assert.ok(performance.now() - start < 250, 'the check of a large list must stop at the limit');
+  // An object with more keys than the limit gets the same error.
+  const keys = Object.fromEntries(Array.from({ length: 600 }, (_, index) => [`k${index}`, index]));
+  assert.deepEqual(checkView(root, view(keys), ALL), ['value.view.filter: the value has more than 500 items']);
+  // Two lists of 300 objects are over the limit together. Each object and its value count as items. The kit
+  // reads no value after the limit.
+  let reads = 0;
+  const counted = () => Array.from({ length: 300 }, () => {
+    const item = {};
+    Object.defineProperty(item, 'x', { enumerable: true, get: () => { reads += 1; return 1; } });
+    return item;
+  });
+  const errors = checkView(root, view([counted(), counted()]), ALL);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /^value\.view\.filter\[0\]\[\d+\]\.x: the value has more than 500 items$/);
+  assert.ok(reads < 500, `the kit read ${reads} items`);
+  // A value deeper than the limit gets the path of the first item that is too deep.
+  let deep = 'x';
+  for (let level = 0; level < 8; level += 1) deep = [deep];
+  assert.deepEqual(checkView(root, view(deep), ALL), ['value.view.filter[0][0][0][0][0]: the value is deeper than 6 levels']);
+});
+
+test('a date in a year from 0000 to 0099 is a valid date', () => {
+  const rows = LOANS.map((row, index) => ({ ...row, due: ['0099-12-31', '0000-02-29', '0001-01-01', null, '0050-06-15'][index] }));
+  const root = page(rows);
+  const view = { source: 'loans', columns: ['id'], view: { filter: { column: 'due', equals: '0099-12-31' } } };
+  assert.deepEqual(applied(root, rows, view, ALL).rows, [{ id: 'L-1' }]);
+  // The year 99 is not a leap year, and the year 0 is a leap year.
+  assert.match(bindError({}, 'loans', { columns: LOAN_COLUMNS, key: 'id', rows: [{ ...LOANS[0], due: '0099-02-29' }] }),
+    /rows\[0\]\.due: must be a date/);
+});
+
 test('a fetch result gets the same check as bound rows', async () => {
   const root = {};
   bindSource(root, 'good', { columns: LOAN_COLUMNS, key: 'id', fetch: async () => LOANS });
@@ -495,6 +555,19 @@ test('the kit reads each input one time, so a getter cannot change a checked val
   const result = applied(root, LOANS, { source: 'loans', columns: ['id'], view: { filter } }, ALL);
   assert.equal(reads, 1);
   assert.deepEqual(result.keys, ['L-2', 'L-4']);
+  // An object that occurs two times in the value is read one time. Both places get the same copy.
+  reads = 0;
+  const twice = applied(root, LOANS, { source: 'loans', columns: ['id'], view: { filter: [filter, filter] } }, ALL);
+  assert.equal(reads, 1);
+  assert.deepEqual(twice.keys, ['L-2', 'L-4']);
+  // A shared object counts at each place where it occurs, so repeated references cannot pass the item limit.
+  const shared = Array.from({ length: 300 }, () => 'open');
+  assert.deepEqual(checkView(root, { source: 'loans', columns: ['title'], view: { filter: [shared, shared] } }, ALL),
+    ['value.view.filter[1][192]: the value has more than 500 items']);
+  const many = Array.from({ length: 400 }, () => shared);
+  const errors = checkView(root, { source: 'loans', columns: ['title'], view: { filter: many } }, ALL);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /: the value has more than 500 items$/);
 
   let cellReads = 0;
   const row = { ...LOANS[0] };

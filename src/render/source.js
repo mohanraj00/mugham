@@ -56,6 +56,74 @@ function snapshot(value) {
   return { copy: freezeAll(copy, new WeakSet()) };
 }
 
+// Copy a view value with the item limit and the depth limit of dataErrors. Read each input one time, and
+// stop at the first item over the limit, before the copy takes more time or memory. Thus a large value gets
+// its error and no full copy. Give { copy, errors }, or null for a value that cannot be copied, as
+// structuredClone does for a function, a symbol, a getter that throws or a revoked proxy.
+function boundedCopy(value) {
+  const errors = [];
+  // copies keeps the copy of each object that the kit read. An object that occurs again gets the same copy,
+  // as with structuredClone, so each object is read one time.
+  const state = { count: 0, copies: new Map() };
+  let copy;
+  try {
+    copy = copyItem(value, 'value', errors, state, 0);
+  } catch (error) {
+    if (error !== ITEM_LIMIT) return null;
+  }
+  return errors.length ? { copy: null, errors } : { copy: freezeAll(copy, new WeakSet()), errors };
+}
+
+const ITEM_LIMIT = Symbol('item limit');
+
+function copyItem(value, path, errors, state, depth) {
+  if ((state.count += 1) > MAX_ITEMS) {
+    errors.push(`${path}: the value has more than ${MAX_ITEMS} items`);
+    throw ITEM_LIMIT;
+  }
+  // structuredClone throws for a function and a symbol, so the full value cannot be copied.
+  const primitive = value === null || typeof value !== 'object' ? structuredClone(value) : null;
+  if (depth > MAX_DEPTH) {
+    errors.push(`${path}: the value is deeper than ${MAX_DEPTH} levels`);
+    return null;
+  }
+  if (value === null || typeof value !== 'object') return primitive;
+  if (state.copies.has(value)) return state.copies.get(value);
+  if (Array.isArray(value)) {
+    const length = value.length;
+    if (length > MAX_ITEMS) {
+      errors.push(`${path}: the value has more than ${MAX_ITEMS} items`);
+      throw ITEM_LIMIT;
+    }
+    // An empty place stays empty, so that dataErrors can refuse it.
+    const copy = new Array(length);
+    state.copies.set(value, copy);
+    for (let index = 0; index < length; index += 1) {
+      if (Object.hasOwn(value, index)) copy[index] = copyItem(value[index], `${path}[${index}]`, errors, state, depth + 1);
+    }
+    return copy;
+  }
+  if (!isPlain(value)) {
+    errors.push(`${path}: ${NOT_DATA}`);
+    return null;
+  }
+  const keys = Object.keys(value);
+  if (keys.length > MAX_ITEMS) {
+    errors.push(`${path}: the value has more than ${MAX_ITEMS} items`);
+    throw ITEM_LIMIT;
+  }
+  const copy = {};
+  state.copies.set(value, copy);
+  for (const key of keys) {
+    // defineProperty keeps a key such as __proto__ as data, as structuredClone does.
+    Object.defineProperty(copy, key, {
+      value: copyItem(value[key], `${path}.${key}`, errors, state, depth + 1),
+      enumerable: true, writable: true, configurable: true,
+    });
+  }
+  return copy;
+}
+
 function freezeAll(value, seen) {
   if (value !== null && typeof value === 'object' && !seen.has(value)) {
     seen.add(value);
@@ -66,6 +134,7 @@ function freezeAll(value, seen) {
 }
 
 const NOT_DATA = 'must be plain data: text, a finite number, true, false, null, a list or an object';
+const EMPTY_PLACE = 'a list cannot have an empty place';
 
 // An error that the kit writes. Only the text of this error goes into an error list.
 class SourceError extends TypeError {}
@@ -87,7 +156,9 @@ function isDate(value) {
   const match = typeof value === 'string' && DATE.exec(value);
   if (!match) return false;
   const [year, month, day] = match.slice(1).map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
+  // Date.UTC changes a year from 0 to 99 to 1900 to 1999. setUTCFullYear keeps the year.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
@@ -132,10 +203,19 @@ function adder(errors) {
   };
 }
 
+// Give the index of the first empty place of a sparse list, for example new Array(2), or -1. forEach and every
+// skip an empty place, so each check of a list calls this first. Call it only after a length limit.
+function emptyPlace(list) {
+  for (let index = 0; index < list.length; index += 1) if (!Object.hasOwn(list, index)) return index;
+  return -1;
+}
+
 function columnsOf(columns) {
   if (!Array.isArray(columns) || columns.length < 1 || columns.length > MAX_COLUMNS) {
     throw new SourceError(`columns: must be a list of 1 to ${MAX_COLUMNS} columns`);
   }
+  const empty = emptyPlace(columns);
+  if (empty >= 0) throw new SourceError(`columns[${empty}]: ${EMPTY_PLACE}`);
   const result = new Map();
   const choices = new Map();
   columns.forEach((column, index) => {
@@ -155,7 +235,7 @@ function columnsOf(columns) {
     }
     if (column.type === 'enum') {
       const values = column.values;
-      if (!Array.isArray(values) || values.length < 1 || values.length > MAX_ENUM
+      if (!Array.isArray(values) || values.length < 1 || values.length > MAX_ENUM || emptyPlace(values) >= 0
         || !values.every((value) => typeof value === 'string' && value.length >= 1 && value.length <= MAX_VALUE)
         || new Set(values).size !== values.length) {
         throw new SourceError(`${path}.values: must be a list of 1 to ${MAX_ENUM} unique texts of 1 to ${MAX_VALUE} characters`);
@@ -182,6 +262,11 @@ function checkRows(source, rows) {
   const add = adder(errors);
   if (!Array.isArray(rows) || rows.length > MAX_ROWS) {
     add(`rows: must be a list of ${MAX_ROWS} rows at most`);
+    return errors;
+  }
+  const empty = emptyPlace(rows);
+  if (empty >= 0) {
+    add(`rows[${empty}]: ${EMPTY_PLACE}`);
     return errors;
   }
   const keys = new Set();
@@ -316,6 +401,9 @@ function dataErrors(value, path, add, state = { count: 0 }, depth = 0) {
   if (typeof value === 'string') {
     if (looksLikeCode(value)) add(`${path}: looks like an expression, a formula or a function name, which a view cannot contain`);
   } else if (Array.isArray(value)) {
+    if (value.length > MAX_ITEMS) return add(`${path}: the value has more than ${MAX_ITEMS} items`);
+    const empty = emptyPlace(value);
+    if (empty >= 0) add(`${path}[${empty}]: ${EMPTY_PLACE}`);
     value.forEach((item, index) => dataErrors(item, `${path}[${index}]`, add, state, depth + 1));
   } else if (isPlain(value)) {
     for (const key of Object.keys(value)) {
@@ -429,10 +517,11 @@ export function checkView(root, value, operations) {
 function checkedCopy(root, value, operations) {
   try {
     const declared = operationsOf(operations);
-    const copy = snapshot(value);
+    const copy = boundedCopy(value);
     // A value that cannot be copied, for example a function or a symbol, is not plain data.
     // The kit does not read the input again to find the path, because each read can run code.
     if (!copy) return { errors: [`value: ${NOT_DATA}`], value: null };
+    if (copy.errors.length) return { errors: copy.errors.slice(0, MAX_ERRORS), value: null };
     return { errors: viewErrors(root, copy.copy, declared), value: copy.copy };
   } catch (error) {
     return { errors: [failText(error, 'value')], value: null };
