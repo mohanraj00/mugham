@@ -102,6 +102,10 @@ export class MuTable extends MuElement {
     if (this.fill?.data.source) this.#source.open(this.fill.data.source);
   }
 
+  disconnectedCallback() {
+    this.#source.suspend();
+  }
+
   rendered() {
     this.#source.open(this.fill?.data.source ?? null);
   }

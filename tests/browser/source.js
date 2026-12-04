@@ -144,7 +144,8 @@ async function moveChecks() {
   const away = document.createElement('section');
   stage.append(away);
   const OTHER = ROWS.map((row) => ({ ...row, title: row.title.replace('Loan', 'Other') }));
-  bindSource(away, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => { await held; return OTHER; } });
+  let awayFetches = 0;
+  bindSource(away, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => { awayFetches += 1; await held; return OTHER; } });
   const shown = (node) => node.shadowRoot.querySelectorAll('tbody tr').length;
   const table = mount('table', TABLE);
   await wait(() => table.dataset.state === 'default');
@@ -159,7 +160,50 @@ async function moveChecks() {
   release();
   await wait(() => table.dataset.state === 'default' && grid.dataset.state === 'default');
   check('table: the rows of the new root show after the fetch', rows(table)[0]?.[0] === 'Other 01', rows(table)[0]);
+  check('table and grid: a move opens the source again with one new fetch each', awayFetches === 2, awayFetches);
   away.remove();
+}
+
+async function removeChecks() {
+  const signals = [];
+  bindSource(page, 'pending', { columns: COLUMNS, key: 'id', fetch: ({ signal }) => {
+    signals.push(signal);
+    return new Promise(() => {});
+  } });
+  const source = { ...SOURCE, source: 'pending' };
+  const table = mount('table', { ...TABLE, source });
+  const grid = mount('data-grid', { ...GRID, source });
+  await wait(() => signals.length === 2);
+  table.remove();
+  grid.remove();
+  check('table and grid: a removal aborts the pending fetch', signals.length === 2 && signals.every((signal) => signal.aborted),
+    signals.map((signal) => signal.aborted));
+  page.append(table);
+  await wait(() => signals.length === 3);
+  check('table: a connect after a removal opens the source again', signals.length === 3 && !signals[2].aborted
+    && table.dataset.state === 'loading', `${signals.length} ${table.dataset.state}`);
+  table.remove();
+  check('table: a second removal aborts the new fetch', signals[2]?.aborted === true, signals.length);
+  // A removal of an element with no source, or with a shown view, does nothing and throws no error.
+  const errors = [];
+  const caught = (event) => errors.push(String(event.message ?? event.error));
+  window.addEventListener('error', caught);
+  const plain = mount('table', { label: 'Plain', columns: ['Title'], rows: [] });
+  plain.remove();
+  page.append(plain);
+  const shown = mount('table', TABLE);
+  await wait(() => shown.dataset.state === 'default');
+  const fetched = fetches;
+  shown.remove();
+  page.append(shown);
+  await wait(() => shown.dataset.state === 'default');
+  window.removeEventListener('error', caught);
+  check('table: a removal with no source or with a shown view throws no error', errors.length === 0
+    && plain.dataset.state === 'empty', `${errors} ${plain.dataset.state}`);
+  check('table: a shown view stays after a removal and a connect, with no new fetch', fetches === fetched
+    && rows(shown)[0]?.[0] === 'Loan 01', `${fetches - fetched} ${rows(shown)[0]}`);
+  plain.remove();
+  shown.remove();
 }
 
 const column = (key, label, type, more = {}) => ({ component: 'data-grid-column', version: '1.0.0', data: { key, label, type, ...more } });
@@ -230,6 +274,7 @@ try {
   await staleChecks();
   await gridChecks();
   await moveChecks();
+  await removeChecks();
 } catch (error) {
   check('source: the checks ran to the end', false, error?.stack ?? error);
 }

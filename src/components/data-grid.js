@@ -366,6 +366,10 @@ export class MuDataGrid extends MuElement {
     if (this.fill?.data.source) this.#source.open(this.fill.data.source);
   }
 
+  disconnectedCallback() {
+    this.#source.suspend();
+  }
+
   rendered() {
     this.#flush();
     this.#source.open(this.fill?.data.source ?? null);

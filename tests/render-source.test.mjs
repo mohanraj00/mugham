@@ -207,6 +207,63 @@ test('each open calls the fetch of the page with its own signal, and an aborted 
   assert.equal(throws, 2);
 });
 
+test('a bound source makes at most 4 fetch calls at the same time, and an open that waits can be aborted', async () => {
+  const root = {};
+  const calls = [];
+  bindSource(root, 'busy', { columns: LOAN_COLUMNS, key: 'id', fetch: ({ signal }) => new Promise((done) => {
+    calls.push({ signal, done: () => done(LOANS) });
+  }) });
+  const tick = () => new Promise((done) => setTimeout(done, 0));
+  const controllers = Array.from({ length: 10 }, () => new AbortController());
+  const opens = controllers.map(({ signal }) => resolveSource(root, 'busy', { signal }));
+  opens.forEach((open) => open.catch(() => {}));
+  await tick();
+  assert.equal(calls.length, 4);
+  // An open that waits and is aborted leaves the queue and calls no fetch.
+  controllers[5].abort();
+  await assert.rejects(opens[5], /source busy: the open was cancelled/);
+  // An open that ends gives its place to the next open in the queue.
+  calls[0].done();
+  assert.deepEqual(await opens[0], LOANS);
+  await tick();
+  assert.equal(calls.length, 5);
+  assert.equal(calls[4].signal, controllers[4].signal);
+  // An aborted open with a pending call also gives its place.
+  controllers[1].abort();
+  await assert.rejects(opens[1], /the open was cancelled/);
+  await tick();
+  assert.equal(calls.length, 6);
+  assert.equal(calls[5].signal, controllers[6].signal);
+  for (let index = 2; index < 10; index += 1) {
+    calls.filter((call) => !call.signal.aborted).forEach((call) => call.done());
+    await tick();
+  }
+  assert.equal(calls.length, 9);
+  for (const index of [2, 3, 4, 6, 7, 8, 9]) assert.deepEqual(await opens[index], LOANS);
+  // Aborted opens leave no entry in the queue and hold no place: when the calls end, 4 new opens start at once,
+  // and only live opens get a later place.
+  const held = Array.from({ length: 4 }, () => new AbortController());
+  held.forEach(({ signal }) => resolveSource(root, 'busy', { signal }).catch(() => {}));
+  const queued = Array.from({ length: 50 }, () => new AbortController());
+  const waiting = queued.map(({ signal }) => resolveSource(root, 'busy', { signal }));
+  waiting.forEach((open) => open.catch(() => {}));
+  queued.forEach((controller) => controller.abort());
+  await Promise.allSettled(waiting);
+  const last = resolveSource(root, 'busy');
+  await tick();
+  assert.equal(calls.length, 13);
+  held.forEach((controller) => controller.abort());
+  await tick();
+  assert.equal(calls.length, 14);
+  calls[13].done();
+  assert.deepEqual(await last, LOANS);
+  const fresh = Array.from({ length: 4 }, () => resolveSource(root, 'busy'));
+  await tick();
+  assert.equal(calls.length, 18);
+  calls.slice(14).forEach((call) => call.done());
+  for (const open of fresh) assert.deepEqual(await open, LOANS);
+});
+
 test('a view of an unknown source is refused', () => {
   const errors = checkView(page(), { source: 'members', columns: ['name'] }, ALL);
   assert.deepEqual(errors, ['value.source: no source with the name "members" is bound on this page']);

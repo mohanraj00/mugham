@@ -17,6 +17,8 @@ const MAX_FILTERS = 8;
 const MAX_CHOICES = 20;
 const MAX_ENUM = 100;
 const MAX_PAGE_SIZE = 100;
+// The most fetch calls of one bound source at the same time. A later open waits for a free place.
+const MAX_FETCHES = 4;
 const MAX_PAGE_INDEX = 10000;
 const MAX_DEPTH = 6;
 const MAX_ITEMS = 500;
@@ -385,9 +387,45 @@ export function sourceColumns(root, name) {
   return source ? Object.freeze({ key: source.key, columns: source.columns }) : null;
 }
 
+// The fetch places of each bound source: { active, waiting }. An entry of waiting is the start function of an open.
+const places = new WeakMap();
+
+// Take a free fetch place of source, or give a promise that resolves when an earlier open gives its place. An
+// abort of signal removes the open from the queue, and the promise rejects.
+function takePlace(source, signal) {
+  let place = places.get(source);
+  if (!place) places.set(source, place = { active: 0, waiting: [] });
+  if (place.active < MAX_FETCHES) {
+    place.active += 1;
+    return null;
+  }
+  return new Promise((resolve, reject) => {
+    const start = () => {
+      signal.removeEventListener('abort', leave);
+      resolve();
+    };
+    const leave = () => {
+      place.waiting.splice(place.waiting.indexOf(start), 1);
+      reject(new Error('cancelled'));
+    };
+    place.waiting.push(start);
+    signal.addEventListener('abort', leave, { once: true });
+  });
+}
+
+// Give the place to the first open that waits, or free it.
+function givePlace(source) {
+  const place = places.get(source);
+  const next = place.waiting.shift();
+  if (next) next();
+  else place.active -= 1;
+}
+
 // Give the frozen rows of a bound source. A fetch result gets the same check as bound rows. Each open calls the
 // fetch of the page with its own signal, so the page checks the session at each call, and no open gets the rows of
-// another open. When the signal aborts, the open stops at once with an error and gives no rows.
+// another open. When the signal aborts, the open stops at once with an error and gives no rows. A source has at
+// most MAX_FETCHES calls at the same time. A later open waits, and an abort gives the place to the next open, so
+// a page that stops its request on the abort has a fixed bound of requests.
 export async function resolveSource(root, name, { signal } = {}) {
   const source = bound(root, name);
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
@@ -395,7 +433,28 @@ export async function resolveSource(root, name, { signal } = {}) {
   const cancelled = () => new Error(`source ${source.name}: the open was cancelled`);
   if (signal?.aborted) throw cancelled();
   const own = signal ?? new AbortController().signal;
-  const stop = new Promise((_, reject) => own.addEventListener('abort', () => reject(cancelled()), { once: true }));
+  const wait = takePlace(source, own);
+  if (wait) {
+    try {
+      await wait;
+    } catch {
+      throw cancelled();
+    }
+  }
+  let held = true;
+  const free = () => {
+    if (!held) return;
+    held = false;
+    givePlace(source);
+  };
+  if (own.aborted) {
+    free();
+    throw cancelled();
+  }
+  const stop = new Promise((_, reject) => own.addEventListener('abort', () => {
+    free();
+    reject(cancelled());
+  }, { once: true }));
   stop.catch(() => {});
   let rows;
   try {
@@ -403,6 +462,8 @@ export async function resolveSource(root, name, { signal } = {}) {
   } catch (cause) {
     if (own.aborted) throw cancelled();
     throw new Error(`source ${source.name}: the fetch failed`, { cause });
+  } finally {
+    free();
   }
   if (own.aborted) throw cancelled();
   return checkedRows(source, rows);

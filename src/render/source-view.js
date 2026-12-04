@@ -152,6 +152,12 @@ export class SourceView {
     });
   }
 
+  // Abort a pending fetch when the host leaves the page, so a removed element holds no request. A shown view stays,
+  // and the next connect opens the source again when it has no view.
+  suspend() {
+    if (this.#opening) this.#reset();
+  }
+
   close() {
     this.#reset();
     this.#value = null;
