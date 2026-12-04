@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { validateArrange, validateFill } from '../src/kit.js';
+import { bindFollowUp, validateFollowUp } from '../src/actions/follow-up.js';
 
 const GUIDES = ['adaptive.md', 'design.md'];
 const BLOCK = /^```(\w*)\n([\s\S]*?)^```$/gm;
@@ -13,10 +14,9 @@ const BLOCK = /^```(\w*)\n([\s\S]*?)^```$/gm;
 const OPERATIONS = ['sort', 'filter', 'page'];
 const OPERATIONS_TEXT = 'the table declares the operations `sort`, `filter` and `page`';
 
-// The engines of view operations (#278) and follow-ups (#279). A block that uses an engine is checked only when
-// that engine is in the checkout. Each other block is always checked. Remove this skip when the two engines are on main.
+// The engine of view operations (#278). A view block is checked only when that engine is in the checkout. Each
+// other block is always checked. Remove this skip when the engine is on main.
 const SOURCE_ENGINE = new URL('../src/render/source.js', import.meta.url);
-const FOLLOW_UP_ENGINE = new URL('../src/actions/follow-up.js', import.meta.url);
 
 function text(name) {
   return readFileSync(new URL(`../docs/guides/${name}`, import.meta.url), 'utf8');
@@ -88,11 +88,6 @@ async function check(name, skipped = []) {
       binding = value;
     } else if (kind === 'follow-up') {
       assert.ok(binding, `${where}: a follow-up binding must come before a reference`);
-      if (!existsSync(FOLLOW_UP_ENGINE)) {
-        skipped.push(where);
-        continue;
-      }
-      const { bindFollowUp, validateFollowUp } = await import(FOLLOW_UP_ENGINE);
       const root = {};
       bindFollowUp(root, binding.id, { label: binding.label, template: binding.template });
       assert.deepEqual(validateFollowUp(root, value), expected, where);
