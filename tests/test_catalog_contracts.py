@@ -707,3 +707,30 @@ class CatalogContractTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+# The token scales of docs/contracts/composition.md. A layout or emphasis field selects a value of its scale.
+SCALES = {'gap': ['small', 'medium', 'large'], 'density': ['compact', 'comfortable'], 'emphasis': ['primary', 'secondary']}
+# A fill gives no pixel value, no color, no style and no breakpoint, so no field has one of these names.
+FREE_STYLE = ('color', 'colour', 'background', 'style', 'class', 'css', 'pixel', 'px', 'breakpoint', 'margin', 'padding',
+              'font')
+
+
+class TokenScaleTest(unittest.TestCase):
+    def test_each_layout_and_emphasis_field_selects_from_its_scale(self):
+        found = {}
+        for name, contract in CATALOG.items():
+            for key, field in contract.get('data', {}).items():
+                if key in SCALES:
+                    found.setdefault(key, []).append(name)
+                    with self.subTest(component=name, field=key):
+                        self.assertEqual(field.get('type'), 'enum')
+                        self.assertEqual(field.get('values'), SCALES[key])
+        self.assertEqual({key: sorted(names) for key, names in found.items()},
+                         {'gap': ['grid', 'stack'], 'density': ['grid', 'stack'], 'emphasis': ['button']})
+
+    def test_no_field_takes_a_free_style_value(self):
+        for name, contract in CATALOG.items():
+            for key in contract.get('data', {}):
+                with self.subTest(component=name, field=key):
+                    self.assertFalse(any(word in key.split('_') for word in FREE_STYLE))

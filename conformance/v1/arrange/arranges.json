@@ -734,6 +734,727 @@
         "forced_colors": true,
         "reduced_motion": true
       }
+    },
+    "rich-code": {
+      "format": 2,
+      "name": "rich-code",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A code block node of rich text. The kit shows the text as text in a fixed-width font and runs nothing.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "text": {
+          "type": "text",
+          "label": "Code",
+          "required": true,
+          "min_length": 1,
+          "max_length": 10000
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "color.border",
+        "space.1",
+        "space.2",
+        "type.body",
+        "radius.1"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "rich-heading": {
+      "format": 2,
+      "name": "rich-heading",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A heading node of rich text. The level is relative to the first heading level that page code sets. A heading cannot skip a level.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "level": {
+          "type": "integer",
+          "label": "Level",
+          "required": true,
+          "minimum": 1,
+          "maximum": 3
+        },
+        "content": {
+          "type": "list",
+          "label": "Content",
+          "required": true,
+          "max_items": 50,
+          "items": {
+            "type": "component",
+            "label": "Inline node",
+            "required": true,
+            "names": [
+              "rich-span",
+              "rich-link"
+            ]
+          }
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "color.border",
+        "space.1",
+        "space.2",
+        "type.body",
+        "type.weight-strong"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "rich-link": {
+      "format": 2,
+      "name": "rich-link",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "An inline link node of rich text. The kit shows a button with the link text, and shows the target on hover and on focus. Page code sets the schemes that can open. The target opens only after a person presses the button.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "text": {
+          "type": "text",
+          "label": "Link text",
+          "required": true,
+          "min_length": 1,
+          "max_length": 200
+        },
+        "url": {
+          "type": "text",
+          "label": "Target",
+          "required": true,
+          "min_length": 1,
+          "max_length": 2000
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.accent",
+        "color.surface",
+        "color.border",
+        "space.1",
+        "space.2",
+        "radius.1",
+        "type.body",
+        "type.caption"
+      ],
+      "accessibility": {
+        "role": "button",
+        "name": {
+          "field": "text"
+        },
+        "keyboard": [
+          "Tab",
+          "Shift+Tab",
+          "Enter",
+          "Space",
+          "Escape"
+        ],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "rich-list": {
+      "format": 2,
+      "name": "rich-list",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A list node of rich text, with bullets or with numbers. Each item is a paragraph node.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "ordered": {
+          "type": "boolean",
+          "label": "Numbered list",
+          "required": false
+        },
+        "items": {
+          "type": "list",
+          "label": "Items",
+          "required": true,
+          "max_items": 50,
+          "items": {
+            "type": "component",
+            "label": "Item",
+            "required": true,
+            "name": "rich-paragraph"
+          }
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "color.border",
+        "space.1",
+        "space.2",
+        "type.body",
+        "space.4"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "rich-paragraph": {
+      "format": 2,
+      "name": "rich-paragraph",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A paragraph node of rich text: a list of inline nodes. It is also the content of a list item and of a quote.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "content": {
+          "type": "list",
+          "label": "Content",
+          "required": true,
+          "max_items": 50,
+          "items": {
+            "type": "component",
+            "label": "Inline node",
+            "required": true,
+            "names": [
+              "rich-span",
+              "rich-link"
+            ]
+          }
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "color.border",
+        "space.1",
+        "space.2",
+        "type.body"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "rich-quote": {
+      "format": 2,
+      "name": "rich-quote",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A quote node of rich text: a list of paragraph nodes.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "paragraphs": {
+          "type": "list",
+          "label": "Paragraphs",
+          "required": true,
+          "max_items": 20,
+          "items": {
+            "type": "component",
+            "label": "Paragraph",
+            "required": true,
+            "name": "rich-paragraph"
+          }
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "color.border",
+        "space.1",
+        "space.2",
+        "type.body",
+        "space.3"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "rich-span": {
+      "format": 2,
+      "name": "rich-span",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "An inline text node of rich text, with one optional mark: emphasis, strong or code.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "text": {
+          "type": "text",
+          "label": "Text",
+          "required": true,
+          "min_length": 1,
+          "max_length": 2000
+        },
+        "mark": {
+          "type": "enum",
+          "label": "Mark",
+          "required": false,
+          "values": [
+            "emphasis",
+            "strong",
+            "code"
+          ]
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.border",
+        "radius.1",
+        "type.body",
+        "type.weight-strong"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "rich-text": {
+      "format": 2,
+      "name": "rich-text",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "Rich text as a tree of typed nodes. Page code sets the link schemes and first heading level. To mark top-level blocks, page code must give the current fill revision. A new or refused fill clears the marks and makes the old revision stale. A policy change keeps both if the fill is still valid.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [
+        {
+          "name": "approval-mark",
+          "description": "Approval state from page code, with visible text and a group name.",
+          "guardrail": true
+        },
+        {
+          "name": "authorship",
+          "description": "Type and ID of the author, with a name when available.",
+          "guardrail": true
+        },
+        {
+          "name": "code",
+          "description": "Block of code.",
+          "guardrail": false
+        },
+        {
+          "name": "copy",
+          "description": "Button that copies text.",
+          "guardrail": true
+        },
+        {
+          "name": "copy-status",
+          "description": "Result of the copy operation.",
+          "guardrail": true
+        },
+        {
+          "name": "details",
+          "description": "Control and technical details of a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "empty",
+          "description": "Message that shows when there are no items.",
+          "guardrail": false
+        },
+        {
+          "name": "link",
+          "description": "Link to a page.",
+          "guardrail": true
+        },
+        {
+          "name": "next",
+          "description": "Next step after a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "read-more-content",
+          "description": "Full text with a limit on its initial height.",
+          "guardrail": true
+        },
+        {
+          "name": "read-more-toggle",
+          "description": "Button that shows more or less text.",
+          "guardrail": true
+        },
+        {
+          "name": "reason",
+          "description": "Reason for a refusal or an edit error.",
+          "guardrail": true
+        },
+        {
+          "name": "rich-text",
+          "description": "Group that contains the rich text.",
+          "guardrail": false
+        },
+        {
+          "name": "target",
+          "description": "Address of a link.",
+          "guardrail": true
+        }
+      ],
+      "data": {
+        "blocks": {
+          "type": "list",
+          "label": "Blocks",
+          "required": true,
+          "max_items": 100,
+          "items": {
+            "type": "component",
+            "label": "Block",
+            "required": true,
+            "names": [
+              "rich-paragraph",
+              "rich-heading",
+              "rich-list",
+              "rich-code",
+              "rich-quote"
+            ]
+          }
+        },
+        "clamp": {
+          "type": "integer",
+          "label": "Initial lines",
+          "required": false,
+          "minimum": 1,
+          "maximum": 20
+        }
+      },
+      "states": [
+        "default",
+        "empty",
+        "refused"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "color.surface",
+        "color.border",
+        "color.accent",
+        "color.focus",
+        "space.1",
+        "space.2",
+        "space.3",
+        "space.4",
+        "radius.1",
+        "type.body",
+        "type.caption",
+        "type.weight-strong",
+        "color.success",
+        "color.on-success",
+        "color.warning",
+        "color.on-warning",
+        "color.danger",
+        "radius.2",
+        "size.control"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [
+          "Tab",
+          "Shift+Tab",
+          "Enter",
+          "Space",
+          "Escape"
+        ],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "table": {
+      "format": 2,
+      "name": "table",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "Text columns and rows with optional status text. Columns must not be empty. Each row has one cell per column. Each status is in status_values. The sort key is a zero-based column index. Sort direction needs a sort key. Equal cells keep their input order. A new fill resets the sort.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [
+        {
+          "name": "authorship",
+          "description": "Type and ID of the author, with a name when available.",
+          "guardrail": true
+        },
+        {
+          "name": "copy",
+          "description": "Button that copies text.",
+          "guardrail": true
+        },
+        {
+          "name": "copy-status",
+          "description": "Result of the copy operation.",
+          "guardrail": true
+        },
+        {
+          "name": "details",
+          "description": "Control and technical details of a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "empty",
+          "description": "Message that shows when there are no items.",
+          "guardrail": false
+        },
+        {
+          "name": "icon",
+          "description": "Decorative SVG icon of a sort mark.",
+          "guardrail": false
+        },
+        {
+          "name": "next",
+          "description": "Next step after a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "reason",
+          "description": "Reason for a refusal or an edit error.",
+          "guardrail": true
+        },
+        {
+          "name": "sort-mark",
+          "description": "Mark after a column label. It shows that the column can sort, and the sort direction.",
+          "guardrail": false
+        },
+        {
+          "name": "sort-status",
+          "description": "Text that gives the sort column and direction.",
+          "guardrail": true
+        },
+        {
+          "name": "table",
+          "description": "Scroll area that contains the table.",
+          "guardrail": false
+        }
+      ],
+      "data": {
+        "label": {
+          "type": "text",
+          "label": "Table name",
+          "required": true,
+          "min_length": 1,
+          "max_length": 120
+        },
+        "columns": {
+          "type": "list",
+          "label": "Column headers",
+          "required": true,
+          "max_items": 12,
+          "items": {
+            "type": "text",
+            "label": "Header",
+            "required": true,
+            "min_length": 1,
+            "max_length": 80
+          }
+        },
+        "rows": {
+          "type": "list",
+          "label": "Rows",
+          "required": true,
+          "max_items": 500,
+          "items": {
+            "type": "component",
+            "label": "Row",
+            "required": true,
+            "name": "table-row"
+          }
+        },
+        "sort_key": {
+          "type": "integer",
+          "label": "Column index to sort",
+          "required": false,
+          "minimum": 0,
+          "maximum": 11
+        },
+        "sort_direction": {
+          "type": "enum",
+          "label": "Sort direction",
+          "required": false,
+          "values": [
+            "ascending",
+            "descending"
+          ]
+        },
+        "status_values": {
+          "type": "list",
+          "label": "Allowed row status values",
+          "required": false,
+          "max_items": 20,
+          "items": {
+            "type": "text",
+            "label": "Status",
+            "required": true,
+            "min_length": 1,
+            "max_length": 80
+          }
+        }
+      },
+      "states": [
+        "default",
+        "empty",
+        "refused"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "color.border",
+        "color.surface",
+        "size.column-narrow",
+        "size.column-wide",
+        "space.1",
+        "space.2",
+        "space.3",
+        "type.body",
+        "type.caption",
+        "type.weight-strong",
+        "color.surface-subtle",
+        "radius.1",
+        "size.control",
+        "size.icon"
+      ],
+      "accessibility": {
+        "role": "group",
+        "name": {
+          "field": "label"
+        },
+        "keyboard": [
+          "Tab",
+          "Shift+Tab",
+          "Enter",
+          "Space"
+        ],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "table-row": {
+      "format": 2,
+      "name": "table-row",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A row in a table. Cells follow the column order. The optional status is text from the application or the service. The table checks the cell count and the allowed status values.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "cells": {
+          "type": "list",
+          "label": "Cells",
+          "required": true,
+          "max_items": 12,
+          "items": {
+            "type": "text",
+            "label": "Cell",
+            "required": true,
+            "max_length": 500
+          }
+        },
+        "status": {
+          "type": "text",
+          "label": "Row status",
+          "required": false,
+          "min_length": 1,
+          "max_length": 80
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.border",
+        "type.body"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
     }
   },
   "surface": {
@@ -754,6 +1475,15 @@
           "fact"
         ],
         "max": 1
+      },
+      {
+        "name": "list",
+        "allow": [
+          "table",
+          "rich-text"
+        ],
+        "max": 2,
+        "width": "narrow"
       }
     ],
     "actions": {
@@ -1356,6 +2086,107 @@
       },
       "errors": [
         "items[0].action: action-button does not use the key accept of the binding of the action attach"
+      ]
+    },
+    {
+      "name": "three columns in a narrow region",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "list",
+        "items": [
+          {
+            "component": "table",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loans",
+              "columns": [
+                "Title",
+                "Due",
+                "Fee"
+              ],
+              "rows": []
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "four columns in a narrow region",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "list",
+        "items": [
+          {
+            "component": "table",
+            "version": "1.0.0",
+            "data": {
+              "label": "Loans",
+              "columns": [
+                "Title",
+                "Due",
+                "Fee",
+                "Shelf"
+              ],
+              "rows": []
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.columns: a narrow region shows 3 columns at most (rule grid-columns)"
+      ]
+    },
+    {
+      "name": "a heading that skips a level",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "list",
+        "items": [
+          {
+            "component": "rich-text",
+            "version": "1.0.0",
+            "data": {
+              "blocks": [
+                {
+                  "component": "rich-heading",
+                  "version": "1.0.0",
+                  "data": {
+                    "level": 1,
+                    "content": [
+                      {
+                        "component": "rich-span",
+                        "version": "1.0.0",
+                        "data": {
+                          "text": "Loans"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "component": "rich-heading",
+                  "version": "1.0.0",
+                  "data": {
+                    "level": 3,
+                    "content": [
+                      {
+                        "component": "rich-span",
+                        "version": "1.0.0",
+                        "data": {
+                          "text": "Loans"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.blocks[1].data.level: a heading cannot skip a level (rule heading-order)"
       ]
     }
   ]

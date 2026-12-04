@@ -192,6 +192,20 @@
   --mu-type-body: 400 0.8125rem/1.3846 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
   --mu-type-caption: 400 0.6875rem/1.4 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
 }
+[data-mu-density="comfortable"] {
+  --mu-size-column-medium: 16rem;
+  --mu-size-column-narrow: 12rem;
+  --mu-size-column-wide: 22rem;
+  --mu-size-control: 2rem;
+  --mu-size-field: 20rem;
+  --mu-size-icon: 1rem;
+  --mu-space-1: 0.25rem;
+  --mu-space-2: 0.5rem;
+  --mu-space-3: 0.75rem;
+  --mu-space-4: 1rem;
+  --mu-type-body: 400 0.875rem/1.5 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
+  --mu-type-caption: 400 0.75rem/1.3333 Instrument Sans, system-ui, -apple-system, Segoe UI, sans-serif;
+}
 @media (prefers-reduced-motion: reduce) {
   :root {
     --mu-motion-fast: 0ms;

@@ -21,6 +21,9 @@
       "check": "no-code"
     },
     {
+      "check": "rules"
+    },
+    {
       "check": "mentions",
       "texts": [
         "C-02"

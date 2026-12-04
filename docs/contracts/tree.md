@@ -48,6 +48,7 @@ A region has these keys:
 | `name` | A lowercase name of 1 to 40 characters, for example `answer`. Each region has a different name. |
 | `allow` | The list of the permitted components. Each must have a contract in the registry with `ai_content: true`, or be `action-button`. A different component with no model content, for example `steps`, `badge` or `empty-state`, shows its text as content of the page with no actor, so a model cannot arrange it. |
 | `max` | The maximum number of items, an integer from 1 to 20. |
+| `width` | The declared width of the region: `narrow`, `medium` or `wide`. Optional. The rule `grid-columns` of the [composition rules](composition.md) reads it. |
 
 Each region is one element below `root` with the attribute `data-mu-region` and the name of the region. The children of that element are the default content of the page. An invalid declaration, a region with no element or with more than one element, or a region element that holds another element with `data-mu-region` causes a `TypeError`. A fill of a region removes its earlier content, so a fill of an outer region would remove an inner region from the page. The kit keeps a copy of the declaration, so a later change of the page object does not change the bounds.
 
@@ -67,6 +68,7 @@ Each region is one element below `root` with the attribute `data-mu-region` and 
 - Two items name the same operation: the same action id, or two action ids that the page bound to one tool and the same arguments. One operation has one element, because two elements have two idempotency keys.
 - The label of an action item is not equal to the label of its bound action: `label` of `action-button` and `upload`, and `submit_label` of `editable-form` and `form-card`.
 - An `action-button` item gives a `description` that is not the description of its binding, or gives no description when the binding has one. An action button has no model content, so the binding must fix each visible text of it.
+- An item, or the items of the region as one group, break a [composition rule](composition.md): `one-primary`, `heading-order`, `empty-section` or `grid-columns`. The error ends with `(rule <code>)`.
 - `surface.arrange` only: the element of an item refuses its fill for a rule of its component, for example an `editable-form` with a `title` that is not the title of its binding. `validateArrange` has no page, so it cannot find this error.
 - `surface.arrange` only: the region has an action element that is pending or waits for a confirm step, at any depth, and the fill does not keep it.
 - `surface.arrange` only: a new action item has the tool and the bound arguments of an element below `root` that stays on the page: an element in another region, or page content outside the nodes that the fill removes. The page binding is the one owner of its action.
@@ -88,7 +90,7 @@ For Compose, the policy also gives the maximum depth of the tree, the maximum nu
 | `{ "bind": "<name>" }` | A value that the page bound in code. The kit shows the full binding: the value, its label, its unit, its subject and its citation. |
 | `{ "source": "<name>", "columns": ["<column>", ...] }` | A data source that the page bound in code, and the columns to show. The tree does not copy the rows. |
 
-A tree cannot hide, move or replace a fixed region. A tree has no pixel value and no color.
+A tree cannot hide, move or replace a fixed region. A tree has no pixel value and no color. The [composition rules](composition.md) apply to each node, and the optional key `width` of the policy gives the declared width.
 
 ## The meaning of a bound value
 

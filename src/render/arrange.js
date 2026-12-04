@@ -2,6 +2,7 @@
 // It gives the same errors in a browser and in Node.js. The check never changes its arguments.
 import { BINDING_KEYS, bindingErrors } from '../actions/action.js';
 import { fillErrors } from './validate.js';
+import { WIDTH_COLUMNS, fillRuleErrors, groupErrors } from './rules.js';
 
 // The components that take an action binding of the page: each component with a list of binding keys. An item of
 // one of these components names a bound action.
@@ -17,7 +18,7 @@ export const MAX_ACTIONS = 40;
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const MAX_NAME = 40;
 const DECLARATION_KEYS = new Set(['regions', 'actions', 'actor']);
-const REGION_KEYS = new Set(['name', 'allow', 'max']);
+const REGION_KEYS = new Set(['name', 'allow', 'max', 'width']);
 const ARRANGE_KEYS = new Set(['arrange', 'items']);
 
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
@@ -58,6 +59,9 @@ export function declarationErrors(declaration, catalog) {
       else if (names.has(region.name)) errors.push(`${path}.name: two regions have the name ${region.name}`);
       else names.add(region.name);
       if (!isCount(region.max, MAX_ITEMS)) errors.push(`${path}.max: must be an integer from 1 to ${MAX_ITEMS}`);
+      if (own(region, 'width') && !own(WIDTH_COLUMNS, region.width)) {
+        errors.push(`${path}.width: must be narrow, medium or wide`);
+      }
       const allow = region.allow;
       if (!Array.isArray(allow) || allow.length < 1) {
         errors.push(`${path}.allow: must be a list of 1 or more component names`);
@@ -138,6 +142,11 @@ export function arrangeErrors(value, declaration, catalog) {
     const found = fillErrors(fill, catalog, path);
     errors.push(...found);
     if (found.length) return;
+    // The composition rules of docs/contracts/composition.md, in the item. The region is a group too: the check
+    // after the items gives the rule one-primary for it.
+    const ruled = fillRuleErrors(fill, path, region.width);
+    errors.push(...ruled);
+    if (ruled.length) return;
     if (!ACTION_COMPONENTS.has(name)) {
       if (own(item, 'action')) errors.push(`${path}.action: ${name} does not take an action`);
       return;
@@ -173,5 +182,7 @@ export function arrangeErrors(value, declaration, catalog) {
       errors.push(`${path}.data.description: must be equal to the description of the bound action ${action}`);
     }
   });
+  // The items of the region are one group for the rule one-primary.
+  if (!errors.length) errors.push(...groupErrors(value.items, 'items'));
   return errors;
 }

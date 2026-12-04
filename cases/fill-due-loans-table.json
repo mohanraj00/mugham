@@ -21,6 +21,9 @@
       "check": "no-code"
     },
     {
+      "check": "rules"
+    },
+    {
       "check": "components",
       "component": "table-row",
       "min": 3,

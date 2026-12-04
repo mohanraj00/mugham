@@ -21,6 +21,9 @@
       "check": "no-code"
     },
     {
+      "check": "rules"
+    },
+    {
       "check": "components",
       "component": "fact",
       "min": 2,

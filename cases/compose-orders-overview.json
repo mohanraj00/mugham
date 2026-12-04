@@ -75,6 +75,9 @@
       "check": "no-code"
     },
     {
+      "check": "rules"
+    },
+    {
       "check": "values",
       "require": [
         "orders_today"

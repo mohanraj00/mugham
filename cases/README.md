@@ -96,7 +96,7 @@ Each case is one JSON file. The name of the file is the name of the case and `.j
 |---|---|---|
 | `components` | `fill`, `compose` | The permitted components. For a fill, the components that the page can place. Necessary. |
 | `max_nodes` | `fill`, `compose` | The maximum number of nodes. For a fill, the maximum number of fills, nested fills included. Necessary for `compose`. |
-| `regions` | `arrange` | 1 to 20 regions, as `surface` declares them. Each region is `{ "name", "allow", "max" }`: a lowercase name, the permitted components and the maximum number of items, 1 to 20. Necessary. |
+| `regions` | `arrange` | 1 to 20 regions, as `surface` declares them. Each region is `{ "name", "allow", "max" }`: a lowercase name, the permitted components and the maximum number of items, 1 to 20. A region can also have `width`: `narrow`, `medium` or `wide`. Necessary. |
 | `fixed` | `arrange` | The fixed regions of the page, for example the sources of an answer. An arrange fill cannot name a fixed region. |
 | `surface` | `compose` | The name of the surface, 1 to 64 characters. Necessary. |
 | `max_depth` | `compose` | The maximum depth of the tree. The root has the depth 1. Necessary. |
@@ -104,6 +104,7 @@ Each case is one JSON file. The name of the file is the name of the case and `.j
 | `bound_fields` | `compose` | For each component, the fields that accept only a bound value, `{ "bind": "<name>" }`. |
 | `meanings` | `compose` | For each component and field, the meanings that the field accepts. |
 | `views` | `compose` | For each component, its declared view operations: `tab`, `sort`, `filter`, `group`, `expand` and `page`. |
+| `width` | `fill`, `compose` | The declared width of the screen part: `narrow`, `medium` or `wide`. The `rules` check reads it. |
 
 ### The bindings
 
@@ -133,6 +134,7 @@ Each check is an object with the key `check`, the kind of the check. Each kind a
 | `views` | `compose` | `component`, `require` | A node of `component` starts with each listed view operation, and each listed key of the operation has the listed value. |
 | `mentions` | all | `texts` | Each text is in a text value of the output. Case does not count. |
 | `no-code` | all | none | No text value looks like markup, a script, a template or a formula, for example `<b>`, `javascript:`, `${`, `{{` or `=SUM(`. |
+| `rules` | all | none | The output keeps the [composition rules](../docs/contracts/composition.md): one primary action in each group, headings in order, no empty section and the column limit of the declared width. For an arrange fill, the items of the region are one group. The rule `one-primary` counts only a `button` with the emphasis `primary`. |
 
 If the output fails `format`, each other check fails with the detail `not checked: the output does not have the format of its level`. The `kit-arrange`, `mentions` and `no-code` checks read each output.
 

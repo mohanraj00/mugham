@@ -93,6 +93,9 @@
       "check": "no-code"
     },
     {
+      "check": "rules"
+    },
+    {
       "check": "values",
       "require": [
         "books_on_loan"
