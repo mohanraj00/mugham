@@ -555,6 +555,19 @@ test('the kit reads each input one time, so a getter cannot change a checked val
   const result = applied(root, LOANS, { source: 'loans', columns: ['id'], view: { filter } }, ALL);
   assert.equal(reads, 1);
   assert.deepEqual(result.keys, ['L-2', 'L-4']);
+  // An object that occurs two times in the value is read one time. Both places get the same copy.
+  reads = 0;
+  const twice = applied(root, LOANS, { source: 'loans', columns: ['id'], view: { filter: [filter, filter] } }, ALL);
+  assert.equal(reads, 1);
+  assert.deepEqual(twice.keys, ['L-2', 'L-4']);
+  // A shared object counts at each place where it occurs, so repeated references cannot pass the item limit.
+  const shared = Array.from({ length: 300 }, () => 'open');
+  assert.deepEqual(checkView(root, { source: 'loans', columns: ['title'], view: { filter: [shared, shared] } }, ALL),
+    ['value.view.filter[1][192]: the value has more than 500 items']);
+  const many = Array.from({ length: 400 }, () => shared);
+  const errors = checkView(root, { source: 'loans', columns: ['title'], view: { filter: many } }, ALL);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /: the value has more than 500 items$/);
 
   let cellReads = 0;
   const row = { ...LOANS[0] };

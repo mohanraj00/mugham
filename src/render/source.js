@@ -62,7 +62,9 @@ function snapshot(value) {
 // structuredClone does for a function, a symbol, a getter that throws or a revoked proxy.
 function boundedCopy(value) {
   const errors = [];
-  const state = { count: 0 };
+  // copies keeps the copy of each object that the kit read. An object that occurs again gets the same copy,
+  // as with structuredClone, so each object is read one time.
+  const state = { count: 0, copies: new Map() };
   let copy;
   try {
     copy = copyItem(value, 'value', errors, state, 0);
@@ -86,6 +88,7 @@ function copyItem(value, path, errors, state, depth) {
     return null;
   }
   if (value === null || typeof value !== 'object') return primitive;
+  if (state.copies.has(value)) return state.copies.get(value);
   if (Array.isArray(value)) {
     const length = value.length;
     if (length > MAX_ITEMS) {
@@ -94,6 +97,7 @@ function copyItem(value, path, errors, state, depth) {
     }
     // An empty place stays empty, so that dataErrors can refuse it.
     const copy = new Array(length);
+    state.copies.set(value, copy);
     for (let index = 0; index < length; index += 1) {
       if (Object.hasOwn(value, index)) copy[index] = copyItem(value[index], `${path}[${index}]`, errors, state, depth + 1);
     }
@@ -109,6 +113,7 @@ function copyItem(value, path, errors, state, depth) {
     throw ITEM_LIMIT;
   }
   const copy = {};
+  state.copies.set(value, copy);
   for (const key of keys) {
     // defineProperty keeps a key such as __proto__ as data, as structuredClone does.
     Object.defineProperty(copy, key, {
