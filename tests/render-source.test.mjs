@@ -118,6 +118,35 @@ test('a list with an empty place is refused, because forEach and every skip that
     ['value.view.filter: the value has more than 500 items']);
 });
 
+test('a view value over the item limit is refused before the kit copies all of it', () => {
+  const root = page();
+  const view = (filter) => ({ source: 'loans', columns: ['title'], view: { filter } });
+  // A list of 4,000,000 items gets its error with no full copy. Before the limit, the copy took seconds.
+  const large = new Array(4e6).fill(0);
+  const start = performance.now();
+  assert.deepEqual(checkView(root, view(large), ALL), ['value.view.filter: the value has more than 500 items']);
+  assert.ok(performance.now() - start < 250, 'the check of a large list must stop at the limit');
+  // An object with more keys than the limit gets the same error.
+  const keys = Object.fromEntries(Array.from({ length: 600 }, (_, index) => [`k${index}`, index]));
+  assert.deepEqual(checkView(root, view(keys), ALL), ['value.view.filter: the value has more than 500 items']);
+  // Two lists of 300 objects are over the limit together. Each object and its value count as items. The kit
+  // reads no value after the limit.
+  let reads = 0;
+  const counted = () => Array.from({ length: 300 }, () => {
+    const item = {};
+    Object.defineProperty(item, 'x', { enumerable: true, get: () => { reads += 1; return 1; } });
+    return item;
+  });
+  const errors = checkView(root, view([counted(), counted()]), ALL);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /^value\.view\.filter\[0\]\[\d+\]\.x: the value has more than 500 items$/);
+  assert.ok(reads < 500, `the kit read ${reads} items`);
+  // A value deeper than the limit gets the path of the first item that is too deep.
+  let deep = 'x';
+  for (let level = 0; level < 8; level += 1) deep = [deep];
+  assert.deepEqual(checkView(root, view(deep), ALL), ['value.view.filter[0][0][0][0][0]: the value is deeper than 6 levels']);
+});
+
 test('a date in a year from 0000 to 0099 is a valid date', () => {
   const rows = LOANS.map((row, index) => ({ ...row, due: ['0099-12-31', '0000-02-29', '0001-01-01', null, '0050-06-15'][index] }));
   const root = page(rows);
