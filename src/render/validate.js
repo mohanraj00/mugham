@@ -423,6 +423,14 @@ export function versionProblem(fillVersion, contractVersion) {
   return `must have the major version ${major} and a minor version of ${minor} maximum`;
 }
 
+// The part of a valid fill version that the version rule reads. From major version 1, it is the major and the
+// minor version, because the patch number does not count. For major version 0, it is the full version. Two fill
+// versions with the same key are equal for the rule.
+export function versionKey(fillVersion) {
+  const [major, minor] = fillVersion.split('.').map(Number);
+  return major === 0 ? fillVersion : `${major}.${minor}`;
+}
+
 // catalog maps a component name to its contract. CI validates each contract with tools/catalog.py.
 export function fillErrors(fill, catalog, path = '', depth = 0) {
   const prefix = path ? path + '.' : '';

@@ -1,8 +1,8 @@
 import FILL_SCHEMA from '../catalog/schema/fill.schema.json' with { type: 'json' };
 import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type: 'json' };
 import { deliverReceipt } from './actions/action.js';
-import { CONTRACTS, registeredTag } from './render/registry.js';
-import { actorErrors, fillErrors } from './render/validate.js';
+import { BRAND, CONTRACTS, registeredTag } from './render/registry.js';
+import { actorErrors, fillErrors, versionKey } from './render/validate.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
 
@@ -124,20 +124,40 @@ export function validateArrange(value, declaration) {
 // The surface and the arrange item that made each element of a region: { owner, key }. The key is the item as
 // a stable text.
 const arranged = new WeakMap();
+// The newest surface over each root and over each region element. Only that surface can arrange a region.
+const newest = new WeakMap();
 const BUSY = new Set(['pending', 'confirm']);
 
+// The reuse key of an arrange item: the item as a stable text, with each fill version as its version key. Thus
+// two items that the version rule finds equal have one key, and a kept action keeps its state.
+function itemKey(item) {
+  const keyed = (value) => {
+    if (Array.isArray(value)) return value.map(keyed);
+    if (value === null || typeof value !== 'object') return value;
+    const copy = Object.fromEntries(Object.entries(value).map(([key, part]) => [key, keyed(part)]));
+    if (typeof value.component === 'string' && typeof value.version === 'string') copy.version = versionKey(value.version);
+    return copy;
+  };
+  return stable(keyed(item));
+}
+
+// Returns true for an element of the kit with a fill: its render, not page markup, gives its data-state.
+const isKitElement = (element) => element.constructor?.[BRAND] === true && element.fill != null;
+
 // Returns true if node, or an element below it at any depth, is busy: an action that is pending or that waits
-// for a confirm step. The walk also goes into the open shadow root of each element, because a component can
-// hold action elements of its own, for example the decision buttons of an approval queue.
+// for a confirm step. Only a control that the kit made counts: an element of the kit with a fill, or an element
+// in the shadow root of such an element, for example a decision row of an approval queue. Thus a data-state in
+// page markup does not count. The walk also goes into the open shadow root of each element.
 function hasBusy(node) {
   if (node.nodeType !== 1) return false;
-  const roots = [node];
+  const roots = [[node, false]];
   while (roots.length) {
-    const root = roots.pop();
+    const [root, inKit] = roots.pop();
     const elements = root === node ? [node, ...node.querySelectorAll('*')] : [...root.querySelectorAll('*')];
     for (const element of elements) {
-      if (BUSY.has(element.dataset?.state)) return true;
-      if (element.shadowRoot) roots.push(element.shadowRoot);
+      const kit = isKitElement(element);
+      if ((kit || inKit) && BUSY.has(element.dataset?.state)) return true;
+      if (element.shadowRoot) roots.push([element.shadowRoot, kit]);
     }
   }
   return false;
@@ -199,17 +219,28 @@ export function surface(root, declaration) {
   // The identity of this surface. A second surface() over the same root can bind an action id again with a
   // different binding or actor. Thus an arrange fill keeps only the elements that this surface made.
   const owner = {};
+  // A later surface over the same root or over the same region element replaces this surface.
+  newest.set(root, owner);
+  for (const place of places.values()) newest.set(place, owner);
   return Object.freeze({
     regions: Object.freeze(bounds.regions.map(({ name }) => name)),
     arrange(value) {
       const errors = arrangeErrors(value, bounds, CONTRACTS);
       if (errors.length) return errors;
       const place = places.get(value.arrange);
+      // A model response for an older surface can come late. It cannot use the bindings of that surface.
+      if (newest.get(root) !== owner || newest.get(place) !== owner) {
+        return ['(arrange): a newer surface replaces this surface, so it cannot arrange a region'];
+      }
+      // Page code can move a region element. A region outside the root of this surface is not a region of it.
+      if (!root.contains(place) || place.dataset.muRegion !== value.arrange) {
+        return [`(arrange): the region ${value.arrange} is not below the root of this surface`];
+      }
       // An element that an earlier arrange fill made keeps its node if the new fill has the same item. Thus it
       // keeps the state that a person or the page gave it: the idempotency key of an action, an open confirm
       // step, a receipt, the confirmed values of a data grid or a collapsed card.
       const earlier = [...place.children].filter((node) => arranged.get(node)?.owner === owner);
-      const keys = value.items.map((item) => stable(item));
+      const keys = value.items.map(itemKey);
       const nodes = keys.map((key) => {
         const index = earlier.findIndex((node) => arranged.get(node).key === key);
         return index < 0 ? null : earlier.splice(index, 1)[0];
