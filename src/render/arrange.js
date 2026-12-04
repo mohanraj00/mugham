@@ -104,6 +104,9 @@ export function arrangeErrors(value, declaration, catalog) {
   }
   if (!region) return errors;
   const actions = isObject(declaration.actions) ? declaration.actions : {};
+  // One bound action has one element on the page. Two elements would have two idempotency keys, so two presses
+  // could send the same action two times.
+  const named = new Set();
   value.items.forEach((item, index) => {
     const path = `items[${index}]`;
     if (!isObject(item)) return errors.push(`${path}: must be an object`);
@@ -128,6 +131,8 @@ export function arrangeErrors(value, declaration, catalog) {
     if (typeof action !== 'string' || !own(actions, action)) {
       return errors.push(`${path}.action: the page bound no action with the id ${shown(action)}`);
     }
+    if (named.has(action)) return errors.push(`${path}.action: the fill names the action ${action} two times`);
+    named.add(action);
     const label = actions[action].label;
     const field = LABEL_FIELDS[name];
     if (field && label !== undefined && fill.data[field] !== label) {

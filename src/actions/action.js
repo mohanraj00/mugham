@@ -287,6 +287,11 @@ export class ActionState {
     return this.#binding ? this.#binding.arguments : null;
   }
 
+  // The tool of the binding. Without a binding, the value is null.
+  get tool() {
+    return this.#binding ? this.#binding.tool : null;
+  }
+
   // The names of the extra values that a request can carry, each with its label. The application gives
   // them in the binding. Without a binding, the value is null.
   get editable() {

@@ -70,6 +70,15 @@ test('a region can permit an action button only when its binding fixes each visi
     ['items[0].data.description: must be equal to the description of the bound action renew']);
 });
 
+test('a fill cannot name one bound action on two items', () => {
+  assert.deepEqual(validateArrange({ arrange: 'answer', items: [form(), form()] }, DESK),
+    ['items[1].action: the fill names the action renew-due two times']);
+  const other = { ...form(), ...fill('editable-form', { title: 'Renew the due loans', submit_label: 'Renew the due loans',
+    fields: [fill('field', { name: 'note', label: 'Note', value: 'Due this week' })] }), action: 'renew-due' };
+  assert.deepEqual(validateArrange({ arrange: 'answer', items: [form(), other] }, DESK),
+    ['items[1].action: the fill names the action renew-due two times']);
+});
+
 test('an invalid declaration causes a TypeError', () => {
   assert.throws(() => validateArrange({ arrange: 'answer', items: [card('a')] }, { regions: [] }),
     /surface: regions: must be a list of 1 to 20 regions/);

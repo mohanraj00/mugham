@@ -119,9 +119,18 @@ async function heldState() {
     regions: [{ name: 'work', allow: ['card', 'data-grid'], max: 2 }],
     actions: { grid }, actor,
   });
-  const busy = '(arrange): the region has a pending action or an open confirm step, and the fill does not keep it';
-  const card = (title) => fill('card', { title });
   const result = {};
+  const busy = '(arrange): the region has a pending action or an open confirm step, and the fill does not keep it';
+  // A region element cannot hold another region element, declared or not.
+  const nest = document.createElement('div');
+  nest.innerHTML = '<section data-mu-region="outer"><div data-mu-region="inner"></div></section>';
+  const thrown = (regions) => {
+    try { surface(nest, { regions }); return ''; } catch (error) { return `${error.name}: ${error.message}`; }
+  };
+  result.nestedRegions = thrown([{ name: 'outer', allow: ['card'], max: 1 }, { name: 'inner', allow: ['card'], max: 1 }]);
+  result.nestedUndeclared = thrown([{ name: 'outer', allow: ['card'], max: 1 }]);
+  result.innerOnly = thrown([{ name: 'inner', allow: ['card'], max: 1 }]);
+  const card = (title) => fill('card', { title });
 
   // A busy form in the default content of the page.
   const page = mount('editable-form', { title: 'Renew the due loans', submit_label: 'Renew',
@@ -181,6 +190,66 @@ async function heldState() {
   result.gridReplaced = region.firstElementChild !== sheet && td().textContent === '960';
   root.remove();
   return { ...result, busy };
+}
+
+// One bound action has one element below the root of a surface. A fill cannot put an action in a region if an
+// element in another region, or in page content that stays, already has its tool and its bound arguments. A
+// kept item keeps its pending action.
+async function singleOwner() {
+  const { define } = await import(new URL('../../src/components/index.js', location.href).href);
+  define();
+  const { fill, mount, onAction, surface } = await import(new URL('../../src/kit.js', location.href).href);
+  const actor = { type: 'agent', id: 'desk-helper' };
+  const renew = { tool: 'loans.renew', arguments: { due: 'this-week' }, label: 'Renew', title: 'Renew the due loans',
+    editable: { note: 'Note' } };
+  const attach = { tool: 'loans.attach_note', label: 'Attach a note', accept: ['.txt'], max_size: 10000, max_files: 1 };
+  const declaration = {
+    regions: [{ name: 'left', allow: ['card', 'editable-form', 'upload'], max: 2 },
+      { name: 'right', allow: ['card', 'editable-form', 'upload'], max: 2 }],
+    actions: { renew, attach }, actor,
+  };
+  const form = { ...fill('editable-form', { title: 'Renew the due loans', submit_label: 'Renew',
+    fields: [fill('field', { name: 'note', label: 'Note', value: '' })] }), action: 'renew' };
+  const upload = { ...fill('upload', { label: 'Attach a note' }), action: 'attach' };
+  const card = fill('card', { title: 'Loans due this week' });
+  const page = (html) => {
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    document.body.append(root);
+    return root;
+  };
+  const result = {};
+
+  // The same action in another region.
+  let root = page('<section data-mu-region="left"></section><section data-mu-region="right"></section>');
+  let desk = surface(root, declaration);
+  result.left = desk.arrange({ arrange: 'left', items: [form] });
+  result.otherRegion = desk.arrange({ arrange: 'right', items: [card, form] });
+  result.rightEmpty = root.lastElementChild.children.length === 0;
+  // A kept item keeps its pending action, and the fill is accepted.
+  const waiting = [];
+  onAction(root, (tool, args, id) => new Promise((done) => waiting.push(() => done({ ok: true, id }))));
+  const first = root.firstElementChild.firstElementChild;
+  first.shadowRoot.querySelector('button[type="submit"]').click();
+  for (let i = 0; i < 100 && first.dataset.state !== 'pending'; i += 1) await new Promise((done) => setTimeout(done, 20));
+  result.keptPending = desk.arrange({ arrange: 'left', items: [card, form] });
+  result.keptNode = root.firstElementChild.children[1] === first && first.dataset.state === 'pending';
+  while (waiting.length) waiting.shift()();
+  root.remove();
+
+  // The same action in page content that stays: a page form outside the regions, and a page upload in the
+  // default content of another region.
+  root = page('<section data-mu-region="left"></section><section data-mu-region="right"></section><div></div>');
+  mount('editable-form', { title: 'Renew the due loans', submit_label: 'Renew',
+    fields: [fill('field', { name: 'note', label: 'Note', value: '' })] }, { action: renew, actor, parent: root.lastElementChild });
+  mount('upload', { label: 'Attach a note' }, { action: attach, actor, parent: root.firstElementChild });
+  desk = surface(root, declaration);
+  result.pageForm = desk.arrange({ arrange: 'right', items: [form] });
+  result.pageUpload = desk.arrange({ arrange: 'right', items: [upload] });
+  // A fill of the left region removes its default upload, so the same action can take its place.
+  result.ownDefault = desk.arrange({ arrange: 'left', items: [upload] });
+  root.remove();
+  return result;
 }
 
 export async function arrangeExampleChecks(session, sessionId, base, { evaluate, open, key, pageRules }, problems) {
@@ -244,11 +313,21 @@ export async function arrangeExampleChecks(session, sessionId, base, { evaluate,
   await open(session, sessionId, `${base}/${HELD_PAGE}`, problems);
   const held = await page(`(${heldState})()`);
   const refusedBusy = (errors) => JSON.stringify(errors) === JSON.stringify([held.busy]);
-  steps.push({ page: HELD_PAGE, step: 'a busy action at each depth stays, and a kept node keeps its state',
+  steps.push({ page: HELD_PAGE, step: 'a busy action at each depth stays, a kept node keeps its state, and a region cannot hold a region',
     ok: refusedBusy(held.defaultBusy) && held.defaultStays && held.defaultDone.length === 0
       && refusedBusy(held.nestedBusy) && held.nestedStays && held.nestedKept.length === 0 && held.nestedKeptNode
       && refusedBusy(held.shadowBusy) && held.gridArranged.length === 0 && refusedBusy(held.gridBusy)
-      && held.gridSame.length === 0 && held.gridKept && held.gridChanged.length === 0 && held.gridReplaced,
+      && held.gridSame.length === 0 && held.gridKept && held.gridChanged.length === 0 && held.gridReplaced
+      && held.nestedRegions === 'TypeError: surface: the region outer holds the region inner'
+      && held.nestedUndeclared === held.nestedRegions && held.innerOnly === '',
     detail: JSON.stringify(held) });
+  const owner = await page(`(${singleOwner})()`);
+  const outside = (index, id) => JSON.stringify([`items[${index}].action: an element outside this fill already has the action ${id}`]);
+  steps.push({ page: HELD_PAGE, step: 'one bound action has one element below the root of a surface',
+    ok: owner.left.length === 0 && JSON.stringify(owner.otherRegion) === outside(1, 'renew') && owner.rightEmpty
+      && owner.keptPending.length === 0 && owner.keptNode
+      && JSON.stringify(owner.pageForm) === outside(0, 'renew') && JSON.stringify(owner.pageUpload) === outside(0, 'attach')
+      && owner.ownDefault.length === 0,
+    detail: JSON.stringify(owner) });
   return steps;
 }

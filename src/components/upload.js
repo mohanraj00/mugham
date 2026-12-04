@@ -119,7 +119,12 @@ export class MuUpload extends MuElement {
   #files = [];
   // The files that the last pick or drop refused, each with its reason.
   #problems = [];
-  #view = Object.freeze(Object.defineProperty({}, 'state', { get: () => this.#actionState(), enumerable: true }));
+  // The tool and the bound arguments are null with no binding.
+  #view = Object.freeze(Object.defineProperties({}, {
+    state: { get: () => this.#actionState(), enumerable: true },
+    tool: { get: () => this.#binding?.tool ?? null, enumerable: true },
+    arguments: { get: () => this.#binding?.arguments ?? null, enumerable: true },
+  }));
   #nodes = null;
   #patience = PATIENCE;
 

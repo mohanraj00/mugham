@@ -49,7 +49,7 @@ A region has these keys:
 | `allow` | The list of the permitted components. Each must have a contract in the registry with `ai_content: true`, or be `action-button`. A different component with no model content, for example `steps`, `badge` or `empty-state`, shows its text as content of the page with no actor, so a model cannot arrange it. |
 | `max` | The maximum number of items, an integer from 1 to 20. |
 
-Each region is one element below `root` with the attribute `data-mu-region` and the name of the region. The children of that element are the default content of the page. An invalid declaration, or a region with no element or with more than one element, causes a `TypeError`. The kit keeps a copy of the declaration, so a later change of the page object does not change the bounds.
+Each region is one element below `root` with the attribute `data-mu-region` and the name of the region. The children of that element are the default content of the page. An invalid declaration, a region with no element or with more than one element, or a region element that holds another element with `data-mu-region` causes a `TypeError`. A fill of a region removes its earlier content, so a fill of an outer region would remove an inner region from the page. The kit keeps a copy of the declaration, so a later change of the page object does not change the bounds.
 
 ## The checks of an arrange fill
 
@@ -63,10 +63,12 @@ Each region is one element below `root` with the attribute `data-mu-region` and 
 - An item is not a valid fill of its contract, with the actor of the page in its authorship slot.
 - An item of an action component has no `action`, or names an action id that the page did not bind.
 - An item of a component that takes no action has an `action`.
+- Two items name the same action id. One bound action has one element, because two elements have two idempotency keys.
 - The label of an action item is not equal to the label of its bound action: `label` of `action-button` and `upload`, and `submit_label` of `editable-form` and `form-card`.
 - An `action-button` item gives a `description` that is not the description of its binding, or gives no description when the binding has one. An action button has no model content, so the binding must fix each visible text of it.
 - `surface.arrange` only: the element of an item refuses its fill for a rule of its component, for example an `editable-form` with a `title` that is not the title of its binding. `validateArrange` has no page, so it cannot find this error.
 - `surface.arrange` only: the region has an action element that is pending or waits for a confirm step, at any depth, and the fill does not keep it.
+- `surface.arrange` only: a new action item has the tool and the bound arguments of an element below `root` that stays on the page: an element in another region, or page content outside the nodes that the fill removes. The page binding is the one owner of its action.
 
 A refused fill gives a list of errors. Each error starts with its path, for example `items[1].data.value: a required field is missing`. Stable error codes come later (mohanraj00/mugham#272).
 

@@ -136,6 +136,40 @@ function hasBusy(node) {
   return false;
 }
 
+// The service operation of an action element, as a stable text of its tool and its bound arguments, or null if
+// the element has no bound action.
+function operationOf(element) {
+  const action = element.action;
+  if (action === null || typeof action !== 'object' || typeof action.tool !== 'string') return null;
+  return stable({ tool: action.tool, arguments: action.arguments ?? {} });
+}
+
+// The operations of the bound action elements below root that stay on the page after a fill of place: each
+// element outside place, and each element in a node of place that the fill keeps. A kept node with its own
+// binding is the element of its item, so it does not count. The walk does not go into an action element, because
+// its controls belong to its own action.
+function stayingOperations(root, place, kept) {
+  const found = new Set();
+  const walk = (node) => {
+    if (node === place) {
+      for (const child of place.children) {
+        if (kept.includes(child) && operationOf(child) === null) walk(child);
+      }
+      return;
+    }
+    const operation = operationOf(node);
+    if (operation !== null) {
+      found.add(operation);
+      return;
+    }
+    for (const child of node.children) walk(child);
+    if (node.shadowRoot) for (const child of node.shadowRoot.children) walk(child);
+  };
+  for (const child of root.children) walk(child);
+  if (root.shadowRoot) for (const child of root.shadowRoot.children) walk(child);
+  return found;
+}
+
 // Declare the regions of a surface below root. Each region is the element with the attribute data-mu-region and
 // the name of the region. Its children are the default content of the page. surface.arrange(value) checks an
 // arrange fill. With no error, it puts the items in the region in their order. With an error, the region keeps
@@ -148,6 +182,12 @@ export function surface(root, declaration) {
     const found = [...root.querySelectorAll('[data-mu-region]')].filter((each) => each.dataset.muRegion === name);
     if (found.length !== 1) throw new TypeError(`surface: the region ${name} must have exactly one element`);
     places.set(name, found[0]);
+  }
+  // A fill of a region removes its earlier content. Thus a region element cannot hold another region element,
+  // because a fill of the outer region would remove the inner region from the page.
+  for (const [name, place] of places) {
+    const inner = place.querySelector('[data-mu-region]');
+    if (inner) throw new TypeError(`surface: the region ${name} holds the region ${String(inner.dataset.muRegion).slice(0, 40)}`);
   }
   return Object.freeze({
     regions: Object.freeze(bounds.regions.map(({ name }) => name)),
@@ -169,6 +209,16 @@ export function surface(root, declaration) {
       if ([...place.childNodes].some((node) => !nodes.includes(node) && hasBusy(node))) {
         return ['(arrange): the region has a pending action or an open confirm step, and the fill does not keep it'];
       }
+      // The page binding is the one owner of an action. If an element that stays below root already has the
+      // operation of an item, a second element would send the same action with a second idempotency key.
+      const staying = stayingOperations(root, place, nodes.filter(Boolean));
+      const doubled = value.items.flatMap(({ action }, index) => {
+        if (action === undefined || nodes[index]) return [];
+        const { tool, arguments: args } = bounds.actions[action];
+        return staying.has(stable({ tool, arguments: args ?? {} }))
+          ? [`items[${index}].action: an element outside this fill already has the action ${action}`] : [];
+      });
+      if (doubled.length) return doubled;
       // The kit fills the new elements in a container that is not on the page. Thus the earlier content stays
       // on the page during the checks of the elements, and no event of a refused element reaches the page.
       const holder = document.createElement('div');

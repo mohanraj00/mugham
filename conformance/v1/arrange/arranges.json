@@ -1216,6 +1216,62 @@
       "errors": [
         "items[0].data.label: must be equal to the label of the bound action renew"
       ]
+    },
+    {
+      "name": "two equal items of one bound action",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Call the desk"
+            },
+            "action": "call"
+          },
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Call the desk"
+            },
+            "action": "call"
+          }
+        ]
+      },
+      "errors": [
+        "items[1].action: the fill names the action call two times"
+      ]
+    },
+    {
+      "name": "two different items of one bound action",
+      "since": "1.2.0",
+      "arrange": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "upload",
+            "version": "1.0.0",
+            "data": {
+              "label": "Attach a renewal note"
+            },
+            "action": "attach"
+          },
+          {
+            "component": "action-button",
+            "version": "1.0.0",
+            "data": {
+              "label": "Attach a renewal note"
+            },
+            "action": "attach"
+          }
+        ]
+      },
+      "errors": [
+        "items[1].action: the fill names the action attach two times"
+      ]
     }
   ]
 }
