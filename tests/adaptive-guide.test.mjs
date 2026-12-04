@@ -1,11 +1,12 @@
 // Checks each code block of docs/guides/adaptive.md and docs/guides/design.md (mohanraj00/mugham#289).
-// A JSON block is a declaration or a fill. If a text block follows a JSON block, the kit must refuse that block
-// with the error texts of the text block, in their order. Each other JSON block must pass its check.
+// A JSON block is a declaration, a fill, or a fill with a declared width. If a text block follows a JSON block, the kit
+// must refuse that block with the error texts of the text block, in their order. Each other JSON block must pass its
+// check.
 // The data in the guides is synthetic.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validateArrange, validateFill } from '../src/kit.js';
+import { validateArrange, validateComposition, validateFill } from '../src/kit.js';
 import { bindFollowUp, validateFollowUp } from '../src/actions/follow-up.js';
 import { bindSource, checkView } from '../src/render/source.js';
 
@@ -41,6 +42,7 @@ function samples(name) {
 
 function kindOf(value) {
   if ('regions' in value) return 'declaration';
+  if ('fill' in value && 'width' in value) return 'composition';
   if ('arrange' in value) return 'arrange';
   if ('columns' in value && ('rows' in value || 'fetch' in value)) return 'source';
   if ('source' in value) return 'view';
@@ -83,6 +85,10 @@ function check(name) {
       const root = {};
       bindFollowUp(root, binding.id, { label: binding.label, template: binding.template });
       assert.deepEqual(validateFollowUp(root, value), expected, where);
+    } else if (kind === 'composition') {
+      // A fill and the declared width of the part of the page that shows it. The fill check must accept the fill.
+      assert.deepEqual(validateFill(value.fill), [], where);
+      assert.deepEqual(validateComposition(value.fill, { width: value.width }), expected, where);
     } else if (kind === 'fill') {
       assert.deepEqual(validateFill(value), expected, where);
     } else {
@@ -101,7 +107,7 @@ test('each code block of the adaptive screens guide is accepted, or refused with
 });
 
 test('each code block of the design guide is accepted, or refused with its error texts', () => {
-  check('design.md');
+  assert.deepEqual(check('design.md'), { fill: 2, composition: 1 });
 });
 
 test('a refused sample has a text block, and an accepted sample has none', () => {
