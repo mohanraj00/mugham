@@ -25,13 +25,13 @@ const ERRORS_FULL = 'more errors are not shown';
 const ORDER_OF = new Map([['ascending', 1], ['descending', -1]]);
 const COMPARES = new Set(['number', 'date']);
 
-// Text that looks like an expression, a formula, a template or a function name.
+// Text that looks like an expression, a formula, a template or a function name. The time of each pattern is
+// linear in the length of the text. A test checks this with long texts.
 const CODE = [
   /^\s*[=+\-@]/,
-  /[A-Za-z_$][\w$]*\(/,
   /=>|\$\{|\{\{|\}\}|<%|%>|<script|javascript\s*:/i,
   /&&|\|\||==|!=|<=|>=/,
-  /\bfunction\s*[\w$]*\s*\(|\bnew\s+[A-Z][\w$]*\s*\(/,
+  /\bfunction(?:\s*[\w$]+)?\s*\(|\bnew\s+[A-Z][\w$]*\s*\(/,
   /^\s*(eval|function|constructor|prototype|__proto__|globalThis|window|document|self)\s*$/,
   /^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)+$/,
 ];
@@ -108,8 +108,21 @@ const TYPE_TEXT = {
   enum: () => 'one of the values that the column declares',
 };
 
+// A name before "(", for example "sum(" or "a1(". The scan reads each name one time, so the time is linear in
+// the length of the text. An unanchored pattern such as /[A-Za-z_$][\w$]*\(/ starts again at each character
+// of a long name, and its time is quadratic.
+const WORD = /[\w$]+/g;
+const WORD_LETTER = /[A-Za-z_$]/;
+
+function callsAName(text) {
+  for (const match of text.matchAll(WORD)) {
+    if (text[match.index + match[0].length] === '(' && WORD_LETTER.test(match[0])) return true;
+  }
+  return false;
+}
+
 export function looksLikeCode(text) {
-  return typeof text === 'string' && CODE.some((pattern) => pattern.test(text));
+  return typeof text === 'string' && (callsAName(text) || CODE.some((pattern) => pattern.test(text)));
 }
 
 function adder(errors) {

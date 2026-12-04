@@ -301,6 +301,21 @@ test('an enum column permits only its declared values', () => {
   assert.deepEqual(sorted.rows.map((row) => row.id), ['L-2', 'L-4', 'L-1', 'L-3', 'L-5']);
 });
 
+test('the code check of a long text is linear in the length of the text', () => {
+  // A quadratic check took about 0.5 s for 32K characters and 7 s for 64K characters, and blocked the page.
+  const root = page();
+  const long = ['a'.repeat(65536), `${'a1_'.repeat(30000)} x`, `${'a '.repeat(40000)}(`, `function${' '.repeat(65536)}x`,
+    `new A${' '.repeat(65536)}x`, `${'a.'.repeat(30000)}!`, `${' '.repeat(65536)}x`];
+  for (const text of long) {
+    const start = performance.now();
+    assert.equal(looksLikeCode(text), false);
+    const errors = checkView(root, { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: text } } }, ALL);
+    assert.ok(performance.now() - start < 250, `${text.length} characters`);
+    assert.ok(errors.length > 0);
+  }
+  assert.ok(looksLikeCode(`${'a'.repeat(65536)}(`));
+});
+
 test('a fill with an expression, a formula or a function name in any field is refused', () => {
   const root = page();
   const code = ['=SUM(A1:A9)', '+1+1', '@cmd', 'Math.max', 'row => row.due', '${title}', '{{ title }}',
@@ -324,6 +339,9 @@ test('a fill with an expression, a formula or a function name in any field is re
   for (const text of ['overdue', 'Smith (Jr)', 'new arrivals', 'return desk', 'Q&A', 'A-1', '2026-12-01']) {
     assert.equal(looksLikeCode(text), false, text);
   }
+  // A name before "(" can start with a digit, if it has a letter, "_" or "$". A number before "(" is not a name.
+  for (const text of ['a1(', '1a(', '_(', '$x(2)', 'id: x9(']) assert.ok(looksLikeCode(text), text);
+  for (const text of ['12(', '3 (x)', 'x (y)', '(a)']) assert.equal(looksLikeCode(text), false, text);
   // A function cannot be copied. The kit does not read the input again to find the path.
   const call = () => 'overdue';
   assert.deepEqual(checkView(root, { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: call } } }, ALL),
