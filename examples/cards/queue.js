@@ -10,7 +10,7 @@ import { read, statusFill } from '../../src/offline/source.js';
 
 define();
 
-const API = '/api';
+const API = '/api/queue/api';
 const COPY = 'mugham-example-tool-library';
 const SYSTEM = { type: 'system', id: 'tool-library', name: 'Tool library' };
 const kit = createKit({ actor: SYSTEM });

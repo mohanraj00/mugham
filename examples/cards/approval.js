@@ -6,7 +6,7 @@ import { fill, mount, onAction, validateFill } from '../../src/kit.js';
 
 define();
 
-const API = '/api';
+const API = '/api/approval/api';
 const ACTIONS = [['approval.approve', 'Approve', 'check'], ['approval.reject', 'Reject', 'cross']];
 const main = document.getElementById('main');
 

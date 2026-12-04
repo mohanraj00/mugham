@@ -180,6 +180,46 @@ class StartTest(unittest.TestCase):
         self.assertEqual(self.running.api('upload').state, 'stopped')
 
 
+# The API path that each page names, and one request on that path. The page builds the request from this path.
+PAGES = [
+    ('examples/thread/thread.js', "'/api/thread/events'", 'GET', '/api/thread/events'),
+    ('examples/thread/thread.js', "'/api/thread/actions'", 'POST', '/api/thread/actions'),
+    ('examples/cards/approval.js', "const API = '/api/approval/api';", 'GET', '/api/approval/api/decisions'),
+    ('examples/cards/queue.js', "const API = '/api/queue/api';", 'GET', '/api/queue/api/tools'),
+    ('examples/forms/upload.js', '`/api/upload/api/tickets/${TICKET}/files`', 'GET', '/api/upload/api/tickets/T-2041/files'),
+    ('examples/apps/app.js', "'/api/apps/api' + path", 'GET', '/api/apps/api/support/tickets'),
+    ('examples/apps/app.js', "'/api/apps/api/actions'", 'POST', '/api/apps/api/actions'),
+    ('examples/apps/cited-answer/cited-answer.js', "'/api/cited-answer/api/ask'", 'POST', '/api/cited-answer/api/ask'),
+    ('examples/apps/cited-answer/cited-answer.js', "'/api/cited-answer/api/branches'", 'GET', '/api/cited-answer/api/branches'),
+]
+
+
+class PageTest(unittest.TestCase):
+    def test_each_page_path_resolves_through_serve(self):
+        running = Running()
+        self.addCleanup(running.close)
+        origin = {'Origin': 'http://127.0.0.1:%d' % running.port}
+        for page, text, method, path in PAGES:
+            with self.subTest(page=page, path=path):
+                self.assertIn(text, (ROOT / page).read_text(encoding='utf-8'))
+                connection = http.client.HTTPConnection('127.0.0.1', running.port, timeout=30)
+                headers = dict(origin, **({'Content-Type': 'application/json'} if method == 'POST' else {}))
+                connection.request(method, path, body=b'{}' if method == 'POST' else None, headers=headers)
+                response = connection.getresponse()
+                # The API answers the request: a POST with an empty request gives the error of the API, not of the proxy.
+                self.assertIn(response.status, (200, 400) if method == 'POST' else (200,), path)
+                self.assertNotIn(response.status, (403, 404, 502), path)
+                connection.close()
+        self.assertTrue(all(api.state == 'running' for api in running.server.apis))
+
+    def test_no_page_calls_an_api_path_outside_its_mount(self):
+        for page in sorted({item[0] for item in PAGES}):
+            text = (ROOT / page).read_text(encoding='utf-8')
+            with self.subTest(page=page):
+                self.assertNotRegex(text, r"""fetch\(['`]/(api/(ask|branches|actions|tickets)|actions|events)""")
+                self.assertNotRegex(text, r"""(API|FILES) = ['`]/api['`/](?!(thread|approval|queue|upload|apps|cited-answer)/)""")
+
+
 class PathTest(unittest.TestCase):
     def test_a_path_outside_the_served_set_gives_404(self):
         running = Running()
