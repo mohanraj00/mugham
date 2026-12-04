@@ -333,3 +333,61 @@ test('a person changes the view state with no model call and no new fetch', asyn
   assert.equal(fetches, 1);
   assert.equal(networkCalls, 0);
 });
+
+test('a change of the input during the fetch does not change the checked view', async () => {
+  const root = {};
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  bindSource(root, 'loans', { columns: LOAN_COLUMNS, key: 'id', fetch: async () => { await gate; return LOANS; } });
+  const value = { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: 'overdue' } } };
+  const opening = openView(root, value, ['filter']);
+  value.columns.push('shelf');
+  value.view.filter.equals = 'open';
+  value.view.group = { column: 'status' };
+  release();
+  const view = await opening;
+  assert.deepEqual(view.value(), { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: 'overdue' } } });
+  assert.deepEqual(view.result().rows, [{ title: 'Bread at home' }, { title: 'Clay pots' }]);
+});
+
+test('the kit reads each input one time, so a getter cannot change a checked value', () => {
+  const root = page();
+  let reads = 0;
+  const filter = { column: 'status' };
+  Object.defineProperty(filter, 'equals', { enumerable: true, get: () => (reads++ === 0 ? 'overdue' : 'open') });
+  const result = applyView(root, LOANS, { source: 'loans', columns: ['id'], view: { filter } }, ALL);
+  assert.equal(reads, 1);
+  assert.deepEqual(result.keys, ['L-2', 'L-4']);
+
+  let cellReads = 0;
+  const row = { ...LOANS[0] };
+  Object.defineProperty(row, 'status', { enumerable: true, get: () => (cellReads++ === 0 ? 'open' : 'lost') });
+  const other = {};
+  bindSource(other, 'loans', { columns: LOAN_COLUMNS, key: 'id', rows: [row] });
+  assert.equal(cellReads, 1);
+  assert.deepEqual(applyView(other, [{ ...LOANS[0] }], { source: 'loans', columns: ['status'] }, ALL).rows, [{ status: 'open' }]);
+  // A new read gives the value lost. The kit checks that copy, and refuses it.
+  assert.throws(() => applyView(other, [row], { source: 'loans', columns: ['status'] }, ALL), /rows\[0\]\.status: must be one of the values/);
+  assert.equal(cellReads, 2);
+});
+
+test('the open view keeps a frozen copy of the operations and the checked state', async () => {
+  const root = page();
+  const operations = ['sort'];
+  const view = await openView(root, { source: 'loans', columns: ['id'], view: { sort: { column: 'id', order: 'descending' } } }, operations);
+  operations.push('filter', 'group');
+  assert.deepEqual(view.change({ filter: { column: 'status', equals: 'open' } }),
+    ['value.view.filter: the component does not declare the operation filter']);
+  const copy = view.value();
+  copy.view.sort.order = 'ascending';
+  assert.deepEqual(view.result().keys, ['L-5', 'L-4', 'L-3', 'L-2', 'L-1']);
+});
+
+test('a bind reads each field of the spec one time', () => {
+  let reads = 0;
+  const column = { type: 'text' };
+  Object.defineProperty(column, 'name', { enumerable: true, get: () => (reads++ === 0 ? 'title' : 'Title()') });
+  const handle = bindSource({}, 'books', { columns: [column], rows: [{ title: 'River maps' }] });
+  assert.equal(reads, 1);
+  assert.deepEqual(handle.columns, [{ name: 'title', type: 'text' }]);
+});

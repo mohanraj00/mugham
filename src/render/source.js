@@ -44,6 +44,29 @@ function isPlain(value) {
   return proto === Object.prototype || proto === null;
 }
 
+// Copy an input one time. Each later step reads only this copy. Thus a change of the input during a
+// fetch, or a getter that gives a different value at each read, cannot change a state that passed the check.
+function snapshot(value) {
+  let copy;
+  try {
+    copy = structuredClone(value);
+  } catch {
+    return null;
+  }
+  return { copy: freezeAll(copy, new WeakSet()) };
+}
+
+function freezeAll(value, seen) {
+  if (value !== null && typeof value === 'object' && !seen.has(value)) {
+    seen.add(value);
+    for (const key of Object.keys(value)) freezeAll(value[key], seen);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+const NOT_DATA = 'must be plain data: text, a finite number, true, false, null, a list or an object';
+
 function shown(value) {
   const text = typeof value === 'string' ? value : String(value);
   return JSON.stringify(text.length > 40 ? `${text.slice(0, 40)}...` : text);
@@ -155,6 +178,14 @@ function frozenRows(source, rows) {
     [...source.types.keys()].map((name) => [name, row[name]])))));
 }
 
+// Copy the rows, check the copy, and give the frozen copy.
+function checkedRows(source, rows) {
+  const copy = snapshot(rows);
+  const errors = copy ? rowErrors(source, copy.copy) : [`rows: ${NOT_DATA}`];
+  if (errors.length) throw new TypeError(`source ${source.name}: ${errors.join('; ')}`);
+  return frozenRows(source, copy.copy);
+}
+
 function sourcesOf(root) {
   if (root === null || (typeof root !== 'object' && typeof root !== 'function')) {
     throw new TypeError('root: must be an object, for example the page element');
@@ -174,28 +205,33 @@ export function bindSource(root, name, spec) {
   for (const key of Object.keys(spec)) {
     if (!['columns', 'key', 'rows', 'fetch'].includes(key)) throw new TypeError(`spec.${shown(key)}: unknown key`);
   }
-  const { types, choices } = columnsOf(spec.columns);
-  if (Object.hasOwn(spec, 'key') && !(typeof spec.key === 'string' && types.has(spec.key)
-    && ['text', 'number', 'date'].includes(types.get(spec.key)))) {
+  // Read each field one time, and check only copies of the data.
+  const hasKey = Object.hasOwn(spec, 'key');
+  const hasRows = Object.hasOwn(spec, 'rows');
+  const hasFetch = Object.hasOwn(spec, 'fetch');
+  const fields = { columns: spec.columns, key: hasKey ? spec.key : null, rows: hasRows ? spec.rows : null };
+  const fetch = hasFetch ? spec.fetch : null;
+  const columns = snapshot(fields.columns);
+  if (!columns) throw new TypeError(`columns: ${NOT_DATA}`);
+  const { types, choices } = columnsOf(columns.copy);
+  const key = fields.key;
+  if (hasKey && !(typeof key === 'string' && types.has(key) && ['text', 'number', 'date'].includes(types.get(key)))) {
     throw new TypeError('key: must name a declared column of type text, number or date');
   }
-  const hasRows = Object.hasOwn(spec, 'rows');
-  if (hasRows === Object.hasOwn(spec, 'fetch')) throw new TypeError('spec: give rows or fetch, and not both');
-  if (!hasRows && typeof spec.fetch !== 'function') throw new TypeError('fetch: must be a function that gives a promise of rows');
+  if (hasRows === hasFetch) throw new TypeError('spec: give rows or fetch, and not both');
+  if (!hasRows && typeof fetch !== 'function') throw new TypeError('fetch: must be a function that gives a promise of rows');
   const source = {
     name,
-    key: spec.key ?? null,
+    key: hasKey ? key : null,
     types,
     choices,
     columns: Object.freeze([...types].map(([column, type]) => Object.freeze(
       choices.has(column) ? { name: column, type, values: choices.get(column) } : { name: column, type }))),
   };
   if (hasRows) {
-    const errors = rowErrors(source, spec.rows);
-    if (errors.length) throw new TypeError(`source ${name}: ${errors.join('; ')}`);
-    source.rows = frozenRows(source, spec.rows);
+    source.rows = checkedRows(source, fields.rows);
   } else {
-    source.fetch = spec.fetch;
+    source.fetch = fetch;
   }
   sources.set(name, Object.freeze(source));
   return Object.freeze({ name, key: source.key, columns: source.columns });
@@ -217,9 +253,7 @@ export async function resolveSource(root, name) {
   } catch (cause) {
     throw new Error(`source ${name}: the fetch failed`, { cause });
   }
-  const errors = rowErrors(source, rows);
-  if (errors.length) throw new TypeError(`source ${name}: ${errors.join('; ')}`);
-  return frozenRows(source, rows);
+  return checkedRows(source, rows);
 }
 
 function operationsOf(operations) {
@@ -247,7 +281,7 @@ function dataErrors(value, path, add, state = { count: 0 }, depth = 0) {
       else dataErrors(value[key], `${path}.${key}`, add, state, depth + 1);
     }
   } else if (!(value === null || typeof value === 'boolean' || Number.isFinite(value))) {
-    add(`${path}: must be plain data: text, a finite number, true, false, null, a list or an object`);
+    add(`${path}: ${NOT_DATA}`);
   }
 }
 
@@ -346,7 +380,23 @@ const OPERATION_CHECKS = {
 // operations that the component declares. Give a list of error texts. An empty list means valid.
 // An operations list that is not valid is an error of the page, so it throws a TypeError.
 export function checkView(root, value, operations) {
+  return checkedCopy(root, value, operations).errors;
+}
+
+// Give the errors and the copy that the check used. Use only this copy after the check.
+function checkedCopy(root, value, operations) {
   const declared = operationsOf(operations);
+  const copy = snapshot(value);
+  if (!copy) {
+    // The value cannot be copied, so it is not plain data. Find the path of the problem for the error text.
+    const errors = [];
+    dataErrors(value, 'value', adder(errors));
+    return { errors: errors.length ? errors : [`value: ${NOT_DATA}`], value: null };
+  }
+  return { errors: viewErrors(root, copy.copy, declared), value: copy.copy };
+}
+
+function viewErrors(root, value, declared) {
   const errors = [];
   const add = adder(errors);
   dataErrors(value, 'value', add);
@@ -447,33 +497,33 @@ function applyChecked(source, rows, value) {
 // Apply a checked view to the resolved rows of a source. The result has only rows of the
 // resolved rows, with only the shown columns. An expanded row shows each column of the source.
 export function applyView(root, rows, value, operations) {
-  const errors = checkView(root, value, operations);
-  if (errors.length) throw new TypeError(errors.join('; '));
-  const source = bound(root, value.source);
-  const rowProblems = rowErrors(source, rows);
-  if (rowProblems.length) throw new TypeError(`source ${source.name}: ${rowProblems.join('; ')}`);
-  return applyChecked(source, frozenRows(source, rows), value);
+  const checked = checkedCopy(root, value, operations);
+  if (checked.errors.length) throw new TypeError(checked.errors.join('; '));
+  const source = bound(root, checked.value.source);
+  return applyChecked(source, checkedRows(source, rows), checked.value);
 }
 
 // Resolve the source one time, then apply each view change of the person to those rows.
 // A change never calls the model and never fetches again.
 export async function openView(root, value, operations) {
-  const errors = checkView(root, value, operations);
-  if (errors.length) throw new TypeError(errors.join('; '));
-  const source = bound(root, value.source);
-  const rows = await resolveSource(root, value.source);
-  const base = { source: value.source, columns: Object.freeze([...value.columns]) };
-  let current = Object.freeze({ ...base, ...(value.view === undefined ? {} : { view: structuredClone(value.view) }) });
+  // Copy the operations and the value before the fetch. After the fetch, use only these frozen copies.
+  const declared = Object.freeze([...operationsOf(operations)]);
+  const checked = checkedCopy(root, value, declared);
+  if (checked.errors.length) throw new TypeError(checked.errors.join('; '));
+  const start = checked.value;
+  const source = bound(root, start.source);
+  const rows = await resolveSource(root, start.source);
+  const base = { source: start.source, columns: start.columns };
+  let current = Object.freeze(start.view === undefined ? base : { ...base, view: start.view });
   let result = applyChecked(source, rows, current);
   return Object.freeze({
     value: () => structuredClone(current),
     result: () => result,
     // Give a list of error texts. If the list is empty, the new view state is in use.
     change(view) {
-      const next = { ...base, view };
-      const problems = checkView(root, next, operations);
-      if (problems.length) return problems;
-      current = Object.freeze({ ...base, view: structuredClone(view) });
+      const next = checkedCopy(root, { ...base, view }, declared);
+      if (next.errors.length) return next.errors;
+      current = Object.freeze({ ...base, view: next.value.view });
       result = applyChecked(source, rows, current);
       return [];
     },
