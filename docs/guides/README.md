@@ -2,11 +2,13 @@
 
 Release: v1.1.0
 
-Each guide states facts that the code proves. The code of each guide is in [examples/guides/](../../examples/guides/). `tools/browser_check.mjs` runs each guide page and checks the expected results. `tests/test_guides.py` checks that each code block is part of a checked file.
+Each guide states facts that the code proves. The code of each guide is in [examples/guides/](../../examples/guides/). `tools/browser_check.mjs` runs each guide page and checks the expected results. `tests/test_guides.py` checks that each code block is part of a checked file. `tests/adaptive-guide.test.mjs` checks each code block of the adaptive screens guide and the design guide.
 
 - [Contracts](contracts.md): what a contract declares, how the kit checks and refuses a fill, the slots, the action binding and an application contract.
 - [Assemble a page](assemble.md): the tokens, `define`, a stack and a grid of cards, an action with a receipt, a thread with an event source, and an image origin policy.
+- [Adaptive screens](adaptive.md): how a model shows an answer as a screen of kit components inside the bounds of the page: the levels of control, a surface policy, the answers that the kit accepts, the refusal texts, a data source with its view operations, and a follow-up action.
 - [Theme the kit](theme.md): each token, the light and dark themes, forced colors, reduced motion, a second theme, and what a page must not change.
+- [Design](design.md): how the look of a page stays the same across screens: the design scale, the theme packs, the gallery and the screenshot check.
 - [For coding agents](agents.md): the rules, the file to read for each task, and a checklist to verify a page.
 
 The [compatibility statement](../COMPATIBILITY.md) gives what stays compatible from release 1.0.0. The [upgrade guide](../UPGRADE.md) gives the steps from release 0.9.0 to release 1.0.0.

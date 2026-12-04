@@ -62,7 +62,9 @@ The [guides](docs/guides/README.md) show how to build a page. A check runs the c
 
 - [Contracts](docs/guides/contracts.md): what a contract declares, how the kit refuses a fill, and how to register an application contract.
 - [Assemble a page](docs/guides/assemble.md): a stack, a grid of cards, an action with a receipt and a thread.
+- [Adaptive screens](docs/guides/adaptive.md): how a model shows an answer as a screen of kit components inside the bounds of the page: the levels of control, a surface policy, the answers that the kit accepts, the refusal texts, a data source with its view operations, and a follow-up action.
 - [Theme the kit](docs/guides/theme.md): each token, the two themes, forced colors, reduced motion and the parts a page must not change.
+- [Design](docs/guides/design.md): how the look of a page stays the same across screens: the design scale, the theme packs, the gallery and the screenshot check.
 - [For coding agents](docs/guides/agents.md): the rules, the file to read for each task and a checklist.
 - [Operations](docs/guides/README.md#operations): one short page for each public operation, with its API call, an example and its errors.
 - [Catalog](catalog/README.md): each component and its contract.

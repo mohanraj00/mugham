@@ -17,7 +17,8 @@ from test_tokens import PAIRS  # noqa: E402
 GUIDES = ROOT / 'docs' / 'guides'
 NAMES = ['contracts.md', 'assemble.md', 'theme.md', 'agents.md']
 # The guides of mohanraj00/mugham#289. Each code block of these guides is a declaration, a fill or its expected
-# error texts, and the sample test checks each one.
+# error texts, and the sample test checks each one. These guides are not in NAMES, because the NAMES checks need a
+# block source in examples/guides/ or catalog/, and the blocks of these guides name the sample test.
 NEW_GUIDES = ['adaptive.md', 'design.md']
 SAMPLE_TEST = 'tests/adaptive-guide.test.mjs'
 BLOCK =re.compile(r'(?:^<!-- source: (?P<source>\S+) -->\n)?^```(?P<lang>\w*)\n(?P<code>.*?)^```$', re.M | re.S)
@@ -132,9 +133,6 @@ class GuidesTest(unittest.TestCase):
         source = (ROOT / 'src' / 'README.md').read_text(encoding='utf-8')
         for name in NAMES + NEW_GUIDES:
             with self.subTest(guide=name):
-                if name in NEW_GUIDES:
-                    # mohanraj00/mugham#289 part 2 adds the README links of the new guides and removes this skip.
-                    continue
                 self.assertIn('(docs/guides/%s)' % name, readme)
                 self.assertIn('(../docs/guides/%s)' % name, source)
 
