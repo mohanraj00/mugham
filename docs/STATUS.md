@@ -6,6 +6,7 @@
 
 - Decision 0014 and the [tree contract](contracts/tree.md) for composed screens (#276).
 - Arrange: `surface` and `validateArrange`, the arrange schema, the conformance kind `arrange` and the example `examples/screens/arranged-answers.html` (#277).
+- Design rules: the token scales, the composition rules with their codes, `validateComposition`, the region `width` and the one-column default of the layout parts in the [composition rules](contracts/composition.md) (#280, part B).
 
 ## In release 1.1.0
 

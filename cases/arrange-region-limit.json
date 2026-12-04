@@ -65,6 +65,9 @@
       "check": "no-code"
     },
     {
+      "check": "rules"
+    },
+    {
       "check": "components",
       "component": "card",
       "region": "summary",

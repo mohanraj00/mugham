@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fill, surface, validateArrange } from '../src/kit.js';
+import { fill, surface, validateArrange, validateComposition } from '../src/kit.js';
 import { arrangeErrors } from '../src/render/arrange.js';
 import { schemaErrors } from '../src/render/validate.js';
 
@@ -61,8 +61,9 @@ test('a region can permit an action button only when its binding fixes each visi
     actions: { call: { tool: 'desk.call', label: 'Call the desk' },
       renew: { tool: 'loans.renew', label: 'Renew', description: 'Renew each loan that is due this week.' } } };
   const button = (data, action) => ({ ...fill('action-button', data), action });
-  assert.deepEqual(validateArrange({ arrange: 'answer', items: [button({ label: 'Call the desk' }, 'call'),
-    button({ label: 'Renew', description: 'Renew each loan that is due this week.' }, 'renew')] }, desk), []);
+  assert.deepEqual(validateArrange({ arrange: 'answer', items: [button({ label: 'Call the desk' }, 'call')] }, desk), []);
+  assert.deepEqual(validateArrange({ arrange: 'answer',
+    items: [button({ label: 'Renew', description: 'Renew each loan that is due this week.' }, 'renew')] }, desk), []);
   assert.deepEqual(validateArrange({ arrange: 'answer',
     items: [button({ label: 'Call the desk', description: 'Your loans are paid.' }, 'call')] }, desk),
   ['items[0].data.description: must be equal to the description of the bound action call']);
@@ -134,4 +135,36 @@ test('each conformance case agrees with the kit, and the schema accepts each val
     if (!item.errors.length) assert.deepEqual(schemaErrors(item.arrange, SCHEMA, SCHEMA, '', '(arrange)'), [], item.name);
   }
   assert.notDeepEqual(schemaErrors({ arrange: 'answer', items: [] }, SCHEMA, SCHEMA, '', '(arrange)'), []);
+});
+
+test('the composition rules apply to an arrange fill', () => {
+  const desk = { regions: [{ name: 'answer', allow: ['card', 'action-button'], max: 2 },
+    { name: 'list', allow: ['table'], max: 1, width: 'narrow' }],
+    actions: { call: { tool: 'desk.call', label: 'Call the desk' }, renew: { tool: 'loans.renew', label: 'Renew' },
+    },
+    actor: { type: 'agent', id: 'desk-helper' } };
+  const button = (label, action, more = {}) => ({ ...fill('action-button', { label, ...more }), action });
+  // An action button declares no emphasis, so the rule one-primary does not count it.
+  assert.deepEqual(validateArrange({ arrange: 'answer', items: [button('Renew', 'renew'), button('Call the desk', 'call')] }, desk), []);
+  // A narrow region shows three columns at most. A region with no width has no limit.
+  const table = (columns) => fill('table', { label: 'Loans', columns, rows: [] });
+  assert.deepEqual(validateArrange({ arrange: 'list', items: [table(['Title', 'Due', 'Fee'])] }, desk), []);
+  assert.deepEqual(validateArrange({ arrange: 'list', items: [table(['Title', 'Due', 'Fee', 'Shelf'])] }, desk),
+    ['items[0].data.columns: a narrow region shows 3 columns at most (rule grid-columns)']);
+  assert.throws(() => validateArrange({ arrange: 'list', items: [] },
+    { regions: [{ name: 'list', allow: ['table'], max: 1, width: '40rem' }] }),
+  /regions\[0\]\.width: must be narrow, medium or wide/);
+});
+
+test('validateComposition gives the fill errors first and then the rule errors', () => {
+  const section = (lines) => ({ ...fill('form-section', { title: 'Fees', lines }),
+    slots: { authorship: { type: 'agent', id: 'desk-helper' } } });
+  assert.deepEqual(validateComposition(section([])), ['data.lines: a section has one line or more (rule empty-section)']);
+  assert.deepEqual(validateComposition({ component: 'form-section', version: '1.0.0', data: {} }).length > 0, true);
+  const table = { ...fill('table', { label: 'Loans', columns: ['Title', 'Due', 'Fee', 'Shelf'], rows: [] }),
+    slots: { authorship: { type: 'agent', id: 'desk-helper' } } };
+  assert.deepEqual(validateComposition(table), []);
+  assert.deepEqual(validateComposition(table, { width: 'narrow' }),
+    ['data.columns: a narrow region shows 3 columns at most (rule grid-columns)']);
+  assert.throws(() => validateComposition(table, { width: 'small' }), TypeError);
 });

@@ -81,12 +81,59 @@ export class MuButton extends MuElement {
   }
 }
 
-export class MuStack extends MuElement {
+// Below this width, a layout part shows its children in one column. The kit declares the width, so a fill never
+// gives a breakpoint (docs/contracts/composition.md, "Responsive default").
+export const ONE_COLUMN_REM = 30;
+
+// A layout part: a stack or a grid. It puts the density of the fill on the host, so that the host and its children
+// use the density tokens, and it shows one column below the declared width.
+class LayoutElement extends MuElement {
+  #observer = null;
+
+  connectedCallback() {
+    this.#observe();
+  }
+
+  disconnectedCallback() {
+    this.#observer?.disconnect();
+    this.#observer = null;
+  }
+
+  refuse(errors) {
+    delete this.dataset.muDensity;
+    super.refuse(errors);
+  }
+
+  rendered() {
+    const density = this.fill?.data?.density;
+    if (density) this.dataset.muDensity = density;
+    else delete this.dataset.muDensity;
+    if (this.isConnected) this.#observe();
+    this.#fit();
+  }
+
+  #observe() {
+    if (this.#observer || typeof ResizeObserver !== 'function') return;
+    this.#observer = new ResizeObserver(() => this.#fit());
+    this.#observer.observe(this);
+  }
+
+  #fit() {
+    const layout = this.shadowRoot.querySelector('[part="layout"]');
+    if (!layout || !this.isConnected) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const width = this.getBoundingClientRect().width;
+    layout.classList.toggle('one-column', width > 0 && width < ONE_COLUMN_REM * rem);
+  }
+}
+
+export class MuStack extends LayoutElement {
   static component = 'stack';
   static styles = [sheet(`
     :host { display: block; }
     .layout { display: flex; flex-direction: column; }
     .layout.row { flex-direction: row; flex-wrap: wrap; }
+    .layout.row.one-column { display: grid; grid-template-columns: minmax(0, 1fr); }
   `)];
 
   render(data) {
@@ -97,18 +144,19 @@ export class MuStack extends MuElement {
   }
 }
 
-export class MuGrid extends MuElement {
+export class MuGrid extends LayoutElement {
   static component = 'grid';
   static styles = [sheet(`
     :host { display: block; }
-    .layout { display: grid; }
+    .layout { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--column)), 1fr)); }
+    .layout.one-column { grid-template-columns: minmax(0, 1fr); }
   `)];
 
   render(data) {
     const layout = el('div', { role: 'group', 'aria-label': data.label, part: 'layout', class: 'layout' },
       document.createElement('slot'));
     layout.style.gap = GAPS[data.gap ?? 'medium'];
-    layout.style.gridTemplateColumns = `repeat(auto-fill, minmax(min(100%, ${COLUMNS[data.min_column ?? 'medium']}), 1fr))`;
+    layout.style.setProperty('--column', COLUMNS[data.min_column ?? 'medium']);
     return [layout];
   }
 }

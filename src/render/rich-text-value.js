@@ -167,7 +167,7 @@ function* runs(blocks) {
   }
 }
 
-function skippedHeading(blocks) {
+export function skippedHeading(blocks) {
   let level = 0;
   for (const [index, block] of blocks.entries()) {
     if (block.component !== 'rich-heading') continue;

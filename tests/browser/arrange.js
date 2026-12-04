@@ -264,6 +264,49 @@ async function singleOwner() {
   return result;
 }
 
+// The layout parts: density from the scale of the fill, and one column below the declared width (30rem).
+async function layoutParts() {
+  const { define } = await import(new URL('../../src/components/index.js', location.href).href);
+  define();
+  const { mount } = await import(new URL('../../src/kit.js', location.href).href);
+  const frame = (width, density) => {
+    const box = document.createElement('div');
+    box.style.inlineSize = width;
+    if (density) box.dataset.muDensity = density;
+    document.body.append(box);
+    return box;
+  };
+  const items = (parent) => {
+    for (const text of ['One', 'Two', 'Three']) parent.append(Object.assign(document.createElement('p'), { textContent: text }));
+  };
+  const read = (element) => {
+    const layout = element.shadowRoot.querySelector('[part="layout"]');
+    const boxes = [...element.children].map((child) => child.getBoundingClientRect());
+    const width = layout.getBoundingClientRect().width;
+    return { columns: new Set(boxes.map((box) => Math.round(box.left))).size,
+      full: boxes.every((box) => Math.round(box.width) === Math.round(width)),
+      space: getComputedStyle(element).getPropertyValue('--mu-space-2').trim(), density: element.dataset.muDensity ?? null };
+  };
+  const make = (name, data, width, density) => {
+    const element = mount(name, data, { parent: frame(width, density) });
+    items(element);
+    return element;
+  };
+  const wideRow = make('stack', { label: 'Actions', direction: 'row', density: 'compact' }, '48rem');
+  const narrowRow = make('stack', { label: 'Actions', direction: 'row' }, '20rem');
+  const wideGrid = make('grid', { label: 'Plans', min_column: 'narrow' }, '48rem', 'compact');
+  const narrowGrid = make('grid', { label: 'Plans', min_column: 'narrow', density: 'comfortable' }, '20rem', 'compact');
+  // The one-column class comes from a resize observer, so the check waits two frames.
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const result = { wideRow: read(wideRow), narrowRow: read(narrowRow), wideGrid: read(wideGrid), narrowGrid: read(narrowGrid) };
+  // A wide part that gets narrow shows one column too.
+  wideRow.parentElement.style.inlineSize = '20rem';
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  result.shrunkRow = read(wideRow);
+  for (const element of [wideRow, narrowRow, wideGrid, narrowGrid]) element.parentElement.remove();
+  return result;
+}
+
 export async function arrangeExampleChecks(session, sessionId, base, { evaluate, open, key, pageRules }, problems) {
   const steps = [];
   const page = (code) => evaluate(session, sessionId, code);
@@ -341,5 +384,14 @@ export async function arrangeExampleChecks(session, sessionId, base, { evaluate,
       && JSON.stringify(owner.pageForm) === outside(0, 'renew') && JSON.stringify(owner.pageUpload) === outside(0, 'attach')
       && owner.ownDefault.length === 0 && owner.newSurface.length === 0 && owner.newBinding,
     detail: JSON.stringify(owner) });
+  const layout = await page(`(${layoutParts})()`);
+  steps.push({ page: HELD_PAGE, step: 'a layout part uses the density of its fill and shows one column below 30rem',
+    ok: layout.wideRow.columns > 1 && layout.wideRow.density === 'compact' && layout.wideRow.space === '0.375rem'
+      && layout.narrowRow.columns === 1 && layout.narrowRow.full && layout.narrowRow.density === null
+      && layout.narrowRow.space === '0.5rem'
+      && layout.wideGrid.columns > 1 && layout.wideGrid.space === '0.375rem'
+      && layout.narrowGrid.columns === 1 && layout.narrowGrid.full && layout.narrowGrid.density === 'comfortable'
+      && layout.narrowGrid.space === '0.5rem' && layout.shrunkRow.columns === 1 && layout.shrunkRow.full,
+    detail: JSON.stringify(layout) });
   return steps;
 }

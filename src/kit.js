@@ -4,6 +4,7 @@ import { deliverReceipt } from './actions/action.js';
 import { CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillErrors } from './render/validate.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
+import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -89,13 +90,25 @@ export function validateFill(value) {
   return fillErrors(value, CONTRACTS);
 }
 
+// Check a fill and the composition rules of docs/contracts/composition.md. width is the declared width of the part
+// of the page that shows the fill: narrow, medium or wide. Returns the fill errors first. With no fill error, it
+// returns the rule errors. Each rule error ends with "(rule <code>)".
+export function validateComposition(value, { width } = {}) {
+  if (width !== undefined && !Object.hasOwn(WIDTH_COLUMNS, width)) {
+    throw new TypeError('validateComposition: width must be narrow, medium or wide');
+  }
+  const errors = fillErrors(value, CONTRACTS);
+  return errors.length ? errors : fillRuleErrors(value, '', width);
+}
+
 // A copy of a valid surface declaration, so that a later change of the page object does not change the bounds.
 function declarationOf(declaration) {
   const errors = declarationErrors(declaration, CONTRACTS);
   if (declaration?.actor != null) errors.push(...actorErrors(declaration.actor).map((error) => 'actor: ' + error));
   if (errors.length) throw new TypeError('surface: ' + errors.join('; '));
   return Object.freeze({
-    regions: declaration.regions.map(({ name, allow, max }) => Object.freeze({ name, allow: Object.freeze([...allow]), max })),
+    regions: declaration.regions.map(({ name, allow, max, width }) => Object.freeze({ name, allow: Object.freeze([...allow]), max,
+      ...(width === undefined ? {} : { width }) })),
     actions: Object.freeze(Object.fromEntries(Object.entries(declaration.actions ?? {})
       .map(([id, binding]) => [id, structuredClone(binding)]))),
     ...(declaration.actor == null ? {} : { actor: actorOf(declaration.actor) }),

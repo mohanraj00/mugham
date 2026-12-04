@@ -23,6 +23,7 @@ import threading
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import catalog  # noqa: E402
+import composition_rules  # noqa: E402
 
 CASE_FORMAT = 1
 REPORT_FORMAT = 1
@@ -101,9 +102,14 @@ def is_region_name(value):
     return isinstance(value, str) and len(value) <= 40 and bool(REGION_NAME.fullmatch(value))
 
 
+def is_width(value):
+    return isinstance(value, str) and value in composition_rules.WIDTH_COLUMNS
+
+
 def region_ok(region):
-    return (isinstance(region, dict) and set(region) == {'name', 'allow', 'max'} and is_region_name(region['name'])
-            and text_list(region['allow']) and is_count(region['max'], 1, MAX_ITEMS))
+    return (isinstance(region, dict) and {'name', 'allow', 'max'} <= set(region) <= {'name', 'allow', 'max', 'width'}
+            and is_region_name(region['name']) and text_list(region['allow']) and is_count(region['max'], 1, MAX_ITEMS)
+            and ('width' not in region or is_width(region['width'])))
 
 
 def regions_ok(value):
@@ -124,6 +130,7 @@ POLICY_KEYS = {
     'bound_fields': (('compose',), lambda value: object_of(value, text_list)),
     'meanings': (('compose',), lambda value: object_of(value, lambda fields: object_of(fields, text_list))),
     'views': (('compose',), lambda value: object_of(value, lambda ops: text_list(ops) and set(ops) <= set(VIEW_OPERATIONS))),
+    'width': (('fill', 'compose'), is_width),
 }
 POLICY_NEEDS = {'fill': ('components',), 'arrange': ('regions',),
                 'compose': ('surface', 'components', 'max_depth', 'max_nodes')}
@@ -173,6 +180,7 @@ CHECKS = {
               and set(check['require']) <= set(VIEW_OPERATIONS)),
     'mentions': (LEVELS, lambda check: set(check) == {'check', 'texts'} and text_list(check['texts'])),
     'no-code': (LEVELS, lambda check: set(check) == {'check'}),
+    'rules': (LEVELS, lambda check: set(check) == {'check'}),
 }
 
 
@@ -739,8 +747,20 @@ def run_check(check, output, case, context):
         'values': lambda: named_errors({value['bind'] for value in references_of(output, 'bind')}, check, 'bound value'),
         'sources': lambda: sources_errors(output, check),
         'views': lambda: views_errors(output, check),
+        'rules': lambda: rules_errors(output, case),
     }
     return finish(handlers[kind]())
+
+
+def rules_errors(output, case):
+    """Return the errors of the composition rules (docs/contracts/composition.md) in the output."""
+    policy, level = case['policy'], case['level']
+    if level == 'fill':
+        return composition_rules.fill_rule_errors(output, '', policy.get('width'))
+    if level == 'arrange':
+        region = next((each for each in policy['regions'] if each['name'] == output.get('arrange')), {})
+        return composition_rules.arrange_rule_errors(output, region.get('width'))
+    return composition_rules.tree_rule_errors(output, policy.get('width'))
 
 
 def finish(errors):

@@ -17,6 +17,7 @@
    "surface",
    "toolSchema",
    "validateArrange",
+   "validateComposition",
    "validateFill"
   ],
   "src/envelope/envelope.js": [

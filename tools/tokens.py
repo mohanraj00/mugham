@@ -139,6 +139,9 @@ def css(data):
         lines += palette(':root[data-mu-theme="high-contrast"]', defaults(data['high-contrast']))
     if data.get('compact'):
         lines += block('[data-mu-density="compact"], :root[data-mu-theme="compact"]', defaults(data['compact']))
+        # A part of a compact page can use the comfortable density again: the default value of each density token.
+        comfortable = {name: data['tokens'][name]['light'] for name in data['compact'] if name in data['tokens']}
+        lines += block('[data-mu-density="comfortable"]', defaults(comfortable))
     lines += ['@media (prefers-reduced-motion: reduce) {', '  :root {']
     motion = {name: '0ms' for name in data['tokens'] if name.startswith('motion.')}
     lines += ['    %s: %s;' % (css_name(name), value) for name, value in sorted(defaults(motion).items())]

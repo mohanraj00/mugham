@@ -129,7 +129,7 @@ To change only some rules, link your style sheet after `page.css`. The block spa
 
 ## Compact density and full width
 
-Set `data-mu-density="compact"` on `<html>` to use compact density on the full page. To use it in one part of a page, set the attribute on the container of that part. The elements in the container use the compact tokens, also in their shadow roots.
+Set `data-mu-density="compact"` on `<html>` to use compact density on the full page. To use it in one part of a page, set the attribute on the container of that part. The elements in the container use the compact tokens, also in their shadow roots. To use the default density again in one part of a compact page, set `data-mu-density="comfortable"` on its container. A `stack` or `grid` fill can give the field `density` with `compact` or `comfortable`, and the element sets the attribute on itself ([composition rules](../contracts/composition.md)).
 
 Compact density reduces the first four space tokens, the body and caption type sizes, the minimum widths of grid columns, the control size (`1.75rem`), the icon size (`0.875rem`) and the field width (`18rem`). The touch size does not change. Use these tokens for gaps, content padding and text. The `compact` theme preset uses these density values on the full page. Use the density attribute to apply the same spacing to a container or to use compact density with high contrast.
 

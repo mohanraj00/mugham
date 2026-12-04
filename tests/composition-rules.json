@@ -1,0 +1,398 @@
+{
+  "description": "The shared cases of the composition rules (docs/contracts/composition.md). tests/composition-rules.test.mjs checks src/render/rules.js and tests/test_composition_rules.py checks tools/composition_rules.py with these cases. A case of kind fill checks one fill. A case of kind arrange checks each item and the items as one group.",
+  "cases": [
+    {
+      "name": "one primary button and one secondary button",
+      "kind": "arrange",
+      "items": [
+        {
+          "component": "button",
+          "version": "1.0.0",
+          "data": {
+            "label": "Save",
+            "emphasis": "primary"
+          }
+        },
+        {
+          "component": "button",
+          "version": "1.0.0",
+          "data": {
+            "label": "Back",
+            "emphasis": "secondary"
+          }
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "two primary buttons in one group",
+      "kind": "arrange",
+      "items": [
+        {
+          "component": "button",
+          "version": "1.0.0",
+          "data": {
+            "label": "Save",
+            "emphasis": "primary"
+          }
+        },
+        {
+          "component": "button",
+          "version": "1.0.0",
+          "data": {
+            "label": "Send",
+            "emphasis": "primary"
+          }
+        }
+      ],
+      "errors": [
+        "items[1]: a group has one primary action at most, and items[0] is the primary action (rule one-primary)"
+      ]
+    },
+    {
+      "name": "a button with no emphasis is not counted",
+      "kind": "arrange",
+      "items": [
+        {
+          "component": "button",
+          "version": "1.0.0",
+          "data": {
+            "label": "Save",
+            "emphasis": "primary"
+          }
+        },
+        {
+          "component": "button",
+          "version": "1.0.0",
+          "data": {
+            "label": "Send"
+          }
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "an action button declares no emphasis and is not counted",
+      "kind": "arrange",
+      "items": [
+        {
+          "component": "action-button",
+          "version": "1.0.0",
+          "data": {
+            "label": "Renew"
+          }
+        },
+        {
+          "component": "action-button",
+          "version": "1.0.0",
+          "data": {
+            "label": "Return",
+            "icon": "check"
+          }
+        },
+        {
+          "component": "button",
+          "version": "1.0.0",
+          "data": {
+            "label": "Save",
+            "emphasis": "primary"
+          }
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "headings in order",
+      "kind": "fill",
+      "fill": {
+        "component": "rich-text",
+        "version": "1.0.0",
+        "data": {
+          "blocks": [
+            {
+              "component": "rich-heading",
+              "version": "1.0.0",
+              "data": {
+                "level": 1,
+                "content": [
+                  {
+                    "component": "rich-span",
+                    "version": "1.0.0",
+                    "data": {
+                      "text": "Part"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "rich-paragraph",
+              "version": "1.0.0",
+              "data": {
+                "content": [
+                  {
+                    "component": "rich-span",
+                    "version": "1.0.0",
+                    "data": {
+                      "text": "Text"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "rich-heading",
+              "version": "1.0.0",
+              "data": {
+                "level": 2,
+                "content": [
+                  {
+                    "component": "rich-span",
+                    "version": "1.0.0",
+                    "data": {
+                      "text": "Part"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "rich-heading",
+              "version": "1.0.0",
+              "data": {
+                "level": 2,
+                "content": [
+                  {
+                    "component": "rich-span",
+                    "version": "1.0.0",
+                    "data": {
+                      "text": "Part"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "rich-heading",
+              "version": "1.0.0",
+              "data": {
+                "level": 1,
+                "content": [
+                  {
+                    "component": "rich-span",
+                    "version": "1.0.0",
+                    "data": {
+                      "text": "Part"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "name": "a heading that skips a level",
+      "kind": "fill",
+      "fill": {
+        "component": "rich-text",
+        "version": "1.0.0",
+        "data": {
+          "blocks": [
+            {
+              "component": "rich-heading",
+              "version": "1.0.0",
+              "data": {
+                "level": 1,
+                "content": [
+                  {
+                    "component": "rich-span",
+                    "version": "1.0.0",
+                    "data": {
+                      "text": "Part"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "rich-paragraph",
+              "version": "1.0.0",
+              "data": {
+                "content": [
+                  {
+                    "component": "rich-span",
+                    "version": "1.0.0",
+                    "data": {
+                      "text": "Text"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "rich-heading",
+              "version": "1.0.0",
+              "data": {
+                "level": 3,
+                "content": [
+                  {
+                    "component": "rich-span",
+                    "version": "1.0.0",
+                    "data": {
+                      "text": "Part"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "errors": [
+        "data.blocks[2].data.level: a heading cannot skip a level (rule heading-order)"
+      ]
+    },
+    {
+      "name": "a first heading below level 1",
+      "kind": "arrange",
+      "items": [
+        {
+          "component": "rich-text",
+          "version": "1.0.0",
+          "data": {
+            "blocks": [
+              {
+                "component": "rich-heading",
+                "version": "1.0.0",
+                "data": {
+                  "level": 2,
+                  "content": [
+                    {
+                      "component": "rich-span",
+                      "version": "1.0.0",
+                      "data": {
+                        "text": "Part"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "errors": [
+        "items[0].data.blocks[0].data.level: a heading cannot skip a level (rule heading-order)"
+      ]
+    },
+    {
+      "name": "a section with lines",
+      "kind": "fill",
+      "fill": {
+        "component": "form-section",
+        "version": "1.0.0",
+        "data": {
+          "title": "Fees",
+          "lines": [
+            {
+              "component": "form-line",
+              "version": "1.0.0",
+              "data": {
+                "label": "Fee",
+                "value": "0.50"
+              }
+            }
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "name": "an empty section",
+      "kind": "fill",
+      "fill": {
+        "component": "form-section",
+        "version": "1.0.0",
+        "data": {
+          "title": "Fees",
+          "lines": []
+        }
+      },
+      "errors": [
+        "data.lines: a section has one line or more (rule empty-section)"
+      ]
+    },
+    {
+      "name": "four columns in a narrow region",
+      "kind": "arrange",
+      "width": "narrow",
+      "items": [
+        {
+          "component": "table",
+          "version": "1.0.0",
+          "data": {
+            "label": "Loans",
+            "columns": [
+              "Title",
+              "Due",
+              "Fee",
+              "Shelf"
+            ],
+            "rows": []
+          }
+        }
+      ],
+      "errors": [
+        "items[0].data.columns: a narrow region shows 3 columns at most (rule grid-columns)"
+      ]
+    },
+    {
+      "name": "four columns in a medium region",
+      "kind": "arrange",
+      "width": "medium",
+      "items": [
+        {
+          "component": "table",
+          "version": "1.0.0",
+          "data": {
+            "label": "Loans",
+            "columns": [
+              "Title",
+              "Due",
+              "Fee",
+              "Shelf"
+            ],
+            "rows": []
+          }
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "many columns with no declared width",
+      "kind": "fill",
+      "fill": {
+        "component": "table",
+        "version": "1.0.0",
+        "data": {
+          "label": "Loans",
+          "columns": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H"
+          ],
+          "rows": []
+        }
+      },
+      "errors": []
+    }
+  ]
+}
