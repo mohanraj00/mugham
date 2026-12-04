@@ -294,7 +294,7 @@ From release 1.0.0, the declared parts and the exported parts are stable. A mino
 | `mu-chart` | `authorship`\*, `bar`\*, `chart`\*, `copy`\*, `copy-status`\*, `details`\*, `next`\*, `point`\*, `reason`\*, `segment`\*, `value`\* |
 | `mu-choice-field` | `choices`\*, `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `label`\*, `next`\*, `problem`\*, `reason`\* |
 | `mu-citation` | `authorship`\*, `citation`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `locator`\*, `next`\*, `open`\*, `provenance`\*, `quote`, `reason`\* |
-| `mu-data-grid` | `authorship`\*, `cancel`\*, `cell`, `changed`\*, `copy`\*, `copy-status`\*, `data-grid`, `details`\*, `editor`, `empty`, `exit`\*, `next`\*, `pending`\*, `reason`\*, `reference`\*, `retry`\*, `scroll`, `status`\*, `title`\*, `value` |
+| `mu-data-grid` | `authorship`\*, `cancel`\*, `cell`, `changed`\*, `copy`\*, `copy-status`\*, `data-grid`, `details`\*, `editor`, `empty`, `exit`\*, `filter`, `next`\*, `page-next`, `page-previous`, `pending`\*, `reason`\*, `reference`\*, `retry`\*, `scroll`, `sort`, `source-rows`, `status`\*, `title`\*, `value`, `view-controls`, `view-status`\* |
 | `mu-date-field` | `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `input`\*, `label`\*, `next`\*, `problem`\*, `reason`\* |
 | `mu-date-range-field` | `copy`\*, `copy-status`\*, `date-label`\*, `details`\*, `edit-type`\*, `end`\*, `group`\*, `label`\*, `next`\*, `problem`\*, `reason`\*, `start`\* |
 | `mu-date-time-field` | `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `input`\*, `label`\*, `next`\*, `problem`\*, `reason`\*, `time-zone`\* |
@@ -326,7 +326,7 @@ From release 1.0.0, the declared parts and the exported parts are stable. A mino
 | `mu-stack` | `copy`\*, `copy-status`\*, `details`\*, `layout`, `next`\*, `reason`\* |
 | `mu-status` | `authorship`\*, `copy`\*, `copy-status`\*, `details`\*, `label`\*, `next`\*, `reason`\*, `status`\*, `text`\* |
 | `mu-steps` | `back`\*, `copy`\*, `copy-status`\*, `details`\*, `list`\*, `next`\*, `position`\*, `reason`\*, `state`\*, `step`\* |
-| `mu-table` | `authorship`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `icon`, `next`\*, `reason`\*, `sort-mark`, `sort-status`\*, `table` |
+| `mu-table` | `authorship`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `filter`, `icon`, `next`\*, `page-next`, `page-previous`, `reason`\*, `sort`, `sort-mark`, `sort-status`\*, `table`, `view-controls`, `view-status`\* |
 | `mu-tabs` | `copy`\*, `copy-status`\*, `details`\*, `next`\*, `panel`\*, `reason`\*, `tab`\*, `tablist`\* |
 | `mu-text` | `copy`\*, `copy-status`\*, `details`\*, `next`\*, `read-more-content`\*, `read-more-toggle`\*, `reason`\*, `text` |
 | `mu-thread` | `copy`\*, `copy-status`\*, `details`\*, `list`, `next`\*, `producer`\*, `read-more-content`\*, `read-more-toggle`\*, `reason`\*, `source`\*, `state`\*, `stream`\* |

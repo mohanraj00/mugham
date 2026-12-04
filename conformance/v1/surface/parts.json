@@ -209,15 +209,22 @@
    "editor": false,
    "empty": false,
    "exit": true,
+   "filter": false,
    "next": true,
+   "page-next": false,
+   "page-previous": false,
    "pending": true,
    "reason": true,
    "reference": true,
    "retry": true,
    "scroll": false,
+   "sort": false,
+   "source-rows": false,
    "status": true,
    "title": true,
-   "value": false
+   "value": false,
+   "view-controls": false,
+   "view-status": true
   },
   "mu-date-field": {
    "copy": true,
@@ -676,12 +683,18 @@
    "copy-status": true,
    "details": true,
    "empty": false,
+   "filter": false,
    "icon": false,
    "next": true,
+   "page-next": false,
+   "page-previous": false,
    "reason": true,
+   "sort": false,
    "sort-mark": false,
    "sort-status": true,
-   "table": false
+   "table": false,
+   "view-controls": false,
+   "view-status": true
   },
   "mu-tabs": {
    "copy": true,

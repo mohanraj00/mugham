@@ -1,6 +1,9 @@
-// A table of text. The application or the service gives each row status.
+// A table of text. The application or the service gives each row status. Instead of rows, a fill can name a
+// source that the page bound in code. Then a person can sort, filter and page the rows (mohanraj00/mugham#278).
 import { MuElement } from '../primitives/base.js';
 import { EDGE, controlIcon, el, sheet } from '../render/dom.js';
+import { CONTRACTS } from '../render/registry.js';
+import { SourceView, cellText } from '../render/source-view.js';
 
 export class MuTable extends MuElement {
   static component = 'table';
@@ -32,6 +35,11 @@ export class MuTable extends MuElement {
     th[aria-sort] { color: var(--mu-color-text); }
     th[aria-sort] .sort-mark, thead button:hover .sort-mark, thead button:focus-visible .sort-mark { opacity: 1; }
     p { margin: var(--mu-space-2) var(--mu-space-3); overflow-wrap: anywhere; }
+    .view-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mu-space-2); padding: var(--mu-space-2) var(--mu-space-3); }
+    .view-controls:empty { display: none; }
+    .view-control { display: inline-flex; align-items: center; gap: var(--mu-space-1); font: var(--mu-type-caption); }
+    .view-controls select, .view-controls button { font: inherit; min-height: var(--mu-size-control); }
+    .view-controls [aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
     .muted { font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
     /* The author stays in view at the bottom of the scroll area. */
     [part="authorship"] { position: sticky; inset-block-end: 0; inset-inline-start: 0; margin: 0;
@@ -48,9 +56,26 @@ export class MuTable extends MuElement {
     }
   `)];
 
+  #source = new SourceView(this, CONTRACTS.table?.data.source?.operations ?? [], {
+    show: (result) => this.#showSource(result),
+    fail: (errors) => this.refuse(errors),
+    label: (name) => this.#label(name),
+  });
+  #paint = null;
+
   // The contract format cannot compare a row length, a status or a sort key with another field.
   check(data) {
     if (!data.columns.length) return ['data.columns: at least one column is required'];
+    if (data.source) {
+      const errors = [];
+      if (data.source.columns.length !== data.columns.length) {
+        errors.push('data.columns: the column count must equal the count of data.source.columns');
+      }
+      for (const key of ['sort_key', 'sort_direction', 'status_values']) {
+        if (data[key] !== undefined) errors.push(`data.${key}: a table with a source sorts with data.source.view and has no status`);
+      }
+      return errors;
+    }
     if (data.sort_key !== undefined && data.sort_key >= data.columns.length) return ['data.sort_key: the column does not exist'];
     if (data.sort_direction !== undefined && data.sort_key === undefined) return ['data.sort_direction: a sort key is required'];
     const statuses = new Set(data.status_values ?? []);
@@ -67,10 +92,40 @@ export class MuTable extends MuElement {
   }
 
   state(data) {
+    if (data.source) return 'loading';
     return data.rows.length ? 'default' : 'empty';
   }
 
+  connectedCallback() {
+    if (this.fill?.data.source) this.#source.open(this.fill.data.source);
+  }
+
+  rendered() {
+    this.#source.open(this.fill?.data.source ?? null);
+  }
+
+  refuse(errors) {
+    this.#source.close();
+    this.#paint = null;
+    super.refuse(errors);
+  }
+
+  // The label of a source column is the label at the same index in data.columns.
+  #label(name) {
+    const data = this.fill?.data;
+    const index = data?.source?.columns.indexOf(name) ?? -1;
+    return index >= 0 ? data.columns[index] : name;
+  }
+
+  #showSource(result) {
+    if (!this.#paint || !this.fill) return;
+    this.dataset.state = result.page.total ? 'default' : 'empty';
+    this.#paint(result);
+  }
+
   render(data) {
+    this.#paint = null;
+    if (data.source) return this.#renderSource(data);
     let key = data.sort_key;
     let direction = data.sort_direction ?? 'ascending';
     const hasStatus = Boolean(data.status_values?.length);
@@ -113,6 +168,49 @@ export class MuTable extends MuElement {
       el('table', {}, el('caption', {}, data.label),
         el('thead', {}, el('tr', {}, ...headers, hasStatus ? el('th', { scope: 'col' }, 'Status') : null)), body),
       data.rows.length ? null : el('p', { part: 'empty' }, 'No rows. Change the request, or try again later.'), announcement,
+      el('p', { class: 'muted', part: 'authorship' }, `Author: ${author.type} ${author.id}${name}`))];
+  }
+
+  // The rows come from the bound source. A header sorts with a view change, and the controls filter and page.
+  // A change never calls the model and never fetches again.
+  #renderSource(data) {
+    const names = data.source.columns;
+    const sorts = this.#source.operations.includes('sort');
+    const body = el('tbody');
+    const empty = el('p', { part: 'empty' }, 'No rows. Change the filter, or try again later.');
+    empty.hidden = true;
+    const announcement = el('p', { class: 'muted', role: 'status', 'aria-live': 'polite', part: 'sort-status' });
+    const headers = data.columns.map((label, index) => {
+      if (!sorts) return el('th', { scope: 'col' }, label);
+      const mark = el('span', { class: 'sort-mark', part: 'sort-mark' });
+      const button = el('button', { type: 'button' }, label, mark);
+      button.addEventListener('click', () => {
+        const view = this.#source.view;
+        if (!view) return;
+        const order = view.sort?.column === names[index] && view.sort.order === 'ascending' ? 'descending' : 'ascending';
+        const next = { ...view, sort: { column: names[index], order } };
+        if (next.page) next.page = { ...next.page, index: 0 };
+        this.#source.change(next);
+      });
+      return el('th', { scope: 'col' }, button);
+    });
+    this.#paint = (result) => {
+      const sort = this.#source.view?.sort;
+      if (sorts) headers.forEach((header, index) => {
+        const order = sort?.column === names[index] ? sort.order : null;
+        if (order) header.setAttribute('aria-sort', order);
+        else header.removeAttribute('aria-sort');
+        header.querySelector('.sort-mark').replaceChildren(controlIcon(!order ? 'sort-none' : order === 'ascending' ? 'sort-up' : 'sort-down'));
+      });
+      body.replaceChildren(...result.rows.map((row) => el('tr', {}, ...names.map((column) => el('td', {}, cellText(row[column]))))));
+      empty.hidden = result.page.total > 0;
+      announcement.textContent = sort ? `Sorted by ${this.#label(sort.column)}: ${sort.order}.` : '';
+    };
+    const author = this.fill.slots.authorship;
+    const name = author.name ? ` (${author.name})` : '';
+    return [this.#source.bar, el('div', { class: 'table', role: 'group', 'aria-label': data.label, tabindex: '0', part: 'table' },
+      el('table', {}, el('caption', {}, data.label), el('thead', {}, el('tr', {}, ...headers)), body),
+      empty, this.#source.status, announcement,
       el('p', { class: 'muted', part: 'authorship' }, `Author: ${author.type} ${author.id}${name}`))];
   }
 }

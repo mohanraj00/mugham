@@ -13,6 +13,9 @@ from pathlib import Path
 import re
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import source_shape  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_DIR = ROOT / 'catalog' / 'schema'
 KEYWORDS = {'$schema', '$id', '$defs', '$ref', 'title', 'description', 'type', 'properties', 'required',
@@ -125,11 +128,11 @@ def schema_errors(value, schema, root=None, path='', label='(value)'):
     if 'oneOf' in schema:
         results = [schema_errors(value, branch, root, path, label) for branch in schema['oneOf']]
         passed = sum(1 for errors in results if not errors)
-        if passed == 1:
-            return []
         if passed > 1:
             return ['%s: matches more than one form' % at]
-        return min(results, key=len)
+        if not passed:
+            return min(results, key=len)
+        # The other keywords of the schema also apply, for example the properties next to a oneOf of required keys.
     if 'const' in schema and canonical(value) != canonical(schema['const']):
         return ['%s: must be %s' % (at, json.dumps(schema['const']))]
     if 'enum' in schema and canonical(value) not in {canonical(item) for item in schema['enum']}:
@@ -340,6 +343,12 @@ def contract_errors(contract, filename=None, catalog=None, invalid=()):
             errors.append(path + ': min_items is more than max_items')
         if field.get('minimum', -math.inf) > field.get('maximum', math.inf):
             errors.append(path + ': minimum is more than maximum')
+    for index, group in enumerate(contract.get('exactly_one', [])):
+        for item, name in enumerate(group):
+            if name not in contract['data']:
+                errors.append('exactly_one[%d][%d]: the contract has no field %s' % (index, item, name))
+            elif contract['data'][name]['required']:
+                errors.append('exactly_one[%d][%d]: the field %s must be optional' % (index, item, name))
     if contract['ai_content'] and not contract.get('slots', {}).get('authorship', {}).get('required'):
         errors.append('slots.authorship: a contract with ai_content must declare a required authorship slot')
     if catalog is not None:
@@ -456,6 +465,8 @@ def value_errors(value, field, path, catalog, depth):
             elif name not in targets(field):
                 return ['%s.component: must be %s' % (path, ' or '.join(targets(field)))]
         return fill_errors(value, catalog, path, depth + 1)
+    if kind == 'source':
+        return source_shape.source_shape_errors(value, field['operations'], path)
     raise ValueError('unknown field type ' + kind)
 
 
@@ -470,6 +481,12 @@ def data_errors(data, fields, prefix, catalog, depth):
         elif field['required']:
             errors.append(prefix + key + ': a required field is missing')
     return errors
+
+
+def exactly_one_errors(contract, data, prefix):
+    """Return an error for each group of exactly_one where the fill does not give exactly one field."""
+    return ['%sdata: give exactly one of the fields %s' % (prefix, ' and '.join(group))
+            for group in contract.get('exactly_one', []) if sum(key in data for key in group) != 1]
 
 
 def version_problem(fill_version, contract_version):
@@ -504,6 +521,8 @@ def fill_errors(fill, catalog, path='', depth=0):
         return ['%sversion: %s' % (prefix, version)]
     data = fill['data']
     errors = data_errors(data, contract['data'], prefix + 'data.', catalog, depth)
+    if not errors:
+        errors += exactly_one_errors(contract, data, prefix)
     if (not errors and fill['component'] == 'range-field' and contract['data'].get('value', {}).get('type') == 'number-or-pair'
             and all(is_type(data.get(key), 'number') for key in ('minimum', 'maximum', 'step')) and 'value' in data):
         errors += range_errors(data, prefix + 'data.')

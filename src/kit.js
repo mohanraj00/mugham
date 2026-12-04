@@ -305,6 +305,31 @@ function objectSchema(properties, required = Object.keys(properties)) {
   return { type: 'object', properties, additionalProperties: false, ...(required.length ? { required } : {}) };
 }
 
+// The JSON Schema of a source value { source, columns, view }. The fill check also refuses text that looks like
+// code, and the page check reads the bound source.
+const SOURCE_NAME = { type: 'string', pattern: '^[a-z][a-z0-9_]{0,63}$' };
+const VIEW_VALUE = { oneOf: [{ type: 'string', maxLength: 200 }, { type: 'number' }, { type: 'boolean' }] };
+const VIEW_SCHEMAS = (() => {
+  const filter = { oneOf: ['equals', 'not-equals', 'one-of', 'at-least', 'at-most', 'contains'].map((operator) =>
+    objectSchema({ column: SOURCE_NAME,
+      [operator]: operator === 'one-of' ? { type: 'array', minItems: 1, maxItems: 20, items: VIEW_VALUE } : VIEW_VALUE })) };
+  return {
+    sort: objectSchema({ column: SOURCE_NAME, order: { type: 'string', enum: ['ascending', 'descending'] } }),
+    filter: { oneOf: [filter, { type: 'array', minItems: 1, maxItems: 8, items: filter }] },
+    group: objectSchema({ column: SOURCE_NAME }),
+    expand: objectSchema({ key: VIEW_VALUE }),
+    page: objectSchema({ size: { type: 'integer', minimum: 1, maximum: 100 }, index: { type: 'integer', minimum: 0, maximum: 10000 } }),
+  };
+})();
+
+function sourceSchema(title, operations) {
+  return { title, ...objectSchema({
+    source: SOURCE_NAME,
+    columns: { type: 'array', minItems: 1, maxItems: 64, uniqueItems: true, items: SOURCE_NAME },
+    view: objectSchema(Object.fromEntries(operations.map((operation) => [operation, VIEW_SCHEMAS[operation]])), []),
+  }, ['source', 'columns']) };
+}
+
 function fieldSchema(field, reference) {
   const { type, label: title, min_length, max_length, minimum, maximum } = field;
   switch (type) {
@@ -329,18 +354,21 @@ function fieldSchema(field, reference) {
       const names = field.field ? Object.keys(CONTRACTS).filter((name) => CONTRACTS[name].field === true) : field.names;
       return names ? { title, oneOf: names.map(reference) } : { title, ...reference(field.name) };
     }
+    case 'source': return sourceSchema(title, field.operations);
     default: throw new TypeError(`Unknown field type ${String(type)}`);
   }
 }
 
-function dataSchema(data, reference) {
+// A group of exactly_one gives a oneOf of required keys: a fill gives exactly one field of the group.
+function dataSchema(data, reference, exactlyOne = []) {
   const fields = Object.entries(data);
-  return objectSchema(Object.fromEntries(fields.map(([key, field]) => [key, fieldSchema(field, reference)])),
+  const schema = objectSchema(Object.fromEntries(fields.map(([key, field]) => [key, fieldSchema(field, reference)])),
     fields.filter(([, field]) => field.required).map(([key]) => key));
+  return exactlyOne.length ? { ...schema, oneOf: exactlyOne[0].map((key) => ({ required: [key] })) } : schema;
 }
 
 function fillSchema(contract, reference, outer) {
-  const properties = { component: { const: contract.name }, version: { const: contract.version }, data: dataSchema(contract.data, reference) };
+  const properties = { component: { const: contract.name }, version: { const: contract.version }, data: dataSchema(contract.data, reference, contract.exactly_one) };
   const required = Object.keys(properties);
   if (outer) {
     const slots = Object.entries(contract.slots ?? {});
@@ -378,3 +406,4 @@ export function toolSchema(name) {
 
 export { createRunSteps } from './envelope/run-steps-events.js';
 export { receiptFromResponse, serviceHandler } from './actions/service.js';
+export { bindSource } from './render/source.js';

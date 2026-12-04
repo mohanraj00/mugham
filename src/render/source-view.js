@@ -1,0 +1,250 @@
+// The view of a bound source in a component that shows rows: table and data-grid (mohanraj00/mugham#278).
+// The page binds the source in code. The fill names the source, the shown columns and the start view. The
+// component finds the source above it on the page, and a person changes the view with the controls here. A change
+// never calls the model and never fetches again.
+import { el } from './dom.js';
+import { checkView, openView, sourceColumns, sourceRoot } from './source.js';
+
+// The page size that a component uses when it declares the operation page and the fill gives no page state.
+export const DEFAULT_PAGE_SIZE = 25;
+const ALL = '';
+
+// The text of a cell of a source. A null cell is empty.
+export const cellText = (value) => (value === null || value === undefined ? ''
+  : typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value));
+
+// el() sets no value attribute, so the value is a property of the option.
+function option(value, label) {
+  const node = el('option', {}, label);
+  node.value = value;
+  return node;
+}
+
+// A path in an error of the engine starts with "value". In a fill, the value is the field data.source.
+const fillPath = (error) => (error.startsWith('value') ? 'data.source' + error.slice('value'.length) : error);
+
+export class SourceView {
+  #host;
+  #operations;
+  #show;
+  #fail;
+  #check;
+  #value = null;
+  #root = null;
+  #view = null;
+  #columns = null;
+  #run = 0;
+  #opening = false;
+  #label;
+  #bar = el('div', { class: 'view-controls', part: 'view-controls' });
+  #selects = [];
+  #sorter = null;
+  #sortSelect;
+  #previous = null;
+  #next = null;
+  #status = el('p', { class: 'muted', role: 'status', 'aria-live': 'polite', part: 'view-status' });
+
+  // host is the element. operations is the list that its contract declares. show(result) paints the rows, and
+  // fail(errors) refuses the fill. check(columns) gives the errors of the component for the declared columns.
+  // label(name) gives the text of a column for a control. With sortSelect, the bar has a sort select, for a
+  // component that has no sort control of its own.
+  constructor(host, operations, { show, fail, check = () => [], label = (name) => name, sortSelect = false }) {
+    this.#label = label;
+    this.#sortSelect = sortSelect;
+    this.#host = host;
+    this.#operations = Object.freeze([...operations]);
+    this.#show = show;
+    this.#fail = fail;
+    this.#check = check;
+  }
+
+  // The operations that the contract of the component declares.
+  get operations() {
+    return this.#operations;
+  }
+
+  get status() {
+    return this.#status;
+  }
+
+  // The control bar. Put it in the shadow root of the component, before the rows.
+  get bar() {
+    return this.#bar;
+  }
+
+  // The current view state, or null before the rows come.
+  get view() {
+    return this.#view ? this.#view.value().view ?? {} : null;
+  }
+
+  // The declared columns of the source: { key, columns }, or null before the rows come.
+  get columns() {
+    return this.#view ? this.#columns : null;
+  }
+
+  // Open the source of value for the place of the host on the page. Call it after each fill and each connect. A
+  // call with the same value under the same root keeps the view state that the person gave. A fill with no
+  // source gives null, and the view closes.
+  open(value) {
+    if (value === null || value === undefined) {
+      this.close();
+      return;
+    }
+    const root = this.#host.isConnected ? sourceRoot(this.#host, value.source) : null;
+    const same = this.#value !== null && JSON.stringify(this.#value) === JSON.stringify(value) && root === this.#root;
+    // A new render of the same fill shows the open view again.
+    if (same && this.#view) {
+      this.#paint();
+      return;
+    }
+    if (same && (!this.#host.isConnected || this.#opening)) return;
+    this.#run += 1;
+    this.#opening = false;
+    this.#value = structuredClone(value);
+    this.#root = root;
+    this.#view = null;
+    this.#columns = null;
+    if (!this.#host.isConnected) return;
+    if (!root) {
+      this.#fail([`data.source.source: no source with the name ${JSON.stringify(value.source)} is bound above this element`]);
+      return;
+    }
+    const start = this.#withPage(value);
+    const errors = checkView(root, start, this.#operations);
+    if (errors.length) {
+      this.#fail(errors.map(fillPath));
+      return;
+    }
+    const columns = sourceColumns(root, value.source);
+    const own = this.#check(columns);
+    if (own.length) {
+      this.#fail(own);
+      return;
+    }
+    const run = this.#run;
+    this.#status.textContent = 'Loading the rows.';
+    this.#opening = true;
+    openView(root, start, this.#operations).then((view) => {
+      if (run !== this.#run) return;
+      this.#opening = false;
+      this.#view = view;
+      this.#columns = columns;
+      this.#build();
+      this.#paint();
+    }, (text) => {
+      if (run !== this.#run) return;
+      this.#opening = false;
+      this.#fail([fillPath(String(text?.message ?? text))]);
+    });
+  }
+
+  close() {
+    this.#run += 1;
+    this.#opening = false;
+    this.#bar.replaceChildren();
+    this.#selects = [];
+    this.#sorter = null;
+    this.#previous = null;
+    this.#next = null;
+    this.#value = null;
+    this.#root = null;
+    this.#view = null;
+    this.#columns = null;
+  }
+
+  // Change the view state. Give the errors, or an empty list.
+  change(view) {
+    if (!this.#view) return ['data.source: the rows are not open'];
+    const errors = this.#view.change(view);
+    if (!errors.length) this.#paint();
+    return errors.map(fillPath);
+  }
+
+  #paint() {
+    const result = this.#view.result();
+    const { index, count, total } = result.page;
+    const first = total ? index * result.page.size + 1 : 0;
+    const last = Math.min(total, (index + 1) * result.page.size);
+    this.#status.textContent = total ? `Rows ${first} to ${last} of ${total}. Page ${index + 1} of ${count}.` : 'No rows agree with the view.';
+    this.#update(result);
+    this.#show(result);
+  }
+
+  // A component that declares page shows pages from the start, also when the fill gives no page state.
+  #withPage(value) {
+    if (!this.#operations.includes('page') || value.view?.page) return value;
+    return { ...value, view: { ...(value.view ?? {}), page: { size: DEFAULT_PAGE_SIZE, index: 0 } } };
+  }
+
+  // The control bar: one select for each enum column of the source if the component declares filter, and
+  // Previous and Next if it declares page. The bar stays the same node while the view is open, so a control
+  // keeps the focus after a change. A select sets an equals filter on its column, or no filter. A filter of the
+  // fill on another column, or with another operator, stays.
+  #build() {
+    this.#bar.replaceChildren();
+    this.#selects = [];
+    this.#sorter = null;
+    if (this.#sortSelect && this.#operations.includes('sort')) {
+      const options = this.#value.columns.flatMap((name) => ['ascending', 'descending'].map((order) =>
+        option(JSON.stringify([name, order]), `${this.#label(name)}, ${order}`)));
+      this.#sorter = el('select', { part: 'sort' }, option(ALL, 'No sort'), ...options);
+      this.#sorter.addEventListener('change', () => {
+        const { sort, ...rest } = this.view;
+        if (this.#sorter.value === ALL) this.change(rest);
+        else {
+          const [column, order] = JSON.parse(this.#sorter.value);
+          this.change({ ...rest, sort: { column, order } });
+        }
+      });
+      this.#bar.append(el('label', { class: 'view-control' }, 'Sort: ', this.#sorter));
+    }
+    if (this.#operations.includes('filter')) {
+      for (const column of this.#columns.columns.filter((each) => each.type === 'enum')) {
+        const select = el('select', { part: 'filter' },
+          option(ALL, 'All'), ...column.values.map((value) => option(value, value)));
+        select.addEventListener('change', () => this.#filter(column.name, select.value));
+        this.#selects.push({ name: column.name, select });
+        this.#bar.append(el('label', { class: 'view-control' }, `${this.#label(column.name)}: `, select));
+      }
+    }
+    if (this.#operations.includes('page')) {
+      const move = (step) => {
+        const view = this.view;
+        const { index, count } = this.#view.result().page;
+        if (index + step < 0 || index + step >= count) return;
+        this.change({ ...view, page: { ...view.page, index: index + step } });
+      };
+      this.#previous = el('button', { type: 'button', part: 'page-previous' }, 'Previous page');
+      this.#next = el('button', { type: 'button', part: 'page-next' }, 'Next page');
+      this.#previous.addEventListener('click', () => move(-1));
+      this.#next.addEventListener('click', () => move(1));
+      this.#bar.append(this.#previous, this.#next);
+    }
+  }
+
+  #filter(name, value) {
+    const view = this.view;
+    const others = [view.filter ?? []].flat().filter((filter) => !(filter.column === name && Object.hasOwn(filter, 'equals')));
+    const filters = value === ALL ? others : [...others, { column: name, equals: value }];
+    const { filter, ...rest } = view;
+    const next = filters.length ? { ...rest, filter: filters.length === 1 ? filters[0] : filters } : rest;
+    if (next.page) next.page = { ...next.page, index: 0 };
+    this.change(next);
+  }
+
+  // Show the view state in the controls. A control that a person cannot use has aria-disabled, so it keeps the focus.
+  #update(result) {
+    const current = [this.view.filter ?? []].flat();
+    if (this.#sorter) {
+      const { sort } = this.view;
+      this.#sorter.value = sort ? JSON.stringify([sort.column, sort.order]) : ALL;
+    }
+    for (const { name, select } of this.#selects) {
+      select.value = current.find((filter) => filter.column === name && Object.hasOwn(filter, 'equals'))?.equals ?? ALL;
+    }
+    if (this.#previous) {
+      this.#previous.setAttribute('aria-disabled', String(result.page.index === 0));
+      this.#next.setAttribute('aria-disabled', String(result.page.index >= result.page.count - 1));
+    }
+  }
+}

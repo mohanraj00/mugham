@@ -5,6 +5,7 @@
 import CONTRACT_SCHEMA from '../../catalog/schema/contract.schema.json' with { type: 'json' };
 import FILL_SCHEMA from '../../catalog/schema/fill.schema.json' with { type: 'json' };
 import { isNumberPair, rangeErrors } from './range.js';
+import { sourceShapeErrors } from './source.js';
 
 export { parseLinkURL } from './rich-text-value.js';
 
@@ -95,9 +96,9 @@ export function schemaErrors(value, schema, root = schema, path = '', label = '(
   if (own(schema, 'oneOf')) {
     const results = schema.oneOf.map((branch) => schemaErrors(value, branch, root, path, label));
     const passed = results.filter((errors) => errors.length === 0).length;
-    if (passed === 1) return [];
     if (passed > 1) return [`${at}: matches more than one form`];
-    return results.reduce((best, errors) => (errors.length < best.length ? errors : best));
+    if (passed === 0) return results.reduce((best, errors) => (errors.length < best.length ? errors : best));
+    // The other keywords of the schema also apply, for example the properties next to a oneOf of required keys.
   }
   if (own(schema, 'const') && canonical(value) !== canonical(schema.const)) {
     return [`${at}: must be ${JSON.stringify(schema.const)}`];
@@ -219,6 +220,10 @@ export function contractErrors(contract, catalog) {
     if ((field.min_items ?? 0) > (field.max_items ?? Infinity)) errors.push(path + ': min_items is more than max_items');
     if ((field.minimum ?? -Infinity) > (field.maximum ?? Infinity)) errors.push(path + ': minimum is more than maximum');
   }
+  (contract.exactly_one ?? []).forEach((group, index) => group.forEach((name, item) => {
+    if (!own(contract.data, name)) errors.push(`exactly_one[${index}][${item}]: the contract has no field ${name}`);
+    else if (contract.data[name].required) errors.push(`exactly_one[${index}][${item}]: the field ${name} must be optional`);
+  }));
   if (contract.ai_content && !contract.slots?.authorship?.required) {
     errors.push('slots.authorship: a contract with ai_content must declare a required authorship slot');
   }
@@ -343,9 +348,20 @@ function valueErrors(value, field, path, catalog, depth) {
         } else if (!targets(field).includes(name)) return [`${path}.component: must be ${targets(field).join(' or ')}`];
       }
       return fillErrors(value, catalog, path, depth + 1);
+    case 'source':
+      return sourceShapeErrors(value, field.operations, path);
     default:
       throw new Error('unknown field type ' + field.type);
   }
+}
+
+// A contract can name groups of optional fields, and a fill gives exactly one field of each group. For example, a
+// table gives its rows, or a source that the page bound.
+function exactlyOneErrors(contract, data, prefix) {
+  return (contract.exactly_one ?? []).flatMap((group) => {
+    const given = group.filter((key) => own(data, key));
+    return given.length === 1 ? [] : [`${prefix}data: give exactly one of the fields ${group.join(' and ')}`];
+  });
 }
 
 export function multiChoiceCountLimit(count, { min_items = 0, max_items = 500 }) {
@@ -443,6 +459,7 @@ export function fillErrors(fill, catalog, path = '', depth = 0) {
   if (version) return [`${prefix}version: ${version}`];
   const data = fill.data;
   const errors = dataErrors(data, contract.data, prefix + 'data.', catalog, depth);
+  if (!errors.length) append(errors, exactlyOneErrors(contract, data, prefix));
   if (!errors.length && fill.component === 'range-field' && contract.data.value?.type === 'number-or-pair'
     && [data.minimum, data.maximum, data.step].every(Number.isFinite) && own(data, 'value')) {
     append(errors, rangeErrors(data, prefix + 'data.'));
