@@ -168,7 +168,8 @@ async function removeChecks() {
   const signals = [];
   bindSource(page, 'pending', { columns: COLUMNS, key: 'id', fetch: ({ signal }) => {
     signals.push(signal);
-    return new Promise(() => {});
+    // A page fetch that stops on the abort, as the guide asks.
+    return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
   } });
   const source = { ...SOURCE, source: 'pending' };
   const table = mount('table', { ...TABLE, source });

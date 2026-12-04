@@ -424,8 +424,8 @@ function givePlace(source) {
 // Give the frozen rows of a bound source. A fetch result gets the same check as bound rows. Each open calls the
 // fetch of the page with its own signal, so the page checks the session at each call, and no open gets the rows of
 // another open. When the signal aborts, the open stops at once with an error and gives no rows. A source has at
-// most MAX_FETCHES calls at the same time. A later open waits, and an abort gives the place to the next open, so
-// a page that stops its request on the abort has a fixed bound of requests.
+// most MAX_FETCHES calls at the same time. A later open waits until a call settles. An abort stops the open at
+// once, but its call keeps the place until the fetch of the page settles, so the bound holds for each page fetch.
 export async function resolveSource(root, name, { signal } = {}) {
   const source = bound(root, name);
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
@@ -451,19 +451,30 @@ export async function resolveSource(root, name, { signal } = {}) {
     free();
     throw cancelled();
   }
-  const stop = new Promise((_, reject) => own.addEventListener('abort', () => {
-    free();
-    reject(cancelled());
-  }, { once: true }));
+  // An abort stops the open at once. The call keeps its place until the fetch of the page settles, so a fetch that
+  // ignores the abort still counts in MAX_FETCHES. The open removes its abort listener when it ends, so a signal
+  // that many opens use keeps no listener.
+  let onAbort;
+  const stop = new Promise((_, reject) => {
+    onAbort = () => reject(cancelled());
+    own.addEventListener('abort', onAbort, { once: true });
+  });
   stop.catch(() => {});
   let rows;
   try {
-    rows = await Promise.race([source.fetch({ signal: own }), stop]);
+    let call;
+    try {
+      call = Promise.resolve(source.fetch({ signal: own }));
+    } catch (error) {
+      call = Promise.reject(error);
+    }
+    call.then(free, free);
+    rows = await Promise.race([call, stop]);
   } catch (cause) {
     if (own.aborted) throw cancelled();
     throw new Error(`source ${source.name}: the fetch failed`, { cause });
   } finally {
-    free();
+    own.removeEventListener('abort', onAbort);
   }
   if (own.aborted) throw cancelled();
   return checkedRows(source, rows);
