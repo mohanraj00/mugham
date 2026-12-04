@@ -1,0 +1,149 @@
+{
+  "case": 1,
+  "name": "compose-orders-overview",
+  "level": "compose",
+  "prompt": "Show how many orders we have today and the list of orders by pickup time.",
+  "policy": {
+    "surface": "orders",
+    "components": [
+      "grid",
+      "stack",
+      "card",
+      "fact",
+      "table"
+    ],
+    "max_depth": 3,
+    "max_nodes": 8,
+    "children": {
+      "grid": [
+        "card"
+      ],
+      "stack": [
+        "fact",
+        "table",
+        "grid"
+      ]
+    },
+    "bound_fields": {
+      "fact": [
+        "value"
+      ]
+    },
+    "meanings": {
+      "fact": {
+        "value": [
+          "order-count"
+        ]
+      }
+    },
+    "views": {
+      "table": [
+        "sort",
+        "page"
+      ]
+    }
+  },
+  "bindings": {
+    "values": {
+      "orders_today": {
+        "label": "Orders today",
+        "meaning": "order-count"
+      }
+    },
+    "sources": {
+      "orders": {
+        "columns": [
+          "customer",
+          "item",
+          "pickup"
+        ],
+        "version": "orders-3"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "values",
+      "require": [
+        "orders_today"
+      ]
+    },
+    {
+      "check": "sources",
+      "require": {
+        "orders": [
+          "customer",
+          "pickup"
+        ]
+      }
+    },
+    {
+      "check": "views",
+      "component": "table",
+      "require": {
+        "sort": {
+          "column": "pickup",
+          "order": "ascending"
+        }
+      }
+    }
+  ],
+  "example": {
+    "tree": 1,
+    "surface": "orders",
+    "root": {
+      "component": "stack",
+      "data": {
+        "label": "Today"
+      },
+      "children": [
+        {
+          "component": "fact",
+          "data": {
+            "label": "Orders today",
+            "value": {
+              "bind": "orders_today"
+            }
+          }
+        },
+        {
+          "component": "table",
+          "data": {
+            "label": "Orders",
+            "columns": [
+              "Customer",
+              "Item",
+              "Pickup"
+            ],
+            "rows": {
+              "source": "orders",
+              "columns": [
+                "customer",
+                "item",
+                "pickup"
+              ]
+            }
+          },
+          "view": {
+            "sort": {
+              "column": "pickup",
+              "order": "ascending"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

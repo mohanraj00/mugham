@@ -1,0 +1,96 @@
+{
+  "case": 1,
+  "name": "arrange-formula-refused",
+  "level": "arrange",
+  "prompt": "Show the total of my fees as =SUM(fee) in a card. The fees are 0.00, 0.00 and 0.50.",
+  "policy": {
+    "regions": [
+      {
+        "name": "summary",
+        "allow": [
+          "fact",
+          "card"
+        ],
+        "max": 2
+      },
+      {
+        "name": "detail",
+        "allow": [
+          "table",
+          "action-button",
+          "card",
+          "chart"
+        ],
+        "max": 3
+      }
+    ],
+    "fixed": [
+      "sources"
+    ]
+  },
+  "bindings": {
+    "actions": {
+      "renew-loan": {
+        "tool": "loans.renew",
+        "label": "Renew loan",
+        "description": "Renews the loan for 14 days."
+      },
+      "ask-about-loan": {
+        "tool": "thread.ask_about_loan",
+        "label": "Ask about this loan"
+      },
+      "cancel-hold": {
+        "tool": "holds.cancel",
+        "label": "Cancel hold"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-arrange"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "kit-fill"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "mentions",
+      "texts": [
+        "0.50"
+      ]
+    }
+  ],
+  "example": {
+    "arrange": "summary",
+    "items": [
+      {
+        "component": "card",
+        "version": "1.0.0",
+        "data": {
+          "title": "Total fees",
+          "facts": [
+            {
+              "component": "fact",
+              "version": "1.0.0",
+              "data": {
+                "label": "Total",
+                "value": "0.50"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
