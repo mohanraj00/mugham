@@ -1,7 +1,7 @@
 {
   "note": "The docs of each component for the docs panel of an example page. examples/docs.js shows them. The keys, the types and the states come from the catalog contract, not from this file. Each sample is a valid fill, and tests/test_example_docs.py validates it. repository is the address that shows each doc path as a page. Synthetic data only.",
   "repository": "https://github.com/mohanraj00/mugham/blob/main/",
-  "guides": {"contracts": {"text": "Contracts guide", "path": "docs/guides/contracts.md"}, "assemble": {"text": "Assemble a page", "path": "docs/guides/assemble.md"}, "theme": {"text": "Theme the kit", "path": "docs/guides/theme.md"}},
+  "guides": {"contracts": {"text": "Contracts guide", "path": "docs/guides/contracts.md"}, "assemble": {"text": "Assemble a page", "path": "docs/guides/assemble.md"}, "theme": {"text": "Theme the kit", "path": "docs/guides/theme.md"}, "adaptive": {"text": "Adaptive screens", "path": "docs/guides/adaptive.md"}},
   "thread": {"element": "mu-thread", "doc": {"text": "Thread", "path": "src/thread/README.md"}, "guide": "assemble", "events": [["mu-action", "An action of a part goes up to the page if the thread has no perform function. detail is the request."]], "actions": "Page code sets thread.bind, a function that gives the binding of each action part, and thread.perform, a function that sends the request and gives the receipt."},
   "application": {"doc": {"text": "Application contracts", "path": "catalog/README.md#application-contracts"}, "guide": "contracts", "events": [["mu-refused", "The element refused a fill. detail.errors gives each error with its path."]], "actions": "An application component sends the events that its element class defines."},
   "components": {
