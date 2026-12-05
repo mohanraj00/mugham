@@ -355,6 +355,10 @@ function fieldSchema(field, reference) {
       return names ? { title, oneOf: names.map(reference) } : { title, ...reference(field.name) };
     }
     case 'source': return sourceSchema(title, field.operations);
+    case 'follow_up': return { title, ...objectSchema({
+      followUp: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' },
+      label: { type: 'string', minLength: 1, maxLength: 80 },
+    }, ['followUp', 'label']) };
     default: throw new TypeError(`Unknown field type ${String(type)}`);
   }
 }
@@ -411,3 +415,4 @@ export function toolSchema(name) {
 export { createRunSteps } from './envelope/run-steps-events.js';
 export { receiptFromResponse, serviceHandler } from './actions/service.js';
 export { bindSource } from './render/source.js';
+export { bindFollowUp, validateFollowUp } from './actions/follow-up.js';

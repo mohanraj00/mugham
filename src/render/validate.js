@@ -6,6 +6,7 @@ import CONTRACT_SCHEMA from '../../catalog/schema/contract.schema.json' with { t
 import FILL_SCHEMA from '../../catalog/schema/fill.schema.json' with { type: 'json' };
 import { isNumberPair, rangeErrors } from './range.js';
 import { sourceShapeErrors } from './source.js';
+import { followUpShapeErrors } from '../actions/follow-up.js';
 
 export { parseLinkURL } from './rich-text-value.js';
 
@@ -359,6 +360,8 @@ function valueErrors(value, field, path, catalog, depth) {
       return fillErrors(value, catalog, path, depth + 1);
     case 'source':
       return sourceShapeErrors(value, field.operations, path);
+    case 'follow_up':
+      return followUpShapeErrors(value, path);
     default:
       throw new Error('unknown field type ' + field.type);
   }

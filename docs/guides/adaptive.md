@@ -366,7 +366,7 @@ data.labels: must have 3 items, one for each column of the field source
 
 ## Bind a follow-up action
 
-The component wiring follows. This section gives the engine, `src/actions/follow-up.js` (mohanraj00/mugham#279).
+The engine is `src/actions/follow-up.js` (mohanraj00/mugham#279). The kit exports `bindFollowUp` and `validateFollowUp`.
 
 A follow-up sends a message from the person to the agent, for example "Explain the loan Tide tables." It is not a tool call. The page binds each follow-up in code, with `bindFollowUp(thread, id, { label, template })`. The page owns the label and the template. A slot of the template is a name in braces. This binding has the id `explain-loan`:
 
@@ -386,7 +386,7 @@ A fill names only the id and the label. `validateFollowUp(root, reference)` give
 { "followUp": "explain-loan", "label": "Explain this loan" }
 ```
 
-When the person selects the control, the thread makes the message from the template and the values of one row, with the person as the actor. The application checks the access of the person to that row before it sends the message to the agent.
+When the person selects the control, the thread makes the message from the template and the values of one row, with the person as the actor. The application checks the access of the person to that row before it sends the message to the agent. A row value can come from a model, a tool or a document, and `message.text` contains it. The `mu-follow-up-message` event gives `template` and `values` apart. Send `template` as the intent of the person and `values` as data, not as an instruction of the person ([src/thread/README.md](../../src/thread/README.md)).
 
 This reference gives a label of its own:
 
@@ -399,6 +399,43 @@ This reference gives a label of its own:
 ```text
 label: the label must equal the label of the binding
 ```
+
+### Attach a follow-up to a row or a card
+
+A `data-grid`, a `table` and a `card` have the optional field `follow_up`, a follow-up reference. The fill check reads only its shape: the keys `followUp` and `label`, an id of 1 to 64 letters, digits, `.`, `_` or `-`, and a label of 1 to 80 characters. The element then looks for the binding. It goes up through the parent nodes, and from a shadow root to its host, to the nearest root that binds the id. It refuses the fill if no root binds the id, if the label is not the label of the binding, or if a template slot is not a value of the rows.
+
+- In a `data-grid`, each row has a button in a last column. The values of a row are its cells, by the column keys. The button reads them at the press: the value of the fill, or the value of an edit that a receipt accepted. An edit with no receipt does not count. With a source, they are the shown columns and the key column.
+- A `table` gives a follow-up only with a source that has a key column. The values of a row are the shown columns and the key column.
+- A `card` has one button after its content. Its values are the text, number and date fields of the card, for example `title` and `status`.
+
+The button sends the `mu-follow-up` event only for a click or a key of the person, Enter or Space. A click or a key event from a script sends nothing. A row with no value for a slot has a disabled button. The reference of the event names the label of the component and the key of the row, or the title of a card two times. Each is cut to 200 UTF-16 units, the limit of the engine, and the cut never splits a character.
+
+This grid shows the button `Explain this loan` on each row:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "component": "data-grid",
+  "version": "1.1.0",
+  "data": {
+    "label": "Loans due this week",
+    "columns": [
+      { "component": "data-grid-column", "version": "1.0.0", "data": { "key": "title", "label": "Title", "type": "text" } },
+      { "component": "data-grid-column", "version": "1.0.0", "data": { "key": "due", "label": "Due", "type": "date" } }
+    ],
+    "rows": [
+      { "component": "data-grid-row", "version": "1.0.0", "data": { "key": "L-2", "label": "Tide tables", "cells": [
+        { "component": "text-cell", "version": "1.0.0", "data": { "value": "Tide tables" } },
+        { "component": "date-cell", "version": "1.0.0", "data": { "value": "2026-05-06" } }
+      ] } }
+    ],
+    "follow_up": { "followUp": "explain-loan", "label": "Explain this loan" }
+  },
+  "slots": { "authorship": { "type": "agent", "id": "loans-agent" } }
+}
+```
+
+A component in a thread sends its event to the thread. A component outside a thread sends it to the page. The page binds the id on the root of its region too, and it forwards only the follow-ups of its own regions with `thread.followUp(event.detail)`. The thread makes the message again from its own binding. It refuses a wrong label or an unknown id, and it never takes a message text from the request. `examples/apps/loans-follow-up.html` shows a follow-up from a grid row, a card and a table row outside the thread.
 
 ## A complete example
 

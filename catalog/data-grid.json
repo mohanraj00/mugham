@@ -15,6 +15,8 @@
     {"name": "empty", "description": "Message that shows when there are no items.", "guardrail": false},
     {"name": "exit", "description": "Controls for a pending edit.", "guardrail": true},
     {"name": "filter", "description": "Select that filters the rows of a bound source by one column.", "guardrail": false},
+    {"name": "follow-up", "description": "Button that sends a follow-up of the person about one row.", "guardrail": false},
+    {"name": "follow-up-cell", "description": "Cell that holds the follow-up button of a row.", "guardrail": false},
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
     {"name": "page-next", "description": "Button that shows the next page of rows of a bound source.", "guardrail": false},
     {"name": "page-previous", "description": "Button that shows the previous page of rows of a bound source.", "guardrail": false},
@@ -44,7 +46,8 @@
       "max_items": 200,
       "items": {"type": "component", "label": "Row", "name": "data-grid-row"}
     },
-    "source": {"type": "source", "label": "Bound source", "operations": ["sort", "filter", "page"]}
+    "source": {"type": "source", "label": "Bound source", "operations": ["sort", "filter", "page"]},
+    "follow_up": {"type": "follow_up", "label": "Follow-up action"}
   },
   "exactly_one": [["rows", "source"]],
   "states": ["+empty", "+loading", "+disabled", "+pending", "+error", "+refused"],

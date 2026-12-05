@@ -102,7 +102,7 @@ test('each code block of the adaptive screens guide is accepted, or refused with
   assert.ok(text('adaptive.md').includes(OPERATIONS_TEXT));
   const counts = check('adaptive.md');
   assert.deepEqual(counts, {
-    declaration: 1, arrange: 5, source: 1, view: 2, fill: 4, 'follow-up binding': 1, 'follow-up': 2,
+    declaration: 1, arrange: 5, source: 1, view: 2, fill: 5, 'follow-up binding': 1, 'follow-up': 2,
   });
 });
 

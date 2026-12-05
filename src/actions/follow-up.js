@@ -3,6 +3,8 @@
 // label. The text of the message comes from the page template and the values of one row. The model never gives
 // that text. The engine never builds a RegExp or a Function from a value, and it never evaluates text.
 
+import { shown } from '../render/source.js';
+
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const SLOT = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
 const MAX_LABEL = 80;
@@ -94,6 +96,21 @@ export function bindFollowUp(root, id, options) {
   return binding;
 }
 
+// The shape check of a follow-up reference in a fill, { followUp, label }. The fill check runs it. It cannot know
+// the bindings of the page, so the element checks the binding with validateFollowUp. path is the field path.
+export function followUpShapeErrors(value, path) {
+  if (!isPlain(value)) return [`${path}: must be an object with the keys followUp and label`];
+  const unknown = Object.keys(value).filter((key) => !REFERENCE_KEYS.has(key));
+  if (unknown.length) return unknown.map((key) => `${path}: unknown key ${shown(key)}`);
+  const errors = [];
+  if (!isId(value.followUp)) errors.push(`${path}.followUp: ${ID_ERROR}`);
+  const { label } = value;
+  if (typeof label !== 'string' || label.length === 0 || [...label].length > MAX_LABEL) {
+    errors.push(`${path}.label: must be a text of 1 to ${MAX_LABEL} characters`);
+  }
+  return errors;
+}
+
 // The binding of an id on a root, or undefined.
 export function followUpBinding(root, id) {
   if (root === null || (typeof root !== 'object' && typeof root !== 'function')) return undefined;
@@ -120,6 +137,17 @@ function valueText(value) {
   if (typeof value === 'boolean') return String(value);
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   return null;
+}
+
+// Cut a reference text to the limit of refOf: 200 UTF-16 units, as String length counts them. The cut never
+// splits a surrogate pair, so a character outside the Basic Multilingual Plane stays whole or goes.
+export function refText(value) {
+  let text = '';
+  for (const char of String(value)) {
+    if (text.length + char.length > MAX_REF) break;
+    text += char;
+  }
+  return text;
 }
 
 function refOf(ref) {

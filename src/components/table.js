@@ -4,6 +4,9 @@ import { MuElement } from '../primitives/base.js';
 import { EDGE, controlIcon, el, sheet } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { SourceView, cellText } from '../render/source-view.js';
+import { checkFollowUp, followUpButton, refText } from '../render/follow-up-view.js';
+
+const FOLLOW_UP_SOURCE = 'data.follow_up: a table gives a follow-up only with a source that has a key column';
 
 export class MuTable extends MuElement {
   static component = 'table';
@@ -39,6 +42,8 @@ export class MuTable extends MuElement {
     .view-controls:empty { display: none; }
     .view-control { display: inline-flex; align-items: center; gap: var(--mu-space-1); font: var(--mu-type-caption); }
     .view-controls select, .view-controls button { font: inherit; min-height: var(--mu-size-control); }
+    [part="follow-up"] { font: inherit; min-height: var(--mu-size-control); min-width: var(--mu-size-control); }
+    [part="follow-up"][aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
     .view-controls [aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
     .muted { font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
     /* The author stays in view at the bottom of the scroll area. */
@@ -61,8 +66,12 @@ export class MuTable extends MuElement {
     fail: (errors) => this.refuse(errors),
     wait: () => this.#waitSource(),
     label: (name) => this.#label(name),
+    check: (declared) => this.#sourceErrors(declared),
   });
   #paint = null;
+  // The key column of the source and the template slots of the follow-up, after the source check.
+  #key = null;
+  #slots = [];
   #clear = null;
 
   // The contract format cannot compare a row length, a status or a sort key with another field.
@@ -78,6 +87,7 @@ export class MuTable extends MuElement {
       }
       return errors;
     }
+    if (data.follow_up) return [FOLLOW_UP_SOURCE];
     if (data.sort_key !== undefined && data.sort_key >= data.columns.length) return ['data.sort_key: the column does not exist'];
     if (data.sort_direction !== undefined && data.sort_key === undefined) return ['data.sort_direction: a sort key is required'];
     const statuses = new Set(data.status_values ?? []);
@@ -114,6 +124,18 @@ export class MuTable extends MuElement {
     this.#source.close();
     this.#paint = null;
     super.refuse(errors);
+  }
+
+  // A row of a follow-up has the shown columns and the key column. The binding is above the element.
+  #sourceErrors({ key }) {
+    const data = this.fill.data;
+    this.#key = key ?? null;
+    this.#slots = [];
+    if (!data.follow_up) return [];
+    if (!key) return [FOLLOW_UP_SOURCE];
+    const { errors, slots } = checkFollowUp(this, data.follow_up, [...data.source.columns, key]);
+    this.#slots = slots;
+    return errors;
   }
 
   // The label of a source column is the label at the same index in data.columns.
@@ -207,6 +229,17 @@ export class MuTable extends MuElement {
       });
       return el('th', { scope: 'col' }, button);
     });
+    const followUp = data.follow_up;
+    const component = refText(data.label);
+    // A view row has the shown columns. The key of the row comes from the keys of the view.
+    const cells = (row, rowKey) => {
+      const tds = names.map((column) => el('td', {}, cellText(row[column])));
+      if (!followUp) return tds;
+      const value = { ...Object.fromEntries(names.map((column) => [column, row[column]])), [this.#key]: rowKey };
+      const key = refText(cellText(rowKey));
+      tds.push(el('td', { part: 'follow-up-cell' }, followUpButton(this, followUp, () => this.#slots, value, { component, row: key }, key)));
+      return tds;
+    };
     this.#clear = () => {
       body.replaceChildren();
       empty.hidden = true;
@@ -219,14 +252,15 @@ export class MuTable extends MuElement {
         else header.removeAttribute('aria-sort');
         header.querySelector('.sort-mark').replaceChildren(controlIcon(!order ? 'sort-none' : order === 'ascending' ? 'sort-up' : 'sort-down'));
       });
-      body.replaceChildren(...result.rows.map((row) => el('tr', {}, ...names.map((column) => el('td', {}, cellText(row[column]))))));
+      body.replaceChildren(...result.rows.map((row, index) => el('tr', {}, ...cells(row, result.keys[index]))));
       empty.hidden = result.page.total > 0;
       announcement.textContent = sort ? `Sorted by ${this.#label(sort.column)}: ${sort.order}.` : '';
     };
     const author = this.fill.slots.authorship;
     const name = author.name ? ` (${author.name})` : '';
     return [this.#source.bar, el('div', { class: 'table', role: 'group', 'aria-label': data.label, tabindex: '0', part: 'table' },
-      el('table', {}, el('caption', {}, data.label), el('thead', {}, el('tr', {}, ...headers)), body),
+      el('table', {}, el('caption', {}, data.label),
+        el('thead', {}, el('tr', {}, ...headers, followUp ? el('th', { scope: 'col' }, followUp.label) : null)), body),
       empty, this.#source.status, announcement,
       el('p', { class: 'muted', part: 'authorship' }, `Author: ${author.type} ${author.id}${name}`))];
   }

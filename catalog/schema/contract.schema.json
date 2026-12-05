@@ -112,7 +112,8 @@
         {"$ref": "#/$defs/component_field"},
         {"$ref": "#/$defs/components_field"},
         {"$ref": "#/$defs/input_component"},
-        {"$ref": "#/$defs/source_field"}
+        {"$ref": "#/$defs/source_field"},
+        {"$ref": "#/$defs/follow_up_field"}
       ]
     },
     "scalar_field": {
@@ -175,6 +176,17 @@
         "deprecated": {"$ref": "#/$defs/deprecated"},
         "required": {"type": "boolean"},
         "editable": {"type": "boolean"}
+      }
+    },
+    "follow_up_field": {
+      "type": "object",
+      "required": ["type", "label", "required"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "follow_up"},
+        "label": {"$ref": "#/$defs/label"},
+        "deprecated": {"$ref": "#/$defs/deprecated"},
+        "required": {"type": "boolean"}
       }
     },
     "source_field": {

@@ -13,6 +13,7 @@ import { fillErrors } from '../render/validate.js';
 import { CONTRACTS, registeredTag } from '../render/registry.js';
 import { MuTable } from './table.js';
 import { SourceView, cellText, cut } from '../render/source-view.js';
+import { checkFollowUp, followUpButton, markFollowUp, refText } from '../render/follow-up-view.js';
 export { MuTable } from './table.js';
 import { MuDialog, MuDrawer } from './dialog.js';
 export { MuDialog, MuDrawer } from './dialog.js';
@@ -860,6 +861,10 @@ export class MuApprovalQueue extends MuElement {
   }
 }
 
+// The fields of a card that a follow-up template can name: each top-level text, number or date field.
+const cardValueFields = () => Object.entries(CONTRACTS.card?.data ?? {})
+  .filter(([, field]) => ['text', 'number', 'integer', 'date'].includes(field.type)).map(([name]) => name);
+
 export class MuCard extends MuElement {
   static component = 'card';
   static observedAttributes = [CONTROL_DISPLAY];
@@ -867,6 +872,8 @@ export class MuCard extends MuElement {
     .thread-card { background: var(--mu-color-surface-subtle); box-shadow: none; }
     [part="facts"] { align-items: baseline; }
     .author-name { color: var(--mu-color-text); }
+    [part="follow-up"] { font: inherit; min-height: var(--mu-size-control); min-width: var(--mu-size-control); }
+    [part="follow-up"][aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
     .full-author { position: absolute; width: 1px; height: 1px; overflow: hidden;
       clip-path: inset(50%); white-space: nowrap; }
     @media (forced-colors: none) {
@@ -886,6 +893,8 @@ export class MuCard extends MuElement {
   #body = null;
   #summary = null;
   #observer = new MutationObserver(() => this.#watchActions());
+  // The template slots of the follow-up, after the check of the binding.
+  #slots = [];
 
   constructor() {
     super();
@@ -896,6 +905,23 @@ export class MuCard extends MuElement {
   connectedCallback() {
     this[UPDATE_CONTROL_DISPLAY]();
     this.#watchActions();
+    // A card gets its fill before it connects, so the follow-up binding above it is checked here.
+    if (this.fill?.data.follow_up && this.dataset.state !== 'refused') {
+      const errors = this.#followUpErrors(this.fill.data);
+      if (errors.length) this.refuse(errors);
+      else for (const button of this.shadowRoot.querySelectorAll('[part="follow-up"]')) markFollowUp(button);
+    }
+  }
+
+  // A card is one row for its follow-up: the values are its top-level text, number and date fields.
+  #followUpErrors(data) {
+    const { errors, slots } = checkFollowUp(this, data.follow_up, cardValueFields());
+    this.#slots = slots;
+    return errors;
+  }
+
+  check(data) {
+    return data.follow_up && this.isConnected ? this.#followUpErrors(data) : [];
   }
 
   disconnectedCallback() {
@@ -1001,6 +1027,12 @@ export class MuCard extends MuElement {
     const slot = document.createElement('slot');
     slot.name = 'actions';
     slot.addEventListener('slotchange', () => this.#watchActions());
+    if (data.follow_up) {
+      // The card is its own row, so the reference names the card title two times.
+      const values = Object.fromEntries(cardValueFields().filter((name) => Object.hasOwn(data, name)).map((name) => [name, data[name]]));
+      const title = refText(data.title);
+      actions.append(followUpButton(this, data.follow_up, () => this.#slots, values, { component: title, row: title }, data.title));
+    }
     actions.append(slot);
     const title = el('p', { class: 'title', part: 'title' }, data.title);
     const status = data.status ? el('p', { class: 'muted', part: 'status', role: 'status' }, data.status) : null;

@@ -37,6 +37,10 @@ Each header, each value and each marker shows as text. A fill has no tool, no fo
 
 Instead of `rows`, a fill can give `source`: the name of a source that the page bound with `bindSource`, the shown columns and a start view. A fill gives exactly one of the two fields. Such a grid is read-only, and the page binds no action to it. The source has a key column, and the key cell of each row is the row key and the row label. The key of each grid column is the source column at the same place, and its type agrees: `text`, `number`, `date`, and `choice` for an `enum` column with the same values. The bar above the grid has a sort select, a select for each `enum` column, and the Previous page and Next page buttons. The grid shows 25 rows on each page if the fill gives no page. [docs/guides/adaptive.md](../../docs/guides/adaptive.md#bind-a-data-source) gives the rules.
 
+## Follow-up
+
+A fill can give `follow_up`, a follow-up that the page bound with `bindFollowUp`. Each row then has a button in a last column, with the label of the binding. Enter or Space on its cell, or a click, sends the follow-up of that row. A script call sends nothing. The values of a row are its cells by the column keys, or with a source, the shown columns and the key column. The button reads the values at the press: the value of the fill, or the value of an edit that a receipt accepted. A row with no value for a slot has a disabled button until a receipt accepts a value. [docs/guides/adaptive.md](../../docs/guides/adaptive.md#attach-a-follow-up-to-a-row-or-a-card) gives the rules.
+
 ## Keyboard
 
 The grid follows the ARIA grid pattern. The table has the role `grid`. Each column header and each row header is a header cell, so a screen reader reads the two headers of a cell. One cell has the Tab stop.
