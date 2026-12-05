@@ -1,6 +1,6 @@
 # Score a model
 
-Release: not released yet. The next minor release adds this operation.
+Release: v1.2.0
 
 ## Purpose
 
