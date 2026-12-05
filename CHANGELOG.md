@@ -19,11 +19,14 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 - Follow-ups from components (#279): a `data-grid` row, a `table` row and a `card` can send a follow-up of the person. The fill names the follow-up in the new optional field `follow_up`, `{ followUp, label }`, and the page binds it with `bindFollowUp`, which the kit now exports with `validateFollowUp`. Only a click or a key of the person sends the event. The contract format adds the field type `follow_up`, and `card` has the version `1.1.0`. The example `examples/apps/loans-follow-up.html` is new. The conformance set adds 7 fill cases and 2 contract cases with `since` `1.2.0`.
 - A `tabs` fill can name its start tab in the new optional field `selected` (#278). The contract has the version `1.1.0`.
 - The guided tour `examples/tour/` has three new steps before the theme packs: arrange, a bound source and a follow-up of a row (#288). A step can give its own fill in `sample`, and a step with no component names the path of its contract in `contract`. The test of the tour checks each such fill.
+- Follow-ups: the message and the `mu-follow-up-message` event add `parts`, a frozen list in order of `{ kind: 'template', text }` and `{ kind: 'value', slot, text }`. The texts of the parts join to `text`, and `text` is now for display only. The thread shows each row value as a separate text node with a dashed mark and the accessible name `Value from the row: <slot>`, and the live region marks each value (#306).
 
 ### Changed
 - The kit validator and `tools/catalog.py` apply the other keywords of a schema that has `oneOf`, as JSON Schema does. Before, they read only the `oneOf` branches (#278).
 
 - The compatibility statement adds a change that a minor release can make: an optional envelope field. A kit of release 1.1.0 or earlier ignores the field (#267, decision 0013).
+
+Steps for a consumer of follow-ups (#306): a row value can come from a model, a tool or a document. Send the template parts of `parts` as the intent of the person and each value part as quoted data. Do not send `text` as the request of the person.
 
 Steps for a consumer: no step is necessary. A message with no producer record is the same as in release 1.1.0. If your code checks the keys of an envelope, accept the optional key `producer`. Set a record only on an agent message, because the kit refuses a message of a person or of the system with a record. If your theme styles the parts of `mu-thread`, do not hide the part `producer`.
 

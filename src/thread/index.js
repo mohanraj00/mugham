@@ -54,6 +54,10 @@ const CSS = sheet(`
   .type, .state, .producer { color: var(--mu-color-text-muted); }
   .producer { font: var(--mu-type-caption); overflow-wrap: anywhere; }
   .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .follow-up .value {
+    background: var(--mu-color-surface-subtle); border: 1px dashed var(--mu-color-border);
+    border-radius: var(--mu-radius-1); padding-inline: var(--mu-space-1);
+  }
   .error, .refusal, .refused-title, .source, .stream { color: var(--mu-color-danger); overflow-wrap: anywhere; }
   .source, .stream { font: var(--mu-type-caption); margin-block-start: var(--mu-space-2); }
   .refusal [part="next"] { display: block; }
@@ -548,8 +552,8 @@ export class MuThread extends HTMLElement {
   // A follow-up of the person (src/actions/follow-up.js). The page binds each follow-up on the thread with
   // bindFollowUp(thread, id, { label, template }). request is { followUp, label, row, ref }. The thread checks the
   // id and the label, makes the message from the page template, shows it as a message of the person, as text, and
-  // sends one mu-follow-up-message event with { message, ref, template, values }. Returns the message. A request
-  // that is not valid causes a TypeError, and the thread shows nothing and sends no event.
+  // sends one mu-follow-up-message event with { message, ref, template, values, parts }. Returns the message. A
+  // request that is not valid causes a TypeError, and the thread shows nothing and sends no event.
   followUp(request) {
     if (request === null || typeof request !== 'object') throw new TypeError('followUp: the request must be an object');
     // Read each field one time. A getter cannot give a different value to a later step.
@@ -561,13 +565,19 @@ export class MuThread extends HTMLElement {
     this.#followUps += 1;
     // Each message that the page gave before the follow-up shows before it.
     if (this.#scheduled) this.#flush();
-    // The actor is always the person. The text is a text node, never markup.
+    // The actor is always the person. Each template part is a text node. Each value part is a text node in a
+    // marked element with a name that says that the value comes from the row, not from the person. No part is markup.
+    const body = message.parts.map((part) => (part.kind === 'value'
+      ? el('span', { class: 'value', role: 'group', 'aria-label': `Value from the row: ${part.slot}` }, part.text)
+      : part.text));
     const article = el('article', { 'aria-label': 'Follow-up from Person' },
-      header('Follow-up', TYPES.human), el('p', { class: 'text' }, message.text));
+      header('Follow-up', TYPES.human), el('p', { class: 'text' }, ...body));
     this.#list.append(el('li', { class: 'message human follow-up', 'data-state': 'final' }, article));
-    this.#said.updates.push(`Follow-up, ${TYPES.human}: ${cut(message.text, MAX_SUMMARY)}`);
+    const said = message.parts.map((part) => (part.kind === 'value' ? `[value from the row: ${part.text}]` : part.text)).join('');
+    this.#said.updates.push(`Follow-up, ${TYPES.human}: ${cut(said, MAX_SUMMARY)}`);
     this.#schedule();
-    this.dispatchEvent(new CustomEvent('mu-follow-up-message', { bubbles: true, composed: true, detail: { message, ref: message.ref, template: message.template, values: message.values } }));
+    this.dispatchEvent(new CustomEvent('mu-follow-up-message', { bubbles: true, composed: true,
+      detail: { message, ref: message.ref, template: message.template, values: message.values, parts: message.parts } }));
     return message;
   }
 

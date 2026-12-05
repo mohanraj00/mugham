@@ -168,10 +168,12 @@ function refOf(ref) {
 // Make the message of a follow-up from a binding of bindFollowUp, one row and a reference to the component and
 // the row, { component, row }. Each slot value comes from an own property of the row and becomes text. The text
 // stays text: the engine puts no value into markup. Returns the frozen message
-// { actor: 'person', text, followUp, ref, template, values }. template is the text of the page, the intent of the
-// person. values gives each slot text apart, so the application can send the row data as data and not as an
-// instruction of the person. If a slot has no value or the input is not valid, it makes no message and causes
-// a TypeError.
+// { actor: 'person', text, followUp, ref, template, values, parts }. template is the text of the page, the intent
+// of the person. values gives each slot text apart. parts is the frozen list, in order, of { kind: 'template', text }
+// and { kind: 'value', slot, text }, and the texts of the parts join to text. Thus the application can send the
+// template parts as the intent of the person and the value parts as quoted data, never as an instruction of the
+// person. text is for display only. If a slot has no value or the input is not valid, it makes no message and
+// causes a TypeError.
 export function followUpMessage(binding, row, ref) {
   const fail = (error) => {
     throw new TypeError('followUp: ' + error);
@@ -190,9 +192,11 @@ export function followUpMessage(binding, row, ref) {
   if (target.errors.length) fail(target.errors[0]);
   let text = '';
   const slots = [];
+  const pieces = [];
   for (const part of parts) {
     if (!('slot' in part)) {
       text += part.text;
+      pieces.push(Object.freeze({ kind: 'template', text: part.text }));
       continue;
     }
     if (!Object.hasOwn(copy, part.slot)) fail(`the row has no value for the slot ${part.slot}`);
@@ -200,9 +204,10 @@ export function followUpMessage(binding, row, ref) {
     if (value === null) fail(`the value of the slot ${part.slot} is not text, a finite number, true or false`);
     text += value;
     slots.push([part.slot, value]);
+    pieces.push(Object.freeze({ kind: 'value', slot: part.slot, text: value }));
   }
   if (text.length > MAX_TEXT) fail(`the message text has more than ${MAX_TEXT} characters`);
   return Object.freeze({ actor: 'person', text, followUp: binding.id, ref: target.ref, template: binding.template,
     // fromEntries makes an own property for each name, also for a slot with the name __proto__.
-    values: Object.freeze(Object.fromEntries(slots)) });
+    values: Object.freeze(Object.fromEntries(slots)), parts: Object.freeze(pieces) });
 }
