@@ -249,6 +249,17 @@ async function main() {
     const rows = await run('fuRows');
     step('the follow-up of an edited row sends the value that the receipt confirmed', JSON.stringify(rows)
       === '[{"amount":120},{"amount":50}]', rows);
+    // A click on a follow-up button keeps the keyboard in the grid: the focus goes to the cell of the button.
+    const focus = () => run(`(() => { const node = fuEdited.shadowRoot.activeElement;
+      return { part: node?.getAttribute('part'), text: node?.textContent, tab: node?.tabIndex }; })()`);
+    const clicked = await focus();
+    for (const type of ['rawKeyDown', 'keyUp']) {
+      await session.send('Input.dispatchKeyEvent', { type, key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 }, sessionId);
+    }
+    await sleep(100);
+    const moved = await focus();
+    step('after a click on a follow-up button, the arrow keys move in the grid', clicked.part === 'follow-up-cell' && clicked.tab === 0
+      && moved.part === 'cell' && moved.text === '50' && moved.tab === 0, { clicked, moved });
 
     steps.push(...await pageRules(session, sessionId, PAGE));
     steps.push(...await coverSteps(session, sessionId));

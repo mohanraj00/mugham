@@ -542,6 +542,12 @@ export class MuDataGrid extends MuElement {
     table.addEventListener('mousedown', (event) => {
       const cell = this.#cellOf(event.target);
       this.#armed = Boolean(cell) && this.shadowRoot.activeElement === cell.td;
+      // A press on a follow-up button puts the focus on its cell, not on the button. The click still presses the
+      // button, and the arrow keys then move in the grid from that cell.
+      if (cell?.button && cell.button.contains(event.target)) {
+        event.preventDefault();
+        cell.td.focus();
+      }
     });
     // The first click moves the focus to a cell. A click on the cell that has the focus opens its editor.
     table.addEventListener('click', (event) => {

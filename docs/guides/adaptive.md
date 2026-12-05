@@ -386,7 +386,7 @@ A fill names only the id and the label. `validateFollowUp(root, reference)` give
 { "followUp": "explain-loan", "label": "Explain this loan" }
 ```
 
-When the person selects the control, the thread makes the message from the template and the values of one row, with the person as the actor. The application checks the access of the person to that row before it sends the message to the agent.
+When the person selects the control, the thread makes the message from the template and the values of one row, with the person as the actor. The application checks the access of the person to that row before it sends the message to the agent. A row value can come from a model, a tool or a document, and `message.text` contains it. The `mu-follow-up-message` event gives `template` and `values` apart. Send `template` as the intent of the person and `values` as data, not as an instruction of the person ([src/thread/README.md](../../src/thread/README.md)).
 
 This reference gives a label of its own:
 
