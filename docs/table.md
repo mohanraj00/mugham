@@ -1,6 +1,6 @@
 # Table
 
-Release: v1.1.0
+Release: v1.2.0
 
 [table.json](../catalog/table.json) declares `mu-table`. [table-row.json](../catalog/table-row.json) declares each nested row. A row has no separate element, the same as a fact in a card. [examples/tables/table.html](../examples/tables/table.html) shows synthetic rows and an empty table.
 

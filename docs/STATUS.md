@@ -1,12 +1,18 @@
 # Status
 
-2026-12-03. Release 1.1.0 is ready for the owner to tag, after the last v1.1 PR merges. The v1.1 scope is complete. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 1.0.0 to release 1.1.0 and from release 0.9.0 to release 1.0.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
+2026-12-05. Release 1.2.0 is ready for the owner to tag. The v1.2 scope is complete. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 1.1.0 to release 1.2.0, from release 1.0.0 to release 1.1.0 and from release 0.9.0 to release 1.0.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
 
-## Unreleased
+## In release 1.2.0
 
+- An optional producer record on an agent message, with the guardrail part `producer` and the example `examples/thread/producers.html` (#267).
 - Decision 0014 and the [tree contract](contracts/tree.md) for composed screens (#276).
-- Arrange: `surface` and `validateArrange`, the arrange schema, the conformance kind `arrange` and the example `examples/screens/arranged-answers.html` (#277).
-- Design rules: the token scales, the composition rules with their codes, `validateComposition`, the region `width` and the one-column default of the layout parts in the [composition rules](contracts/composition.md) (#280, part B).
+- Arrange: `surface` and `validateArrange`, the arrange schema, the conformance kind `arrange` and the example `examples/screens/arranged-answers.html` (#277). Each region stays bound to its newest surface (#297).
+- Bound data sources in a table, a data grid, a chart and a card grid, with sort, filter and paging and no model call, and the start tab of `tabs` (#278). Each open aborts the earlier fetch, and a move clears the shown rows (#301).
+- Follow-ups from a row or a card, with `bindFollowUp` (#279). The message marks each row value apart from the text of the person in `parts` (#306).
+- Design rules: the token scales, the composition rules with their codes, `validateComposition`, the region `width` and the one-column default of the layout parts in the [composition rules](contracts/composition.md). The theme packs Slate and Harbor, new default token values, three gallery screens and a screenshot check in CI (#280).
+- The composition cases in `cases/` and their runner `tools/run_cases.py` (#281).
+- One example server for each example and its fixture APIs, and the guided tour `examples/tour/` (#288).
+- The [adaptive screens guide](guides/adaptive.md) and the [design guide](guides/design.md) (#289).
 
 ## In release 1.1.0
 
@@ -102,7 +108,8 @@ The GitHub milestones hold the issues of each release.
 | v0.9 | A compact visual design with icon controls, a lighter table and data grid, table column widths from the text, an icon approve and reject with a confirm step, and old token names after a rename. Complete, in release 0.9.0 |
 | v1.0 | A stable envelope and catalog contract, with a compatibility statement, a conformance set and an upgrade guide. Complete, in release 1.0.0 |
 | v1.1 | Fixes from the security review of release 1.0.0, a provenance attestation for each release and a cited answer example app. Complete, in release 1.1.0 |
+| v1.2 | A producer record, Arrange of a region inside page bounds, bound data sources, follow-ups from components, design rules and theme packs, composition cases, one example server with a guided tour and guides for adaptive screens and design. Complete, in release 1.2.0 |
 
 ## Next
 
-1. The owner tags release 1.1.0 after the last v1.1 PR merges.
+1. The owner tags release 1.2.0.

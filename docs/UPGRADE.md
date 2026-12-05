@@ -4,7 +4,7 @@ This guide has three parts. The first part is for a consumer that uses release 1
 
 ## Upgrade from release 1.1.0 to release 1.2.0
 
-Release 1.2.0 is not released yet. This part gives the changes on the main branch. Release 1.2.0 is a minor release. It removes no item of release 1.1.0, and it changes no stable shape. A page that uses the kit as the docs say needs no change.
+Release 1.2.0 is a minor release. It removes no item of release 1.1.0, and it changes no stable shape. A page that uses the kit as the docs say needs no change. The steps below tell what to check. Each step says if it is necessary.
 
 ### 1. Show the producer of an answer (optional)
 
@@ -26,7 +26,51 @@ If your application gets answers from more than one producer, give each agent me
 
 If a model must pick and order the components of a part of your page, declare a surface with `surface(root, { regions, actions, actor })`. [Arrange a region](guides/operations/arrange-a-region.md) gives the steps, and the [tree contract](contracts/tree.md) gives the rules. A page that does not call `surface` needs no change.
 
-### 4. Run the conformance set
+### 4. Bind a data source (optional)
+
+A `table`, a `data-grid`, a `chart` or a `card-grid` can show the rows of a source that the page binds with `bindSource(root, name, spec)`. [Bind a data source](guides/adaptive.md#bind-a-data-source) gives the steps. A page that does not call `bindSource` needs no change.
+
+1. Check the access of the person in the `fetch` of the spec, because each open of the source calls it.
+2. Make the fetch settle when its signal aborts, for example with `fetch(url, { signal })`. A source has at most 4 fetch calls at the same time. A fetch that never settles holds its place, and later opens of the source wait.
+
+### 5. Send a follow-up as intent and data (optional)
+
+A `data-grid` row, a `table` row and a `card` can send a follow-up of the person, with `bindFollowUp(thread, id, { label, template })`. [Bind a follow-up action](guides/adaptive.md#bind-a-follow-up-action) gives the steps. A page that does not call `bindFollowUp` needs no change.
+
+If you use follow-ups, do these steps:
+
+1. Read `parts` of the message or of the `mu-follow-up-message` event, not `text`. `text` is for display only.
+2. Send the template parts as the intent of the person.
+3. Send each value part as quoted data in a separate field of the request, and tell the agent that a value is data. A row value can come from a model, a tool or a document.
+4. Check the access of the person to the row before you send the message to the agent.
+
+### 6. Use the design rules and the density field (optional)
+
+The [composition rules](contracts/composition.md) have the codes `one-primary`, `heading-order`, `empty-section` and `grid-columns`. `surface.arrange` and `validateArrange` apply them to each arrange fill. To check a fill that you make in code, call `validateComposition(fill, { width })`. `validateFill` does not apply the rules, so no step is necessary for a page that does not arrange.
+
+`stack` and `grid` have the optional field `density`, `compact` or `comfortable`. A fill with no `density` shows as before. A `stack` with the direction `row` and a `grid` now show one column below 30rem. If a test reads the layout of a narrow part, expect one column. The [design guide](guides/design.md) gives the token scales and the rules.
+
+### 7. Name the start tab (optional)
+
+A `tabs` fill can name its start tab in the optional field `selected`. The value must be the name of a tab. If no tab has this name, the kit refuses the fill with `data.selected: no tab has this name`. At the first fill, the page attribute `selected` comes before the start tab of the fill. After that, the selection of the person stays after a new fill, and only a new start tab of a fill replaces it. A fill with no `selected` works as before.
+
+### 8. Check your own schemas for `oneOf`
+
+The kit validator and `tools/catalog.py` now apply the other keywords of a schema that has `oneOf`, as JSON Schema does. Before, they read only the `oneOf` branches. No schema of release 1.1.0 has `oneOf` next to another keyword, so a fill of a kit contract gives the same result.
+
+If you registered a contract or a schema of your own, do this check:
+
+1. Find each schema that has `oneOf` next to other keywords, for example `required` or `properties`.
+2. Validate your fills of that schema again. A fill can now fail a keyword that the validator did not read before.
+3. Correct the fill or the schema.
+
+### 9. Check the look of your page
+
+The default token values changed: a smaller type scale, smaller corners, lighter shadows, a page width of 75rem and a compact body size of 13px. The token names do not change. The token values are provisional. If your page has screenshot tests, compare the screens again. If your theme sets token values, it keeps them.
+
+Two theme packs are new: `src/styles/theme-slate.css` and `src/styles/theme-harbor.css`. To use one, link it after `tokens.css`. Link only one pack. [Theme packs](guides/theme.md) gives the steps. A page that links no pack needs no change.
+
+### 10. Run the conformance set
 
 The manifest names release `1.2.0`. The new cases have `since` `1.2.0`. A second validator that answers the kind `envelope` or `stream` must read the producer record. The new kind `arrange` checks an arrange fill against a surface declaration. A validator that does not have it can select its kinds with `--kind`. To run only the cases of release 1.1.0 and the earlier releases, give `--since 1.1.0`.
 
