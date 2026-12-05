@@ -38,9 +38,11 @@ if (example?.needs) {
 }
 section.append(el('iframe', { className: 'tour-live', src: '../' + step.page, title: 'Live example: ' + (example?.name ?? step.title) }));
 
-const sample = DOCS.components[step.component]?.sample;
+// A step gives its own fill, or it shows the sample of its component.
+const sample = step.sample ?? DOCS.components[step.component]?.sample;
 if (sample) {
-  section.append(el('details', { className: 'tour-fill' }, el('summary', {}, `The fill of the ${step.component} component`),
+  const summary = step.component ? `The fill of the ${step.component} component` : 'The arrange fill of this step';
+  section.append(el('details', { className: 'tour-fill' }, el('summary', {}, summary),
     el('pre', {}, el('code', {}, JSON.stringify(sample, null, 2)))));
 }
 
@@ -50,6 +52,8 @@ const links = el('ul', { className: 'tour-links' },
 if (guide) links.append(el('li', {}, el('a', { href: DOCS.repository + guide.path }, 'Guide: ' + guide.text)));
 if (DOCS.components[step.component]) {
   links.append(el('li', {}, el('a', { href: `../../catalog/${step.component}.json` }, `Contract: ${step.component}`)));
+} else if (step.contract) {
+  links.append(el('li', {}, el('a', { href: DOCS.repository + step.contract }, 'Contract: ' + step.contract.split('/').pop())));
 }
 section.append(links);
 

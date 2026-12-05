@@ -1,5 +1,5 @@
 {
-  "note": "The steps of the guided tour, in order. examples/tour/tour.js shows them. page is a path of examples/examples.json. component names the docs of examples/docs.json: its sample is the fill that the step shows, and its catalog contract is the link of the step. guide is a key of the guides of examples/docs.json. Add a step when its example page is on the main branch. Synthetic data only.",
+  "note": "The steps of the guided tour, in order. examples/tour/tour.js shows them. page is a path of examples/examples.json. component names the docs of examples/docs.json: its sample is the fill that the step shows, and its catalog contract is the link of the step. A step can give its own fill in sample. A step with no component gives contract, the path of its contract in the repository. guide is a key of the guides of examples/docs.json. Add a step when its example page is on the main branch. Synthetic data only.",
   "steps": [
     {
       "id": "card-action",
@@ -56,6 +56,245 @@
       "page": "guides/contracts.html",
       "component": "card",
       "guide": "contracts"
+    },
+    {
+      "id": "arrange",
+      "title": "Adaptive screens: arrange",
+      "text": "A model arranges the items of one region that the page declared. The kit refuses the full fill if one item is not valid, and the region keeps its earlier content.",
+      "page": "screens/arranged-answers.html",
+      "contract": "docs/contracts/arrange-v1.schema.json",
+      "sample": {
+        "arrange": "answer",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.1.0",
+            "data": {
+              "title": "Loans due this week",
+              "summary": "Three loans are due before Sunday.",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "label": "Due",
+                    "value": "3"
+                  }
+                },
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "label": "Late",
+                    "value": "0"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "component": "table",
+            "version": "1.1.0",
+            "data": {
+              "label": "Loans due this week",
+              "columns": [
+                "Title",
+                "Due"
+              ],
+              "rows": [
+                {
+                  "component": "table-row",
+                  "version": "1.0.0",
+                  "data": {
+                    "cells": [
+                      "A field guide to river birds",
+                      "2026-12-04"
+                    ]
+                  }
+                },
+                {
+                  "component": "table-row",
+                  "version": "1.0.0",
+                  "data": {
+                    "cells": [
+                      "Tide tables of the north coast",
+                      "2026-12-05"
+                    ]
+                  }
+                },
+                {
+                  "component": "table-row",
+                  "version": "1.0.0",
+                  "data": {
+                    "cells": [
+                      "Bread at home",
+                      "2026-12-06"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "component": "editable-form",
+            "version": "1.0.0",
+            "data": {
+              "title": "Renew the due loans",
+              "submit_label": "Renew the due loans",
+              "fields": [
+                {
+                  "component": "field",
+                  "version": "1.0.0",
+                  "data": {
+                    "name": "note",
+                    "label": "Note to the desk",
+                    "value": ""
+                  }
+                }
+              ]
+            },
+            "action": "renew-due"
+          }
+        ]
+      },
+      "guide": "adaptive"
+    },
+    {
+      "id": "view-operations",
+      "title": "A bound source",
+      "text": "A fill names a source that the page binds in code. A person sorts, filters and pages the rows with no model call.",
+      "page": "apps/loans-source.html",
+      "component": "table",
+      "sample": {
+        "component": "table",
+        "version": "1.1.0",
+        "data": {
+          "label": "Loans",
+          "columns": [
+            "Title",
+            "Due",
+            "Status",
+            "Fee"
+          ],
+          "source": {
+            "source": "loans",
+            "columns": [
+              "title",
+              "due",
+              "status",
+              "fee"
+            ],
+            "view": {
+              "sort": {
+                "column": "due",
+                "order": "ascending"
+              }
+            }
+          }
+        },
+        "slots": {
+          "authorship": {
+            "type": "agent",
+            "id": "loans-agent"
+          }
+        }
+      },
+      "guide": "adaptive"
+    },
+    {
+      "id": "follow-up",
+      "title": "A question about a row",
+      "text": "A row or a card asks the agent a question. The page owns the message text, and only a click or a key of the person sends it.",
+      "page": "apps/loans-follow-up.html",
+      "component": "data-grid",
+      "sample": {
+        "component": "data-grid",
+        "version": "1.1.0",
+        "data": {
+          "label": "Loans due this week",
+          "columns": [
+            {
+              "component": "data-grid-column",
+              "version": "1.0.0",
+              "data": {
+                "key": "title",
+                "label": "Title",
+                "type": "text"
+              }
+            },
+            {
+              "component": "data-grid-column",
+              "version": "1.0.0",
+              "data": {
+                "key": "due",
+                "label": "Due",
+                "type": "date"
+              }
+            }
+          ],
+          "rows": [
+            {
+              "component": "data-grid-row",
+              "version": "1.0.0",
+              "data": {
+                "key": "loan-1",
+                "label": "A field guide to river birds",
+                "cells": [
+                  {
+                    "component": "text-cell",
+                    "version": "1.0.0",
+                    "data": {
+                      "value": "A field guide to river birds"
+                    }
+                  },
+                  {
+                    "component": "date-cell",
+                    "version": "1.0.0",
+                    "data": {
+                      "value": "2026-12-04"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "data-grid-row",
+              "version": "1.0.0",
+              "data": {
+                "key": "loan-2",
+                "label": "Tide tables of the north coast",
+                "cells": [
+                  {
+                    "component": "text-cell",
+                    "version": "1.0.0",
+                    "data": {
+                      "value": "Tide tables of the north coast"
+                    }
+                  },
+                  {
+                    "component": "date-cell",
+                    "version": "1.0.0",
+                    "data": {
+                      "value": "2026-12-05"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "follow_up": {
+            "followUp": "explain-row",
+            "label": "Explain"
+          }
+        },
+        "slots": {
+          "authorship": {
+            "type": "agent",
+            "id": "loans-agent"
+          }
+        }
+      },
+      "guide": "adaptive"
     },
     {
       "id": "themes",
