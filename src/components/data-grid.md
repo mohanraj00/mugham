@@ -39,7 +39,7 @@ Instead of `rows`, a fill can give `source`: the name of a source that the page 
 
 ## Follow-up
 
-A fill can give `follow_up`, a follow-up that the page bound with `bindFollowUp`. Each row then has a button in a last column, with the label of the binding. Enter or Space on its cell, or a click, sends the follow-up of that row. A script call sends nothing. The values of a row are its cells by the column keys, or with a source, the shown columns and the key column. The button reads the values at the press: the value of the fill, or the value of an edit that a receipt accepted. A row with no value for a slot has a disabled button until a receipt accepts a value. [docs/guides/adaptive.md](../../docs/guides/adaptive.md#attach-a-follow-up-to-a-row-or-a-card) gives the rules.
+A fill can give `follow_up`, a follow-up that the page bound with `bindFollowUp`. Each row then has a button in a last column, with the label of the binding. Enter or Space on its cell, or a click, sends the follow-up of that row. A script call sends nothing. The values of a row are its cells by the column keys, or with a source, the shown columns and the key column. The button reads the values at the press: the value of the fill, or the value of an edit that a receipt accepted. A row with no value for a slot has a disabled button until a receipt accepts a value. The message gives each row value as a value part of `parts`, apart from the text of the template, and the thread marks it as a value from the row. [docs/guides/adaptive.md](../../docs/guides/adaptive.md#attach-a-follow-up-to-a-row-or-a-card) gives the rules.
 
 ## Keyboard
 

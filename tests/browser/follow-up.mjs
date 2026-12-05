@@ -37,7 +37,8 @@ const HELPERS = `window.fu = {
   card: () => fu.thread().shadowRoot.querySelector('mu-card'),
   table: () => document.querySelector('#overdue mu-table'),
   messages: () => [...fu.thread().shadowRoot.querySelectorAll('li.follow-up')].map((node) => ({
-    actor: node.querySelector('article').getAttribute('aria-label'), text: node.querySelector('.text').textContent })),
+    actor: node.querySelector('article').getAttribute('aria-label'), text: node.querySelector('.text').textContent,
+    values: [...node.querySelectorAll('.text .value')].map((value) => [value.getAttribute('aria-label'), value.textContent]) })),
   sent: () => [...document.querySelectorAll('#sent li')].map((node) => node.textContent),
   center(node) {
     node.scrollIntoView({ block: 'center' });
@@ -151,6 +152,9 @@ async function main() {
       && forged.text === `Explain the loan ${MARKUP}.` && messages.length === 5, forged);
     step('a slot value with markup shows as text', messages[4]?.text === `Explain the loan ${MARKUP}.`
       && (await run('window.muUnsafe === undefined && !fu.thread().shadowRoot.querySelector("li.follow-up img")')), messages[4]);
+    step('a row value shows as a marked value from the row, in a real click and in a page call (#306)',
+      JSON.stringify(messages[0]?.values) === JSON.stringify([['Value from the row: title', 'Atlas of rivers']])
+      && JSON.stringify(messages[4]?.values) === JSON.stringify([['Value from the row: title', MARKUP]]), messages);
 
     // The refusals of the element. Each fill goes into a region with a binding.
     const refused = await run(`(async () => {

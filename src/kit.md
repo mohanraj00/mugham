@@ -117,7 +117,7 @@ const errors = validateArrange({ arrange: 'sidebar', items: [] }, { regions: [{ 
 
 ## `bindFollowUp(root, id, { label, template })` and `validateFollowUp(root, reference)`
 
-`bindFollowUp` binds a follow-up on a node of the page, for example a thread. The page owns the label and the message template. A `data-grid`, a `table` or a `card` below the node shows a follow-up button when its fill names the id in `data.follow_up`. `validateFollowUp` gives the errors of a reference `{ followUp, label }` for the bindings of a root. [src/thread/README.md](thread/README.md#follow-ups) gives the rules.
+`bindFollowUp` binds a follow-up on a node of the page, for example a thread. The page owns the label and the message template. A `data-grid`, a `table` or a `card` below the node shows a follow-up button when its fill names the id in `data.follow_up`. `validateFollowUp` gives the errors of a reference `{ followUp, label }` for the bindings of a root. The message of a follow-up has `parts`, a frozen list of `{ kind: 'template', text }` and `{ kind: 'value', slot, text }`. Send the template parts as the intent of the person and the value parts as quoted data. `text` is for display only. [src/thread/README.md](thread/README.md#follow-ups) gives the rules.
 
 ## `bindSource(root, name, spec)`
 
