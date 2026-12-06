@@ -1,0 +1,197 @@
+# Glossary
+
+## Accessibility
+
+The ability to use a page with different ways to read and operate it, such as a [screen reader](#screen-reader) or a keyboard.
+
+## Accessible name
+
+The name that a browser makes available for a page element. A [screen reader](#screen-reader) can read the name of a button, a field or a card.
+
+## Action
+
+A request to call a [tool](#tool) with specified [arguments](#arguments). The kit sends the request through application code and shows the result of the [receipt](#receipt).
+
+## Action binding
+
+The settings that page code gives an action control. The binding sets the tool and label. It can also set arguments, editable fields and a [confirm step](#confirm-step).
+
+## Actor
+
+The identity of a person, agent or system in the application. An actor has a type and an ID. It can also have a name.
+
+## Agent
+
+A program that takes a request and can send messages or propose actions. It can use a [model](#model) to make an answer.
+
+## API
+
+An interface that code uses to request data or an operation. A page can call the API of a [service](#service) to request a loan renewal.
+
+## Arguments
+
+Named input values for a [tool](#tool), such as the ID of the loan to renew.
+
+## Author
+
+The [actor](#actor) credited for a component's content.
+
+## Authorship slot
+
+A [slot](#slot) that carries the author's type and ID and can also carry a name.
+
+## Card
+
+A [component](#component) that shows a title and can show a summary and other details.
+
+## Catalog
+
+The set of [component contracts](#contract) that the kit supplies.
+
+## Component
+
+A reusable part of a page, such as a card or a button. The kit offers components as custom HTML elements.
+
+## Composition rule
+
+A check on how components fit together or fit in a region. For example, a rule limits the number of table columns at a given width.
+
+## Confirm step
+
+A step that shows a message from the page and asks the person to accept or cancel before the kit sends the request.
+
+## Contract
+
+The rules for a component. A contract declares the data the component accepts and lists its states, [tokens](#token) and [accessibility](#accessibility) rules.
+
+## Contract version
+
+The version number in a component contract. The kit uses the version of the contract and the version in the fill to check if they agree.
+
+## Correction
+
+A [typed edit](#typed-edit) that replaces an incorrect value with a correct value.
+
+## CSS custom property
+
+A named CSS value that a style rule can read. The names of the kit's custom properties start with `--mu-`.
+
+## Density
+
+The amount of space that the page and its components use for text, gaps and controls. The kit has comfortable and compact settings.
+
+## Done
+
+The state of an action after the kit accepts a [receipt](#receipt) that reports success.
+
+## Editable field
+
+A form field whose value a person can change. An [action binding](#action-binding) sets which fields can supply values to the request.
+
+## Envelope
+
+The data for one message. It identifies the [actor](#actor) and carries the [message parts](#message-part).
+
+## Field
+
+A named item in the data of a [fill](#fill), such as `title`.
+
+## Fill
+
+Data for one component. A fill gives the component name, the [contract version](#contract-version) and the field values. It can also give [slots](#slot).
+
+## Fixture
+
+Fixed test data or code that supplies a known result for an example. The loan desk uses synthetic fixtures.
+
+## Focus
+
+The current target of keyboard input. A visible focus mark helps a person find that target.
+
+## Forced colors
+
+A browser mode that uses a limited set of system colors in place of page colors.
+
+## Idempotency key
+
+A value that identifies one action across its attempts. The service uses the same key on a retry to avoid applying the same operation twice.
+
+## Judgment
+
+A [typed edit](#typed-edit) in which a person chooses a different value when the earlier value was acceptable.
+
+## Message part
+
+One item in an [envelope](#envelope), such as text or a component fill.
+
+## Model
+
+Software that can generate an answer from input, such as a question and loan data. An application can ask it for values that fit a component.
+
+## Override
+
+A [typed edit](#typed-edit) in which a person replaces a value from a rule, service or agent with their own decision.
+
+## Page
+
+The application code and HTML that choose what the browser shows, where it shows it and what the person can do.
+
+## Pending
+
+The state of an action that waits for a [receipt](#receipt).
+
+## Receipt
+
+Data that reports the outcome of an action request. An accepted receipt with `ok: true` lets the kit show Done. A receipt with `ok: false` reports that the action did not succeed.
+
+## Reduced motion
+
+A system preference that the browser exposes. The kit uses it to reduce animation and transitions.
+
+## Refusal
+
+The result of rejecting data that fails a check. A component shows a refusal as text when it cannot accept a fill.
+
+## Request ID
+
+A value that identifies one attempt to send an action. A retry gets a new request ID and keeps the same [idempotency key](#idempotency-key).
+
+## Retry
+
+Another attempt to send the same action after a receipt fails to arrive. The kit gives the attempt a new [request ID](#request-id).
+
+## Scale
+
+A set of named steps for a design choice, such as small, medium and large gaps.
+
+## Screen reader
+
+Software that reads the names, text and states of page elements to a person.
+
+## Service
+
+A program that supplies data or applies changes through its [API](#api).
+
+## Slot
+
+A named place in a fill for information about its content, such as authorship.
+
+## Theme
+
+A set of [token](#token) values that gives the page a particular look.
+
+## Theme pack
+
+A style sheet that sets the kit's color, corner and shadow tokens.
+
+## Token
+
+A named design value, such as a text color or a gap size. The kit exposes tokens as [CSS custom properties](#css-custom-property).
+
+## Tool
+
+A named operation that the application can ask its code or a service to perform, such as renewing a loan.
+
+## Typed edit
+
+A record of a field change. It gives the field, an edit type, the old and new values, the person and the time of the change.
