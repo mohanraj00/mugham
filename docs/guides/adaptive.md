@@ -205,7 +205,57 @@ The page gives the bound values in the key `values` of the declaration. Each key
 
 A region can give the key `bound`: an object that maps `<component>.<field>` to a list of 1 to 20 meanings, for example `{ "fact.value": ["amount-due"] }`. In that region, the field takes only a binding with one of these meanings. A region with no `bound` works as in release 1.2. The kit keeps a frozen copy of the values and of each `bound` map, so a later change of the page object changes nothing. A binding that is not valid, or a citation that the card provenance refuses, causes a `TypeError`.
 
-A fill names a binding with an object that has only the key `bind`, for example the fact data `{ "value": { "bind": "amount_due" } }`.
+The key `bound` needs `values`. Each value and its label must fit each field that accepts its meaning. For example, the label of a value for `fact.value` has 40 characters maximum, because `fact.label` has that limit. A value that does not fit causes a `TypeError`.
+
+This synthetic page binds two values of one loan. The region `balance` accepts only the amount due:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "regions": [
+    { "name": "balance", "allow": ["card"], "max": 1, "bound": { "fact.value": ["amount-due"] } }
+  ],
+  "values": {
+    "amount_due": { "value": "80.00", "label": "Amount due", "meaning": "amount-due", "unit": "EUR", "subject": "loan L-1",
+      "citation": { "source": "Synthetic fee schedule", "locator": "https://example.org/fees" } },
+    "fee_before_waiver": { "value": "120.00", "label": "Fee before waiver", "meaning": "fee-before-waiver", "unit": "EUR",
+      "subject": "loan L-1" }
+  },
+  "actor": { "type": "agent", "id": "desk-helper", "name": "Desk helper" }
+}
+```
+
+A fill names a binding with an object that has only the key `bind`:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "balance",
+  "items": [
+    { "component": "card", "version": "1.0.0", "data": { "title": "Loan L-1", "summary": "The waiver applies to this loan.",
+      "facts": [{ "component": "fact", "version": "1.0.0", "data": { "value": { "bind": "amount_due" } } }] } }
+  ]
+}
+```
+
+The kit refuses the other binding under the label of the first one:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "balance",
+  "items": [
+    { "component": "card", "version": "1.0.0", "data": { "title": "Loan L-1",
+      "facts": [{ "component": "fact", "version": "1.0.0", "data": { "label": "Amount due", "value": { "bind": "fee_before_waiver" } } }] } }
+  ]
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+items[0].data.facts[0].data.value: the field accepts amount-due here, not fee-before-waiver
+items[0].data.facts[0].data.label: must be the label of the binding fee_before_waiver, or absent
+```
 
 The kit shows the full binding as one unit, from its frozen copy: the label, the value, the unit, the subject and the source with its `Open source` button. A fill cannot set one of them. The fill can leave out the label of the fact. If it gives the label, the label must be equal to the label of the binding. In a card with bound values, the kit shows the caption `Model text` before each text that the model wrote: the summary, the status, the collapsed summary and each fact that is not bound. A bound value has no caption.
 

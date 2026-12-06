@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fill } from '../src/kit.js';
+import { checkFill, correction, fill, validateArrange, validateComposition, validateFill } from '../src/kit.js';
 import { CONTRACTS } from '../src/render/registry.js';
-import { fillErrors } from '../src/render/validate.js';
+import { fillErrors, schemaErrors } from '../src/render/validate.js';
 import { MODEL_TEXT_LABEL, boundOf, resolveBindings, valuesOf } from '../src/render/bind.js';
 import { errorTexts } from '../src/render/diagnostics.js';
 import { citationErrors, safeLocator } from '../src/render/locator.js';
@@ -135,4 +135,65 @@ test('a bound field map that is not valid causes a TypeError', () => {
   assert.throws(bad({ 'fact.value': [] }), /must be a list of 1 to 20 different lowercase names/);
   assert.throws(bad({ 'fact.value': ['amount-due', 'amount-due'] }), /must be a list of 1 to 20/);
   assert.throws(bad([]), /regions\[0\]\.bound: must be an object/);
+});
+
+const AUTHOR = { slots: { authorship: { type: 'agent', id: 'loan-helper' } } };
+const OPTIONS = { values: PAGE, bound: { 'fact.value': ['amount-due'] } };
+const outer = (facts, more) => ({ ...card(facts, more), ...AUTHOR });
+
+test('validateFill, checkFill and validateComposition read the bound values, and refuse a bind object with no values', () => {
+  const bound = outer([fact({ value: { bind: 'amount_due' } })]);
+  assert.deepEqual(validateFill(bound, OPTIONS), []);
+  assert.deepEqual(validateComposition(bound, { ...OPTIONS, width: 'narrow' }), []);
+  assert.deepEqual(validateFill(bound), ['data.facts[0].data.label: a required field is missing', 'data.facts[0].data.value: must be a string']);
+  assert.deepEqual(checkFill(outer([fact({ label: 'Amount due', value: '80.00' })]), OPTIONS).map(({ path, code }) => [path, code]),
+    [['data.facts[0].data.value', 'model-text-not-allowed']]);
+  assert.deepEqual(validateFill(outer([fact({ value: { bind: 'amount_due' } })], { color: 'red' }), OPTIONS),
+    ['data.color: the contract does not declare this field']);
+});
+
+test('the correction gives the names of the bindings that fit, and never a value or a name from the fill', () => {
+  const text = correction(checkFill(outer([fact({ label: 'Fee', value: { bind: 'amount_paid' } }), fact({ label: 'Amount due', value: '79.99' }),
+    fact({ label: 'Fee', value: { bind: 'fee_before_waiver' } })]), OPTIONS));
+  const give = 'Give { "bind": "<name>" } with the name amount_due.';
+  assert.deepEqual(text.split('\n'), [
+    `data.facts[0].data.value (unknown-binding): ${give}`,
+    `data.facts[1].data.value (model-text-not-allowed): ${give}`,
+    `data.facts[2].data.value (meaning-mismatch): ${give}`,
+    'data.facts[2].data.label (label-mismatch): Remove the label. The kit shows the label of the bound value.',
+  ]);
+});
+
+test('a declaration or a check with bound values that are not valid causes a TypeError', () => {
+  const declare = (region, more) => () => validateArrange({ arrange: 'a', items: [] },
+    { regions: [{ name: 'a', allow: ['card'], max: 1, ...region }], ...more });
+  assert.doesNotThrow(declare({ bound: OPTIONS.bound }, { values: PAGE }));
+  assert.throws(declare({ bound: OPTIONS.bound }), /^TypeError: surface: regions\[0\]\.bound: values is necessary with bound$/);
+  assert.throws(declare({ bound: { 'fact.label': ['amount-due'] } }, { values: PAGE }), /regions\[0\]\.bound\.fact\.label: the field label of fact/);
+  assert.throws(declare({}, { values: { due: { value: '1' } } }), /^TypeError: surface: values: values\.due\.label/);
+  assert.throws(() => validateFill(outer([]), { bound: OPTIONS.bound }), /values is necessary with bound/);
+  assert.throws(() => validateFill(outer([]), { values: null }), TypeError);
+});
+
+test('a value that does not fit a field of its meaning causes a TypeError, because a model could not correct it', () => {
+  const long = { amount_due: { ...PAGE.amount_due, label: 'A'.repeat(41) } };
+  assert.throws(() => validateFill(outer([]), { ...OPTIONS, values: long }), /values\.amount_due\.label: must fit fact\.label/);
+  assert.doesNotThrow(() => validateFill(outer([]), { values: long }));
+});
+
+test('a nested fill that is too deep or very large gives errors and does not throw', () => {
+  let deep = fact({ value: { bind: 'amount_due' } });
+  for (let index = 0; index < 20000; index += 1) deep = card([deep]);
+  assert.deepEqual(validateFill({ ...deep, ...AUTHOR }, OPTIONS), ['data.facts[0].component: must be fact']);
+  const many = Array.from({ length: 50000 }, () => fact({ value: { bind: 'other' } }));
+  assert.match(validateFill(outer(many), OPTIONS).join(), /^data\.facts: more than \d+ items$/);
+});
+
+test('each conformance case of the bound values passes the arrange schema, because a bind object is data', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+  const schema = read('../docs/contracts/arrange-v1.schema.json');
+  for (const { name, arrange } of read('../conformance/v1/arrange/bound-values.json').cases) {
+    assert.deepEqual(schemaErrors(arrange, schema, schema, '', '(arrange)'), [], name);
+  }
 });

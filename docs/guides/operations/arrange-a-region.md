@@ -30,7 +30,7 @@ const desk = surface(document.getElementById('main'), {
 
 <!-- source: examples/screens/arranged-answers.js -->
 ```js
-    const errors = desk.arrange(value);
+    const errors = target.arrange(value);
 ```
 
 Open `http://localhost:8000/examples/screens/arranged-answers.html` after `python3 tools/serve.py`.

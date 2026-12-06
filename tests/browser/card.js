@@ -284,26 +284,21 @@ async function browserChecks() {
 
   // A value that the page bound shows as one unit from the frozen copy of the page: the label, the value, the unit,
   // the subject and the source. Each other text of the card shows the model text caption (catalog/schema/README.md).
-  const { BOUND_VALUES, MODEL_TEXT_LABEL, resolveBindings, valuesOf } = await import('../../src/render/bind.js');
-  const { CONTRACTS } = await import('../../src/render/registry.js');
+  const { MODEL_TEXT_LABEL } = await import('../../src/render/bind.js');
+  const kit = await import('../../src/kit.js');
   const FEES = { source: 'Synthetic fee schedule', locator: 'https://example.org/fees#late' };
   const page = { due_l1: { value: '80.00', label: 'Amount due', unit: 'EUR', subject: 'loan L-1', citation: FEES, meaning: 'amount-due' },
     due_l2: { value: '15.00', label: 'Amount due', unit: 'EUR', subject: 'loan L-2', meaning: 'amount-due' } };
-  const pageValues = valuesOf(page, 'values');
-  const pageBound = new Map([['fact.value', ['amount-due']]]);
-  function boundCard(facts, more = {}) {
-    const item = { component: 'card', version: '1.0.0', data: { title: 'Loan L-2', facts, ...more } };
-    const resolved = resolveBindings(item, CONTRACTS, { values: pageValues, bound: pageBound });
-    const node = document.createElement('mu-card');
-    node.actor = AUTHOR;
-    node[BOUND_VALUES] = resolved.bound;
-    stage.append(node);
-    node.fill = { ...resolved.fill, slots: { authorship: AUTHOR } };
-    return node;
+  function boundCard(facts, more = {}, bound = { 'fact.value': ['amount-due'] }) {
+    return kit.mount('card', { title: 'Loan L-2', facts, ...more }, { actor: AUTHOR, parent: stage, values: page, bound });
   }
   const factOf = (value) => ({ component: 'fact', version: '1.0.0', data: { value } });
   const chosen = boundCard([factOf({ bind: 'due_l2' })], { summary: 'The waiver applies.' });
-  page.due_l2.value = '0.00';
+  // The card keeps the copy of the values from the mount. A later change of the page object changes nothing, also after
+  // the card checks and shows its fill again.
+  Object.assign(page.due_l2, { value: '0.00', label: 'Paid', unit: 'USD', subject: 'loan L-9' });
+  chosen.actor = AUTHOR;
+  page.due_l2 = { value: '15.00', label: 'Amount due', unit: 'EUR', subject: 'loan L-2', meaning: 'amount-due' };
   const unit = chosen.shadowRoot.querySelector('[part="bound"]');
   check('bound: the card shows the label, the value, the unit and the subject of the chosen binding',
     chosen.shadowRoot.querySelector('dt').textContent === 'Amount due' && unit?.textContent === '15.00EURloan L-2'
@@ -319,9 +314,20 @@ async function browserChecks() {
   check('bound: the source of a binding has the Open source button of the card provenance',
     open?.getAttribute('aria-label') === `Open source: ${FEES.source}` && opened === FEES.locator
     && cited.shadowRoot.querySelector('[part="bound"] [part="citation"]').textContent === `Source: ${FEES.source}`, opened);
-  const literal = boundCard([{ component: 'fact', version: '1.0.0', data: { label: 'Step 1', value: 'Pay at the desk.' } }]);
+  const literal = boundCard([{ component: 'fact', version: '1.0.0', data: { label: 'Step 1', value: 'Pay at the desk.' } }], {}, {});
   check('bound: a literal fact in a card with bound values shows the model text caption',
     literal.shadowRoot.querySelector('dd [part="model-mark"]')?.textContent === MODEL_TEXT_LABEL);
+  const text = [{ component: 'fact', version: '1.0.0', data: { label: 'Amount due', value: '0.00' } }];
+  chosen.fill = { ...chosen.fill, data: { title: 'Loan L-2', facts: text } };
+  check('bound: the card refuses a later fill with a text in a bound field',
+    chosen.dataset.state === 'refused' && !chosen.shadowRoot.querySelector('dd'));
+  chosen.fill = kit.fill('card', { title: 'Loan L-1', facts: [factOf({ bind: 'due_l1' })] }, { slots: { authorship: AUTHOR } });
+  check('bound: a later fill shows its own binding', chosen.shadowRoot.querySelector('[part="bound"] > span').textContent === '80.00');
+  let thrown = null;
+  try {
+    kit.mount('card', { title: 'Loan' }, { actor: AUTHOR, values: { due: { ...page.due_l1, citation: { source: 'Fees', locator: 'http://example.org/fees' } } } });
+  } catch (error) { thrown = error; }
+  check('bound: a citation that the provenance refuses causes a TypeError', thrown instanceof TypeError, String(thrown));
   check('bound: a card with no bound values shows no caption, as in release 1.2',
     !mount({ ...data, title: 'Plain card' }).shadowRoot.querySelector('[part="model-mark"]'));
 

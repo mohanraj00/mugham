@@ -2,6 +2,8 @@
 
 Each release has an entry. The newest entry is first. From release 1.0.0, an entry lists each deprecated item under `Deprecated`, with its replacement, and each security fix under `Security`, with the steps for a consumer. The [compatibility statement](docs/COMPATIBILITY.md) gives the rules.
 
+## Unreleased
+
 ## 1.2.1, 2026-12-05
 
 Release 1.2.1 is a patch release. It removes no stable item, and it changes only an example. A page that uses the kit needs no change. The [upgrade guide](docs/UPGRADE.md) gives the steps for a host of the cited answer example.

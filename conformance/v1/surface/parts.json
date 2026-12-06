@@ -124,6 +124,7 @@
    "actions": false,
    "authorship": true,
    "body": true,
+   "bound": true,
    "card": false,
    "citation": true,
    "collapsed-summary": false,
@@ -134,14 +135,17 @@
    "follow-up": false,
    "icon": true,
    "locator": true,
+   "model-mark": true,
    "next": true,
    "open": true,
    "provenance": true,
    "reason": true,
    "status": true,
+   "subject": true,
    "title": false,
    "toggle": true,
-   "tooltip": true
+   "tooltip": true,
+   "unit": true
   },
   "mu-card-grid": {
    "card-status": true,

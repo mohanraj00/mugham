@@ -19,7 +19,9 @@ Each fill, contract and Arrange validation error has one code from this list. Th
 | `invalid-format` | The input does not match the required form or order. |
 | `invalid-limits` | The bounds, step or order of a range are invalid. |
 | `label-mismatch` | The label differs from the bound label. |
+| `meaning-mismatch` | The meaning of the bound value is not a meaning that the field accepts here. |
 | `missing-required` | A field, key, slot or binding is required. |
+| `model-text-not-allowed` | The field takes only a value that the page bound, and the fill gives text. |
 | `not-allowed-value` | A value is outside the permitted set, or the rules forbid a value here. |
 | `one-primary` | A group has more than one primary action. |
 | `out-of-range` | A value is outside its bounds or off a permitted step. |
@@ -33,12 +35,13 @@ Each fill, contract and Arrange validation error has one code from this list. Th
 | `too-short` | Text is blank or has too few characters. |
 | `type-mismatch` | A value has the wrong type or object shape. |
 | `unknown-action` | The page did not bind the action. |
+| `unknown-binding` | The page did not bind a value with this name. |
 | `unknown-component` | The catalog has no contract for the component name. |
 | `unknown-field` | A field, key or operator is undeclared. |
 | `unknown-region` | The page did not declare the region. |
 | `unknown-version` | The component contract does not accept the requested version. |
 
-The [kit helpers](../../src/kit.md#checkfillvalue) give structured fill errors and correction text. The [conformance set](../../conformance/README.md) records the expected codes.
+The [kit helpers](../../src/kit.md#checkfillvalue--values-bound---) give structured fill errors and correction text. The [conformance set](../../conformance/README.md) records the expected codes.
 
 ## Token scales
 

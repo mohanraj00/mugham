@@ -101,7 +101,7 @@ export function validateFill(value, options) {
 }
 
 export function checkFill(value, { values, bound } = {}) {
-  const context = contextOf(values, bound, CONTRACTS, 'validateFill');
+  const context = contextOf(values, bound, CONTRACTS, 'fill check');
   return context ? boundDiagnostics(value, CONTRACTS, context).errors : fillDiagnostics(value, CONTRACTS);
 }
 
@@ -112,9 +112,14 @@ export function correction(errors, options) {
 // Check a fill and the composition rules of docs/contracts/composition.md. width is the declared width of the part
 // of the page that shows the fill: narrow, medium or wide. Returns the fill errors first. With no fill error, it
 // returns the rule errors. Each rule error ends with "(rule <code>)".
-export function validateComposition(value, { width } = {}) {
+export function validateComposition(value, { width, values, bound } = {}) {
   if (width !== undefined && !Object.hasOwn(WIDTH_COLUMNS, width)) {
     throw new TypeError('validateComposition: width must be narrow, medium or wide');
+  }
+  const context = contextOf(values, bound, CONTRACTS, 'validateComposition');
+  if (context) {
+    const { errors, fill: shown } = boundDiagnostics(value, CONTRACTS, context);
+    return errors.length ? errorTexts(errors) : fillRuleErrors(shown, '', width);
   }
   const errors = fillErrors(value, CONTRACTS);
   return errors.length ? errors : fillRuleErrors(value, '', width);
