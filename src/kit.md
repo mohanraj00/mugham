@@ -136,6 +136,26 @@ const errors = validateFill(fill('button', {}));
 // ['data.label: a required field is missing']
 ```
 
+## `checkFill(value)`
+
+Check an outer fill against the registry. Get one object `{ path, code, message }` for each error that `validateFill` gives, in the same order. An empty list means the fill is valid. Use `code` to count or handle errors and `message` for display. The [validation contract](../docs/contracts/composition.md#validation-error-codes) lists the stable codes.
+
+```js
+const errors = checkFill(fill('button', {}));
+// [{ path: 'data.label', code: 'missing-required', message: 'data.label: a required field is missing' }]
+```
+
+## `correction(errors, { maxErrors } = {})`
+
+Pass the error objects from `checkFill` to get one line per error, in order. Each line gives a path, a code and the applicable contract limit or rule. The helper uses the containing path for an undeclared key. It omits values and undeclared keys from the fill. Pass the original error objects so the helper can use their contract details. A copied or deserialized object has no correction line.
+
+`maxErrors` is a nonnegative integer and defaults to 10. An invalid limit causes a `RangeError`. An empty list or a limit of zero gives an empty string.
+
+```js
+const text = correction(checkFill(fill('button', {})), { maxErrors: 1 });
+// 'data.label (missing-required): Give text of 1 to 40 characters.'
+```
+
 ## `validateComposition(value, { width })`
 
 Check an outer fill and the [composition rules](../docs/contracts/composition.md). `width` is optional: the declared width `narrow`, `medium` or `wide` of the part of the page that shows the fill. With a fill error, get the fill errors. Else get the rule errors, or an empty list. Each rule error ends with `(rule <code>)`. A different `width` causes a `TypeError`. `validateFill` does not check the rules, because a new rule that refuses a valid fill needs a major release.

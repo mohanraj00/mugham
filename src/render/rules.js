@@ -2,13 +2,14 @@
 // "(rule <code>)". The rules check a fill that the fill check accepts. They are not part of the fill check, because
 // a new rule that refuses a valid fill needs a major release. Arrange and the Compose tree check apply them.
 import { skippedHeading } from './rich-text-value.js';
+import { diagnostic, errorTexts } from './diagnostics.js';
 
 export const RULE_CODES = Object.freeze(['one-primary', 'heading-order', 'empty-section', 'grid-columns']);
 // The declared width of a region, and the maximum number of columns of a table or a data grid at that width.
 export const WIDTH_COLUMNS = Object.freeze({ narrow: 3, medium: 6, wide: 12 });
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isFill = (value) => isObject(value) && typeof value.component === 'string' && isObject(value.data);
-const ruled = (code, path, text) => `${path}: ${text} (rule ${code})`;
+const ruled = (code, path, text) => diagnostic(path, code, `${text} (rule ${code})`);
 
 // A declared primary action: a button with the emphasis primary. A button with no emphasis is not counted. An action
 // element declares no emphasis in its contract or its binding, so the rule does not count it.
@@ -18,6 +19,10 @@ export function isPrimaryAction(fill) {
 
 // The errors of one group: the items of a region, the children of a layout part or one list of a fill.
 export function groupErrors(fills, path) {
+  return errorTexts(groupDiagnostics(fills, path));
+}
+
+export function groupDiagnostics(fills, path) {
   const primary = fills.flatMap((fill, index) => (isPrimaryAction(fill) ? [index] : []));
   return primary.slice(1).map((index) => ruled('one-primary', `${path}[${index}]`,
     `a group has one primary action at most, and ${path}[${primary[0]}] is the primary action`));
@@ -33,6 +38,10 @@ function columnCount(fill) {
 // The errors of the composition rules in one fill and in each fill in its data. width is the declared width of
 // the region, or undefined.
 export function fillRuleErrors(fill, path = '', width = undefined, depth = 0) {
+  return errorTexts(fillRuleDiagnostics(fill, path, width, depth));
+}
+
+export function fillRuleDiagnostics(fill, path = '', width = undefined, depth = 0) {
   if (!isFill(fill) || depth > 16) return [];
   const errors = [];
   const { component, data } = fill;
@@ -52,8 +61,8 @@ export function fillRuleErrors(fill, path = '', width = undefined, depth = 0) {
   for (const [key, value] of Object.entries(data)) {
     if (!Array.isArray(value)) continue;
     const list = `${at}.${key}`;
-    if (value.some(isFill)) errors.push(...groupErrors(value, list));
-    value.forEach((item, index) => errors.push(...fillRuleErrors(item, `${list}[${index}]`, undefined, depth + 1)));
+    if (value.some(isFill)) errors.push(...groupDiagnostics(value, list));
+    value.forEach((item, index) => errors.push(...fillRuleDiagnostics(item, `${list}[${index}]`, undefined, depth + 1)));
   }
   return errors;
 }

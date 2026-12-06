@@ -8,6 +8,8 @@
    "bindFollowUp",
    "bindSession",
    "bindSource",
+   "checkFill",
+   "correction",
    "createKit",
    "createRunSteps",
    "describe",
