@@ -5,6 +5,7 @@ import { BRAND, CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillErrors, versionKey } from './render/validate.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
+import { discardResult, onSessionChange, sessionAccepts } from './session.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -76,14 +77,25 @@ export function onAction(root, handler) {
 
 // Connects the action elements below root to an offline queue (docs/contracts/offline-queue.md). Each action goes
 // through the queue, online and offline. The queue gives the pending detail and the receipt to the element.
-// Returns a function that removes the listeners.
+// Returns a function that removes the listeners. A session change or a sign-out (src/session.js) closes the queue
+// and removes the listeners, so the queue of the old principal sends nothing more. Its records stay in the store.
 export function queueActions(root, queue) {
   const stopActions = onAction(root, (tool, args, id, request, element) => queue.perform(request, element));
   const stopSteps = queue.listen(root);
-  return () => {
+  let stopped = false;
+  let stopSession = null;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
     stopActions();
     stopSteps();
+    stopSession?.();
   };
+  stopSession = onSessionChange(root, () => {
+    stop();
+    queue.close();
+  });
+  return stop;
 }
 
 export function validateFill(value) {
@@ -126,6 +138,10 @@ export function validateArrange(value, declaration) {
 const arranged = new WeakMap();
 // The newest surface over each root and over each region element. Only that surface can arrange a region.
 const newest = new WeakMap();
+// The default content of the page in each region element: the nodes that no arrange fill made.
+const defaults = new WeakMap();
+// The session reset of the newest surface over each root.
+const surfaceResets = new WeakMap();
 const BUSY = new Set(['pending', 'confirm']);
 
 // The reuse key of an arrange item: the item as a stable text, with the version of each fill as its version key.
@@ -227,10 +243,28 @@ export function surface(root, declaration) {
   const owner = {};
   // A later surface over the same root or over the same region element replaces this surface.
   newest.set(root, owner);
-  for (const place of places.values()) newest.set(place, owner);
+  for (const place of places.values()) {
+    newest.set(place, owner);
+    if (!defaults.has(place)) defaults.set(place, [...place.childNodes].filter((node) => !arranged.has(node)));
+  }
+  // A session change or a sign-out puts the default content of the page back in each region of this surface.
+  surfaceResets.get(root)?.();
+  surfaceResets.set(root, onSessionChange(root, () => {
+    for (const place of places.values()) {
+      const kept = defaults.get(place);
+      const same = place.childNodes.length === kept.length && kept.every((node, index) => place.childNodes[index] === node);
+      if (newest.get(place) === owner && !same) place.replaceChildren(...kept);
+    }
+  }));
   return Object.freeze({
     regions: Object.freeze(bounds.regions.map(({ name }) => name)),
-    arrange(value) {
+    // With a session bound above root, give the session value of the call that asked for the fill as
+    // options.session. A fill with a missing or a different value is refused, and the regions do not change.
+    arrange(value, options) {
+      if (!sessionAccepts(root, options?.session)) {
+        discardResult(root, null, 'arrange');
+        return ['(arrange): the fill does not belong to the current session'];
+      }
       const errors = arrangeErrors(value, bounds, CONTRACTS);
       if (errors.length) return errors;
       const place = places.get(value.arrange);
@@ -416,3 +450,5 @@ export { createRunSteps } from './envelope/run-steps-events.js';
 export { receiptFromResponse, serviceHandler } from './actions/service.js';
 export { bindSource } from './render/source.js';
 export { bindFollowUp, validateFollowUp } from './actions/follow-up.js';
+// The session of a page part, and the discard of the late results of an old session (#314).
+export { bindSession } from './session.js';

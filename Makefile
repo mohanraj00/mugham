@@ -19,6 +19,7 @@ check:
 	$(NODE) tests/browser/phone-queue.mjs
 	$(NODE) tests/browser/media-modes.mjs
 	$(NODE) tests/browser/follow-up.mjs
+	$(NODE) tests/browser/session.mjs
 
 # Write the README screenshots to docs/screenshots/ again.
 screenshots:

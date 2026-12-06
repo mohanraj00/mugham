@@ -5,6 +5,7 @@
 // of the person: a script call such as button.click() sends nothing.
 import { followUpBinding, refText, validateFollowUp } from '../actions/follow-up.js';
 import { el } from './dom.js';
+import { discardResult, sessionCurrent, sessionToken } from '../session.js';
 
 // The engine cuts a reference text to its own limit.
 export { refText };
@@ -47,10 +48,15 @@ export const followUpReady = (slots, row) => slots.every((slot) => Object.hasOwn
 const presses = new WeakMap();
 
 // Send the follow-up of a button for a click or a key of the person. A script call has isTrusted false and sends
-// nothing. A row with no value for a slot sends nothing. The row values are read at the press.
+// nothing. A row with no value for a slot sends nothing. The row values are read at the press. A row of an old
+// session sends nothing and one follow-up discard (src/session.js).
 export function pressFollowUp(button, event) {
   const press = presses.get(button);
   if (!press || !event.isTrusted) return false;
+  if (!sessionCurrent(press.host, press.session)) {
+    discardResult(press.host, press.session, 'follow-up');
+    return false;
+  }
   const row = press.row();
   if (!followUpReady(press.slots(), row)) return false;
   sendFollowUp(press.host, press.reference, row, press.ref);
@@ -71,7 +77,7 @@ export function followUpButton(host, reference, slots, row, ref, rowLabel) {
   const button = el('button', { type: 'button', part: 'follow-up', 'aria-label': `${reference.label}: ${rowLabel}` }, reference.label);
   const fixed = typeof row === 'function' ? null : Object.freeze({ ...row });
   presses.set(button, { host, reference, slots, row: fixed ? () => fixed : () => Object.freeze({ ...row() }),
-    ref: Object.freeze({ ...ref }) });
+    ref: Object.freeze({ ...ref }), session: sessionToken(host) });
   markFollowUp(button);
   button.addEventListener('click', (event) => pressFollowUp(button, event));
   return button;

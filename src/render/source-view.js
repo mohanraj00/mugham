@@ -4,6 +4,7 @@
 // never calls the model and never fetches again.
 import { el } from './dom.js';
 import { checkView, openView, sourceColumns, sourceRoot } from './source.js';
+import { onSessionChange } from '../session.js';
 
 // The page size that a component uses when it declares the operation page and the fill gives no page state.
 export const DEFAULT_PAGE_SIZE = 25;
@@ -63,6 +64,8 @@ export class SourceView {
     this.#show = show;
     this.#fail = fail;
     this.#check = check;
+    // A session change aborts the fetch, removes the rows and opens the source again (#314).
+    onSessionChange(host, () => this.#restart());
   }
 
   // The operations that the contract of the component declares.
@@ -167,6 +170,14 @@ export class SourceView {
     this.#root = null;
     this.#view = null;
     this.#columns = null;
+  }
+
+  #restart() {
+    const value = this.#value;
+    if (value === null) return;
+    this.close();
+    this.#wait();
+    this.open(value);
   }
 
   #reset() {

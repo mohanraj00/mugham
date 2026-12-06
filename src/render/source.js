@@ -2,6 +2,8 @@
 // The page binds each source in code. A fill names a source, its shown columns and a view state.
 // The view state can only narrow the rows that the page resolved. It never contains code.
 
+import { discardResult, sessionCurrent, sessionToken } from '../session.js';
+
 export const COLUMN_TYPES = Object.freeze(['text', 'number', 'date', 'boolean', 'enum']);
 export const VIEW_OPERATIONS = Object.freeze(['sort', 'filter', 'group', 'expand', 'page']);
 export const FILTER_OPERATORS = Object.freeze(['equals', 'not-equals', 'one-of', 'at-least', 'at-most', 'contains']);
@@ -426,10 +428,13 @@ function givePlace(source) {
 // another open. When the signal aborts, the open stops at once with an error and gives no rows. A source has at
 // most MAX_FETCHES calls at the same time. A later open waits until a call settles. An abort stops the open at
 // once, but its call keeps the place until the fetch of the page settles, so the bound holds for each page fetch.
+// The open keeps the session of its start (src/session.js). If the session changes before the rows come, the open
+// gives no rows, and a fetch that settles with rows sends one rows discard.
 export async function resolveSource(root, name, { signal } = {}) {
   const source = bound(root, name);
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
   if (source.rows) return source.rows;
+  const session = sessionToken(root);
   const cancelled = () => new Error(`source ${source.name}: the open was cancelled`);
   if (signal?.aborted) throw cancelled();
   const own = signal ?? new AbortController().signal;
@@ -469,6 +474,9 @@ export async function resolveSource(root, name, { signal } = {}) {
       call = Promise.reject(error);
     }
     call.then(free, free);
+    call.then(() => {
+      if (!sessionCurrent(root, session)) discardResult(root, session, 'rows');
+    }, () => {});
     rows = await Promise.race([call, stop]);
   } catch (cause) {
     if (own.aborted) throw cancelled();
@@ -476,7 +484,7 @@ export async function resolveSource(root, name, { signal } = {}) {
   } finally {
     own.removeEventListener('abort', onAbort);
   }
-  if (own.aborted) throw cancelled();
+  if (own.aborted || !sessionCurrent(root, session)) throw cancelled();
   return checkedRows(source, rows);
 }
 
