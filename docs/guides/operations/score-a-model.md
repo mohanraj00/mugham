@@ -1,6 +1,6 @@
 # Score a model
 
-Release: v1.2.0
+Release: v1.2.1
 
 ## Purpose
 
