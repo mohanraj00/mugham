@@ -9,7 +9,7 @@ const ROOT = new URL('../', import.meta.url);
 const BOOK = new URL('docs/book/', ROOT);
 const EXAMPLE = new URL('examples/book/', ROOT);
 const GLOSSARY = new URL('glossary.md', BOOK);
-const CHAPTERS = ['01', '02', '03', '04'];
+const CHAPTERS = ['01', '02', '03', '04', '09', '10', '11', '12'];
 const BLOCK = /(?:^<!-- (?:source: (\S+)|(diagram)) -->\n)?^```([^\n]*)\n([\s\S]*?)^```[ \t]*$/gm;
 const LINK = /\]\([ \t]*(?:<([^>\n]+)>|([^\s)]+))|^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(?:<([^>\n]+)>|(\S+))/gm;
 const read = (url) => readFileSync(url, 'utf8');
@@ -40,6 +40,7 @@ test('each book code sample is an exact part of a checked source', () => {
     ...CHAPTERS.flatMap((number) => ['html', 'js'].map((type) => [`${number}-loan-desk.${type}`, [type]])),
     ['01-unsafe-example.txt', ['js', 'html']], ['01-errors.txt', ['text']],
     ['03-refused.json', ['json']], ['03-corrected.json', ['json']], ['03-correction.txt', ['text']],
+    ['09-refusals.json', ['json']], ['09-refusals.txt', ['text']], ['10-receipts.js', ['js']],
   ].map(([file, types]) => [`examples/book/${file}`, types]));
   const seen = new Set();
   for (const page of documents) {
@@ -106,11 +107,39 @@ class TestNode extends EventTarget {
   attributes = new Map();
   dataset = {};
 
-  append(...children) { this.children.push(...children); }
-  replaceChildren(...children) { this.children = children; }
+  constructor(tag) {
+    super();
+    this.tag = tag;
+  }
+
+  append(...children) {
+    for (const child of children) if (child instanceof TestNode) child.parent = this;
+    this.children.push(...children);
+  }
+  replaceChildren(...children) {
+    this.children = [];
+    this.append(...children);
+  }
   setAttribute(name, value) { this.attributes.set(name, value); }
-  get textContent() { return this.children.map((child) => child.textContent).join(''); }
+  removeAttribute(name) { this.attributes.delete(name); }
+  get id() { return this.attributes.get('id'); }
+  get firstElementChild() { return this.children.find((child) => child instanceof TestNode); }
+  get textContent() { return this.children.map((child) => child.textContent ?? child).join(''); }
   set textContent(textContent) { this.replaceChildren({ textContent }); }
+
+  contains(node) { return this === node || this.children.some((child) => child.contains?.(node)); }
+  focus() {
+    let root = this;
+    while (root.parent) root = root.parent;
+    root.activeElement = this;
+  }
+  querySelectorAll(selector) {
+    assert.ok(['input', 'input:checked'].includes(selector), `test DOM does not support ${selector}`);
+    const inputs = this.children.filter((child) => child instanceof TestNode)
+      .flatMap((child) => [...(child.tag === 'input' ? [child] : []), ...child.querySelectorAll(selector)]);
+    return selector === 'input:checked' ? inputs.filter((input) => input.checked) : inputs;
+  }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
 }
 
 async function loadPage(t, number) {
@@ -145,7 +174,7 @@ async function loadPage(t, number) {
         nodes.set(id, node);
         return node;
       },
-      createElement: (tag) => new (elements.get(tag) ?? TestNode)(),
+      createElement: (tag) => new (elements.get(tag) ?? TestNode)(tag),
       createTextNode: (textContent) => ({ textContent }),
     },
   };
@@ -156,6 +185,12 @@ async function loadPage(t, number) {
   }
   // Run the page entry again when a second test opens the same chapter with a fresh DOM.
   script.searchParams.set('test', t.name);
+  if (Number(number) >= 9) {
+    // The action pages import the answer page. In one Node process, refresh that page for each test DOM.
+    const answerScript = new URL('04-loan-desk.js', EXAMPLE);
+    answerScript.search = script.search;
+    await import(answerScript.href);
+  }
   const module = await import(script.href);
   return { module, elements, node: dom.document.getElementById };
 }
@@ -285,4 +320,156 @@ test('chapter 4 shows a named actor, refuses a different actor and keeps text wh
   assert.equal(node('message-text').textContent, 'Here is the return date for this loan.');
   assert.equal(card.hidden, true);
   assert.equal(status.textContent, 'The card did not pass its checks.');
+});
+
+function findNode(root, matches) {
+  if (matches(root)) return root;
+  for (const child of root.children ?? []) {
+    const node = findNode(child, matches);
+    if (node) return node;
+  }
+  return null;
+}
+
+const part = (root, name) => findNode(root, (node) => node.attributes?.get('part') === name);
+const click = (node) => node.dispatchEvent(new Event('click'));
+const settle = () => new Promise(setImmediate);
+
+function requestsFrom(element) {
+  const requests = [];
+  element.addEventListener('mu-action', (event) => requests.push(event.detail));
+  return requests;
+}
+
+test('chapter 9 refuses a tool in the fill and a label that disagrees with the binding', async (t) => {
+  const { node } = await loadPage(t, '09');
+  const [renew] = node('renewal').children;
+  const original = renew.fill;
+  const requests = requestsFrom(renew);
+  const fixtures = Object.values(JSON.parse(sample('09-refusals.json')));
+  const { checkFill } = await import('../src/kit.js');
+  assert.equal(checkFill(fixtures[0])[0].code, 'unknown-field');
+  assert.deepEqual(checkFill(fixtures[1]), []);
+  const details = sample('09-refusals.txt').trimEnd().split('\n\n');
+  const status = sample('01-errors.txt').split('\n\n')[0];
+  for (const [index, value] of fixtures.entries()) {
+    renew.fill = value;
+    assert.equal(renew.dataset.state, 'refused');
+    assert.deepEqual(refusal(renew), [status, 'Technical details', details[index]]);
+    assert.equal(part(renew.shadowRoot, 'button'), null);
+  }
+  assert.equal(requests.length, 0);
+
+  renew.fill = original;
+  click(part(renew.shadowRoot, 'button'));
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].tool, 'loan.renew');
+  assert.deepEqual(requests[0].arguments, { loan_id: 'L-1' });
+  assert.equal(part(renew.shadowRoot, 'status').textContent, 'Pending');
+  await settle();
+  assert.equal(part(renew.shadowRoot, 'status').textContent, 'Done: Return Tide tables by 2026-05-20.');
+});
+
+test('chapter 10 applies one renewal, loses its reply and returns the stored receipt on retry', async (t) => {
+  const { node } = await loadPage(t, '10');
+  const [renew] = node('renewal').children;
+  const events = node('renewal-events');
+  const requests = requestsFrom(renew);
+  const status = () => part(renew.shadowRoot, 'status').textContent;
+
+  click(part(renew.shadowRoot, 'button'));
+  assert.equal(status(), 'Pending');
+  await settle();
+  assert.equal(status(), 'Pending: No receipt came back.');
+  assert.deepEqual(events.children.map((item) => item.textContent), [
+    'Request 1 reached the service.', 'The service changed the return date to 2026-05-20.', 'The first reply did not reach the page.',
+  ]);
+  assert.equal(renew.receipt({ ok: true, key: 'another-key' }), false);
+  assert.equal(status(), 'Pending: No receipt came back.');
+
+  click(part(renew.shadowRoot, 'retry'));
+  assert.equal(status(), 'Pending');
+  assert.equal(requests.length, 2);
+  assert.notEqual(requests[1].id, requests[0].id);
+  assert.equal(requests[1].key, requests[0].key);
+  await settle();
+  assert.equal(status(), 'Done: Return Tide tables by 2026-05-20.');
+  assert.equal(part(renew.shadowRoot, 'reference').textContent, 'Reference: R-1');
+  assert.deepEqual(events.children.slice(3).map((item) => item.textContent), [
+    'Request 2 reached the service.', 'The service found the same key and returned receipt R-1.',
+  ]);
+});
+
+test('chapter 11 can cancel or escape before sending and sends only after confirmation', async (t) => {
+  const { node } = await loadPage(t, '11');
+  const [renew] = node('renewal').children;
+  const root = renew.shadowRoot;
+  const requests = requestsFrom(renew);
+  const button = part(root, 'button');
+
+  click(button);
+  assert.equal(renew.dataset.state, 'confirm');
+  assert.equal(part(root, 'confirm').attributes.get('aria-label'), 'Renew Tide tables for 14 more days?');
+  assert.equal(root.activeElement, part(root, 'cancel'));
+  click(button);
+  assert.equal(renew.dataset.state, 'confirm');
+  assert.equal(requests.length, 0);
+  click(part(root, 'cancel'));
+  assert.equal(renew.dataset.state, 'default');
+  assert.equal(root.activeElement, button);
+
+  click(button);
+  part(root, 'confirm').dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'Escape' }));
+  assert.equal(renew.dataset.state, 'default');
+  assert.equal(requests.length, 0);
+  assert.equal(node('renewal-events').children.length, 0);
+
+  click(button);
+  const accept = part(root, 'accept');
+  assert.equal(accept.textContent, 'Confirm renewal');
+  click(accept);
+  assert.equal(requests.length, 1);
+  assert.equal(renew.dataset.state, 'pending');
+  await settle();
+  assert.equal(part(root, 'status').textContent, 'Pending: No receipt came back.');
+});
+
+test('chapter 12 requires an edit type and records the date, editor and the old and new values', async (t) => {
+  const { node } = await loadPage(t, '12');
+  const [form] = node('note-editor').children;
+  const root = form.shadowRoot;
+  const field = findNode(root, (item) => item.constructor?.component === 'field');
+  assert.ok(field, root.textContent);
+  const input = part(field.shadowRoot, 'input');
+  const group = part(field.shadowRoot, 'edit-type');
+  const requests = requestsFrom(form);
+  const submit = () => part(root, 'form').dispatchEvent(new Event('submit', { cancelable: true }));
+
+  assert.equal(group.hidden, true);
+  input.value = 'Return to shelf C.';
+  input.dispatchEvent(new Event('input'));
+  assert.equal(group.hidden, false);
+  submit();
+  assert.equal(requests.length, 0);
+  assert.equal(node('fixture-note').textContent, 'Fixture note: Return to shelf B.');
+  assert.equal(part(field.shadowRoot, 'reason').textContent, 'Choose an edit type.');
+
+  const correction = group.querySelectorAll('input').find((radio) => radio.value === 'correction');
+  correction.checked = true;
+  correction.dispatchEvent(new Event('change'));
+  submit();
+  assert.equal(requests.length, 1);
+  const request = requests[0];
+  assert.equal(request.tool, 'loan.save_note');
+  assert.deepEqual(request.arguments, { loan_id: 'L-1', note: 'Return to shelf C.' });
+  assert.equal(request.edits.length, 1);
+  const [{ time, ...edit }] = request.edits;
+  assert.deepEqual(edit, { field: 'note', type: 'correction', old_value: 'Return to shelf B.', new_value: 'Return to shelf C.',
+    actor: { type: 'human', id: 'desk-reader' } });
+  assert.equal(new Date(time).toISOString(), time);
+  assert.deepEqual(JSON.parse(node('edit-record').textContent), request.edits);
+  assert.equal(node('fixture-note').textContent, 'Fixture note: Return to shelf C.');
+  assert.equal(part(root, 'status').textContent, 'Pending');
+  await settle();
+  assert.equal(part(root, 'status').textContent, 'Done: The loan note was saved.');
 });

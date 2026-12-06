@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>Loan desk</title>
+  <link rel="stylesheet" href="../../src/tokens/tokens.css">
+  <link rel="stylesheet" href="../../src/styles/page.css">
+  <script type="module" src="10-loan-desk.js"></script>
+  <script type="module" src="../frame.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Loan desk</h1>
+    <section id="answer" aria-labelledby="question">
+      <h2 id="question">When must I return Tide tables?</h2>
+      <article id="message" aria-labelledby="speaker" hidden>
+        <h3 id="speaker"></h3>
+        <p id="message-text"></p>
+        <mu-card id="loan-card"></mu-card>
+      </article>
+      <p id="message-status" role="status"></p>
+      <div id="renewal"></div>
+      <ol id="renewal-events" aria-label="Renewal events"></ol>
+    </section>
+  </main>
+</body>
+</html>

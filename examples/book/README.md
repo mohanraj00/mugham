@@ -11,10 +11,10 @@ The [book](../../docs/book/README.md) builds a library loan desk with synthetic 
 
 ## Part 3. Actions
 
-9. Add a Renew button. Bind it to the renewal tool and give the loan ID as an argument in page code.
-10. Add a fixture for the API of the renewal service. Make one reply fail to reach the page. Show Pending. Retry with a new request ID and the same idempotency key. Show Done after the receipt comes back.
-11. Add a confirm step. Show the loan and the renewal the person is about to request. Check that Cancel sends no request.
-12. Add a loan note form. Give an editable field a correction edit, a judgment or an override. Check which values the typed edit records and when the form saves the edit.
+9. [Bind a renewal](../../docs/book/09-a-button-with-a-binding.md). The [page](09-loan-desk.html) and [script](09-loan-desk.js) send the bound tool and loan ID to a [local service fixture](09-renewal-service.js). The [test fills](09-refusals.json) give a tool or the wrong label. The [refusal text](09-refusals.txt) records the expected details.
+10. [Lose a reply and retry](../../docs/book/10-receipts-and-retry.md). The [page](10-loan-desk.html) and [script](10-loan-desk.js) use a [handler](10-receipts.js) that keeps the first receipt under the key and returns it on Retry.
+11. [Ask for confirmation](../../docs/book/11-a-confirm-step.md). The [page](11-loan-desk.html) and [script](11-loan-desk.js) show the effect of the renewal and check that a person accepts it before the request goes out.
+12. [Record a typed edit](../../docs/book/12-a-form-with-typed-edits.md). The [page](12-loan-desk.html) and [script](12-loan-desk.js) send the chosen edit type with the note and show the result of the receipt.
 
 ## Part 6. Look and access
 

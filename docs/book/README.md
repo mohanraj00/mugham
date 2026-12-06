@@ -20,10 +20,10 @@ The book keeps the seven parts in the issue order. First you learn how the page 
 
 ## Part 3. Actions
 
-9. A button with a binding (not written yet). Learn how page code sets the tool and arguments that a loan renewal can send.
-10. Receipts and retry (not written yet). Learn when a renewal shows Done and how the service uses the same idempotency key to avoid a second renewal on retry.
-11. A confirm step (not written yet). Learn how a person can review the renewal before the kit sends the request.
-12. A form with typed edits (not written yet). Learn how a form records what a person changed and the type of each edit.
+9. [A button with a binding](09-a-button-with-a-binding.md). Learn how page code sets the tool and arguments that a loan renewal can send.
+10. [Receipts and retry](10-receipts-and-retry.md). Learn when a renewal shows Done and how the service uses the same idempotency key to avoid a second renewal on retry.
+11. [A confirm step](11-a-confirm-step.md). Learn how a person can review the renewal before the kit sends the request.
+12. [A form with typed edits](12-a-form-with-typed-edits.md). Learn how a form records what a person changed and the type of each edit.
 
 ## Part 4. Data
 

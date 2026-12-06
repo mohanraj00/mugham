@@ -10,11 +10,15 @@ The name that a browser makes available for a page element. A [screen reader](#s
 
 ## Action
 
-A request to call a [tool](#tool) with specified [arguments](#arguments). The kit sends the request through application code and shows the result of the [receipt](#receipt).
+A call to a [tool](#tool) with specified [arguments](#arguments), such as a renewal of loan `L-1`. The kit uses an [action request](#action-request) to ask the application to make that call.
 
 ## Action binding
 
 The settings that page code gives an action control. The binding sets the tool and label. It can also set arguments, editable fields and a [confirm step](#confirm-step).
+
+## Action request
+
+The data for one attempt to send an action. It gives the tool, the arguments, a [request ID](#request-id) and an [idempotency key](#idempotency-key). A request from a form can also give [typed edits](#typed-edit).
 
 ## Actor
 
@@ -88,6 +92,14 @@ The state of an action after the kit accepts a [receipt](#receipt) that reports 
 
 A form field whose value a person can change. An [action binding](#action-binding) sets which fields can supply values to the request.
 
+## Edit type
+
+The reason category that a person chooses for a [typed edit](#typed-edit). The three types are [judgment](#judgment), [correction](#correction-edit) and [override](#override).
+
+## Editor
+
+The person who makes a typed edit. Page code gives the editor's type and ID in the action binding.
+
 ## Envelope
 
 The data for one message. It identifies the [actor](#actor) and carries the [message parts](#message-part). For example, one envelope carries the identity of Loan helper, an opening sentence and the return-date card.
@@ -122,7 +134,7 @@ A browser mode that uses a limited set of system colors in place of page colors.
 
 ## Idempotency key
 
-A value that identifies one action across its attempts. For example, if a renewal succeeds but its reply does not arrive, the service uses the same key on the retry to avoid renewing that loan again.
+A value that identifies one action across its attempts. For example, if a renewal succeeds but its reply does not arrive, the service uses the same key on the [retry](#retry) to find the first result without renewing the loan again.
 
 ## Judgment
 
@@ -146,11 +158,11 @@ The application code and HTML that choose what the browser shows, where it shows
 
 ## Pending
 
-The state of an action that waits for a [receipt](#receipt).
+The state of an action that waits for a [receipt](#receipt). If the reply is missing, the kit can offer Retry while the action stays Pending.
 
 ## Receipt
 
-Data that reports the outcome of an action request. An accepted receipt with `ok: true` lets the kit show Done. A receipt with `ok: false` reports that the action did not succeed.
+Data that reports the outcome of an action request. The kit matches it to the pending action. For example, the renewal fixture returns its saved receipt for the same key. An accepted receipt with `ok: true` lets the kit show Done. A receipt with `ok: false` reports that the action did not succeed.
 
 ## Reduced motion
 
