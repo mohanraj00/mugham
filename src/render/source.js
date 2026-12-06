@@ -780,6 +780,15 @@ export function applyView(root, rows, value, operations) {
   }
 }
 
+function startPage(source, rows, { columns, view = {} }) {
+  const used = [source.key, view.sort?.column, view.group?.column, ...[view.filter ?? []].flat().map(({ column }) => column)];
+  // An expanded row shows each column of the source.
+  const needed = new Set(view.expand ? source.types.keys() : [...columns, ...used.filter((name) => typeof name === 'string')]);
+  const page = applyChecked(source, rows, { columns: [...needed], view });
+  return { ...(source.key ? { key: source.key } : {}), columns: source.columns.filter(({ name }) => needed.has(name)), view,
+    rows: page.rows, total: page.page.total };
+}
+
 // Resolve the source one time, then apply each view change of the person to those rows.
 // A change never calls the model and never fetches again.
 export async function openView(root, value, operations, { signal } = {}) {
@@ -796,6 +805,9 @@ export async function openView(root, value, operations, { signal } = {}) {
   return Object.freeze({
     value: () => structuredClone(current),
     result: () => result,
+    // The start page for a replay record (src/replay/record.js): the rows before a change of the person, with only
+    // the shown columns, the key column and the columns of the start view.
+    start: () => startPage(source, rows, start),
     // Give a list of error texts. If the list is empty, the new view state is in use.
     change(view) {
       const next = checkedCopy(root, { ...base, view }, declared);

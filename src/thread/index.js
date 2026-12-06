@@ -7,6 +7,7 @@ import { followUpBinding, followUpMessage, validateFollowUp } from '../actions/f
 import { CARD_MESSAGE_ACTOR, define as defineComponents } from '../components/index.js';
 import { BASE, EDGE, LIFT, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails, sheet } from '../render/dom.js';
 import { registeredTag } from '../render/registry.js';
+import { PART_NODES } from '../replay/mark.js';
 import { ReadMore, READ_MORE_CSS, READ_MORE_LABELS, clampErrors } from '../primitives/read-more.js';
 
 // The element of each catalog contract that a part can show. A registered contract has its own element
@@ -447,6 +448,11 @@ export class MuThread extends HTMLElement {
       entry.completed.delete(index);
     }
     return held;
+  }
+
+  // The part nodes of one message, for the capture of a replay record (src/replay/record.js).
+  [PART_NODES](messageId) {
+    return [...(this.#items.get(messageId)?.nodes ?? [])];
   }
 
   #busy(node) {

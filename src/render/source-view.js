@@ -4,6 +4,7 @@
 // never calls the model and never fetches again.
 import { el } from './dom.js';
 import { checkView, openView, sourceColumns, sourceRoot } from './source.js';
+import { inReplay, keepStart } from '../replay/mark.js';
 
 // The page size that a component uses when it declares the operation page and the fill gives no page state.
 export const DEFAULT_PAGE_SIZE = 25;
@@ -63,6 +64,8 @@ export class SourceView {
     this.#show = show;
     this.#fail = fail;
     this.#check = check;
+    // The start page of the source for a replay record, or null before the rows come.
+    keepStart(host, () => this.#view?.start() ?? null);
   }
 
   // The operations that the contract of the component declares.
@@ -233,6 +236,8 @@ export class SourceView {
       for (const column of this.#columns.columns.filter((each) => each.type === 'enum')) {
         const select = el('select', { part: 'filter' },
           option(ALL, 'All'), ...column.values.map((value) => option(value, value)));
+        // A replay has only the rows of the start page, so a person cannot change its filters.
+        select.disabled = inReplay(this.#host);
         select.addEventListener('change', () => this.#filter(column.name, select.value));
         this.#selects.push({ name: column.name, select });
         this.#bar.append(el('label', { class: 'view-control' }, `${this.#label(column.name)}: `, select));

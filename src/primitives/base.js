@@ -2,6 +2,7 @@
 import { actorErrors, authorErrors, fillErrors } from '../render/validate.js';
 import { BRAND, CONTRACTS } from '../render/registry.js';
 import { BASE, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails } from '../render/dom.js';
+import { inReplay } from '../replay/mark.js';
 
 export class MuElement extends HTMLElement {
   // register (src/render/registry.js) reads this key to accept only a subclass of MuElement.
@@ -90,6 +91,12 @@ export class MuElement extends HTMLElement {
         el('span', { part: 'next' }, REFUSED_NEXT)),
       refusalDetails(this.constructor.component, errors)));
     this.dispatchEvent(new CustomEvent('mu-refused', { bubbles: true, composed: true, detail: { errors } }));
+  }
+
+  // An element in a replay sends no kit event to the page. The result false stops the default action of the event,
+  // for example the open of a link.
+  dispatchEvent(event) {
+    return event.type.startsWith('mu-') && inReplay(this) ? false : super.dispatchEvent(event);
   }
 
   // A subclass can give a specific reason in plain words.

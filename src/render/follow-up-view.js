@@ -5,6 +5,7 @@
 // of the person: a script call such as button.click() sends nothing.
 import { followUpBinding, refText, validateFollowUp } from '../actions/follow-up.js';
 import { el } from './dom.js';
+import { inReplay } from '../replay/mark.js';
 
 // The engine cuts a reference text to its own limit.
 export { refText };
@@ -25,6 +26,8 @@ export function followUpRoot(node, id) {
 // Check the follow-up reference of a fill for an element. columns gives the names of the row values. Returns
 // { errors, slots }: slots are the template slots of the binding.
 export function checkFollowUp(host, reference, columns) {
+  // A replay has no binding. Its buttons show the stored label and are not active.
+  if (inReplay(host)) return { errors: [], slots: [] };
   const root = followUpRoot(host, reference.followUp);
   if (!root) return { errors: ['data.follow_up.followUp: no follow-up has this id above this element'], slots: [] };
   const errors = validateFollowUp(root, reference).map((error) => 'data.follow_up.' + error);
@@ -50,7 +53,7 @@ const presses = new WeakMap();
 // nothing. A row with no value for a slot sends nothing. The row values are read at the press.
 export function pressFollowUp(button, event) {
   const press = presses.get(button);
-  if (!press || !event.isTrusted) return false;
+  if (!press || !event.isTrusted || inReplay(press.host)) return false;
   const row = press.row();
   if (!followUpReady(press.slots(), row)) return false;
   sendFollowUp(press.host, press.reference, row, press.ref);
@@ -61,7 +64,7 @@ export function pressFollowUp(button, event) {
 export function markFollowUp(button) {
   const press = presses.get(button);
   if (!press) return;
-  if (followUpReady(press.slots(), press.row())) button.removeAttribute('aria-disabled');
+  if (!inReplay(press.host) && followUpReady(press.slots(), press.row())) button.removeAttribute('aria-disabled');
   else button.setAttribute('aria-disabled', 'true');
 }
 

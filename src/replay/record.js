@@ -1,0 +1,184 @@
+// The replay record (mohanraj00/mugham#317, docs/contracts/replay.md). captureReplay makes a record of the first
+// screen of an answer, and validateReplay checks a record. src/replay/show.js shows it. A record is JSON data. It has
+// the fills, the rows of the start page of each bound source, and the versions. It has no action binding.
+import SCHEMA from './record-v1.schema.json' with { type: 'json' };
+import { BRAND, CONTRACTS } from '../render/registry.js';
+import { bindSource } from '../render/source.js';
+import { fillErrors, schemaErrors, versionProblem } from '../render/validate.js';
+import { KIT_VERSION } from '../version.js';
+import { PART_NODES, inReplay, startOf } from './mark.js';
+
+const MAX_ERRORS = 20;
+const OPTION_KEYS = ['versions', 'theme', 'fixed', 'producer', 'messageId'];
+const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const list = (errors) => Object.freeze(errors.slice(0, MAX_ERRORS));
+
+// The outer fills of each content kind, with the path of each fill. A new kind needs one entry here and one branch
+// of content in the schema.
+export const CONTENT_KINDS = Object.freeze({
+  fill: (content) => [{ at: 'content.fill', fill: content.fill }],
+  arrange: (content) => content.items.map((fill, index) => ({ at: `content.items[${index}]`, fill })),
+  message: (content) => content.parts.flatMap((part, index) =>
+    (part.type === 'component' ? [{ at: `content.parts[${index}].fill`, fill: part.fill }] : [])),
+});
+
+// Each outer fill of a record: the content, then the fixed regions.
+export function fillsOf(record) {
+  return [...CONTENT_KINDS[record.content.kind](record.content),
+    ...record.fixed.flatMap(({ fills }, region) => fills.map((fill, index) => ({ at: `fixed[${region}].fills[${index}]`, fill })))];
+}
+
+export const isFill = (value) => isObject(value) && typeof value.component === 'string' && typeof value.version === 'string'
+  && isObject(value.data);
+
+// The fill and each fill in its data, at each depth.
+function nested(value, found = []) {
+  if (isFill(value)) found.push(value);
+  if (Array.isArray(value)) value.forEach((item) => nested(item, found));
+  else if (isObject(value)) Object.values(value).forEach((item) => nested(item, found));
+  return found;
+}
+
+const available = (name, version) => own(CONTRACTS, name) && versionProblem(version, CONTRACTS[name].version) === null;
+const sourceOf = (fill) => (isObject(fill.data.source) ? fill.data.source : null);
+
+// The errors of one source entry against its fill. The bind check of the kit checks the columns, the key and the rows.
+function sourceErrors(entry, fill, path) {
+  const value = sourceOf(fill);
+  if (entry.name !== value.source) return [`${path}.name: the fill names the source ${value.source}`];
+  if (entry.total < entry.rows.length) return [`${path}.total: less than the count of the rows`];
+  const names = entry.columns.map(({ name }) => name);
+  const missing = (value.columns ?? []).find((name) => !names.includes(name));
+  if (missing !== undefined) return [`${path}.columns: missing the shown column ${missing}`];
+  return bindSource({}, entry.name, sourceSpec(entry)).errors.map((error) => `${path}: ${error}`);
+}
+
+// The spec that binds the stored rows of an entry.
+export const sourceSpec = ({ columns, key, rows }) => ({ columns, rows, ...(key === undefined ? {} : { key }) });
+
+// Read a record one time as JSON data. Gives { errors, record }: record is a copy, or null if the errors list is
+// not empty. A version that is not available is not an error, because the replay shows its values as text.
+export function readReplay(value) {
+  const fail = (errors) => ({ errors: list(errors), record: null });
+  let record;
+  try {
+    record = JSON.parse(JSON.stringify(value));
+  } catch {
+    return fail(['(record): must be JSON data']);
+  }
+  const schema = schemaErrors(record, SCHEMA, SCHEMA, '', '(record)');
+  if (schema.length) return fail(schema);
+  const errors = [];
+  const fills = fillsOf(record);
+  const names = new Set(fills.flatMap(({ fill }) => nested(fill).map(({ component }) => component)));
+  for (const name of names) if (!own(record.contracts, name)) errors.push(`contracts: missing ${name}`);
+  if (errors.length) return fail(errors);
+  for (const { at, fill } of fills) {
+    if (asTextReason(record, fill)) continue;
+    errors.push(...fillErrors(fill, CONTRACTS).map((error) => `${at}.${error}`));
+  }
+  const withSource = new Map(fills.filter(({ fill }) => sourceOf(fill)).map(({ at, fill }) => [at, fill]));
+  const seen = new Set();
+  record.sources.forEach((entry, index) => {
+    const path = `sources[${index}]`;
+    if (!withSource.has(entry.at)) errors.push(`${path}.at: no component with a source is at ${entry.at}`);
+    else if (seen.has(entry.at)) errors.push(`${path}.at: ${entry.at} has two entries`);
+    else errors.push(...sourceErrors(entry, withSource.get(entry.at), path));
+    seen.add(entry.at);
+  });
+  for (const at of withSource.keys()) if (!seen.has(at)) errors.push(`sources: no entry for ${at}`);
+  return errors.length ? fail(errors) : { errors: list([]), record };
+}
+
+export function validateReplay(value) {
+  return readReplay(value).errors;
+}
+
+// The reason to show a fill as text, or null.
+function asTextReason(record, fill) {
+  const parts = nested(fill);
+  const old = parts.find(({ component, version }) => !available(component, record.contracts[component]) || !available(component, version));
+  if (old) return `The component ${old.component} ${record.contracts[old.component]} is not available.`;
+  return parts.some(({ component }) => component === 'image') ? 'The record does not contain the image file.' : null;
+}
+
+// What a replay of a valid record misses: { reasons, asText }. asText has the path of each fill that shows as text.
+// themes are the names of the themes that the page can show.
+export function missingParts(record, { themes }) {
+  const reasons = new Set();
+  const asText = new Set();
+  for (const { at, fill } of fillsOf(record)) {
+    const reason = asTextReason(record, fill);
+    if (!reason) continue;
+    reasons.add(reason);
+    asText.add(at);
+  }
+  if (!themes.includes(record.theme)) reasons.add(`The theme ${record.theme} is not available.`);
+  return { reasons: [...reasons], asText };
+}
+
+const isElement = (value) => value?.constructor?.[BRAND] === true;
+
+// The content of a target, and the kit element of each fill path: { content, elements }. A problem throws a text.
+function contentOf(target, messageId) {
+  const elements = new Map();
+  const take = (element, at) => {
+    if (!isElement(element) || !element.fill) throw new TypeError(`${at}: the element shows no valid fill`);
+    elements.set(at, element);
+    return structuredClone(element.fill);
+  };
+  if (typeof target?.[PART_NODES] === 'function') {
+    const message = target.messages.find((item) => item.messageId === messageId);
+    if (!message) throw new TypeError('messageId: the thread has no message with this id');
+    if (message.state !== 'final') throw new TypeError('messageId: the message is not final');
+    const nodes = target[PART_NODES](messageId);
+    const parts = message.parts.map((part, index) => {
+      if (part.type === 'text') return { type: 'text', text: part.text };
+      if (part.type === 'component') return { type: 'component', fill: take(nodes[index], `content.parts[${index}].fill`) };
+      return { type: 'notice', text: (part.text ?? part.errors.join(' ')).slice(0, 2000) };
+    });
+    return { content: { kind: 'message', messageId, actor: message.actor, parts }, producer: message.producer, elements };
+  }
+  if (isElement(target)) return { content: { kind: 'fill', fill: take(target, 'content.fill') }, elements };
+  const region = target?.dataset?.muRegion;
+  if (region === undefined) throw new TypeError('target: must be a kit element, a region of a surface or a thread');
+  const items = [...target.children].map((element, index) => take(element, `content.items[${index}]`));
+  return { content: { kind: 'arrange', region, items }, elements };
+}
+
+// Make the record of a target as it shows now: a kit element, a region element of a surface, or a thread with
+// options.messageId. The start page of each bound source must be open. options gives the values that only the page
+// knows: versions (source name to version), theme, fixed ([{ name, elements }]) and producer. Gives { errors, record }.
+export function captureReplay(target, options = {}) {
+  try {
+    if (!isObject(options)) throw new TypeError('options: must be an object');
+    const unknown = Object.keys(options).find((key) => !OPTION_KEYS.includes(key));
+    if (unknown !== undefined) throw new TypeError(`options: unknown key ${unknown.slice(0, 40)}`);
+    const { versions = {}, theme = 'default', fixed = [], producer, messageId } = options;
+    if (inReplay(target)) throw new TypeError('target: is in a replay');
+    const read = contentOf(target, messageId);
+    const regions = fixed.map(({ name, elements }, region) => ({ name, fills: [...elements].map((element, index) => {
+      const at = `fixed[${region}].fills[${index}]`;
+      if (!isElement(element) || !element.fill) throw new TypeError(`${at}: the element shows no valid fill`);
+      read.elements.set(at, element);
+      return structuredClone(element.fill);
+    }) }));
+    const sources = [...read.elements].filter(([, element]) => sourceOf(element.fill)).map(([at, element]) => {
+      const start = startOf(element);
+      const { source: name } = sourceOf(element.fill);
+      if (!start) throw new TypeError(`${at}: the first page of the source ${name} is not open`);
+      if (!own(versions, name)) throw new TypeError(`versions: missing the version of the source ${name}`);
+      return { at, name, version: versions[name], ...start };
+    });
+    const contracts = {};
+    for (const element of read.elements.values()) {
+      for (const { component } of nested(element.fill)) contracts[component] = CONTRACTS[component].version;
+    }
+    const made = producer ?? read.producer;
+    return Object.freeze(readReplay({ format: SCHEMA.properties.format.const, captured: new Date().toISOString(), kit: KIT_VERSION,
+      theme, contracts, ...(made === undefined ? {} : { producer: made }), content: read.content, sources, fixed: regions }));
+  } catch (error) {
+    return Object.freeze({ errors: list([String(error?.message ?? error)]), record: null });
+  }
+}
