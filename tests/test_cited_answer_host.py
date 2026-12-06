@@ -172,6 +172,19 @@ class AnswerFunctionTest(unittest.TestCase):
         self.assertEqual(store.opened, [{'roots': [HEAD]}])
         self.assertEqual(store.contexts, {})
 
+    def test_the_reply_fields_of_a_result(self):
+        result = rule.check_result(fields_answer({'verdict': 'pass'})(None, {}))
+        self.assertEqual(result['reply_fields'], {'verdict': 'pass'})
+        self.assertNotIn('reply_fields', rule.check_result(rows_answer(None, {})))
+        with self.assertRaises(ValueError):
+            rule.check_result(fields_answer({'citations': []})(None, {}))
+        nested = 'x'
+        for _ in range(rule.MAX_DEPTH - 1):
+            nested = [nested]
+        self.assertEqual(rule.check_result(fields_answer({'x': nested})(None, {}))['reply_fields'], {'x': nested})
+        with self.assertRaises(ValueError):
+            rule.check_result(fields_answer({'x': [nested]})(None, {}))
+
     def test_a_result_of_a_different_form_is_refused(self):
         bad = (None, [], {'status': 'other'}, {'status': 'answered', 'parts': []},
                {'status': 'answered', 'parts': [part(ROW, ROW)] * (rule.MAX_PARTS + 1)},
@@ -211,6 +224,19 @@ class Served(unittest.TestCase):
         connection.close()
         return response.status, json.loads(data) if data else None
 
+    def send(self, path, body, pairs):
+        """A POST with each header of `pairs`, in order. A name can occur more than one time."""
+        connection = http.client.HTTPConnection('127.0.0.1', self.port, timeout=10)
+        connection.putrequest('POST', path)
+        data = body.encode()
+        for name, value in [('Content-Type', 'application/json'), ('Content-Length', str(len(data))), *pairs]:
+            connection.putheader(name, value)
+        connection.endheaders(data)
+        response = connection.getresponse()
+        found = response.read()
+        connection.close()
+        return response.status, json.loads(found) if found else None
+
     def ask(self, **request):
         return self.call('/api/ask', json.dumps(dict({'collection': 'hours'}, **request)))
 
@@ -226,7 +252,7 @@ class DefaultServerTest(Served):
 
 
 class AnswerServerTest(Served):
-    host = {'function': rows_answer, 'snapshot': HEAD}
+    host = {'function': rows_answer, 'snapshot': HEAD, 'route': '/v1/answer'}
 
     def test_the_page_shows_the_answer_of_the_function(self):
         status, body = self.ask(question='When does the north branch open on 2026-03-02?', branch='north')
@@ -245,13 +271,30 @@ class AnswerServerTest(Served):
             self.assertEqual((status, body['status'], body['reason']), (200, 'refused', 'answer_error'))
             self.assertNotIn('secret', json.dumps(body))
 
+    def test_a_part_that_a_component_refuses_is_an_answer_error(self):
+        # The citation quote has at most 500 characters, the excerpt passage 2000, and the locator is https.
+        quote = 'x' * 501 + '.'
+        long = 'y' * 2001
+        for found in (part(quote, quote), part(long, long[:10]), part(ROW, ROW, locator='http://library.example/rows')):
+            self.server.function = lambda read, request, found=found: {'status': 'answered', 'parts': [found]}
+            with contextlib.redirect_stderr(io.StringIO()) as log:
+                status, body = self.ask(question=EAST, branch='east')
+                self.assertEqual((status, body['status'], body['reason']), (200, 'refused', 'answer_error'))
+                status, body = self.line(message=EAST)
+                self.assertEqual((status, body['error']), (200, 'The answer function gave no usable result.'))
+            self.assertIn('the catalog refuses', log.getvalue())
+        # At the limits, the parts are good.
+        quote, passage = 'x' * 499 + '.', 'y' * 2000
+        self.server.function = lambda read, request: {'status': 'answered', 'parts': [part(quote, quote), part(passage, passage[:10])]}
+        self.assertEqual(self.ask(question=EAST, branch='east')[1]['status'], 'answered')
+
 
 class RouteTest(Served):
     host = {'route': '/v1/answer'}
 
     def test_a_line_request_gets_a_reply_with_its_id(self):
         status, body = self.line(message=EAST, session='s1', history=[])
-        self.assertEqual((status, sorted(body), body['v'], body['id']), (200, ['id', 'reply', 'v'], 1, 'q1'))
+        self.assertEqual((status, sorted(body), body['v'], body['id']), (200, ['citations', 'id', 'reply', 'snapshot', 'v'], 1, 'q1'))
         self.assertIn('On Saturday the east branch is open from 09:00 to 13:00. [', body['reply'])
         self.assertIn('Sources:\n[1] ', body['reply'])
         self.assertIn('https://library.example/hours/east', body['reply'])
@@ -260,6 +303,20 @@ class RouteTest(Served):
         self.assertEqual(body['reply'].splitlines()[0], 'On Sunday the north branch is open from 12:00 to 16:00. [1]')
         status, body = self.line(message=EAST, branch='west')
         self.assertEqual((status, body['reply']), (200, 'No answer: The store has no content for branch west in the collection hours.'))
+
+    def test_the_reply_has_the_snapshot_and_the_citations(self):
+        status, body = self.line(message='When does the east branch open?')
+        sources = body['reply'].split('Sources:\n', 1)[1].splitlines()
+        self.assertEqual((status, body['snapshot'], len(body['citations'])), (200, HEAD, len(sources)))
+        for number, (citation, source) in enumerate(zip(body['citations'], sources), 1):
+            self.assertEqual(sorted(citation), ['locator', 'source'])
+            self.assertTrue(source.startswith('[%d] %s, %s, version ' % (number, citation['source'], citation['locator'])), source)
+        # A refusal has the snapshot that its context opened, and no citation.
+        status, body = self.line(message=EAST, branch='west')
+        self.assertEqual((body['snapshot'], body['citations']), (HEAD, []))
+        # A question with no key word makes no read, so it has no snapshot.
+        status, body = self.line(message='Where is it?')
+        self.assertEqual((body['reply'][:10], body['snapshot'], body['citations']), ('No answer:', None, []))
 
     def test_a_store_error_is_an_error_line(self):
         class Down:
@@ -277,6 +334,10 @@ class RouteTest(Served):
             self.assertEqual((status, body['v'], body['id']), (400, 1, id), request)
             self.assertTrue(body['error'])
         self.assertEqual(self.call('/v1/answer', '[1]')[1]['id'], None)
+        # A JSON body that is not an object gets a response, also JSON null.
+        for body in ('null', '[1]', '7', '"x"'):
+            self.assertEqual(self.call('/v1/answer', body)[0], 400, body)
+            self.assertEqual(self.call('/api/ask', body)[0], 400, body)
 
     def test_each_check_of_the_page_route_applies(self):
         body = json.dumps({'v': 1, 'id': 'q1', 'message': EAST})
@@ -295,6 +356,39 @@ class RouteTest(Served):
             with self.assertRaises(ValueError, msg=value):
                 hosting.check_route(value)
         self.assertEqual(hosting.check_route('/v1/answer'), '/v1/answer')
+
+
+def fields_answer(fields, status='answered'):
+    def answer(read, request):
+        result = rows_answer(read, request) if status == 'answered' else {'status': 'refused', 'reason': 'no_row', 'text': 'No row.'}
+        return dict(result, reply_fields=fields)
+    return answer
+
+
+class ReplyFieldsTest(Served):
+    host = {'route': '/v1/answer', 'function': rows_answer, 'snapshot': HEAD}
+
+    def test_the_reply_has_the_fields_of_the_function(self):
+        fields = {'citation': {'title': 'Rows', 'row': 1}, 'verdict': 'pass'}
+        self.server.function = fields_answer(fields)
+        status, body = self.line(message='When does the north branch open on 2026-03-02?')
+        # The function made no read, so the snapshot is the snapshot of the option.
+        self.assertEqual((status, body['citation'], body['verdict'], body['snapshot']), (200, fields['citation'], 'pass', HEAD))
+        self.assertEqual(body['citations'], [{'source': 'Opening rows', 'locator': 'https://library.example/rows'}])
+        self.server.function = fields_answer({'verdict': 'fail'}, 'refused')
+        status, body = self.line(message=EAST)
+        self.assertEqual((body['reply'], body['verdict'], body['citations']), ('No answer: No row.', 'fail', []))
+
+    def test_bad_fields_are_an_answer_error(self):
+        deep = []
+        for _ in range(5000):
+            deep = [deep]
+        for fields in ({'reply': 'x'}, {'id': 'q2'}, {'v': 2}, {'snapshot': None}, {'citations': []}, {'error': 'x'},
+                       {'x': {1, 2}}, {1: 'x'}, {'x': (1, 2)}, {'x': float('nan')}, {'x': 'y' * (1 << 14)}, {'x': deep}, ['x'], 'x'):
+            self.server.function = fields_answer(fields)
+            with contextlib.redirect_stderr(io.StringIO()):
+                status, body = self.line(message=EAST)
+            self.assertEqual((status, body), (200, {'v': 1, 'id': 'q1', 'error': 'The answer function gave no usable result.'}), repr(fields)[:40])
 
 
 class LayerTest(Served):
@@ -334,10 +428,52 @@ class LayerTest(Served):
         self.assertEqual(cited_answer_server.options(self.server), ['  route: /v1/answer', '  layer: members=%s' % LAYER])
 
 
+class LayerHeaderTest(Served):
+    host = {'route': '/v1/answer', 'layers': {'members': LAYER}, 'layer_header': 'X-Scope'}
+
+    def ask_with(self, pairs, **request):
+        return self.send('/api/ask', json.dumps(dict({'collection': 'hours'}, **request)), pairs)
+
+    def line_with(self, pairs, **request):
+        return self.send('/v1/answer', json.dumps(dict({'v': 1, 'id': 'q1'}, **request)), pairs)
+
+    def test_the_label_comes_from_the_header(self):
+        status, body = self.ask_with([('X-Scope', 'members')], question=WEST, branch='west')
+        self.assertEqual((status, [part['text'] for part in body['parts']]), (200, ['On Saturday the west branch is open from 09:00 to 12:00.']))
+        status, body = self.line_with([('x-scope', 'members')], message=WEST)
+        self.assertIn('west branch is open from 09:00 to 12:00. [1]', body['reply'])
+
+    def test_a_label_in_the_body_is_refused(self):
+        for label in ('members', 'guests', None):
+            status, body = self.ask_with([('X-Scope', 'members')], question=WEST, branch='west', label=label)
+            self.assertEqual((status, body), (400, {'error': 'The label comes from a request header, not from the body.'}))
+            status, body = self.line_with([('X-Scope', 'members')], message=WEST, label=label)
+            self.assertEqual((status, body['id'], body['error']), (400, 'q1', 'the label comes from a request header, not from the line'))
+
+    def test_a_request_with_no_configured_label_is_forbidden(self):
+        error = cited_answer_server.SCOPE_ERROR
+        for pairs in ([], [('X-Scope', 'guests')], [('X-Scope', '')], [('X-Scope', 'members'), ('X-Scope', 'members')],
+                      [('X-Scope', 'members'), ('X-Scope', 'guests')], [('X-Other', 'members')]):
+            self.assertEqual(self.ask_with(pairs, question=WEST, branch='west'), (403, {'error': error, 'reason': 'unknown_scope'}), pairs)
+            self.assertEqual(self.line_with(pairs, message=WEST), (403, {'v': 1, 'id': 'q1', 'error': error, 'reason': 'unknown_scope'}), pairs)
+
+    def test_the_start_lines_name_the_header(self):
+        self.assertEqual(cited_answer_server.options(self.server)[-1], '  layer header: X-Scope')
+
+    def test_bad_header_values_are_refused(self):
+        for value in ('', 'X Scope', 'X-Scope:', 'Host', 'origin', 'Content-Type', 'CONTENT-LENGTH', 'x' * 65, 'X-Sc\u00f6pe'):
+            with self.assertRaises(ValueError, msg=value):
+                hosting.check_header(value)
+        self.assertEqual(hosting.check_header('X-Scope'), 'X-Scope')
+        with self.assertRaises(ValueError):
+            cited_answer_server.make_server(0, layer_header='X-Scope')
+
+
 class MainTest(unittest.TestCase):
     def test_a_bad_option_stops_the_start(self):
         for argv in (['--snapshot', 's-42'], ['--answer', 'hours'], ['--answer', 'no_such_module_310:answer'],
-                     ['--route', '/api/ask'], ['--layer', 'members'], ['--layer', 'members=abc']):
+                     ['--route', '/api/ask'], ['--layer', 'members'], ['--layer', 'members=abc'], ['--layer-header', 'X-Scope'],
+                     ['--layer', 'members=' + LAYER, '--layer-header', 'Host'], ['--layer', 'members=' + LAYER, '--layer-header', 'X Scope']):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit, msg=argv) as stop:
                 cited_answer_server.main(['--port', '0', *argv])
             self.assertEqual(stop.exception.code, 2)

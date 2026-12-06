@@ -23,6 +23,7 @@ A host can give a different answer function (#310). The function gets a `Read` a
 in the form of `respond`. `check_result` checks that form.
 """
 import base64
+import json
 import time
 import urllib.parse
 
@@ -44,6 +45,10 @@ FILTER_KEY = 'branch'
 MAX_TEXT = 2000
 MAX_PASSAGE = 1 << 16
 MAX_REASON = 64
+MAX_FIELDS = 1 << 14
+MAX_DEPTH = 32
+# The keys of a line reply. The reply fields of a host function cannot use them.
+REPLY_KEYS = frozenset(('v', 'id', 'reply', 'snapshot', 'citations', 'error'))
 
 
 def key_words(question):
@@ -144,11 +149,14 @@ def answer(store, question, collection, branch, snapshot=None, layer=None, funct
     read = Read(store, collection, snapshot, layer)
     try:
         if function is None:
-            return respond(read, request)
-        result = check_result(function(read, request))
-        result['filter'] = {'collection': collection, FILTER_KEY: branch}
-        if result['status'] == 'answered':
-            result['head'] = read.root
+            result = respond(read, request)
+        else:
+            result = check_result(function(read, request))
+            result['filter'] = {'collection': collection, FILTER_KEY: branch}
+            if result['status'] == 'answered':
+                result['head'] = read.root
+        # The snapshot that the context opened, or None if the answer made no read.
+        result['snapshot'] = read.root
         return result
     finally:
         read.close()
@@ -178,14 +186,17 @@ def check_result(result):
     """Check the result of a host answer function. Gives a copy with only the known keys, or raises ValueError.
 
     An answer has 1 to MAX_PARTS parts. Each part quotes `passage[span_start:span_end]` as `text`, and cites a
-    title, an http or https locator and the reference of the content version. A refusal has a reason and a text."""
+    title, an http or https locator and the reference of the content version. A refusal has a reason and a text.
+    Both can have `reply_fields`: a JSON object of at most MAX_FIELDS bytes and MAX_DEPTH levels of objects and lists,
+    with no key of REPLY_KEYS. The line adapter copies these fields into its reply."""
     if not isinstance(result, dict):
         raise ValueError('the result is not an object')
+    fields = _fields(result.get('reply_fields'))
     if result.get('status') == 'refused':
         reason, text = result.get('reason'), result.get('text')
         if not _text(reason, MAX_REASON) or not _text(text, MAX_TEXT):
             raise ValueError('a refusal needs a reason and a text')
-        return {'status': 'refused', 'reason': reason, 'text': text, 'parts': []}
+        return _with(fields, {'status': 'refused', 'reason': reason, 'text': text, 'parts': []})
     parts = result.get('parts')
     if result.get('status') != 'answered' or not isinstance(parts, list) or not 0 < len(parts) <= MAX_PARTS:
         raise ValueError('an answer needs the status answered and 1 to %d parts' % MAX_PARTS)
@@ -200,7 +211,46 @@ def check_result(result):
                 or not 0 <= start < end <= len(passage) or passage[start:end] != part['text']):
             raise ValueError('a part needs a text that is the span of its passage, a ref, a title and an http or https locator')
         checked.append({key: part.get(key) for key in ('text', 'ref', 'logical_id', 'title', 'locator', 'passage', 'span_start', 'span_end')})
-    return {'status': 'answered', 'key_words': [], 'parts': checked}
+    return _with(fields, {'status': 'answered', 'key_words': [], 'parts': checked})
+
+
+def _depth(value):
+    """The number of levels of lists and objects in a value. It stops after MAX_DEPTH + 1 levels."""
+    level, values = 0, [value]
+    while level <= MAX_DEPTH:
+        values = [found for found in values if isinstance(found, (dict, list, tuple))]
+        if not values:
+            break
+        level += 1
+        values = [item for found in values for item in (found.values() if isinstance(found, dict) else found)]
+    return level
+
+
+def _with(fields, result):
+    if fields is not None:
+        result['reply_fields'] = fields
+    return result
+
+
+def _fields(fields):
+    """The reply fields of a host result: None, or a JSON object with no key of REPLY_KEYS."""
+    if fields is None:
+        return None
+    if not isinstance(fields, dict):
+        raise ValueError('the reply fields are not an object')
+    if _depth(fields) > MAX_DEPTH:
+        raise ValueError('the reply fields have more than %d levels' % MAX_DEPTH)
+    try:
+        encoded = json.dumps(fields, allow_nan=False)
+    except (TypeError, ValueError, RecursionError):
+        raise ValueError('the reply fields are not JSON values') from None
+    # A round trip must give the same value. A key that is not a string or a tuple value does not.
+    if len(encoded.encode('utf-8')) > MAX_FIELDS or json.loads(encoded) != fields:
+        raise ValueError('the reply fields are not JSON values of at most %d bytes' % MAX_FIELDS)
+    used = sorted(REPLY_KEYS.intersection(fields))
+    if used:
+        raise ValueError('the reply fields cannot use the keys %s' % ', '.join(used))
+    return json.loads(encoded)
 
 
 def _answer(read, keys, request):

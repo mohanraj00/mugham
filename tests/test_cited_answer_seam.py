@@ -11,14 +11,19 @@ no read goes to the head. The layer cases run only if MUGHAM_SEAM_LAYER is set, 
 profile `aavanam/layer/v1` (the option `--profile aavanam/layer/v1` of aavanam-server). The layered answers must be the
 same as the answers of the fixture API with the same layer. The CI job `store-seam` sets MUGHAM_SEAM_LAYER and starts
 the backend with the profile. A backend that does not declare the profile then fails the layer cases."""
+import http.client
+import json
 import os
 from pathlib import Path
 import sys
+import threading
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'examples' / 'apps' / 'cited-answer'))
 import answer as rule  # noqa: E402
+import cited_answer_server  # noqa: E402
 import load_store  # noqa: E402
 import store as stores  # noqa: E402
 
@@ -120,6 +125,26 @@ class LayerSeamTest(unittest.TestCase):
         result = rule.answer(self.read, WEST, 'hours', 'west', layer=layer)
         self.assertEqual((result['status'], len(result['parts'])), ('answered', 1))
         self.assertEqual(rule.answer(self.read, WEST, 'hours', 'west')['reason'], 'no_match')
+
+    def test_the_layer_header_selects_the_layer(self):
+        # The service reads the backend. The label comes from the header of --layer-header.
+        replies = []
+        for read_url in (READ_URL, None):
+            server = cited_answer_server.make_server(0, read_url, route='/v1/answer', layers={'members': self.layers['members']},
+                                                     layer_header='X-Scope')
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                connection = http.client.HTTPConnection('127.0.0.1', server.server_address[1], timeout=30)
+                connection.request('POST', '/v1/answer', json.dumps({'v': 1, 'id': 'q1', 'message': WEST}),
+                                   {'Content-Type': 'application/json', 'X-Scope': 'members'})
+                response = connection.getresponse()
+                replies.append((response.status, json.loads(response.read())))
+                connection.close()
+            finally:
+                server.shutdown()
+                server.server_close()
+        self.assertEqual(replies[0], replies[1])
+        self.assertIn('west branch is open from 09:00 to 12:00. [1]', replies[0][1]['reply'])
 
     def test_the_backend_checks_the_scope_of_the_layer(self):
         for store in (self.read, self.fixture):
