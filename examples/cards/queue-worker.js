@@ -24,6 +24,8 @@ const SRC = [
   'render/rich-text-value.js', 'render/rich-text.js', 'render/rules.js', 'render/validate.js', 'styles/page.css', 'thread/index.js', 'tokens/tokens.css',
   'render/source.js',
   'render/source-view.js',
+  'render/group.js',
+  'render/group-view.js',
   'actions/follow-up.js',
   'render/follow-up-view.js',
 ];
@@ -40,5 +42,5 @@ const CATALOG = [
   'tabs.json', 'text-cell.json', 'text.json', 'time-field.json', 'toast.json', 'toggle-field.json', 'tooltip.json', 'upload.json',
 ];
 
-mughamOffline.serve(self, { version: 'queue-example-25', files: [...PAGE, ...EXAMPLES.map((name) => '../' + name),
+mughamOffline.serve(self, { version: 'queue-example-26', files: [...PAGE, ...EXAMPLES.map((name) => '../' + name),
   ...SRC.map((name) => '../../src/' + name), ...CATALOG.map((name) => '../../catalog/' + name)] });

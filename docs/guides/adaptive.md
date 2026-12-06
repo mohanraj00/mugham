@@ -215,7 +215,7 @@ The page binds each source in code, with `bindSource(root, name, spec)` from `sr
 
 The column types are `text`, `number`, `date` (`YYYY-MM-DD`), `boolean` and `enum`. An `enum` column declares its values, and it sorts in the declared order. A cell is a value of its column type or `null`.
 
-A fill names the source, the shown columns and the start view. In this guide, the table declares the operations `sort`, `filter` and `page`. `checkView(root, value, operations)` gives an empty list for this value:
+A fill names the source, the shown columns and the start view. In this guide, the table declares the operations `sort`, `filter`, `group`, `page` and `expand`. `checkView(root, value, operations)` gives an empty list for this value:
 
 <!-- source: tests/adaptive-guide.test.mjs -->
 ```json
@@ -236,32 +236,32 @@ The view operations have these shapes:
 |---|---|
 | `sort` | `{ column, order: 'ascending' \| 'descending' }` |
 | `filter` | `{ column, <operator>: value }`, or a list of 1 to 8 filters that must all agree. The operators are `equals`, `not-equals`, `one-of`, `at-least`, `at-most` and `contains`. |
-| `group` | `{ column }` |
+| `group` | `{ column }` or `{ column, collapsed }`. The optional list `collapsed` has up to 10,000 distinct values of that column, with up to 10,000 UTF-16 code units in each text value. Use `null` for the group with no value. |
 | `page` | `{ size: 1 to 100, index: 0 to 10000 }` |
-| `expand` | `{ key }`, the key of one row. Only a source with a key column permits it. |
+| `expand` | `{ key }`, the key of one row. Only a source with a key column permits it. A text key has up to 10,000 UTF-16 code units. |
 
-A view only filters, orders, groups or pages the rows that the page resolved. A view value is data. The engine never evaluates it, and it refuses a value that looks like an expression, a formula or a function name. A person changes the view with no model call and no new fetch.
+A view only filters, orders, groups or pages the rows that the page resolved. A view value is data. The engine never evaluates it. It refuses an expression, a formula or a function name in a filter or an operation name. A row key and the values of collapsed groups are literal values of the bound source. A person changes the view with no model call and no new fetch.
 
-This value names a column that the source does not have, and an operation that the table does not declare:
+This value names a shown column and a group column that the source does not have.
 
 <!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 {
   "source": "loans",
   "columns": ["title", "shelf"],
-  "view": { "group": { "column": "status" } }
+  "view": { "group": { "column": "shelf" } }
 }
 ```
 
 <!-- source: tests/adaptive-guide.test.mjs -->
 ```text
 value.columns[1]: the source loans has no column "shelf"
-value.view.group: the component does not declare the operation group
+value.view.group.column: the source loans has no column "shelf"
 ```
 
 ### Show the source in a table or a data grid
 
-A `table` and a `data-grid` declare the operations `sort`, `filter` and `page`. A fill gives exactly one of the fields `rows` and `source`. In a `table`, the labels of `columns` are the labels of the source columns, in the same order. This fill shows the overdue loans:
+A `table` and a `data-grid` declare `group` and `expand` in addition to `sort`, `filter` and `page`. A fill gives exactly one of the fields `rows` and `source`. In a `table`, the labels of `columns` are the labels of the source columns, in the same order. This fill shows the overdue loans:
 
 <!-- source: tests/adaptive-guide.test.mjs -->
 ```json
@@ -284,6 +284,15 @@ A `table` and a `data-grid` declare the operations `sort`, `filter` and `page`. 
 The element looks for the source when it connects to the page. It goes up through the parent nodes, and from a shadow root to its host, to the nearest root that has a source with that name. If the element moves, it looks again. A source that the page bound under a different root is not visible to it. Then the element refuses its fill with the error `data.source.source: no source with the name "loans" is bound above this element`.
 
 The element shows the state `loading` until the rows come. Then it shows 25 rows on each page if the fill gives no page. The controls are a select for each `enum` column, the Previous page and Next page buttons, and the status text of the shown rows. In a `table`, a column header sorts the rows. A `data-grid` has a sort select.
+
+A bound fill of contract version `1.2.0` shows a **Group by** select. Choose a source column or **No group**. On a keyed source, each row also has a **Details** button. A fill can set the start view with `"group": { "column": "status" }` and `"expand": { "key": "L-2" }`. An earlier fill that omits both operations keeps its earlier controls. A keyed row can be open one at a time.
+
+- Each group starts in the order of its first row after sort and filter. This order is the same in each browser. The rows in each group keep their sorted and filtered order.
+- A missing value (`null`) or an empty text goes in one group with the label **No value**. Each row stays in a group. The header shows the group value as text and its row count after filtering.
+- Press the group header button to close or open its rows. The `collapsed` list in the view keeps the state for replay. A valid value with no matching group has no effect and stays in the view. If a filter hides a group, the group is still closed when it returns. A page counts visible rows. Group headers, row details and rows of closed groups do not count. An open group's header repeats on each page that shows its rows. A closed header shows on the page of the next visible row, or on the last page if no visible row follows it. When a group closes, the page index stays in range.
+- Press **Details** to open or close a row. The button names the row by its key. The open state stays with that key when a filter, page change or group collapse hides the row. No other row opens in its place.
+- The detail shows label and value pairs from the columns that the source declares and the fill selects in `source.columns`. It omits the key column. The source check refuses a row with an extra field.
+- Tab reaches the select, group buttons and row buttons. Enter or Space presses a button. The buttons give their expanded state to assistive technology.
 
 A `data-grid` with a source is read-only. It has these rules:
 
@@ -318,7 +327,7 @@ data: give exactly one of the fields rows and source
 
 ### Show the source in a chart or a card grid
 
-A `chart` and a `card-grid` also declare the operations `sort`, `filter` and `page`. A `chart` fill gives exactly one of the fields `series` and `source`, and a `card-grid` fill gives exactly one of the fields `cards` and `source`. Each has a sort select, a select for each `enum` column, and the Previous page and Next page buttons. The field `labels` gives the labels of the source columns, and the fill check counts them:
+A `chart` and a `card-grid` declare the operations `sort`, `filter` and `page`. A `chart` fill gives exactly one of the fields `series` and `source`, and a `card-grid` fill gives exactly one of the fields `cards` and `source`. Each has a sort select, a select for each `enum` column, and the Previous page and Next page buttons. The field `labels` gives the labels of the source columns, and the fill check counts them:
 
 - In a `chart`, the first source column gives the categories. Its type is `text`, `date`, `enum` or `number`. Each other column is a series of type `number`, with no empty cell. Each value is from -1e12 to 1e12, as in a `chart-series` fill, or the chart refuses the rows. `labels` has one label for each column after the first, and a chart has 6 series at most. A page has 50 categories at most, and a source chart has no field `categories`.
 - In a `card-grid`, each row is a card. The first source column gives the title, and each other column gives a fact. `labels` has one label for each column, and a card has 6 facts at most. A text that is longer than its card field is cut, with an ellipsis. A source card grid has no collapse controls.

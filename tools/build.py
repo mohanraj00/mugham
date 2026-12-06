@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import runpy
 import subprocess
 import sys
 import shutil
@@ -180,18 +181,29 @@ def source_date_epoch(root):
     return int(result.stdout.strip())
 
 
+def write_manifest(root):
+    """Refresh the v1 conformance manifest for the kit release it already names."""
+    script = runpy.run_path(str(root / 'conformance/run.py'))
+    folder = root / 'conformance/v1'
+    path = checked_path(root, 'conformance/v1/manifest.json')
+    kit = script['read_json'](path)['kit']
+    path.write_text(script['manifest_text'](folder, kit), encoding='utf-8')
+    print(path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', help='an empty output directory')
-    parser.add_argument('--check', action='store_true', help='build two times and compare the bytes')
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--out', help='an empty output directory')
+    mode.add_argument('--check', action='store_true', help='build two times and compare the bytes')
+    mode.add_argument('--write-manifest', action='store_true', help='refresh the conformance manifest')
     args = parser.parse_args()
-    if args.check and args.out:
-        parser.error('give --out or --check, not the two')
+    if args.write_manifest:
+        write_manifest(ROOT)
+        return 0
     epoch = source_date_epoch(ROOT)
     if args.check:
         return check(ROOT, epoch)
-    if not args.out:
-        parser.error('give --out or --check')
     for archive in build_all(ROOT, args.out, epoch):
         print(archive)
     return 0

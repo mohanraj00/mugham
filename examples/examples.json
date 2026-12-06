@@ -98,6 +98,7 @@
       "examples": [
         {"name": "Library desk", "path": "screens/library-desk.html", "components": ["app-shell", "drawer", "card-grid", "card", "data-grid", "stack", "action-button", "badge", "empty-state"], "text": "A circulation desk with figures, a data grid of holds, two desk actions and an empty state. Select a theme pack at the top."},
         {"name": "Status page", "path": "screens/service-status.html", "components": ["app-shell", "drawer", "service-status", "source-status", "chart", "table", "skeleton"], "text": "A status page with the services, the data sources with an error, a chart and a section that loads."},
+        {"name": "Grouped loans", "path": "screens/grouped-loans.html", "components": ["app-shell", "drawer", "table"], "text": "Group the loan rows by state or open one loan to see its details."},
         {"name": "Grant approvals", "path": "screens/approval-queue.html", "components": ["app-shell", "drawer", "progress", "approval-queue", "action-button", "card", "status", "diff", "empty-state"], "text": "An approval queue with the progress, the open request with a failed check and its changes, and no escalations."},
         {"name": "Arranged answers", "path": "screens/arranged-answers.html", "components": ["card", "table", "editable-form", "field"], "text": "A model arranges the answer region for each question. A fill that is not valid is refused, and the region keeps its earlier content."}
       ]

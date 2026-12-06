@@ -47,13 +47,13 @@ class ManifestTest(unittest.TestCase):
                           'catalog/resolved.json', 'catalog/short.json',
                           'envelope/envelopes.json', 'envelope/generate.py', 'envelope/streams.json',
                           'queue/records.json', 'surface/error-codes.json', 'surface/exports.json', 'surface/parts.json',
-                          'surface/refusal.json', 'surface/tokens.json'])
+                          'surface/refusal.json', 'surface/tokens.json', 'view/operations.json'])
         self.assertEqual(run.read_manifest(SET), manifest)
 
     def test_the_committed_manifest_is_the_output_of_the_runner(self):
         text = (SET / 'manifest.json').read_text(encoding='utf-8')
         self.assertEqual(run.manifest_text(SET, json.loads(text)['kit']), text,
-                         'Run python3 -B conformance/run.py --write-manifest.')
+                         'Run python3 -B tools/build.py --write-manifest.')
 
     def test_the_kit_version_of_the_manifest_agrees_with_the_changelog(self):
         # The manifest names the release that the set goes out with. With an Unreleased section, that release is

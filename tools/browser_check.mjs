@@ -37,6 +37,7 @@ import { producersExampleChecks } from '../tests/browser/producers.js';
 import { arrangeExampleChecks } from '../tests/browser/arrange.js';
 import { serviceStatusChecks } from '../tests/browser/service-status.js';
 import { pageWidthChecks } from '../tests/browser/page-width.js';
+import { groupedSourceChecks } from '../tests/browser/grouped-source.js';
 import { tableWidthChecks } from '../tests/browser/table-width.js';
 import { waitFor } from '../tests/browser/wait.js';
 
@@ -1259,6 +1260,8 @@ async function main() {
     report.keyboard.push(...await serviceStatusChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
     report.keyboard.push(...await pageWidthChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
     report.keyboard.push(...await (await import('../tests/browser/services.js')).servicesExampleChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
+    report.keyboard.push(...await groupedSourceChecks(session, sessionId, base, MODES,
+      { evaluate, open, key, axErrors }, problems));
     report.keyboard.push(...await tableWidthChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
     report.examples.push(...await newsletterExampleChecks(session, sessionId, base, MODES, { evaluate, open, pageRules }, problems));
     report.keyboard.push(...await rangeExampleChecks(session, sessionId, base, MODES, { evaluate, open, key }, problems));

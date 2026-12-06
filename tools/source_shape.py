@@ -14,6 +14,8 @@ SORT_ORDERS = ('ascending', 'descending')
 NAME = re.compile(r'[a-z][a-z0-9_]{0,63}')
 MAX_COLUMNS = 64
 MAX_VALUE = 200
+MAX_CELL = 10000
+MAX_ROWS = 10000
 MAX_FILTERS = 8
 MAX_CHOICES = 20
 MAX_PAGE_SIZE = 100
@@ -23,7 +25,7 @@ MAX_ITEMS = 500
 MAX_ERRORS = 20
 ERRORS_FULL = 'more errors are not shown'
 NOT_DATA = 'must be plain data: text, a finite number, true, false, null, a list or an object'
-ANY_VALUE = 'a text of %d characters at most, a finite number, true or false' % MAX_VALUE
+ANY_VALUE = 'a text of %d characters at most, a finite number, true or false'
 CODE_TEXT = 'looks like an expression, a formula or a function name, which a view cannot contain'
 
 # The white space of a JavaScript pattern (\s), and the word characters of a JavaScript pattern (\w and $).
@@ -46,7 +48,7 @@ WORD_LETTER = re.compile('[A-Za-z_$]')
 
 
 def utf16_length(text):
-    return len(text.encode('utf-16-le')) // 2
+    return len(text.encode('utf-16-le', errors='surrogatepass')) // 2
 
 
 def calls_a_name(text):
@@ -96,7 +98,7 @@ class _ItemLimit(Exception):
     pass
 
 
-def copy_errors(value, path, errors, state, depth):
+def copy_errors(value, path, errors, state, depth, parts=()):
     """Give the errors of the bounded copy of the kit: the item limit and the depth limit."""
     state[0] += 1
     if state[0] > MAX_ITEMS:
@@ -105,15 +107,20 @@ def copy_errors(value, path, errors, state, depth):
     if depth > MAX_DEPTH:
         errors.append('%s: the value is deeper than %d levels' % (path, MAX_DEPTH))
         return
+    if isinstance(value, list) and parts == ('view', 'group', 'collapsed'):
+        if len(value) > MAX_ROWS:
+            errors.append('%s: must be a list of %d values at most' % (path, MAX_ROWS))
+            raise _ItemLimit
+        return
     if isinstance(value, (list, dict)) and len(value) > MAX_ITEMS:
         errors.append('%s: the value has more than %d items' % (path, MAX_ITEMS))
         raise _ItemLimit
     if isinstance(value, list):
         for index, item in enumerate(value):
-            copy_errors(item, '%s[%d]' % (path, index), errors, state, depth + 1)
+            copy_errors(item, '%s[%d]' % (path, index), errors, state, depth + 1, parts + (index,))
     elif isinstance(value, dict):
         for key, item in value.items():
-            copy_errors(item, '%s.%s' % (path, key), errors, state, depth + 1)
+            copy_errors(item, '%s.%s' % (path, key), errors, state, depth + 1, parts + (key,))
 
 
 class Errors:
@@ -129,7 +136,7 @@ class Errors:
             self.items.append(ERRORS_FULL)
 
 
-def data_errors(value, path, errors, state, depth=0):
+def data_errors(value, path, errors, state, depth=0, parts=()):
     state[0] += 1
     if state[0] > MAX_ITEMS:
         if state[0] == MAX_ITEMS + 1:
@@ -139,31 +146,33 @@ def data_errors(value, path, errors, state, depth=0):
         errors.add('%s: the value is deeper than %d levels' % (path, MAX_DEPTH))
         return
     if isinstance(value, str):
-        if looks_like_code(value):
+        if parts != ('view', 'expand', 'key') and looks_like_code(value):
             errors.add('%s: %s' % (path, CODE_TEXT))
     elif isinstance(value, list):
+        if parts == ('view', 'group', 'collapsed'):
+            return
         if len(value) > MAX_ITEMS:
             errors.add('%s: the value has more than %d items' % (path, MAX_ITEMS))
             return
         for index, item in enumerate(value):
-            data_errors(item, '%s[%d]' % (path, index), errors, state, depth + 1)
+            data_errors(item, '%s[%d]' % (path, index), errors, state, depth + 1, parts + (index,))
     elif isinstance(value, dict):
         for key, item in value.items():
             if looks_like_code(key):
                 errors.add('%s: the key %s %s' % (path, shown(key), CODE_TEXT))
             else:
-                data_errors(item, '%s.%s' % (path, key), errors, state, depth + 1)
+                data_errors(item, '%s.%s' % (path, key), errors, state, depth + 1, parts + (key,))
     elif not (value is None or isinstance(value, bool) or is_number(value)):
         errors.add('%s: %s' % (path, NOT_DATA))
 
 
-def exact_keys(value, keys, path, errors):
+def exact_keys(value, keys, path, errors, optional=()):
     if not isinstance(value, dict):
         errors.add(path + ': must be an object')
         return False
     good = True
     for key in value:
-        if key not in keys:
+        if key not in keys and key not in optional:
             errors.add('%s: unknown key %s' % (path, shown(key)))
             good = False
     for key in keys:
@@ -180,10 +189,12 @@ def column_error(column, path, errors):
     return None
 
 
-def value_error(value, path, errors):
-    if not ((isinstance(value, str) and utf16_length(value) <= MAX_VALUE) or is_number(value)
-            or isinstance(value, bool)):
-        errors.add('%s: must be %s' % (path, ANY_VALUE))
+def value_error(value, path, errors, longest=MAX_VALUE):
+    valid = ((isinstance(value, str) and utf16_length(value) <= longest) or is_number(value)
+             or isinstance(value, bool))
+    if not valid:
+        errors.add('%s: must be %s' % (path, ANY_VALUE % longest))
+    return valid
 
 
 def filter_errors(item, path, errors):
@@ -214,6 +225,24 @@ def filter_errors(item, path, errors):
         value_error(value, at, errors)
 
 
+def collapsed_errors(values, path, errors):
+    """Check the shape. A valid value with no matching group has no effect and stays in the view."""
+    if not isinstance(values, list):
+        errors.add(path + ': must be a list')
+        return
+    seen = set()
+    for index, value in enumerate(values):
+        at = '%s[%d]' % (path, index)
+        if value == '':
+            value = None
+        if value is not None and not value_error(value, at, errors, MAX_CELL):
+            continue
+        key = (isinstance(value, bool), value)
+        if key in seen:
+            errors.add(at + ': the group value is in the list two times')
+        seen.add(key)
+
+
 def operation_errors(operation, state, path, errors):
     if operation == 'sort':
         if exact_keys(state, ['column', 'order'], path, errors):
@@ -229,11 +258,13 @@ def operation_errors(operation, state, path, errors):
             for index, item in enumerate(state):
                 filter_errors(item, '%s[%d]' % (path, index), errors)
     elif operation == 'group':
-        if exact_keys(state, ['column'], path, errors):
-            column_error(state['column'], path + '.column', errors)
+        if exact_keys(state, ['column'], path, errors, ['collapsed']):
+            kind = column_error(state['column'], path + '.column', errors)
+            if kind and 'collapsed' in state:
+                collapsed_errors(state['collapsed'], path + '.collapsed', errors)
     elif operation == 'expand':
         if exact_keys(state, ['key'], path, errors):
-            value_error(state['key'], path + '.key', errors)
+            value_error(state['key'], path + '.key', errors, MAX_CELL)
     elif exact_keys(state, ['size', 'index'], path, errors):
         if not (is_integer(state['size']) and 1 <= state['size'] <= MAX_PAGE_SIZE):
             errors.add('%s.size: must be an integer from 1 to %d' % (path, MAX_PAGE_SIZE))

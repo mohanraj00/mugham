@@ -1,6 +1,6 @@
 // The gallery uses the same synthetic data in each preset and mode.
 import { define, MuImage, MuRichText } from '../../src/components/index.js';
-import { createKit, fill, onAction } from '../../src/kit.js';
+import { bindSource, createKit, fill, onAction } from '../../src/kit.js';
 import { define as defineThread } from '../../src/thread/index.js';
 
 define();
@@ -25,6 +25,17 @@ const { mount } = createKit({ actor: ACTOR });
 const cards = document.getElementById('cards');
 const forms = document.getElementById('forms');
 const records = document.getElementById('records');
+bindSource(records, 'tray_notes', {
+  key: 'id',
+  columns: [{ name: 'id', type: 'text' }, { name: 'tray', type: 'text' }, { name: 'shelf', type: 'text' }],
+  rows: [{ id: 'T-1', tray: 'Rain bell', shelf: 'East' }, { id: 'T-2', tray: 'Glass moss', shelf: 'West' },
+    { id: 'T-3', tray: 'Dune bell', shelf: 'East' }],
+});
+mount('table', { label: 'Trays by shelf', columns: ['Tray', 'Shelf'],
+  source: { source: 'tray_notes', columns: ['tray', 'shelf'],
+    view: { group: { column: 'shelf' }, expand: { key: 'T-1' } } },
+}, { parent: records });
+
 const evidence = document.getElementById('evidence');
 const conversation = document.getElementById('thread');
 

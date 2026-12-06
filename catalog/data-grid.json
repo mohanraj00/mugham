@@ -1,7 +1,7 @@
 {
   "name": "data-grid",
-  "description": "A grid with typed cells. The status gives the reason of a wait. With no receipt, the grid offers Retry and Cancel. Cancel keeps the sent edit Changed if it is the last edit of the cell. Done shows a good receipt. Instead of rows, a read-only grid can show a bound source. The kit computes no formula.",
-  "version": "1.1.0",
+  "description": "A grid with typed cells. The status gives the reason for a wait. With no receipt, the grid offers Retry and Cancel. Cancel keeps the sent edit Changed if it is the last edit. Done shows a good receipt. A read-only grid can group or open rows of a bound source. The kit computes no formula.",
+  "version": "1.2.0",
   "parts": [
     {"name": "authorship", "description": "Type and ID of the author, with a name when available.", "guardrail": true},
     {"name": "cancel", "description": "Button that cancels a pending edit.", "guardrail": true},
@@ -14,9 +14,12 @@
     {"name": "editor", "description": "Input for an editable cell.", "guardrail": false},
     {"name": "empty", "description": "Message that shows when there are no items.", "guardrail": false},
     {"name": "exit", "description": "Controls for a pending edit.", "guardrail": true},
+    {"name": "expand", "description": "Button that opens or closes the details of one source row.", "guardrail": false},
     {"name": "filter", "description": "Select that filters the rows of a bound source by one column.", "guardrail": false},
     {"name": "follow-up", "description": "Button that sends a follow-up of the person about one row.", "guardrail": false},
     {"name": "follow-up-cell", "description": "Cell that holds the follow-up button of a row.", "guardrail": false},
+    {"name": "group", "description": "Select that groups source rows by one column.", "guardrail": false},
+    {"name": "group-toggle", "description": "Button that opens or closes one group of source rows.", "guardrail": false},
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
     {"name": "page-next", "description": "Button that shows the next page of rows of a bound source.", "guardrail": false},
     {"name": "page-previous", "description": "Button that shows the previous page of rows of a bound source.", "guardrail": false},
@@ -46,7 +49,7 @@
       "max_items": 200,
       "items": {"type": "component", "label": "Row", "name": "data-grid-row"}
     },
-    "source": {"type": "source", "label": "Bound source", "operations": ["sort", "filter", "page"]},
+    "source": {"type": "source", "label": "Bound source", "operations": ["sort", "filter", "group", "page", "expand"]},
     "follow_up": {"type": "follow_up", "label": "Follow-up action"}
   },
   "exactly_one": [["rows", "source"]],

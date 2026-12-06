@@ -8,6 +8,7 @@ import { ActionState, BINDING_KEYS } from '../actions/action.js';
 import { el, sheet } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { SourceView, cellText } from '../render/source-view.js';
+import { GROUP_VIEW_CSS, groupSelect, sourceViewRows } from '../render/group-view.js';
 import { checkFollowUp, followUpButton, markFollowUp, pressFollowUp, refText } from '../render/follow-up-view.js';
 import { isDate } from '../render/validate.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
@@ -161,7 +162,7 @@ export class MuDataGrid extends MuElement {
       td[aria-readonly="true"], td[data-state="error"] .marker, .status.done, .status.error, .muted { color: CanvasText; }
       .pending-exits button { background: ButtonFace; color: ButtonText; border-color: ButtonText; forced-color-adjust: none; }
     }
-  `)];
+  `), GROUP_VIEW_CSS];
 
   #action = new ActionState();
   // The rows and the columns that the application binds, or null.
@@ -193,6 +194,7 @@ export class MuDataGrid extends MuElement {
     check: (declared) => this.#sourceErrors(declared),
     label: (name) => this.fill?.data.columns.find(({ data: column }) => column.key === name)?.data.label ?? name,
     sortSelect: true,
+    groupSelect: (...options) => groupSelect(...options),
   });
   #rowsHost = null;
   #empty = null;
@@ -592,16 +594,28 @@ export class MuDataGrid extends MuElement {
     if (!this.#rowsHost || !this.fill) return;
     const data = this.fill.data;
     const active = this.shadowRoot.activeElement;
-    const keep = active && this.#current && this.#scroll?.contains(active) ? { ...this.#current } : null;
+    const keep = active && this.#current && this.#cellOf(active) ? { ...this.#current } : null;
     const rows = result.rows.map((row, index) => ({ data: { key: String(result.keys[index]), label: cellText(result.keys[index]),
       values: { ...Object.fromEntries(data.source.columns.map((name) => [name, row[name]])), [this.#keyColumn]: result.keys[index] },
       cells: data.columns.map(({ data: column }) => ({ component: `${column.type}-cell`,
         data: row[column.key] === null ? {} : { value: row[column.key] } })) } }));
     this.#table({ ...data, rows });
     for (const row of this.#rows) for (const cell of row.cells) this.#paint(cell);
+    const body = this.#scroll.querySelector('tbody');
+    const lines = [...body.rows];
+    const canExpand = this.#source.canExpand;
+    if (canExpand) this.#scroll.querySelector('thead td').after(el('th', { scope: 'col' }, 'Row details'));
+    const rendered = sourceViewRows(this.#source, result, {
+      columns: data.columns.map(({ data: { key, label } }) => ({ name: key, label })),
+      width: this.#columns.length + 1 + Number(canExpand),
+      row: (_values, _key, index) => lines[index],
+      expandCell: canExpand ? (line, cell) => line.cells[0].after(cell) : null,
+    });
+    body.replaceChildren(...rendered.lines);
     this.#rowsHost.replaceChildren(this.#scroll);
-    this.#empty.hidden = result.page.total > 0;
-    this.dataset.state = result.page.total ? 'default' : 'empty';
+    rendered.restore();
+    this.#empty.hidden = result.page.total > 0 || Boolean(result.groups?.length);
+    this.dataset.state = this.#empty.hidden ? 'default' : 'empty';
     if (!keep) return;
     const cell = this.#find(keep.row, keep.column) ?? this.#rows[0]?.cells[0];
     if (cell) this.#focus(cell);

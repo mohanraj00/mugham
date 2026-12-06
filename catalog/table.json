@@ -1,17 +1,20 @@
 {
   "name": "table",
-  "description": "Text columns and rows with optional status text. Each row has one cell per column, and each status is in status_values. The sort key is a zero-based column index. Equal cells keep their order. Instead of rows, a table can show a source that the page bound, and a person can sort, filter and page it.",
-  "version": "1.1.0",
+  "description": "Text columns and rows with optional status. Each row has one cell per column. Each status is in status_values. The sort key is a zero-based column index. Equal cells keep their order. A bound source can supply rows to sort, filter, group, page or open.",
+  "version": "1.2.0",
   "parts": [
     {"name": "authorship", "description": "Type and ID of the author, with a name when available.", "guardrail": true},
     {"name": "copy", "description": "Button that copies text.", "guardrail": true},
     {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
     {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
     {"name": "empty", "description": "Message that shows when there are no items.", "guardrail": false},
+    {"name": "expand", "description": "Button that opens or closes the details of one source row.", "guardrail": false},
     {"name": "filter", "description": "Select that filters the rows of a bound source by one column.", "guardrail": false},
     {"name": "follow-up", "description": "Button that sends a follow-up of the person about one row.", "guardrail": false},
     {"name": "follow-up-cell", "description": "Cell that holds the follow-up button of a row.", "guardrail": false},
     {"name": "icon", "description": "Decorative SVG icon of a sort mark.", "guardrail": false},
+    {"name": "group", "description": "Select that groups source rows by one column.", "guardrail": false},
+    {"name": "group-toggle", "description": "Button that opens or closes one group of source rows.", "guardrail": false},
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
     {"name": "page-next", "description": "Button that shows the next page of rows of a bound source.", "guardrail": false},
     {"name": "page-previous", "description": "Button that shows the previous page of rows of a bound source.", "guardrail": false},
@@ -45,7 +48,7 @@
       "max_items": 20,
       "items": {"type": "text", "label": "Status", "min_length": 1, "size": "line"}
     },
-    "source": {"type": "source", "label": "Bound source", "operations": ["sort", "filter", "page"]},
+    "source": {"type": "source", "label": "Bound source", "operations": ["sort", "filter", "group", "page", "expand"]},
     "follow_up": {"type": "follow_up", "label": "Follow-up action"}
   },
   "exactly_one": [["rows", "source"]],

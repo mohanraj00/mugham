@@ -3,19 +3,20 @@
 // The view state can only narrow the rows that the page resolved. It never contains code.
 
 import { countHint, diagnostic, errorTexts } from './diagnostics.js';
+import { groupRows, pageGroups } from './group.js';
 
 export const COLUMN_TYPES = Object.freeze(['text', 'number', 'date', 'boolean', 'enum']);
 export const VIEW_OPERATIONS = Object.freeze(['sort', 'filter', 'group', 'expand', 'page']);
 export const FILTER_OPERATORS = Object.freeze(['equals', 'not-equals', 'one-of', 'at-least', 'at-most', 'contains']);
 export const SORT_ORDERS = Object.freeze(['ascending', 'descending']);
-const VIEW_KEYS = new Set(['source', 'columns', 'view', 'column', 'order', 'key', 'size', 'index',
+const VIEW_KEYS = new Set(['source', 'columns', 'view', 'column', 'order', 'key', 'size', 'index', 'collapsed',
   ...VIEW_OPERATIONS, ...FILTER_OPERATORS]);
 
 const NAME = /^[a-z][a-z0-9_]{0,63}$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MAX_COLUMNS = 64;
-const MAX_ROWS = 10000;
-const MAX_CELL = 10000;
+export const SOURCE_LIMITS = Object.freeze({ rows: 10000, text: 10000 });
+const { rows: MAX_SOURCE_ROWS, text: MAX_SOURCE_TEXT_LENGTH } = SOURCE_LIMITS;
 const MAX_VALUE = 200;
 const MAX_FILTERS = 8;
 const MAX_CHOICES = 20;
@@ -70,7 +71,7 @@ function boundedCopy(value, path = 'value') {
   const errors = [];
   // copies keeps the copy of each object that the kit read. An object that occurs again gets the same copy,
   // as with structuredClone, so each object is read one time.
-  const state = { count: 0, copies: new Map() };
+  const state = { count: 0, copies: new Map(), collapsed: path + '.view.group.collapsed' };
   let copy;
   try {
     copy = copyItem(value, path, path, errors, state, 0);
@@ -112,6 +113,22 @@ function copyItem(value, path, correctionPath, errors, state, depth) {
     return null;
   }
   if (value === null || typeof value !== 'object') return primitive;
+  // The collapse list has one scalar per group and its own limit. Copy only
+  // scalar entries so an invalid object cannot hide an unbounded tree here.
+  if (path === state.collapsed && path === correctionPath && Array.isArray(value)) {
+    if (value.length > MAX_SOURCE_ROWS) {
+      errors.push(tooManyCollapsed(path));
+      throw ITEM_LIMIT;
+    }
+    const copy = new Array(value.length);
+    for (let index = 0; index < copy.length; index += 1) {
+      if (Object.hasOwn(value, index)) {
+        const item = value[index];
+        copy[index] = item === null || ['string', 'number', 'boolean'].includes(typeof item) ? item : undefined;
+      }
+    }
+    return copy;
+  }
   if (state.copies.has(value)) return state.copies.get(value);
   if (Array.isArray(value)) {
     const length = value.length;
@@ -286,8 +303,8 @@ export function rowErrors(source, rows) {
 function checkRows(source, rows) {
   const errors = [];
   const add = adder(errors);
-  if (!Array.isArray(rows) || rows.length > MAX_ROWS) {
-    add(`rows: must be a list of ${MAX_ROWS} rows at most`);
+  if (!Array.isArray(rows) || rows.length > MAX_SOURCE_ROWS) {
+    add(`rows: must be a list of ${MAX_SOURCE_ROWS} rows at most`);
     return errors;
   }
   const empty = emptyPlace(rows);
@@ -306,8 +323,9 @@ function checkRows(source, rows) {
       if (!Object.hasOwn(row, name)) add(`${path}.${name}: the cell is missing`);
       else if (row[name] === null) {
         if (name === source.key) add(`${path}.${name}: the key cell cannot be null`);
-      } else if (!ofType(type, row[name], MAX_CELL, source.choices.get(name))) add(`${path}.${name}: must be ${TYPE_TEXT[type](MAX_CELL)} or null`);
-      else if (name === source.key) {
+      } else if (!ofType(type, row[name], MAX_SOURCE_TEXT_LENGTH, source.choices.get(name))) {
+        add(`${path}.${name}: must be ${TYPE_TEXT[type](MAX_SOURCE_TEXT_LENGTH)} or null`);
+      } else if (name === source.key) {
         if (keys.has(row[name])) add(`${path}.${name}: two rows have the key ${shown(row[name])}`);
         keys.add(row[name]);
       }
@@ -514,18 +532,19 @@ function operationsOf(input) {
 }
 
 // Refuse values that are not plain data, and text that looks like code, at any depth.
-function dataErrors(value, path, add, state = { count: 0 }, depth = 0, correctionPath = path) {
+function dataErrors(value, path, add, state, depth = 0, correctionPath = path) {
   if ((state.count += 1) > MAX_ITEMS) {
     if (state.count === MAX_ITEMS + 1) add(valueLimit(path, correctionPath));
     return;
   }
   if (depth > MAX_DEPTH) return add(depthLimit(path, correctionPath));
   if (typeof value === 'string') {
-    if (looksLikeCode(value)) {
+    if (!(path === state.rowKey && path === correctionPath) && looksLikeCode(value)) {
       add(diagnostic(path, 'invalid-data', 'looks like an expression, a formula or a function name, which a view cannot contain',
         { correctionPath, hint: 'Give plain text without an expression, formula or function.' }));
     }
   } else if (Array.isArray(value)) {
+    if (path === state.collapsed && path === correctionPath) return;
     if (value.length > MAX_ITEMS) return add(valueLimit(path, correctionPath));
     const empty = emptyPlace(value);
     if (empty >= 0) add(diagnostic(`${path}[${empty}]`, 'missing-required', EMPTY_PLACE,
@@ -543,14 +562,14 @@ function dataErrors(value, path, add, state = { count: 0 }, depth = 0, correctio
   }
 }
 
-function exactKeys(value, keys, path, add) {
+function exactKeys(value, keys, path, add, optional = []) {
   if (!isPlain(value)) {
     add(diagnostic(path, 'type-mismatch', 'must be an object', { hint: 'Give an object.' }));
     return false;
   }
   let good = true;
   for (const key of Object.keys(value)) {
-    if (!keys.includes(key)) {
+    if (!keys.includes(key) && !optional.includes(key)) {
       add(diagnostic(path, 'unknown-field', `unknown key ${shown(key)}`));
       good = false;
     }
@@ -567,7 +586,7 @@ function exactKeys(value, keys, path, add) {
 // A stand-in source for the shape check of a fill with no page. It accepts each column name, and each value that
 // is a short text, a finite number, true or false. The page check reads the bound source later.
 const ANY_SOURCE = Object.freeze({ shape: true });
-const ANY_VALUE = `a text of ${MAX_VALUE} characters at most, a finite number, true or false`;
+const anyValue = (longest) => `a text of ${longest} characters at most, a finite number, true or false`;
 
 function columnError(source, column, path, add) {
   if (source.shape) {
@@ -583,17 +602,16 @@ function columnError(source, column, path, add) {
   return source.types.get(column);
 }
 
-function valueError(type, value, path, add, choices) {
+function valueError(type, value, path, add, choices, longest = MAX_VALUE) {
   if (type === 'any') {
-    if (!((typeof value === 'string' && value.length <= MAX_VALUE) || Number.isFinite(value) || typeof value === 'boolean')) {
-      add(diagnostic(path, typeof value === 'string' ? 'too-long' : 'type-mismatch', `must be ${ANY_VALUE}`,
-        { hint: `Give ${ANY_VALUE}.` }));
-    }
-    return;
+    if ((typeof value === 'string' && value.length <= longest) || Number.isFinite(value) || typeof value === 'boolean') return true;
+    add(diagnostic(path, typeof value === 'string' ? 'too-long' : 'type-mismatch', `must be ${anyValue(longest)}`,
+      { hint: `Give ${anyValue(longest)}.` }));
+    return false;
   }
-  if (!ofType(type, value, MAX_VALUE, choices)) {
-    add(diagnostic(path, 'type-mismatch', `must be ${TYPE_TEXT[type](MAX_VALUE)}, as the column type is ${type}`));
-  }
+  if (ofType(type, value, longest, choices)) return true;
+  add(diagnostic(path, 'type-mismatch', `must be ${TYPE_TEXT[type](longest)}, as the column type is ${type}`));
+  return false;
 }
 
 function listProblem(value) {
@@ -638,6 +656,28 @@ function filterErrors(source, filter, path, add) {
   }
 }
 
+function tooManyCollapsed(path) {
+  return diagnostic(path, 'too-many', `must be a list of ${MAX_SOURCE_ROWS} values at most`);
+}
+
+// Check the values without reading rows. A valid value with no matching group
+// has no effect and stays in the view.
+function collapsedErrors(source, group, type, path, add) {
+  const values = group.collapsed;
+  if (!Array.isArray(values)) return add(diagnostic(path, 'type-mismatch', 'must be a list'));
+  const empty = emptyPlace(values);
+  if (empty >= 0) return add(diagnostic(`${path}[${empty}]`, 'missing-required', EMPTY_PLACE));
+  const choices = source.shape ? undefined : source.choices.get(group.column);
+  const seen = new Set();
+  for (const [index, item] of values.entries()) {
+    const at = `${path}[${index}]`;
+    const value = item === '' ? null : item;
+    if (value !== null && !valueError(type, value, at, add, choices, MAX_SOURCE_TEXT_LENGTH)) continue;
+    if (seen.has(value)) add(diagnostic(at, 'duplicate-value', 'the group value is in the list two times'));
+    seen.add(value);
+  }
+}
+
 const OPERATION_CHECKS = {
   sort(source, sort, path, add) {
     if (!exactKeys(sort, ['column', 'order'], path, add)) return;
@@ -654,13 +694,15 @@ const OPERATION_CHECKS = {
     filter.forEach((item, index) => filterErrors(source, item, `${path}[${index}]`, add));
   },
   group(source, group, path, add) {
-    if (exactKeys(group, ['column'], path, add)) columnError(source, group.column, `${path}.column`, add);
+    if (!exactKeys(group, ['column'], path, add, ['collapsed'])) return;
+    const type = columnError(source, group.column, `${path}.column`, add);
+    if (type && Object.hasOwn(group, 'collapsed')) collapsedErrors(source, group, type, `${path}.collapsed`, add);
   },
   expand(source, expand, path, add) {
     if (!exactKeys(expand, ['key'], path, add)) return;
-    if (source.shape) return valueError('any', expand.key, `${path}.key`, add);
+    if (source.shape) return valueError('any', expand.key, `${path}.key`, add, undefined, MAX_SOURCE_TEXT_LENGTH);
     if (!source.key) return add(diagnostic(path, 'not-allowed-value', `the source ${source.name} declares no key column, so a row cannot expand`));
-    valueError(source.types.get(source.key), expand.key, `${path}.key`, add);
+    valueError(source.types.get(source.key), expand.key, `${path}.key`, add, undefined, MAX_SOURCE_TEXT_LENGTH);
   },
   page(source, page, path, add) {
     if (!exactKeys(page, ['size', 'index'], path, add)) return;
@@ -701,7 +743,7 @@ function checkedCopy(root, value, operations) {
 function viewDiagnostics(root, value, declared, base = 'value') {
   const errors = [];
   const add = adder(errors, () => diagnostic(base, 'too-many-errors', ERRORS_FULL, { message: ERRORS_FULL }));
-  dataErrors(value, base, add);
+  dataErrors(value, base, add, { count: 0, collapsed: base + '.view.group.collapsed', rowKey: base + '.view.expand.key' });
   if (errors.length) return errors;
   if (!isPlain(value)) return [diagnostic(base, 'type-mismatch', 'must be an object', { hint: 'Give an object.' })];
   for (const key of Object.keys(value)) {
@@ -808,33 +850,29 @@ function applyChecked(source, rows, value) {
     const rank = choices ? (cell) => (cell === null ? null : choices.indexOf(cell)) : (cell) => cell;
     result = result.slice().sort((first, second) => compare(rank(first[view.sort.column]), rank(second[view.sort.column]), order));
   }
-  const total = result.length;
+  const grouped = view.group ? groupRows(result, view.group) : null;
+  const total = grouped ? grouped.reduce((sum, group) => sum + (group.collapsed ? 0 : group.rows.length), 0) : result.length;
   const size = view.page ? view.page.size : Math.max(total, 1);
   const count = Math.max(Math.ceil(total / size), 1);
   const index = Math.min(view.page ? view.page.index : 0, count - 1);
-  const shownRows = result.slice(index * size, (index + 1) * size);
-  const groups = view.group ? [] : null;
-  if (groups) {
-    const byValue = new Map();
-    for (const row of shownRows) {
-      const key = row[view.group.column];
-      if (!byValue.has(key)) groups.push({ value: key, rows: byValue.set(key, []).get(key) });
-      byValue.get(key).push(project(row, value.columns));
-    }
-    groups.forEach((group, at) => { groups[at] = Object.freeze({ value: group.value, rows: Object.freeze(group.rows) }); });
-  }
-  const expanded = view.expand ? result.find((row) => row[source.key] === view.expand.key) ?? null : null;
+  const page = { index, size, count, total };
+  const groups = grouped && pageGroups(grouped, page);
+  const shownRows = groups ? groups.flatMap((group) => group.rows) : result.slice(index * size, (index + 1) * size);
+  const expanded = view.expand ? shownRows.find((row) => row[source.key] === view.expand.key) ?? null : null;
+
   return Object.freeze({
     rows: Object.freeze(shownRows.map((row) => project(row, value.columns))),
     keys: source.key ? Object.freeze(shownRows.map((row) => row[source.key])) : null,
-    groups: groups && Object.freeze(groups),
-    page: Object.freeze({ index, size, count, total }),
-    expanded,
+    groups: groups && Object.freeze(groups.map((group) => Object.freeze({
+      ...group, rows: Object.freeze(group.rows.map((row) => project(row, value.columns))),
+    }))),
+    page: Object.freeze(page),
+    expanded: expanded && project(expanded, value.columns),
   });
 }
 
 // Apply a checked view to the resolved rows of a source. The result has only rows of the
-// resolved rows, with only the shown columns. An expanded row shows each column of the source.
+// resolved rows, with only the shown columns, also in the detail of an expanded row.
 // Give { errors, result }. If the errors list is empty, result has the view of the rows.
 export function applyView(root, rows, value, operations) {
   const failed = (errors) => Object.freeze({ errors: Object.freeze(errors), result: null });
@@ -861,6 +899,7 @@ export async function openView(root, value, operations, { signal } = {}) {
   const base = { source: start.source, columns: start.columns };
   let current = Object.freeze(start.view === undefined ? base : { ...base, view: start.view });
   let result = applyChecked(source, rows, current);
+  current = groupPage(current, result.page);
   return Object.freeze({
     value: () => structuredClone(current),
     result: () => result,
@@ -871,11 +910,17 @@ export async function openView(root, value, operations, { signal } = {}) {
       try {
         const state = Object.freeze({ ...base, view: next.value.view });
         result = applyChecked(source, rows, state);
-        current = state;
+        current = groupPage(state, result.page);
       } catch (error) {
         return [failText(error, 'value.view')];
       }
       return [];
     },
   });
+}
+
+function groupPage(value, page) {
+  if (!value.view?.group || !value.view.page || value.view.page.index === page.index) return value;
+  const view = Object.freeze({ ...value.view, page: Object.freeze({ size: page.size, index: page.index }) });
+  return Object.freeze({ ...value, view });
 }
