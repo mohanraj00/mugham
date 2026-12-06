@@ -1,0 +1,2 @@
+data.title (missing-required): Give text of 1 to 120 characters.
+data.date (invalid-format): Give a date as YYYY-MM-DD.

@@ -1,16 +1,42 @@
-# The page keeps control
+# Chapter 1. The page keeps control
 
-A library loan desk must show an answer to a question such as "When must I return Tide tables?" A [model](glossary.md#model) can generate an answer from a question and a loan record. The [page](glossary.md#page) still needs to decide where that answer goes and which controls the person can use. If you insert HTML from the model, its answer can add a link or a button that the developer did not choose. The desk needs a way to show an answer inside a screen that the developer controls.
+A person opens a library loan desk and asks, "When must I return Tide tables?" In a fixed web form, the developer can write a template for the answer and put a date from the loan record into it. The loan desk can also ask a [model](glossary.md#model) to produce an answer. The application gives it the question and the loan record as input. The model produces text. It can give a different answer on each call, even if the question and record stay the same.
+
+A model can read text that other people wrote. For example, the loan record can contain a description from a catalog or a note from a person at the desk. That text can contain a request to add a payment link. The model can repeat that request or follow it when it makes the answer. Treat the answer as untrusted input, even when it comes back from the application that called the model.
+
+## What goes wrong with direct HTML
+
+A short way to put the answer on the [page](glossary.md#page) is to assign the returned text to `innerHTML`. This tells the browser to read the text as HTML. The next two blocks are a fixed demonstration in a text file. The example page does not load or run the assignment.
+
+<!-- source: examples/book/01-unsafe-example.txt -->
+```js
+document.getElementById('answer').innerHTML = modelOutput;
+```
+
+Suppose the model gives this output. The request to pay is false. The address after `href` is a fragment on the same page and there is no payment service in the example.
+
+<!-- source: examples/book/01-unsafe-example.txt -->
+```html
+<p>Return this book by 6 May 2026.</p><a href="#pay-now">Pay now</a>
+```
+
+With the direct assignment, the person sees a due date followed by a clickable link named **Pay now**. The assignment also replaces the question because the question is inside `answer`. The developer chose the place for the output. The model supplied the link and its label. The browser made the link a control because `innerHTML` asks it to build elements from the string. A person who trusts the desk can read the link as a request from the library.
 
 ## Give the card data
 
-Choose an answer [card](glossary.md#card) in page code. A card is one kind of [component](glossary.md#component). The page sets its position below the question. The model supplies values for the title and summary. Each named value has a [field](glossary.md#field) in the card's data.
+**The model gives data, and the page keeps control.** The developer reviews the page code one time. In this flow, nobody reviews each model answer before it shows. Put the decisions that the developer can review in page code. Give the model only the fields that need new values for each answer.
 
-This lets the answer change with the loan while the question and the card's position stay in the same place. The developer sets the card and the way it works once. The model can then use the same card for another loan by supplying new values.
+Use an answer [card](glossary.md#card). A card is a [component](glossary.md#component), a part of a page that the developer can use again. The page chooses the card and puts it below the question. The title and the summary are [fields](glossary.md#field) that the model can fill. If the title of a different book comes back, the page can show it in the same place. A string in the summary cannot add a payment control.
+
+| Part | What it does in the loan desk |
+|---|---|
+| Model | Gives the words for the title and the summary. |
+| Page | Chooses the card, its position and any controls the person can use. |
+| Kit | Checks that the card data follows the card rules and shows accepted values as text. |
 
 ## How the kit shows the answer
 
-Mugham has a [catalog](glossary.md#catalog) of components. The card [contract](glossary.md#contract) requires a title and allows a summary. The page calls `mount` with the component name, the data and the place for the card. The kit uses those values to make a [fill](glossary.md#fill). The card checks the fill before it shows the answer. It shows accepted title and summary values as text. If a check fails, it shows a [refusal](glossary.md#refusal) in the place of the answer.
+Mugham has a [catalog](glossary.md#catalog) of components. The card [contract](glossary.md#contract) requires a title and allows a summary. When the page calls `mount`, the kit makes a [fill](glossary.md#fill) that names the card and carries its data. The card checks the fill before it shows the answer. It shows accepted title and summary values as text. If a check fails, it shows a [refusal](glossary.md#refusal) in the place of the answer.
 
 <!-- diagram -->
 ```text
@@ -31,7 +57,7 @@ The model gives title and summary values to the page. The page chooses the card 
 
 ## Build the first loan desk page
 
-Put the [HTML file](../../examples/book/01-loan-desk.html) in `examples/book/`. The page sets the heading and question. The section with `id="answer"` is the place for the card.
+Put the [HTML file](../../examples/book/01-loan-desk.html) in `examples/book/`. The page sets the heading and the question. The section with `id="answer"` is the place for the card. The first script loads the desk code. The second script adds the example site's link back to its index.
 
 <!-- source: examples/book/01-loan-desk.html -->
 ```html
@@ -58,7 +84,7 @@ Put the [HTML file](../../examples/book/01-loan-desk.html) in `examples/book/`. 
 </html>
 ```
 
-Put the [script](../../examples/book/01-loan-desk.js) in the same directory. `define()` makes the kit's custom elements available to the page. The `answer` object stands in for the data from a model. The page passes the component name and the parent element to `mount`. The page also supplies the [actor](glossary.md#actor) that the card credits as the [author](glossary.md#author). In this example, the actor is a synthetic [agent](glossary.md#agent) called Loan helper.
+Put the [script](../../examples/book/01-loan-desk.js) in the same directory. `define()` makes the kit's custom elements available to the page. The `answer` object stands in for the data from a model. The page passes `card` and the parent element to `mount`. The `actor` line tells the card to credit Loan helper for the answer. [Chapter 4](04-actors-and-envelopes.md) explains that line.
 
 <!-- source: examples/book/01-loan-desk.js -->
 ```js
@@ -80,10 +106,35 @@ mount('card', answer, {
 
 Start the example server as described in the [quickstart](../../README.md#quickstart). On the address that the server prints, open `/examples/book/01-loan-desk.html`. The question stays above the card. The card shows `Tide tables`, `Return this book by 6 May 2026.` and `Author: Loan helper (agent, loan-helper)`.
 
+Look at which code supplies each piece. The question comes from the HTML file. The title and answer come from `answer`. The card adds the credit line from the `actor` value in page code. If you replace only the summary with the earlier HTML string, the card shows the tags and their brackets in the summary. There is no clickable **Pay now** link. The Node test gives the card that same string and checks that the summary contains a text node.
+
 ## Limits and common errors
 
-The contract checks the form of the data. It cannot tell if the return date is correct. Check the loan record before you use a date from the answer to make a decision. The date in this example comes from the fixed sample data.
+The contract checks the form of the data. A summary that says `Return this book by 7 May 2026.` satisfies the text rule, even if the record says 6 May. Check the loan record before you use a date in a model answer to make a decision. The date on this page comes from the fixed sample data.
 
-Use text for the title and summary. If you put `<strong>Tide tables</strong>` in the title, the card shows the angle brackets and tag names as text. To see a different kind of error, give `title` a number. The card shows a refusal because the contract requires text there. Restore the text to show the answer again.
+For example, change `title` to the number `6`. The question stays in place and the card shows this text in place of the answer.
 
-Keep `define()` before `mount()`. If you call `mount()` first on a page that has no definition for the card, it throws an error before it can add a card. The [Show a component](../guides/operations/show-a-component.md) operation page gives the API details and the errors.
+<!-- source: examples/book/01-errors.txt -->
+```text
+This content did not show because it did not match the rules of the application. Ask for this content again. If the refusal shows again, tell the owner of the application.
+```
+
+Open **Technical details** on the card to see which field failed. The detail starts with the name of the component. Restore the title text to show the answer again.
+
+<!-- source: examples/book/01-errors.txt -->
+```text
+card: data.title: must be a string
+```
+
+If you remove `define()` and reload the page, the card is missing. The heading and question still show. This time the page could not create a card, so there is no card to show a refusal. The browser console gives this error message. Keep `define()` before `mount()`. [Show a component](../guides/operations/show-a-component.md) gives the call and its errors.
+
+<!-- source: examples/book/01-errors.txt -->
+```text
+mount: no defined element for card
+```
+
+## What you know now
+
+The model can change the words in the answer. Page code chooses the card, where it appears and the controls a person can use. The kit checks the values and shows the accepted text inside the card.
+
+[Chapter 2](02-the-catalog-and-its-contracts.md) shows how to read the card rules and give the return date its own field.

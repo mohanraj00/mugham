@@ -18,7 +18,7 @@ The settings that page code gives an action control. The binding sets the tool a
 
 ## Actor
 
-The identity of a person, agent or system in the application. An actor has a type and an ID. It can also have a name.
+The identity of a person, agent or system in the application. An actor has a type and an ID. For example, Loan helper has type `agent` and ID `loan-helper`.
 
 ## Agent
 
@@ -52,25 +52,25 @@ The set of [component contracts](#contract) that the kit supplies.
 
 A reusable part of a page, such as a card or a button. The kit offers components as custom HTML elements.
 
-## Composition rule
-
-A check on how components fit together or fit in a region. For example, a rule limits the number of table columns at a given width.
-
 ## Confirm step
 
 A step that shows a message from the page and asks the person to accept or cancel before the kit sends the request.
 
 ## Contract
 
-The rules for a component. A contract declares the data the component accepts and lists its states, [tokens](#token) and [accessibility](#accessibility) rules.
+The rules for a component. A contract declares the data the component accepts and lists its states, [tokens](#token) and [accessibility](#accessibility) rules. For example, the loan card requires a title and permits a date.
 
 ## Contract version
 
 The version number in a component contract. The kit uses the version of the contract and the version in the fill to check if they agree.
 
-## Correction
+## Correction edit
 
 A [typed edit](#typed-edit) that replaces an incorrect value with a correct value.
+
+## Correction message
+
+Instructions from the kit for fixing errors in a fill. For example, the message can tell the desk to give the date as `YYYY-MM-DD`.
 
 ## CSS custom property
 
@@ -90,7 +90,15 @@ A form field whose value a person can change. An [action binding](#action-bindin
 
 ## Envelope
 
-The data for one message. It identifies the [actor](#actor) and carries the [message parts](#message-part).
+The data for one message. It identifies the [actor](#actor) and carries the [message parts](#message-part). For example, one envelope carries the identity of Loan helper, an opening sentence and the return-date card.
+
+## Error code
+
+A stable name for a kind of error that the kit finds. For example, `missing-required` can tell the desk that it must give the card a title.
+
+## Error path
+
+The location of the problem in the input. For example, `data.title` points to the title inside a fill's `data` object.
 
 ## Field
 
@@ -98,7 +106,7 @@ A named item in the data of a [fill](#fill), such as `title`.
 
 ## Fill
 
-Data for one component. A fill gives the component name, the [contract version](#contract-version) and the field values. It can also give [slots](#slot).
+Data for one component. A fill gives the component name, the [contract version](#contract-version) and the field values. It can also give [slots](#slot). For example, the loan card fill gives `Tide tables` as the title and `2026-05-06` as the date.
 
 ## Fixture
 
@@ -114,7 +122,7 @@ A browser mode that uses a limited set of system colors in place of page colors.
 
 ## Idempotency key
 
-A value that identifies one action across its attempts. The service uses the same key on a retry to avoid applying the same operation twice.
+A value that identifies one action across its attempts. For example, if a renewal succeeds but its reply does not arrive, the service uses the same key on the retry to avoid renewing that loan again.
 
 ## Judgment
 
@@ -150,7 +158,7 @@ A system preference that the browser exposes. The kit uses it to reduce animatio
 
 ## Refusal
 
-The result of rejecting data that fails a check. A component shows a refusal as text when it cannot accept a fill.
+The result of rejecting data that fails a check. For example, if the loan card gets a number for its title, it shows text that says why the answer did not show and what the person can do next.
 
 ## Request ID
 
@@ -174,7 +182,11 @@ A program that supplies data or applies changes through its [API](#api).
 
 ## Slot
 
-A named place in a fill for information about its content, such as authorship.
+A named place in a fill for information about its content. For example, the `authorship` slot credits Loan helper for the loan card.
+
+## State
+
+A value that tells which condition a message, component or action is in. For example, the loan desk gives a complete message the state `final`.
 
 ## Theme
 
@@ -190,7 +202,7 @@ A named design value, such as a text color or a gap size. The kit exposes tokens
 
 ## Tool
 
-A named operation that the application can ask its code or a service to perform, such as renewing a loan.
+A named operation that the application can ask its code or a service to perform. For example, the loan desk can call a renewal tool with `L-1` as the loan ID.
 
 ## Typed edit
 
