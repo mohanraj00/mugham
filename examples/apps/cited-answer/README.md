@@ -208,4 +208,5 @@ the cluster, add `--read-url` with the address of its read listener to the argum
 - `tests/browser/cited-answer.mjs`: the main flow in the light and the dark themes and at 375 CSS px, with the
   accessibility checks and the hover and focus layout of each control.
 - `tests/test_cited_answer_seam.py`: the seam test against an aavanam backend, with a snapshot case. It skips with no
-  backend. The layer cases run only with `MUGHAM_SEAM_LAYER=1` and a backend with `--profile aavanam/layer/v1`.
+  backend. The layer cases run only with `MUGHAM_SEAM_LAYER=1` and a backend with `--profile aavanam/layer/v1`. The CI
+  job `store-seam` sets both, so a backend with no layer profile fails the job.

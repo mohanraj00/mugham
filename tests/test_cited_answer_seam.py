@@ -9,7 +9,8 @@ the fixture API of the example.
 The host options (#310) have seam cases too. A snapshot that is not the head gives the answers of its own pages, and
 no read goes to the head. The layer cases run only if MUGHAM_SEAM_LAYER is set, because the backend must declare the
 profile `aavanam/layer/v1` (the option `--profile aavanam/layer/v1` of aavanam-server). The layered answers must be the
-same as the answers of the fixture API with the same layer."""
+same as the answers of the fixture API with the same layer. The CI job `store-seam` sets MUGHAM_SEAM_LAYER and starts
+the backend with the profile. A backend that does not declare the profile then fails the layer cases."""
 import os
 from pathlib import Path
 import sys
@@ -105,7 +106,11 @@ class LayerSeamTest(unittest.TestCase):
         cls.read = stores.HttpStore(READ_URL)
         cls.fixture = stores.FixtureStore()
         load_store.publish(WRITE_SOCKET, cls.read, VALIDATOR_PORT)
-        cls.layers = stores.load_layers(stores.socket_call(WRITE_SOCKET))
+        # A backend that does not declare the profile refuses the layer. That is a failure, not a skip.
+        try:
+            cls.layers = stores.load_layers(stores.socket_call(WRITE_SOCKET))
+        except stores.StoreError as error:
+            raise AssertionError('the backend refused the layer: start it with --profile aavanam/layer/v1 (%s)' % error) from None
 
     def test_the_backend_gives_the_same_layered_answers(self):
         layer = ('members', self.layers['members'])
