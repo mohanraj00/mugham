@@ -248,6 +248,9 @@ class DefaultServerTest(Served):
     def test_no_route_and_no_label_by_default(self):
         self.assertEqual(self.line(message=EAST)[0], 404)
         self.assertEqual(self.ask(question=EAST, branch='east', label='members'), (400, {'error': 'The label is not configured.'}))
+        # A label that is not a string gets a response, also a list or an object.
+        for label in ([], {}, ['members'], 3, True):
+            self.assertEqual(self.ask(question=EAST, branch='east', label=label), (400, {'error': 'The label must be a string.'}), label)
         self.assertEqual(cited_answer_server.options(self.server), [])
 
 
@@ -338,6 +341,16 @@ class RouteTest(Served):
         for body in ('null', '[1]', '7', '"x"'):
             self.assertEqual(self.call('/v1/answer', body)[0], 400, body)
             self.assertEqual(self.call('/api/ask', body)[0], 400, body)
+
+    def test_each_field_of_a_bad_type_gets_a_response(self):
+        # A value that is not a string never reaches a lookup or a string method: each request gets HTTP 400.
+        for value in ([], {}, ['east'], 3, True):
+            for key in ('branch', 'collection', 'question', 'label'):
+                request = dict({'collection': 'hours', 'question': EAST, 'branch': 'east'}, **{key: value})
+                self.assertEqual(self.call('/api/ask', json.dumps(request))[0], 400, (key, value))
+            for key in ('branch', 'message', 'id', 'v', 'label'):
+                request = dict({'v': 1, 'id': 'q1', 'message': EAST}, **{key: value})
+                self.assertEqual(self.call('/v1/answer', json.dumps(request))[0], 400, (key, value))
 
     def test_each_check_of_the_page_route_applies(self):
         body = json.dumps({'v': 1, 'id': 'q1', 'message': EAST})

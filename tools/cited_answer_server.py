@@ -201,6 +201,8 @@ class Handler(FileHandler):
             label = self.header_label()
             if label is None:
                 return self.json(403, {'error': SCOPE_ERROR, 'reason': hosting.UNKNOWN_SCOPE})
+        elif label is not None and not isinstance(label, str):
+            return self.json(400, {'error': 'The label must be a string.'})
         elif label is not None and label not in self.server.layers:
             return self.json(400, {'error': 'The label is not configured.'})
         question = question.strip()
