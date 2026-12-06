@@ -46,7 +46,7 @@ class ManifestTest(unittest.TestCase):
                          ['arrange/arranges.json', 'catalog/contracts.json', 'catalog/fills.json',
                           'catalog/resolved.json', 'catalog/short.json',
                           'envelope/envelopes.json', 'envelope/generate.py', 'envelope/streams.json',
-                          'queue/records.json', 'surface/exports.json', 'surface/parts.json',
+                          'queue/records.json', 'surface/error-codes.json', 'surface/exports.json', 'surface/parts.json',
                           'surface/refusal.json', 'surface/tokens.json'])
         self.assertEqual(run.read_manifest(SET), manifest)
 
@@ -152,8 +152,56 @@ class ChangedSetTest(unittest.TestCase):
         self.assertEqual(len(report['failed']), 1)
         self.assertEqual(report['failed'][0]['expected'], {'errors': ['data.other']})
 
+    def test_a_case_with_the_wrong_number_of_expected_codes_stops_the_run(self):
+        self.change('catalog/fills.json', lambda value: value['cases'][0].update(errorCodes=[]))
+        self.write_manifest('1.2.1')
+        with self.assertRaisesRegex(run.Stop, 'needs one code for each error'):
+            run.run(self.set, VALIDATOR, kinds=['fill'], codes=True)
+
 
 class RunTest(unittest.TestCase):
+    def test_code_mode_accepts_different_words_and_order_but_rejects_wrong_codes(self):
+        case = {'id': 'case', 'name': 'sample', 'expected': {
+            'errors': ['data.label: text A', 'data.label: text B', 'data.other: text C'],
+            'errorCodes': ['too-long', 'invalid-format', 'unknown-field'],
+        }}
+        answer = {'errors': ['data.other: new C', 'data.label: new B', 'data.label: new A'],
+                  'errorCodes': ['unknown-field', 'invalid-format', 'too-long']}
+        self.assertIsNone(run.failure(case, answer, False, codes=True))
+        self.assertIsNotNone(run.failure(case, answer, True, codes=True))
+        for error_codes in (None, [], ['unknown-field', 'invalid-format'], ['unknown-field', None, 'too-long'],
+                            ['too-long', 'invalid-format', 'unknown-field']):
+            with self.subTest(error_codes=error_codes):
+                self.assertIsNotNone(run.failure(case, dict(answer, errorCodes=error_codes), False, codes=True))
+
+    def test_an_independent_validator_can_use_other_words_in_code_mode(self):
+        command = [sys.executable, '-c', '''
+import json
+import sys
+
+for line in sys.stdin:
+    request = json.loads(line)
+    errors, codes = [], []
+    fill = request['fill']
+    contract = request['catalog'][fill['component']]
+    for key, field in contract['data'].items():
+        if field['required'] and key not in fill['data']:
+            errors.append('data.' + key + ': supply this field')
+            codes.append('missing-required')
+    print(json.dumps({'id': request['id'], 'errors': errors, 'errorCodes': codes}))
+''']
+        with tempfile.TemporaryDirectory() as folder:
+            fixture = Path(folder) / 'v1'
+            shutil.copytree(SET, fixture)
+            path = fixture / 'catalog/fills.json'
+            value = json.loads(path.read_text(encoding='utf-8'))
+            value['cases'] = [next(case for case in value['cases']
+                                   if case['errors'] == ['data.title: a required field is missing'])]
+            path.write_text(json.dumps(value), encoding='utf-8')
+            (fixture / 'manifest.json').write_text(run.manifest_text(fixture, '1.2.1'), encoding='utf-8')
+            self.assertTrue(run.run(fixture, command, kinds=['fill'], codes=True)['passed'])
+            self.assertFalse(run.run(fixture, command, kinds=['fill'], full_text=True, codes=True)['passed'])
+
     def test_the_python_validator_passes_with_paths_and_with_full_texts(self):
         counts = None
         for full_text in (False, True):
@@ -236,6 +284,15 @@ class RunTest(unittest.TestCase):
 
 
 class ErrorPathTest(unittest.TestCase):
+    def test_each_fill_contract_short_and_arrange_error_has_one_stable_code(self):
+        codes = json.loads((SET / 'surface/error-codes.json').read_text(encoding='utf-8'))['codes']
+        self.assertEqual(sorted(set(codes)), codes)
+        for name in ('catalog/fills.json', 'catalog/contracts.json', 'catalog/short.json', 'arrange/arranges.json'):
+            for case in json.loads((SET / name).read_text(encoding='utf-8'))['cases']:
+                with self.subTest(file=name, case=case['name']):
+                    self.assertEqual(len(case['errors']), len(case['errorCodes']))
+                    self.assertTrue(set(case['errorCodes']) <= set(codes))
+
     def test_each_expected_error_starts_with_a_path_then_a_colon_and_a_space(self):
         # The kit tests compare the errors of the two validators with these texts, so the two give this form.
         count = 0

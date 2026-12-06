@@ -1,0 +1,33 @@
+{
+ "codes": [
+  "conflicting-fields",
+  "count-mismatch",
+  "description-mismatch",
+  "duplicate-value",
+  "empty-section",
+  "grid-columns",
+  "heading-order",
+  "invalid-data",
+  "invalid-format",
+  "invalid-limits",
+  "label-mismatch",
+  "missing-required",
+  "not-allowed-value",
+  "one-primary",
+  "out-of-range",
+  "recursive-contract",
+  "slot-not-declared",
+  "too-deep",
+  "too-few",
+  "too-long",
+  "too-many",
+  "too-many-errors",
+  "too-short",
+  "type-mismatch",
+  "unknown-action",
+  "unknown-component",
+  "unknown-field",
+  "unknown-region",
+  "unknown-version"
+ ]
+}

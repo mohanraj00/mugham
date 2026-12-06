@@ -1,3 +1,5 @@
+import { diagnostic, errorTexts } from './diagnostics.js';
+
 // A pair is valid only when both of its entries are finite numbers.
 export function isNumberPair(value) {
   return Array.isArray(value) && value.length === 2 && Object.hasOwn(value, 0) && Object.hasOwn(value, 1)
@@ -67,16 +69,25 @@ export function rangeEditProblem(value, { minimum, maximum, step }, grid, [min, 
 
 // Call this after the fill has passed the checks for required fields and their types.
 export function rangeErrors(data, prefix) {
+  return errorTexts(rangeDiagnostics(data, prefix));
+}
+
+export function rangeDiagnostics(data, prefix) {
   const { minimum, maximum, step, value } = data;
-  if (maximum < minimum) return [prefix + 'maximum: must be at least the minimum'];
-  if (step <= 0) return [prefix + 'step: must be more than zero'];
+  if (maximum < minimum) return [diagnostic(prefix + 'maximum', 'invalid-limits', 'must be at least the minimum',
+    { hint: 'Give a maximum at or above minimum.' })];
+  if (step <= 0) return [diagnostic(prefix + 'step', 'invalid-limits', 'must be more than zero',
+    { hint: 'Give a step greater than zero.' })];
   const grid = stepGrid(data);
   const pair = Array.isArray(value);
   const values = pair ? value : [value];
   for (const [index, number] of values.entries()) {
     const path = prefix + (pair ? `value[${index}]` : 'value');
-    if (number < minimum || number > maximum) return [path + ': the number is outside the range'];
-    if (!grid.onStep(number)) return [path + ': the number is off a step'];
+    if (number < minimum || number > maximum) return [diagnostic(path, 'out-of-range', 'the number is outside the range',
+      { hint: 'Give a number within minimum and maximum.' })];
+    if (!grid.onStep(number)) return [diagnostic(path, 'out-of-range', 'the number is off a step',
+      { hint: 'Use a value at a multiple of step from minimum.' })];
   }
-  return pair && value[0] > value[1] ? [prefix + 'value: the low value is more than the high value'] : [];
+  return pair && value[0] > value[1] ? [diagnostic(prefix + 'value', 'invalid-limits', 'the low value is more than the high value',
+    { hint: 'Give the lower value first.' })] : [];
 }

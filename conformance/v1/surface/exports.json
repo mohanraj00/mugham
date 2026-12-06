@@ -7,6 +7,8 @@
   "src/kit.js": [
    "bindFollowUp",
    "bindSource",
+   "checkFill",
+   "correction",
    "createKit",
    "createRunSteps",
    "describe",

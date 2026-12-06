@@ -1,15 +1,16 @@
 {
   "files": {
-    "arrange/arranges.json": "10d1a28a95c09db4d4088bc8d1594b2b741f61e1fc3cc3f4287ffc727e149cc3",
-    "catalog/contracts.json": "769a39c2f97a6d7cb8fc5eba0489b3f83de75ba3067ad96b44815d7bd471d767",
-    "catalog/fills.json": "01f0280320645d0339448fef4211c5d7423efc23475f2e6c6b4d7f0581bf6ee5",
+    "arrange/arranges.json": "df726caba640924da1111becd7cf16877b4b722f11cfcd62eeeca791707a2872",
+    "catalog/contracts.json": "483705d4348924283eaaf068bf03bb49d74cbb1b5e90309285a5a25d42ad7400",
+    "catalog/fills.json": "6db5014b7040f6a044af01d1193b6c53de8022f761abb46546de89a8cd36ff1a",
     "catalog/resolved.json": "0cb63ef9e5acc1ce507356cddd800f315b3265f447c495ab6e127c0353425591",
-    "catalog/short.json": "a915c4662ac18b3369ef1e685000186afb94ba41297b27b545ef964c52aaa13e",
+    "catalog/short.json": "2cef44d7477f6ba81a39bfb1fe8b80a01cc3daf3ea7e5b064ad609811a8daa91",
     "envelope/envelopes.json": "b418e96502fb6ae5aa105b57f467db9d764fd81d06148db7392694ca26c90857",
     "envelope/generate.py": "4e3307c0afaadfa1b333830d9c3bf65173ac0d4169057266ae882fd86bd5e505",
     "envelope/streams.json": "387871b05479859ef01cf13ad2287a02d5c1b5557727748e40789550d8982235",
     "queue/records.json": "b7d157b7cf1f66568bfee0048fe383fcb91d9cf2cbb78dd21cbbcef4568a5664",
-    "surface/exports.json": "ce8e4c8e7b43aae59cc35c5334ee6729ce7fb50ebe9b5138d0d558b0ceec7ff7",
+    "surface/error-codes.json": "d8e6eb9404a7fe105ea82f22af7c603b622129bb0d435a75be6c83b40f7f7a1e",
+    "surface/exports.json": "250af476a76a0f5f1f274d64f8799679a2b0390937b2ebd99fba17038ddce66a",
     "surface/parts.json": "e5dafe8a211f1659e5966c26868b244bdfb6a09b8f13be93bfa390b91e60c6b3",
     "surface/refusal.json": "13e1608b5c0c440ba3ee5f93afb73a4d91cd87d9f23f41d764969591617d3bf8",
     "surface/tokens.json": "b38068a2edcbf2a8bdf46e811b63dda510763190e9a216a2a7c0f07a7ace28c7"

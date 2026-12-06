@@ -4,9 +4,10 @@
 // The validator never changes the fill or the contract.
 import CONTRACT_SCHEMA from '../../catalog/schema/contract.schema.json' with { type: 'json' };
 import FILL_SCHEMA from '../../catalog/schema/fill.schema.json' with { type: 'json' };
-import { isNumberPair, rangeErrors } from './range.js';
-import { sourceShapeErrors } from './source.js';
-import { followUpShapeErrors } from '../actions/follow-up.js';
+import { isNumberPair, rangeDiagnostics } from './range.js';
+import { sourceShapeDiagnostics } from './source.js';
+import { followUpShapeDiagnostics } from '../actions/follow-up.js';
+import { countHint, diagnostic, errorTexts, textHint } from './diagnostics.js';
 
 export { parseLinkURL } from './rich-text-value.js';
 
@@ -50,13 +51,13 @@ const length = (text, limit = Infinity) => {
 // engine (#238). Each conformance case has fewer errors, so its errors stay the same as in tools/catalog.py.
 const MAX_CHECK_ERRORS = 100;
 const STOPPED = `more than ${MAX_CHECK_ERRORS} errors, and the validator stopped`;
-const ERRORS_FULL = `(fill): ${STOPPED}`;
-const full = (errors) => errors.length > 0 && errors[errors.length - 1] === ERRORS_FULL;
+const tooManyErrors = (path) => diagnostic(path, 'too-many-errors', STOPPED);
+const full = (errors) => errors.at(-1)?.code === 'too-many-errors' && errors.at(-1).path === '(fill)';
 
 function append(errors, more) {
   for (const error of more) {
     if (full(errors)) break;
-    errors.push(error === ERRORS_FULL || errors.length >= MAX_CHECK_ERRORS ? ERRORS_FULL : error);
+    errors.push(errors.length >= MAX_CHECK_ERRORS ? tooManyErrors('(fill)') : error);
   }
   return errors;
 }
@@ -85,6 +86,36 @@ function canonical(value) {
 }
 
 export function schemaErrors(value, schema, root = schema, path = '', label = '(value)') {
+  return errorTexts(schemaDiagnostics(value, schema, root, path, label));
+}
+
+function numberHint(min, max, type = 'a number') {
+  const lower = min === undefined ? '' : ` of at least ${min}`;
+  const upper = max === undefined ? '' : `${lower ? ' and' : ' of'} at most ${max}`;
+  return `Give ${type}${lower}${upper}.`;
+}
+
+function schemaHint(schema) {
+  if (own(schema, 'const')) return `Give ${JSON.stringify(schema.const)}.`;
+  if (own(schema, 'enum')) return `Give one of ${schema.enum.map((item) => JSON.stringify(item)).join(', ')}.`;
+  if (own(schema, 'maxLength') || schema.minLength) return textHint(schema.minLength, schema.maxLength);
+  if (own(schema, 'maxItems') || schema.minItems) return countHint(schema.minItems, schema.maxItems, 'items');
+  if (own(schema, 'maxProperties') || schema.minProperties) return countHint(schema.minProperties, schema.maxProperties, 'keys');
+  if (schema.type === 'number' || schema.type === 'integer') return numberHint(schema.minimum, schema.maximum, TYPE_NAMES[schema.type]);
+  if (schema.type) return `Give ${TYPE_NAMES[schema.type]}.`;
+  return undefined;
+}
+
+function patternHint(schema) {
+  if (schema === FILL_SCHEMA.properties.version) return 'Give a version as MAJOR.MINOR.PATCH.';
+  if (schema === FILL_SCHEMA.properties.component) return `Give a lowercase component name of at most ${schema.maxLength} characters.`;
+  if (schema === FILL_SCHEMA.properties.slots.properties.citation.properties.locator) {
+    return `Give an HTTPS address of at most ${schema.maxLength} characters.`;
+  }
+  return schema.maxLength === undefined ? 'Use the declared format.' : `Use the declared format with at most ${schema.maxLength} characters.`;
+}
+
+export function schemaDiagnostics(value, schema, root = schema, path = '', label = '(value)', safePath = path) {
   for (const key of Object.keys(schema)) {
     if (!KEYWORDS.has(key)) throw new Error('unsupported schema keyword ' + key);
   }
@@ -92,73 +123,92 @@ export function schemaErrors(value, schema, root = schema, path = '', label = '(
   if (own(schema, '$ref')) {
     const ref = schema.$ref;
     if (!ref.startsWith('#/$defs/')) throw new Error('unsupported $ref ' + ref);
-    return schemaErrors(value, root.$defs[ref.slice('#/$defs/'.length)], root, path, label);
+    return schemaDiagnostics(value, root.$defs[ref.slice('#/$defs/'.length)], root, path, label, safePath);
   }
+  const correctionPath = safePath || label;
+  const fail = (code, detail) => diagnostic(at, code, detail, { hint: schemaHint(schema), correctionPath });
   if (own(schema, 'oneOf')) {
-    const results = schema.oneOf.map((branch) => schemaErrors(value, branch, root, path, label));
+    const results = schema.oneOf.map((branch) => schemaDiagnostics(value, branch, root, path, label, safePath));
     const passed = results.filter((errors) => errors.length === 0).length;
-    if (passed > 1) return [`${at}: matches more than one form`];
+    if (passed > 1) return [diagnostic(at, 'not-allowed-value', 'matches more than one form', { correctionPath })];
     if (passed === 0) return results.reduce((best, errors) => (errors.length < best.length ? errors : best));
     // The other keywords of the schema also apply, for example the properties next to a oneOf of required keys.
   }
   if (own(schema, 'const') && canonical(value) !== canonical(schema.const)) {
-    return [`${at}: must be ${JSON.stringify(schema.const)}`];
+    return [fail('not-allowed-value', `must be ${JSON.stringify(schema.const)}`)];
   }
   if (own(schema, 'enum') && !schema.enum.some((item) => canonical(item) === canonical(value))) {
-    return [`${at}: must be one of ${schema.enum.map((item) => JSON.stringify(item)).join(', ')}`];
+    return [fail('not-allowed-value', `must be one of ${schema.enum.map((item) => JSON.stringify(item)).join(', ')}`)];
   }
-  if (own(schema, 'type') && !isType(value, schema.type)) return [`${at}: must be ${TYPE_NAMES[schema.type]}`];
+  if (own(schema, 'type') && !isType(value, schema.type)) return [fail('type-mismatch', `must be ${TYPE_NAMES[schema.type]}`)];
   const errors = [];
   if (typeof value === 'string') {
     const count = length(value, own(schema, 'maxLength') ? schema.maxLength : (schema.minLength ?? 0));
-    if (count < (schema.minLength ?? 0)) errors.push(`${at}: fewer than ${schema.minLength} characters`);
-    if (own(schema, 'maxLength') && count > schema.maxLength) errors.push(`${at}: more than ${schema.maxLength} characters`);
+    if (count < (schema.minLength ?? 0)) errors.push(fail('too-short', `fewer than ${schema.minLength} characters`));
+    if (own(schema, 'maxLength') && count > schema.maxLength) errors.push(fail('too-long', `more than ${schema.maxLength} characters`));
     if (own(schema, 'pattern') && !new RegExp(schema.pattern, 'u').test(value)) {
-      errors.push(`${at}: does not agree with the pattern ${schema.pattern}`);
+      errors.push(diagnostic(at, 'invalid-format', `does not agree with the pattern ${schema.pattern}`,
+        { hint: patternHint(schema), correctionPath }));
     }
   }
   if (isType(value, 'number')) {
-    if (own(schema, 'minimum') && value < schema.minimum) errors.push(`${at}: less than the minimum ${schema.minimum}`);
-    if (own(schema, 'maximum') && value > schema.maximum) errors.push(`${at}: more than the maximum ${schema.maximum}`);
+    if (own(schema, 'minimum') && value < schema.minimum) errors.push(fail('out-of-range', `less than the minimum ${schema.minimum}`));
+    if (own(schema, 'maximum') && value > schema.maximum) errors.push(fail('out-of-range', `more than the maximum ${schema.maximum}`));
   }
   if (Array.isArray(value)) {
-    if (value.length < (schema.minItems ?? 0)) errors.push(`${at}: fewer than ${schema.minItems} items`);
+    if (value.length < (schema.minItems ?? 0)) errors.push(fail('too-few', `fewer than ${schema.minItems} items`));
     // Do not read the items of a list that is too long. Its size can have no limit.
-    if (own(schema, 'maxItems') && value.length > schema.maxItems) return [...errors, `${at}: more than ${schema.maxItems} items`];
-    if (schema.uniqueItems && new Set(value.map(canonical)).size !== value.length) errors.push(`${at}: the items are not unique`);
+    if (own(schema, 'maxItems') && value.length > schema.maxItems) return [...errors, fail('too-many', `more than ${schema.maxItems} items`)];
+    if (schema.uniqueItems && new Set(value.map(canonical)).size !== value.length) {
+      errors.push(diagnostic(at, 'duplicate-value', 'the items are not unique', { correctionPath }));
+    }
     if (own(schema, 'items')) {
       for (let index = 0; index < value.length && !full(errors); index += 1) {
-        append(errors, schemaErrors(value[index], schema.items, root, `${path}[${index}]`, label));
+        append(errors, schemaDiagnostics(value[index], schema.items, root, `${path}[${index}]`, label, `${safePath}[${index}]`));
       }
     }
   }
   if (isObject(value)) {
     const keys = Object.keys(value);
-    if (keys.length < (schema.minProperties ?? 0)) errors.push(`${at}: fewer than ${schema.minProperties} keys`);
+    if (keys.length < (schema.minProperties ?? 0)) errors.push(fail('too-few', `fewer than ${schema.minProperties} keys`));
     // Do not read the keys of an object that is too large. Its size can have no limit.
-    if (own(schema, 'maxProperties') && keys.length > schema.maxProperties) return [...errors, `${at}: more than ${schema.maxProperties} keys`];
+    if (own(schema, 'maxProperties') && keys.length > schema.maxProperties) return [...errors, fail('too-many', `more than ${schema.maxProperties} keys`)];
     // An object with no maxProperties can have very many unknown keys. Do not make an error for each of them.
     const properties = schema.properties ?? {};
     if (schema.additionalProperties === false) {
       let unknown = 0;
       for (const key of keys) {
-        if (!own(properties, key) && ++unknown > MAX_UNKNOWN) return [...errors, `${at}: more than ${MAX_UNKNOWN} unknown keys`];
+        if (!own(properties, key) && ++unknown > MAX_UNKNOWN) {
+          return [...errors, diagnostic(at, 'too-many', `more than ${MAX_UNKNOWN} unknown keys`,
+            { correctionPath, hint: 'Use only declared fields.' })];
+        }
       }
     }
     for (const key of schema.required ?? []) {
-      if (!own(value, key)) errors.push(`${at}: missing key ${key}`);
+      if (!own(value, key)) {
+        const child = safePath ? `${safePath}.${key}` : key;
+        errors.push(diagnostic(at, 'missing-required', `missing key ${key}`,
+          { correctionPath, hint: `Give ${child}. ${schemaHint(properties[key] ?? {}) ?? ''}`.trim() }));
+      }
     }
     for (const key of keys) {
       const child = path ? `${path}.${shown(key)}` : shown(key);
       if (own(schema, 'propertyNames')) {
-        for (const error of schemaErrors(key, schema.propertyNames, root, child, label)) {
-          errors.push(`${child}: the key name ${error.split(': ').slice(1).join(': ')}`);
+        for (const error of schemaDiagnostics(key, schema.propertyNames, root, child, label, safePath)) {
+          errors.push(diagnostic(child, error.code, `the key name ${error.message.split(': ').slice(1).join(': ')}`,
+            { correctionPath, hint: 'Use the declared format for key names.' }));
         }
       }
       if (full(errors)) break;
-      if (own(properties, key)) append(errors, schemaErrors(value[key], properties[key], root, child, label));
-      else if (schema.additionalProperties === false) errors.push(path ? `${path}: unknown key ${shown(key)}` : `${shown(key)}: unknown key`);
-      else if (isObject(schema.additionalProperties)) append(errors, schemaErrors(value[key], schema.additionalProperties, root, child, label));
+      if (own(properties, key)) {
+        const safeChild = safePath ? `${safePath}.${key}` : key;
+        append(errors, schemaDiagnostics(value[key], properties[key], root, child, label, safeChild));
+      } else if (schema.additionalProperties === false) {
+        const code = schema === FILL_SCHEMA.properties.slots ? 'slot-not-declared' : 'unknown-field';
+        errors.push(diagnostic(path || child, code, path ? `unknown key ${shown(key)}` : 'unknown key', { correctionPath }));
+      } else if (isObject(schema.additionalProperties)) {
+        append(errors, schemaDiagnostics(value[key], schema.additionalProperties, root, child, label, safePath));
+      }
     }
   }
   return errors;
@@ -196,50 +246,57 @@ function reaches(catalog, start, goal) {
 // The errors of one contract, with the rules of tools/catalog.py (catalog/schema/README.md). catalog maps a
 // component name to a valid contract. Each component field must name a contract in catalog.
 export function contractErrors(contract, catalog) {
-  const errors = schemaErrors(contract, CONTRACT_SCHEMA, CONTRACT_SCHEMA, '', '(contract)');
-  if (full(errors)) errors[errors.length - 1] = `(contract): ${STOPPED}`;
+  return errorTexts(contractDiagnostics(contract, catalog));
+}
+
+export function contractDiagnostics(contract, catalog) {
+  const errors = schemaDiagnostics(contract, CONTRACT_SCHEMA, CONTRACT_SCHEMA, '', '(contract)');
+  if (full(errors)) errors[errors.length - 1] = tooManyErrors('(contract)');
   if (errors.length) return errors;
   const partNames = new Set();
   (contract.parts ?? []).forEach(({ name }, index) => {
-    if (partNames.has(name)) errors.push(`parts[${index}].name: the part name is not unique`);
+    if (partNames.has(name)) errors.push(diagnostic(`parts[${index}].name`, 'duplicate-value', 'the part name is not unique'));
     partNames.add(name);
   });
-  if (!contract.states.includes('default')) errors.push('states: must include default');
+  if (!contract.states.includes('default')) errors.push(diagnostic('states', 'not-allowed-value', 'must include default'));
   const { accessibility } = contract;
   if (accessibility.role === 'none' && own(accessibility, 'name')) {
-    errors.push('accessibility.name: a component with the role none has no accessible name');
+    errors.push(diagnostic('accessibility.name', 'not-allowed-value', 'a component with the role none has no accessible name'));
   }
   if (accessibility.role !== 'none' && !own(accessibility, 'name')) {
-    errors.push('accessibility.name: a component with a role needs an accessible name');
+    errors.push(diagnostic('accessibility.name', 'missing-required', 'a component with a role needs an accessible name'));
   }
   if (own(accessibility.name ?? {}, 'field')) {
     const field = own(contract.data, accessibility.name.field) ? contract.data[accessibility.name.field] : undefined;
-    if (!field || field.type !== 'text' || !field.required) errors.push('accessibility.name: the field must be a required text field');
+    if (!field || field.type !== 'text' || !field.required) {
+      errors.push(diagnostic('accessibility.name', 'type-mismatch', 'the field must be a required text field'));
+    }
   }
   for (const [path, field] of fieldsOf(contract)) {
-    if ((field.min_length ?? 0) > (field.max_length ?? Infinity)) errors.push(path + ': min_length is more than max_length');
-    if ((field.min_items ?? 0) > (field.max_items ?? Infinity)) errors.push(path + ': min_items is more than max_items');
-    if ((field.minimum ?? -Infinity) > (field.maximum ?? Infinity)) errors.push(path + ': minimum is more than maximum');
+    if ((field.min_length ?? 0) > (field.max_length ?? Infinity)) errors.push(diagnostic(path, 'invalid-limits', 'min_length is more than max_length'));
+    if ((field.min_items ?? 0) > (field.max_items ?? Infinity)) errors.push(diagnostic(path, 'invalid-limits', 'min_items is more than max_items'));
+    if ((field.minimum ?? -Infinity) > (field.maximum ?? Infinity)) errors.push(diagnostic(path, 'invalid-limits', 'minimum is more than maximum'));
   }
   for (const [key, field] of Object.entries(contract.data)) {
     if (!own(field, 'columns_of')) continue;
     const { field: name } = field.columns_of;
     if (own(contract.data, name) ? contract.data[name].type !== 'source' : true) {
-      errors.push(`data.${key}.columns_of.field: the contract has no source field ${name}`);
+      errors.push(diagnostic(`data.${key}.columns_of.field`, 'unknown-field', `the contract has no source field ${name}`));
     }
-    if (field.required) errors.push(`data.${key}.columns_of: the field ${key} must be optional`);
-    if (field.items.type !== 'text') errors.push(`data.${key}.columns_of: the items of the field ${key} must be text`);
+    if (field.required) errors.push(diagnostic(`data.${key}.columns_of`, 'conflicting-fields', `the field ${key} must be optional`));
+    if (field.items.type !== 'text') errors.push(diagnostic(`data.${key}.columns_of`, 'type-mismatch', `the items of the field ${key} must be text`));
   }
   (contract.exactly_one ?? []).forEach((group, index) => group.forEach((name, item) => {
-    if (!own(contract.data, name)) errors.push(`exactly_one[${index}][${item}]: the contract has no field ${name}`);
-    else if (contract.data[name].required) errors.push(`exactly_one[${index}][${item}]: the field ${name} must be optional`);
+    const path = `exactly_one[${index}][${item}]`;
+    if (!own(contract.data, name)) errors.push(diagnostic(path, 'unknown-field', `the contract has no field ${name}`));
+    else if (contract.data[name].required) errors.push(diagnostic(path, 'conflicting-fields', `the field ${name} must be optional`));
   }));
   if (contract.ai_content && !contract.slots?.authorship?.required) {
-    errors.push('slots.authorship: a contract with ai_content must declare a required authorship slot');
+    errors.push(diagnostic('slots.authorship', 'missing-required', 'a contract with ai_content must declare a required authorship slot'));
   }
   for (const [path, target] of references(contract)) {
-    if (!own(catalog, target)) errors.push(`${path}: no contract has the name ${target}`);
-    else if (reaches(catalog, target, contract.name)) errors.push(`${path}: the contract contains itself through ${target}`);
+    if (!own(catalog, target)) errors.push(diagnostic(path, 'unknown-component', `no contract has the name ${target}`));
+    else if (reaches(catalog, target, contract.name)) errors.push(diagnostic(path, 'recursive-contract', `the contract contains itself through ${target}`));
   }
   return errors;
 }
@@ -275,11 +332,15 @@ function timeMinutes(value) {
 }
 
 export function timeProblem(value, limits) {
+  return timeCheck(value, limits)?.detail ?? null;
+}
+
+function timeCheck(value, limits) {
   const minutes = timeMinutes(value);
-  if (minutes === null) return 'must be a time as HH:MM';
-  if (outsideLimits(value, limits)) return 'the time is outside the range';
+  if (minutes === null) return { code: 'invalid-format', detail: 'must be a time as HH:MM' };
+  if (outsideLimits(value, limits)) return { code: 'out-of-range', detail: 'the time is outside the range' };
   const start = timeMinutes(limits.earliest) ?? 0;
-  return (minutes - start) % (limits.step ?? 1) ? 'the time is off a step' : null;
+  return (minutes - start) % (limits.step ?? 1) ? { code: 'out-of-range', detail: 'the time is off a step' } : null;
 }
 
 export function isLocalDateTime(value) {
@@ -293,75 +354,106 @@ export function hasTimeZoneForm(name) {
 function dateAndTimeErrors(name, data, prefix) {
   const { value, earliest, latest } = data;
   if (name === 'date-range-field') {
-    if (earliest > latest) return [prefix + 'earliest: the earliest date is after the latest date'];
+    if (earliest > latest) return [diagnostic(prefix + 'earliest', 'invalid-limits', 'the earliest date is after the latest date',
+      { hint: 'Give an earliest date that is at or before latest.' })];
     const problem = dateRangeProblem(value, data);
     if (!problem) return [];
-    if (problem.index !== undefined) return [prefix + `value[${problem.index}]: the date is outside the range`];
-    return [prefix + 'value: the end date is before the start date'];
+    if (problem.index !== undefined) return [diagnostic(prefix + `value[${problem.index}]`, 'out-of-range', 'the date is outside the range',
+      { hint: 'Give a date within earliest and latest.' })];
+    return [diagnostic(prefix + 'value', 'invalid-limits', 'the end date is before the start date',
+      { hint: 'Give an end date at or after the start date.' })];
   }
   if (name === 'time-field') {
     for (const [key, bound] of [['earliest', earliest], ['latest', latest]]) {
-      if (bound !== undefined && timeMinutes(bound) === null) return [prefix + key + ': must be a time as HH:MM'];
+      if (bound !== undefined && timeMinutes(bound) === null) {
+        return [diagnostic(prefix + key, 'invalid-format', 'must be a time as HH:MM', { hint: 'Give a time as HH:MM.' })];
+      }
     }
-    if (earliest > latest) return [prefix + 'earliest: the earliest time is after the latest time'];
-    const problem = timeProblem(value, data);
-    return problem ? [prefix + 'value: ' + problem] : [];
+    if (earliest > latest) return [diagnostic(prefix + 'earliest', 'invalid-limits', 'the earliest time is after the latest time',
+      { hint: 'Give an earliest time that is at or before latest.' })];
+    const problem = timeCheck(value, data);
+    return problem ? [diagnostic(prefix + 'value', problem.code, problem.detail,
+      { hint: 'Give a time as HH:MM within earliest and latest, on a permitted step.' })] : [];
   }
-  if (!isLocalDateTime(value)) return [prefix + 'value: must be a date and time as YYYY-MM-DDTHH:MM'];
-  return hasTimeZoneForm(data.time_zone) ? [] : [prefix + 'time_zone: must have the form Area/Location'];
+  if (!isLocalDateTime(value)) return [diagnostic(prefix + 'value', 'invalid-format', 'must be a date and time as YYYY-MM-DDTHH:MM',
+    { hint: 'Give a date and time as YYYY-MM-DDTHH:MM.' })];
+  return hasTimeZoneForm(data.time_zone) ? [] : [diagnostic(prefix + 'time_zone', 'invalid-format', 'must have the form Area/Location',
+    { hint: 'Give a time zone in the form Area/Location.' })];
+}
+
+function fieldHint(field) {
+  switch (field?.type) {
+    case 'text': return textHint(field.min_length, field.max_length);
+    case 'integer':
+    case 'number': return numberHint(field.minimum, field.maximum, TYPE_NAMES[field.type]);
+    case 'boolean': return 'Give true or false.';
+    case 'number-or-pair': return 'Give a number or a pair of numbers.';
+    case 'date': return 'Give a date as YYYY-MM-DD.';
+    case 'enum': return `Give one of ${field.values.map((item) => JSON.stringify(item)).join(', ')}.`;
+    case 'list': return countHint(field.min_items, field.max_items, 'items');
+    case 'record': return 'Give an object.';
+    case 'component': return field.field ? 'Give a fill for a declared field.' : `Give a fill for ${targets(field).join(' or ')}.`;
+    case 'source': return 'Give a source reference with source and columns.';
+    case 'follow_up': return 'Give a follow-up reference with followUp and label.';
+    default: return undefined;
+  }
 }
 
 function valueErrors(value, field, path, catalog, depth) {
+  const fail = (code, detail) => [diagnostic(path, code, detail, { hint: fieldHint(field) })];
   switch (field.type) {
     case 'text':
-      if (typeof value !== 'string') return [`${path}: must be a string`];
-      if (length(value, field.max_length) > field.max_length) return [`${path}: more than ${field.max_length} characters`];
-      if (length(value, field.max_length) < (field.min_length ?? 0)) return [`${path}: fewer than ${field.min_length} characters`];
-      if (field.format === 'name') return schemaErrors(value, CONTRACT_SCHEMA.$defs.field_name, CONTRACT_SCHEMA, path);
+      if (typeof value !== 'string') return fail('type-mismatch', 'must be a string');
+      if (length(value, field.max_length) > field.max_length) return fail('too-long', `more than ${field.max_length} characters`);
+      if (length(value, field.max_length) < (field.min_length ?? 0)) return fail('too-short', `fewer than ${field.min_length} characters`);
+      if (field.format === 'name') return schemaDiagnostics(value, CONTRACT_SCHEMA.$defs.field_name, CONTRACT_SCHEMA, path);
       return [];
     case 'number':
     case 'integer':
-      if (!isType(value, field.type)) return [`${path}: must be ${field.type === 'integer' ? 'an integer' : 'a number'}`];
-      if (own(field, 'minimum') && value < field.minimum) return [`${path}: less than the minimum ${field.minimum}`];
-      if (own(field, 'maximum') && value > field.maximum) return [`${path}: more than the maximum ${field.maximum}`];
+      if (!isType(value, field.type)) return fail('type-mismatch', `must be ${TYPE_NAMES[field.type]}`);
+      if (own(field, 'minimum') && value < field.minimum) return fail('out-of-range', `less than the minimum ${field.minimum}`);
+      if (own(field, 'maximum') && value > field.maximum) return fail('out-of-range', `more than the maximum ${field.maximum}`);
       return [];
     case 'boolean':
-      return typeof value === 'boolean' ? [] : [`${path}: must be true or false`];
+      return typeof value === 'boolean' ? [] : fail('type-mismatch', 'must be true or false');
     case 'number-or-pair':
-      return Number.isFinite(value) || isNumberPair(value) ? [] : [`${path}: must be a number or a pair of numbers`];
+      return Number.isFinite(value) || isNumberPair(value) ? [] : fail('type-mismatch', 'must be a number or a pair of numbers');
     case 'date':
-      return isDate(value) ? [] : [`${path}: must be a date as YYYY-MM-DD`];
+      return isDate(value) ? [] : fail(typeof value === 'string' ? 'invalid-format' : 'type-mismatch', 'must be a date as YYYY-MM-DD');
     case 'enum':
-      return typeof value === 'string' && field.values.includes(value) ? [] : [`${path}: must be one of ${field.values.join(', ')}`];
+      return typeof value === 'string' && field.values.includes(value) ? []
+        : fail('not-allowed-value', `must be one of ${field.values.join(', ')}`);
     case 'list': {
-      if (!Array.isArray(value)) return [`${path}: must be a list`];
-      if (value.length < (field.min_items ?? 0)) return [`${path}: fewer than ${field.min_items} items`];
-      if (value.length > field.max_items) return [`${path}: more than ${field.max_items} items`];
+      if (!Array.isArray(value)) return fail('type-mismatch', 'must be a list');
+      if (value.length < (field.min_items ?? 0)) return fail('too-few', `fewer than ${field.min_items} items`);
+      if (value.length > field.max_items) return fail('too-many', `more than ${field.max_items} items`);
       const errors = [];
       for (let index = 0; index < value.length && !full(errors); index += 1) {
         append(errors, valueErrors(own(value, index) ? value[index] : undefined, field.items, `${path}[${index}]`, catalog, depth));
       }
       if (!errors.length && field.unique_items && new Set(value.map(canonical)).size !== value.length) {
-        errors.push(`${path}: the items are not unique`);
+        errors.push(diagnostic(path, 'duplicate-value', 'the items are not unique'));
       }
       return errors;
     }
     case 'record':
-      return isObject(value) ? dataErrors(value, field.fields, path + '.', catalog, depth) : [path + ': must be an object'];
+      return isObject(value) ? dataErrors(value, field.fields, path + '.', catalog, depth) : fail('type-mismatch', 'must be an object');
     case 'component':
       if (isObject(value)) {
         const name = value.component;
         if (field.field) {
           if (typeof name === 'string' && own(catalog, name) && catalog[name].field !== true) {
-            return [`${path}.component: must be a field`];
+            return [diagnostic(path + '.component', 'not-allowed-value', 'must be a field', { hint: fieldHint(field) })];
           }
-        } else if (!targets(field).includes(name)) return [`${path}.component: must be ${targets(field).join(' or ')}`];
+        } else if (!targets(field).includes(name)) {
+          return [diagnostic(path + '.component', 'not-allowed-value', `must be ${targets(field).join(' or ')}`, { hint: fieldHint(field) })];
+        }
       }
-      return fillErrors(value, catalog, path, depth + 1);
+      return fillDiagnostics(value, catalog, path, depth + 1);
     case 'source':
-      return sourceShapeErrors(value, field.operations, path);
+      return sourceShapeDiagnostics(value, field.operations, path);
     case 'follow_up':
-      return followUpShapeErrors(value, path);
+      return followUpShapeDiagnostics(value, path);
     default:
       throw new Error('unknown field type ' + field.type);
   }
@@ -372,7 +464,8 @@ function valueErrors(value, field, path, catalog, depth) {
 function exactlyOneErrors(contract, data, prefix) {
   return (contract.exactly_one ?? []).flatMap((group) => {
     const given = group.filter((key) => own(data, key));
-    return given.length === 1 ? [] : [`${prefix}data: give exactly one of the fields ${group.join(' and ')}`];
+    return given.length === 1 ? [] : [diagnostic(prefix + 'data', 'conflicting-fields', `give exactly one of the fields ${group.join(' and ')}`,
+      { hint: `Give exactly one of these fields: ${group.join(', ')}.` })];
   });
 }
 
@@ -386,13 +479,18 @@ function columnsOfErrors(contract, data, prefix) {
     const each = `one for each column of the field ${name}${skip ? ' after the first' : ''}`;
     const at = `${prefix}data.${key}`;
     if (!own(data, name)) {
-      if (own(data, key)) errors.push(`${at}: give this field only with the field ${name}`);
+      if (own(data, key)) errors.push(diagnostic(at, 'conflicting-fields', `give this field only with the field ${name}`,
+        { hint: `Give this field only with ${name}.` }));
       continue;
     }
     const count = data[name].columns.length - skip;
-    if (count < 1) errors.push(`${prefix}data.${name}.columns: give at least ${skip + 1} columns`);
-    else if (!own(data, key)) errors.push(`${at}: give ${count} ${count === 1 ? 'item' : 'items'}, ${each}`);
-    else if (data[key].length !== count) errors.push(`${at}: must have ${count} ${count === 1 ? 'item' : 'items'}, ${each}`);
+    const hint = `Give ${each}.`;
+    if (count < 1) errors.push(diagnostic(`${prefix}data.${name}.columns`, 'too-few', `give at least ${skip + 1} columns`,
+      { hint: `Give at least ${skip + 1} columns.` }));
+    else if (!own(data, key)) errors.push(diagnostic(at, 'missing-required', `give ${count} ${count === 1 ? 'item' : 'items'}, ${each}`, { hint }));
+    else if (data[key].length !== count) {
+      errors.push(diagnostic(at, 'count-mismatch', `must have ${count} ${count === 1 ? 'item' : 'items'}, ${each}`, { hint }));
+    }
   }
   return errors;
 }
@@ -420,15 +518,23 @@ export function navigationHref(value) {
 }
 
 function multiChoiceErrors({ choices, value = [], ...limits }, prefix) {
-  if (limits.min_items > limits.max_items) return [prefix + 'min_items: must be at most max_items'];
+  if (limits.min_items > limits.max_items) {
+    return [diagnostic(prefix + 'min_items', 'invalid-limits', 'must be at most max_items', { hint: 'Give min_items at or below max_items.' })];
+  }
   const limit = multiChoiceCountLimit(value.length, limits);
-  if (limit) return [prefix + 'value: ' + (limit === 'min_items' ? 'fewer' : 'more') + ' than ' + limits[limit] + ' items'];
+  if (limit) {
+    const few = limit === 'min_items';
+    return [diagnostic(prefix + 'value', few ? 'too-few' : 'too-many', `${few ? 'fewer' : 'more'} than ${limits[limit]} items`,
+      { hint: 'Follow the stated min_items and max_items.' })];
+  }
   const positions = new Map(choices.map((choice, index) => [choice, index]));
   let previous = -1;
   for (const [index, choice] of value.entries()) {
     const position = positions.get(choice);
-    if (position === undefined) return [prefix + `value[${index}]: the value is not one of the choices`];
-    if (position <= previous) return [prefix + 'value: use the order of the choices'];
+    if (position === undefined) return [diagnostic(prefix + `value[${index}]`, 'not-allowed-value', 'the value is not one of the choices',
+      { hint: 'Use a value from choices.' })];
+    if (position <= previous) return [diagnostic(prefix + 'value', 'invalid-format', 'use the order of the choices',
+      { hint: 'Use the order of choices.' })];
     previous = position;
   }
   return [];
@@ -437,16 +543,19 @@ function multiChoiceErrors({ choices, value = [], ...limits }, prefix) {
 function dataErrors(data, fields, prefix, catalog, depth) {
   const keys = Object.keys(data);
   const max = FILL_SCHEMA.properties.data.maxProperties;
-  if (keys.length > max) return [`${prefix.slice(0, -1)}: more than ${max} keys`];
+  const path = prefix.slice(0, -1);
+  if (keys.length > max) return [diagnostic(path, 'too-many', `more than ${max} keys`, { hint: countHint(0, max, 'keys') })];
   const errors = [];
   for (const key of keys) {
     if (full(errors)) break;
-    if (!own(fields, key)) append(errors, [`${prefix}${shown(key)}: the contract does not declare this field`]);
+    if (!own(fields, key)) append(errors, [diagnostic(prefix + shown(key), 'unknown-field', 'the contract does not declare this field',
+      { correctionPath: path })]);
   }
   for (const [key, field] of Object.entries(fields)) {
     if (full(errors)) break;
     if (own(data, key)) append(errors, valueErrors(data[key], field, prefix + key, catalog, depth));
-    else if (field.required) append(errors, [`${prefix}${key}: a required field is missing`]);
+    else if (field.required) append(errors, [diagnostic(prefix + key, 'missing-required', 'a required field is missing',
+      { hint: fieldHint(field) })]);
   }
   return errors;
 }
@@ -482,26 +591,36 @@ export function versionKey(fillVersion) {
 
 // catalog maps a component name to its contract. CI validates each contract with tools/catalog.py.
 export function fillErrors(fill, catalog, path = '', depth = 0) {
+  return errorTexts(fillDiagnostics(fill, catalog, path, depth));
+}
+
+export function fillDiagnostics(fill, catalog, path = '', depth = 0) {
   const prefix = path ? path + '.' : '';
-  if (depth > MAX_DEPTH) return [`${path || '(fill)'}: the fill is nested too deep`];
-  const schema = schemaErrors(fill, FILL_SCHEMA, FILL_SCHEMA, path, '(fill)');
+  if (depth > MAX_DEPTH) return [diagnostic(path || '(fill)', 'too-deep', 'the fill is nested too deep',
+    { hint: `Use at most ${MAX_DEPTH} levels of nested fills.` })];
+  const schema = schemaDiagnostics(fill, FILL_SCHEMA, FILL_SCHEMA, path, '(fill)');
   if (schema.length) return schema;
   const contract = own(catalog, fill.component) ? catalog[fill.component] : undefined;
-  if (contract === undefined) return [`${prefix}component: no contract has the name ${fill.component}`];
+  if (contract === undefined) return [diagnostic(prefix + 'component', 'unknown-component', `no contract has the name ${fill.component}`)];
   const version = versionProblem(fill.version, contract.version);
-  if (version) return [`${prefix}version: ${version}`];
+  if (version) return [diagnostic(prefix + 'version', 'unknown-version', version, { hint: `The version ${version}.` })];
   const data = fill.data;
   const errors = dataErrors(data, contract.data, prefix + 'data.', catalog, depth);
   if (!errors.length) append(errors, exactlyOneErrors(contract, data, prefix));
   if (!errors.length) append(errors, columnsOfErrors(contract, data, prefix));
   if (!errors.length && fill.component === 'range-field' && contract.data.value?.type === 'number-or-pair'
     && [data.minimum, data.maximum, data.step].every(Number.isFinite) && own(data, 'value')) {
-    append(errors, rangeErrors(data, prefix + 'data.'));
+    append(errors, rangeDiagnostics(data, prefix + 'data.'));
   }
   if (!errors.length && fill.component === 'select-field' && contract.data.choices?.items?.type === 'text' && Array.isArray(data.choices)) {
-    if (data.choices.length === 0) errors.push(prefix + 'data.choices: give at least one choice');
-    else if (new Set(data.choices).size !== data.choices.length) errors.push(prefix + 'data.choices: the choices must be unique');
-    else if (own(data, 'value') && !data.choices.includes(data.value)) errors.push(prefix + 'data.value: the value is not one of the choices');
+    if (data.choices.length === 0) errors.push(diagnostic(prefix + 'data.choices', 'too-few', 'give at least one choice',
+      { hint: 'Give at least one choice.' }));
+    else if (new Set(data.choices).size !== data.choices.length) {
+      errors.push(diagnostic(prefix + 'data.choices', 'duplicate-value', 'the choices must be unique'));
+    } else if (own(data, 'value') && !data.choices.includes(data.value)) {
+      errors.push(diagnostic(prefix + 'data.value', 'not-allowed-value', 'the value is not one of the choices',
+        { hint: 'Use a value from choices.' }));
+    }
   }
   if (!errors.length && fill.component === 'multi-choice-field' && contract.data.value?.type === 'list'
     && Array.isArray(data.choices)) {
@@ -513,47 +632,58 @@ export function fillErrors(fill, catalog, path = '', depth = 0) {
   if (!errors.length && fill.component === 'breadcrumbs') {
     for (const [index, { href }] of data.items.entries()) {
       if ((index < data.items.length - 1 || href !== undefined) && navigationHref(href) === null) {
-        errors.push(prefix + `data.items[${index}].href: give a relative path or an https address`);
+        errors.push(diagnostic(prefix + `data.items[${index}].href`, 'invalid-format', 'give a relative path or an https address',
+          { hint: 'Give a relative path or an HTTPS address.' }));
       }
     }
   }
   if (!errors.length && fill.component === 'pagination' && data.page > data.page_count) {
-    errors.push(prefix + 'data.page: must be at most page_count');
+    errors.push(diagnostic(prefix + 'data.page', 'out-of-range', 'must be at most page_count', { hint: 'Give a page at or below page_count.' }));
   }
   if (!errors.length && (fill.component === 'steps' || fill.component === 'progress')) {
-    if (!data.label.trim()) errors.push(prefix + 'data.label: give text');
+    if (!data.label.trim()) errors.push(blankText(prefix + 'data.label', contract.data.label));
     if (fill.component === 'steps') {
       for (const [index, label] of data.labels.entries()) {
-        if (!label.trim()) errors.push(prefix + `data.labels[${index}]: give text`);
+        if (!label.trim()) errors.push(blankText(prefix + `data.labels[${index}]`, contract.data.labels.items));
       }
-      if (data.current >= data.labels.length) errors.push(prefix + 'data.current: must be within labels');
+      if (data.current >= data.labels.length) {
+        errors.push(diagnostic(prefix + 'data.current', 'out-of-range', 'must be within labels', { hint: 'Give an index within labels.' }));
+      }
     } else if (own(data, 'value') && data.value > data.maximum) {
-      errors.push(prefix + 'data.value: must be at most maximum');
+      errors.push(diagnostic(prefix + 'data.value', 'out-of-range', 'must be at most maximum', { hint: 'Give a value at or below maximum.' }));
     }
   }
   const workItems = WORK_ITEMS.get(fill.component);
   if (!errors.length && workItems) {
     const [key, ...fields] = workItems;
-    if (!data.label.trim()) errors.push(prefix + 'data.label: give text');
+    if (!data.label.trim()) errors.push(blankText(prefix + 'data.label', contract.data.label));
     const ids = new Set();
     for (const [index, item] of data[key].entries()) {
       const at = prefix + `data.${key}[${index}].`;
-      if (!item.id.trim()) errors.push(at + 'id: give text');
-      else if (ids.has(item.id)) errors.push(at + 'id: must be unique');
+      const itemFields = contract.data[key].items.fields;
+      if (!item.id.trim()) errors.push(blankText(at + 'id', itemFields.id));
+      else if (ids.has(item.id)) errors.push(diagnostic(at + 'id', 'duplicate-value', 'must be unique'));
       ids.add(item.id);
       for (const field of fields) {
-        if (!item[field].trim()) errors.push(at + field + ': give text');
+        if (!item[field].trim()) errors.push(blankText(at + field, itemFields[field]));
       }
       if (key === 'steps' && ['tool_name', 'tool_arguments', 'tool_result'].some((field) => own(item, field))
-        && !(own(item, 'tool_name') && item.tool_name.trim())) errors.push(at + 'tool_name: give a name for the tool call');
+        && !(own(item, 'tool_name') && item.tool_name.trim())) {
+        errors.push(diagnostic(at + 'tool_name', 'missing-required', 'give a name for the tool call', { hint: fieldHint(itemFields.tool_name) }));
+      }
     }
   }
   if (!errors.length) {
     for (const key of PAGE_TEXT_FIELDS.get(fill.component) ?? []) {
-      if (!data[key].trim()) errors.push(prefix + `data.${key}: give text`);
+      if (!data[key].trim()) errors.push(blankText(prefix + `data.${key}`, contract.data[key]));
     }
   }
   return append(errors, slotErrors(fill, contract, prefix, depth));
+}
+
+function blankText(path, field) {
+  const hint = field ? textHint(Math.max(field.min_length ?? 0, 1), field.max_length) + ' Include a non-space character.' : undefined;
+  return diagnostic(path, 'too-short', 'give text', { hint });
 }
 
 // Only the outer fill has slots. A nested fill takes the slots of its outer fill.
@@ -584,10 +714,14 @@ export function authorErrors(fill, actor) {
 
 function slotErrors(fill, contract, prefix, depth) {
   const declared = contract.slots ?? {};
-  if (depth > 0) return own(fill, 'slots') ? [`${prefix}slots: a nested fill takes the slots of its outer fill`] : [];
+  const path = prefix + 'slots';
+  if (depth > 0) return own(fill, 'slots') ? [diagnostic(path, 'not-allowed-value', 'a nested fill takes the slots of its outer fill',
+    { hint: 'Give slots on the outer fill.' })] : [];
   const filled = fill.slots ?? {};
   return [
-    ...Object.keys(filled).filter((key) => !own(declared, key)).map((key) => `${prefix}slots.${key}: the contract does not declare this slot`),
-    ...Object.entries(declared).filter(([key, slot]) => slot.required && !own(filled, key)).map(([key]) => `${prefix}slots.${key}: a required slot is missing`),
+    ...Object.keys(filled).filter((key) => !own(declared, key)).map((key) =>
+      diagnostic(`${path}.${key}`, 'slot-not-declared', 'the contract does not declare this slot', { correctionPath: path })),
+    ...Object.entries(declared).filter(([key, slot]) => slot.required && !own(filled, key)).map(([key]) =>
+      diagnostic(`${path}.${key}`, 'missing-required', 'a required slot is missing', { hint: `Give the required ${key} slot.` })),
   ];
 }

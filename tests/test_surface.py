@@ -5,6 +5,7 @@ The expected results come from mohanraj00/mugham#17 and docs/decisions/0008-stab
 import copy
 import json
 from pathlib import Path
+import re
 import sys
 import unittest
 
@@ -64,12 +65,17 @@ class SnapshotTest(unittest.TestCase):
         # Decision 0008, section 1, "Other kit functions".
         functions = surface.read('exports.json')['functions']
         self.assertLessEqual({'fill', 'createKit', 'mount', 'onAction', 'queueActions', 'validateFill', 'describe',
-                              'toolSchema', 'createRunSteps'}, set(functions['src/kit.js']))
+                              'toolSchema', 'createRunSteps', 'checkFill', 'correction'}, set(functions['src/kit.js']))
         self.assertIn('readEnvelope', functions['src/envelope/envelope.js'])
         self.assertLessEqual({'fillErrors', 'authorErrors'}, set(functions['src/render/validate.js']))
         self.assertIn('register', functions['src/render/registry.js'])
         self.assertLessEqual({'openQueue', 'memoryStore', 'indexedDbStore', 'queueFill'}, set(functions['src/offline/queue.js']))
         self.assertLessEqual({'read', 'statusFill'}, set(functions['src/offline/source.js']))
+
+    def test_the_contract_lists_each_error_code_in_the_snapshot(self):
+        docs = (ROOT / 'docs/contracts/composition.md').read_text(encoding='utf-8')
+        section = docs.split('## Validation error codes', 1)[1].split('\n## ', 1)[0]
+        self.assertEqual(re.findall(r'^\| `([a-z-]+)` \|', section, re.M), surface.read('error-codes.json')['codes'])
 
 
 class PartRuleTest(unittest.TestCase):
@@ -165,6 +171,12 @@ class TokenRuleTest(unittest.TestCase):
 
 
 class OtherRuleTest(unittest.TestCase):
+    def test_a_removed_error_code_needs_a_major_release(self):
+        snapshot = surface.read('error-codes.json')
+        snapshot['codes'].append('removed-code')
+        self.assertEqual(surface.error_code_errors(snapshot),
+                         ['error-codes.json: the code removed-code is missing from the kit. ' + surface.MAJOR])
+
     def test_a_changed_refusal_text_needs_a_major_release(self):
         snapshot = surface.read('refusal.json')
         for key in ('reason', 'next', 'details_label', 'event'):

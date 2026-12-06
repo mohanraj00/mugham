@@ -71,6 +71,7 @@ test('the queue example worker keeps each kit module', async () => {
   const kept = new Set(self.fetched);
   const missing = modules.filter((name) => !kept.has(ORIGIN + '/src/' + name)).sort();
   assert.deepEqual(missing, []);
+  assert.ok(kept.has(ORIGIN + '/src/render/error-codes.json'));
 });
 
 test('the install keeps each listed file, and the activate removes each older cache of its scope', async () => {
