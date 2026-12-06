@@ -154,10 +154,22 @@ def export_errors(snapshot):
     return errors
 
 
+def current_error_codes():
+    path = ROOT / 'src/render/error-codes.json'
+    return set(json.loads(path.read_text(encoding='utf-8')))
+
+
+def error_code_errors(snapshot):
+    stable, current = set(snapshot['codes']), current_error_codes()
+    return (['error-codes.json: the code %s is missing from the kit. %s' % (code, MAJOR) for code in sorted(stable - current)]
+            + ['error-codes.json: the code %s is new. %s' % (code, ADD) for code in sorted(current - stable)])
+
+
 def errors():
     """Return each difference between the snapshots and the kit."""
     return (part_errors(read('parts.json'), current_parts()) + token_errors(read('tokens.json'), current_tokens())
-            + refusal_errors(read('refusal.json')) + export_errors(read('exports.json')))
+            + refusal_errors(read('refusal.json')) + export_errors(read('exports.json'))
+            + error_code_errors(read('error-codes.json')))
 
 
 def dump(value):
@@ -179,6 +191,7 @@ def write():
     for path in exports['complete']:
         exports['functions'][path] = sorted(set(exports['functions'][path]) | set(exports_of(path)))
     (SURFACE / 'exports.json').write_text(dump(exports), encoding='utf-8')
+    (SURFACE / 'error-codes.json').write_text(dump({'codes': sorted(current_error_codes())}), encoding='utf-8')
 
 
 def main():
@@ -189,7 +202,7 @@ def main():
         write()
     found = errors()
     print(json.dumps({'passed': not found, 'errors': found,
-                      'scope': 'The declared parts, the token names, the refusal text and the exports of the kit against'
+                      'scope': 'The declared parts, token names, refusal text, exports and error codes of the kit against'
                                ' the snapshots. No browser result.'}, indent=2))
     return 1 if found else 0
 

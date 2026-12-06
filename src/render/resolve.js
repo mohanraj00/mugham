@@ -4,7 +4,8 @@
 import CONTRACT_SCHEMA from '../../catalog/schema/contract.schema.json' with { type: 'json' };
 import DEFAULTS from '../../catalog/schema/defaults.json' with { type: 'json' };
 import SHORT_SCHEMA from '../../catalog/schema/short.schema.json' with { type: 'json' };
-import { schemaErrors } from './validate.js';
+import { schemaDiagnostics } from './validate.js';
+import { diagnostic, errorTexts } from './diagnostics.js';
 
 // A list item with this mark extends the default list. A list with no mark replaces the default list.
 const MARK = '+';
@@ -22,7 +23,7 @@ function mergedList(list, base, path, errors) {
   if (list === undefined) return [...base];
   const marked = list.filter((item) => item.startsWith(MARK)).length;
   if (list.length && marked === list.length) return [...base, ...list.map((item) => item.slice(MARK.length))];
-  if (marked) errors.push(`${path}: put the ${MARK} mark on each item or on no item`);
+  if (marked) errors.push(diagnostic(path, 'invalid-format', `put the ${MARK} mark on each item or on no item`));
   return [...list];
 }
 
@@ -33,7 +34,7 @@ function resolvedField(key, field, path, defaults, errors, tier = 'field') {
   for (const [name, value] of Object.entries(field)) {
     if (name === 'type' || name === 'label' || name === 'required') continue;
     if (name === 'size') {
-      if (!own(defaults.sizes, value)) errors.push(`${path}.size: no size has the name ${value}`);
+      if (!own(defaults.sizes, value)) errors.push(diagnostic(path + '.size', 'not-allowed-value', `no size has the name ${value}`));
       else if (!own(field, 'max_length')) full.push(['max_length', defaults.sizes[value]]);
     } else if (name === 'items') {
       full.push(['items', resolvedField(key, value, path + '.items', defaults, errors, 'item')]);
@@ -53,9 +54,14 @@ function resolvedField(key, field, path, defaults, errors, tier = 'field') {
 // short contract is a copy with the key order of contract.schema.json. Validate it with contractErrors.
 // checked is false only for the catalog files of the kit, because CI validates each of them against
 // short.schema.json. Then the page does not validate 45 contracts again on each load.
-export function resolveContract(contract, { defaults = DEFAULTS, checked = true } = {}) {
+export function resolveContract(value, options = {}) {
+  const { contract, errors } = resolveContractDiagnostics(value, options);
+  return { contract, errors: errorTexts(errors) };
+}
+
+export function resolveContractDiagnostics(contract, { defaults = DEFAULTS, checked = true } = {}) {
   if (isObject(contract) && own(contract, 'format') && contract.format !== defaults.format) return { contract, errors: [] };
-  const errors = checked ? schemaErrors(contract, SHORT_SCHEMA, SHORT_SCHEMA, '', '(contract)') : [];
+  const errors = checked ? schemaDiagnostics(contract, SHORT_SCHEMA, SHORT_SCHEMA, '', '(contract)') : [];
   if (errors.length) return { contract: undefined, errors };
   const base = defaults.contract;
   const aiContent = stated(contract, 'ai_content', base.ai_content);

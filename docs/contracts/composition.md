@@ -2,6 +2,44 @@
 
 A model composes a screen from the components that a page permits. These rules keep each valid composition clean, with no designer to correct each screen. The rules have three parts: the token scales of a fill, the composition rules with their codes and the responsive default of the layout parts. The [tree contract](tree.md) gives the levels Fill, Arrange and Compose. [Decision 0014](../decisions/0014-composed-screens.md) gives the reasons.
 
+## Validation error codes
+
+Each fill, contract and Arrange validation error has one code from this list. The path identifies the location of the error. The message gives details for a person. Use the path and code to compare errors across validators. The code list is part of the stable contract. A minor release can add a code. It keeps the name and meaning of each existing code.
+
+| Code | Condition |
+|---|---|
+| `conflicting-fields` | The fields cannot occur together, or a field needs a related field. |
+| `count-mismatch` | A list must match the count of a related list. |
+| `description-mismatch` | The description differs from the bound description. |
+| `duplicate-value` | An item, name, ID or bound operation occurs more than once. |
+| `empty-section` | A section has no content. |
+| `grid-columns` | A table or grid has too many columns for its region. |
+| `heading-order` | A heading skips a level. |
+| `invalid-data` | A value is not plain data or looks like an expression. |
+| `invalid-format` | The input does not match the required form or order. |
+| `invalid-limits` | The bounds, step or order of a range are invalid. |
+| `label-mismatch` | The label differs from the bound label. |
+| `missing-required` | A field, key, slot or binding is required. |
+| `not-allowed-value` | A value is outside the permitted set, or the rules forbid a value here. |
+| `one-primary` | A group has more than one primary action. |
+| `out-of-range` | A value is outside its bounds or off a permitted step. |
+| `recursive-contract` | A contract refers to itself through the catalog. |
+| `slot-not-declared` | The fill gives an undeclared slot. |
+| `too-deep` | The input exceeds the depth limit. |
+| `too-few` | A list or object has too few entries. |
+| `too-long` | Text exceeds its length limit. |
+| `too-many` | A list or object has too many entries. |
+| `too-many-errors` | The validator reached its error limit. |
+| `too-short` | Text is blank or has too few characters. |
+| `type-mismatch` | A value has the wrong type or object shape. |
+| `unknown-action` | The page did not bind the action. |
+| `unknown-component` | The catalog has no contract for the component name. |
+| `unknown-field` | A field, key or operator is undeclared. |
+| `unknown-region` | The page did not declare the region. |
+| `unknown-version` | The component contract does not accept the requested version. |
+
+The [kit helpers](../../src/kit.md#checkfillvalue) give structured fill errors and correction text. The [conformance set](../../conformance/README.md) records the expected codes.
+
 ## Token scales
 
 Each layout and emphasis field of a fill selects a value from a fixed scale. A fill gives no pixel value, no color, no style and no breakpoint. The theme gives the value of each step with the kit tokens.
