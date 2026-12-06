@@ -337,12 +337,7 @@ export class ActionState {
   bind(binding) {
     if (binding === null) {
       this.#binding = null;
-      this.#clear();
-      this.#state = 'disabled';
-      this.#message = '';
-      this.#reference = '';
-      this.#service = '';
-      this.#code = '';
+      this.renew();
       return [];
     }
     const errors = bindingErrors(binding);
@@ -355,13 +350,18 @@ export class ActionState {
       typed: Object.freeze([...(binding.typed ?? [])]),
       editor: binding.editor ? Object.freeze({ type: binding.editor.type, id: binding.editor.id }) : null,
       confirm: binding.confirm ? Object.freeze({ message: binding.confirm.message, label: binding.confirm.label }) : null });
+    this.renew();
+    return [];
+  }
+
+  // Forget the request and the receipt, and keep the binding.
+  renew() {
     this.#clear();
-    this.#state = 'default';
+    this.#state = this.#binding ? 'default' : 'disabled';
     this.#message = '';
     this.#reference = '';
     this.#service = '';
     this.#code = '';
-    return [];
   }
 
   #clear() {

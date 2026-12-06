@@ -7,7 +7,7 @@ import { followUpBinding, followUpMessage, validateFollowUp } from '../actions/f
 import { CARD_MESSAGE_ACTOR, define as defineComponents } from '../components/index.js';
 import { BASE, EDGE, LIFT, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails, sheet } from '../render/dom.js';
 import { registeredTag } from '../render/registry.js';
-import { discardResult, onSessionChange, sessionAccepts, sessionCurrent, sessionToken } from '../session.js';
+import { discardResult, onSessionChange, sessionAccepts, sessionCurrent, sessionLeft, sessionShows, sessionToken } from '../session.js';
 import { ReadMore, READ_MORE_CSS, READ_MORE_LABELS, clampErrors } from '../primitives/read-more.js';
 
 // The element of each catalog contract that a part can show. A registered contract has its own element
@@ -157,6 +157,8 @@ export class MuThread extends HTMLElement {
   #token = 0;
   // The number of the session changes that the thread saw. A read of an earlier number stops (#314).
   #generation = 0;
+  // The switch count of the first content that the thread has.
+  #at = Infinity;
   #state = 'idle';
   #list = el('ol', { 'aria-label': 'Thread', part: 'list' });
   #stream = el('p', { class: 'stream', part: 'stream' });
@@ -176,11 +178,12 @@ export class MuThread extends HTMLElement {
     // A component sends a follow-up of the person with mu-follow-up. The detail is { followUp, label, row, ref }.
     root.addEventListener('mu-follow-up', (event) => this.#onFollowUp(event));
     // A session change or a sign-out removes the content of the old session (src/session.js).
-    onSessionChange(this, () => this.#endSession());
+    onSessionChange(this, () => this.#endSession(), () => root.replaceChildren());
   }
 
   // A custom element cannot set an attribute in its constructor, so the state attribute starts here.
   connectedCallback() {
+    if (sessionLeft(this, this.#at)) this.#endSession();
     this.dataset.state = this.#state;
     for (const { control } of this.#textParts.values()) control?.connect();
   }
@@ -240,6 +243,7 @@ export class MuThread extends HTMLElement {
   }
 
   #accept(event) {
+    this.#at = Math.min(this.#at, sessionToken(this).at);
     if (this.#reader.push(event, { actorFor: this.actorFor, requireActor: this.requireActor })) this.#schedule();
   }
 
@@ -247,6 +251,7 @@ export class MuThread extends HTMLElement {
   // at its next event, and a scheduled update does nothing.
   #endSession() {
     this.#generation += 1;
+    this.#at = Infinity;
     this.#token += 1;
     this.#scheduled = false;
     for (const { control } of this.#textParts.values()) control?.disconnect();
@@ -283,7 +288,7 @@ export class MuThread extends HTMLElement {
   // Does a scheduled update now. A later frame then has no update to do.
   #flush() {
     this.#scheduled = false;
-    this.#render();
+    if (sessionShows(this)) this.#render();
   }
 
   // Reads each event of an async source in order. The transport is the application's. The read keeps the session of
@@ -614,7 +619,9 @@ export class MuThread extends HTMLElement {
     const errors = validateFollowUp(this, { followUp: id, label });
     if (errors.length) throw new TypeError('followUp: ' + errors[0]);
     if (this.#followUps >= MAX_FOLLOW_UPS) throw new TypeError(`followUp: the thread shows ${MAX_FOLLOW_UPS} follow-ups`);
+    if (!sessionShows(this)) throw new TypeError('followUp: the session is not current');
     const message = followUpMessage(followUpBinding(this, id), row, ref);
+    this.#at = Math.min(this.#at, sessionToken(this).at);
     this.#followUps += 1;
     // Each message that the page gave before the follow-up shows before it.
     if (this.#scheduled) this.#flush();
@@ -637,6 +644,10 @@ export class MuThread extends HTMLElement {
   // A follow-up from a component. A refused follow-up shows a system notice, and no message goes to the page.
   #onFollowUp(event) {
     event.stopPropagation();
+    if (!sessionShows(this)) {
+      discardResult(this, null, 'follow-up');
+      return;
+    }
     try {
       this.followUp(event.detail);
     } catch (error) {

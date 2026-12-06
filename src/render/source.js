@@ -164,7 +164,7 @@ const NOT_DATA = 'must be plain data: text, a finite number, true, false, null, 
 const EMPTY_PLACE = 'a list cannot have an empty place';
 
 // An error that the kit writes. Only the text of this error goes into an error list.
-class SourceError extends TypeError {}
+export class SourceError extends TypeError {}
 
 // No public function throws. Each one gives error texts, or a rejected promise with a text.
 // An error that the kit did not write gives a fixed text, because its text can come from the input.

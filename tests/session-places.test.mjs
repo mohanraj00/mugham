@@ -1,0 +1,643 @@
+// Each place that keeps content or paints later, through one session change (mohanraj00/mugham#314). Expected results
+// come from docs/contracts/session.md: after a change or a sign-out, no text of the old person is in the page, in a
+// form value or in an event. Each row starts the work as ana, and the driver changes the session, then runs the late
+// work. With no change, the same row must show the text, so an empty page cannot pass. The data is synthetic.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
+
+// A small model of the page: a tree with shadow roots, connect callbacks and events that bubble. The browser check
+// tests/browser/session.mjs covers the real frames, the real focus events and the rich text editor.
+let body;
+let frames = [];
+let sent = [];
+let focused = null;
+const elements = new Map();
+class Page extends EventTarget {
+  childNodes = [];
+  attributes = new Map();
+  dataset = {};
+  parentNode = null;
+  hidden = false;
+  style = {};
+  constructor(tag) { super(); this.tag = tag; }
+  get nodeType() { return this.tag === '#text' ? 3 : 1; }
+  get localName() { return this.tag; }
+  get children() { return this.childNodes.filter((node) => node.nodeType === 1); }
+  get firstChild() { return this.childNodes[0] ?? null; }
+  get firstElementChild() { return this.children[0] ?? null; }
+  get nextSibling() { return this.parentNode.childNodes[this.parentNode.childNodes.indexOf(this) + 1] ?? null; }
+  get isConnected() {
+    for (let at = this; at; at = at.parentNode ?? at.host ?? null) if (at === body) return true;
+    return false;
+  }
+  call(name) {
+    this[name]?.();
+    for (const node of [...this.childNodes]) node.call(name);
+    this.shadowRoot?.call(name);
+  }
+  insertBefore(child, before) {
+    const node = child instanceof Page ? child : document.createTextNode(String(child));
+    node.remove();
+    this.childNodes.splice(before ? this.childNodes.indexOf(before) : this.childNodes.length, 0, node);
+    node.parentNode = this;
+    if (this.isConnected) node.call('connectedCallback');
+    return node;
+  }
+  append(...nodes) { for (const node of nodes) this.insertBefore(node, null); }
+  before(...nodes) { for (const node of nodes) this.parentNode.insertBefore(node, this); }
+  after(node) { this.parentNode.insertBefore(node, this.nextSibling); }
+  addEventListener(type, call, options) {
+    if (options !== true) { super.addEventListener(type, call, options); return; }
+    this.captures = [...(this.captures ?? []), [type, call]];
+  }
+  remove() {
+    if (!this.parentNode) return;
+    // A browser can send these events when a focused control goes.
+    for (let at = focused; at; at = at.parentNode ?? at.host ?? null) {
+      if (at !== this) continue;
+      const left = focused;
+      focused = null;
+      for (const type of ['change', 'blur', 'focusout']) left.dispatchEvent(new Event(type, { bubbles: type !== 'blur' }));
+    }
+    if (!this.parentNode) return;
+    const connected = this.isConnected;
+    this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this), 1);
+    this.parentNode = null;
+    if (connected) this.call('disconnectedCallback');
+  }
+  replaceWith(node) { this.parentNode.insertBefore(node, this); this.remove(); }
+  replaceChildren(...nodes) { for (const node of [...this.childNodes]) node.remove(); this.append(...nodes); }
+  setAttribute(name, value) { this.attributes.set(name, String(value)); }
+  getAttribute(name) { return this.attributes.get(name) ?? null; }
+  hasAttribute(name) { return this.attributes.has(name); }
+  removeAttribute(name) { this.attributes.delete(name); }
+  toggleAttribute(name, on) { if (on) this.attributes.set(name, ''); else this.attributes.delete(name); }
+  get className() { return this.getAttribute('class') ?? ''; }
+  set className(value) { this.setAttribute('class', value); }
+  get classList() { return { contains: (name) => this.className.split(' ').includes(name), add() {}, remove() {}, toggle() {} }; }
+  contains(node) { for (let at = node; at; at = at.parentNode) if (at === this) return true; return false; }
+  matches(selector) {
+    if (selector === '*') return true;
+    if (selector === '[data-mu-region]') return this.dataset.muRegion !== undefined;
+    if (selector.startsWith('.')) return this.classList.contains(selector.slice(1));
+    const part = /^\[part="(.+)"\]$/.exec(selector);
+    return part ? this.getAttribute('part') === part[1] : this.tag === selector;
+  }
+  querySelectorAll(selector) { return this.children.flatMap((node) => [...(node.matches(selector) ? [node] : []), ...node.querySelectorAll(selector)]); }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+  closest(selector) { for (let at = this; at; at = at.parentNode) if (at.matches(selector)) return at; return null; }
+  getRootNode() { return body; }
+  focus() { focused = this; }
+  get activeElement() { return focused && this.contains(focused) ? focused : null; }
+  select() {}
+  get textContent() { return this.tag === '#text' ? this.words : this.childNodes.map((node) => node.textContent).join(''); }
+  set textContent(value) { if (this.tag === '#text') this.words = value; else this.replaceChildren(value); }
+  dispatchEvent(event) {
+    if (event.type.startsWith('mu-')) sent.push(`${event.type} ${JSON.stringify(event.detail ?? null)}`);
+    let stopped = false;
+    const path = [];
+    for (let at = this; at; at = at.parentNode ?? at.host ?? null) path.push(at);
+    Object.defineProperties(event, { target: { value: this, configurable: true }, composedPath: { value: () => path, configurable: true },
+      stopPropagation: { value: () => { stopped = true; }, configurable: true },
+      stopImmediatePropagation: { value: () => { stopped = true; }, configurable: true } });
+    for (const at of [...path].reverse()) {
+      for (const [type, call] of at.captures ?? []) if (type === event.type && !stopped) call(event);
+    }
+    if (stopped) return !event.defaultPrevented;
+    for (const at of event.bubbles ? path : [this]) {
+      EventTarget.prototype.dispatchEvent.call(at, event);
+      if (stopped) break;
+    }
+    return !event.defaultPrevented;
+  }
+}
+globalThis.Node = Page;
+globalThis.Element = Page;
+globalThis.HTMLElement = class extends Page {
+  attachShadow() { return (this.shadowRoot = Object.assign(new Page('#root'), { host: this })); }
+};
+globalThis.CSSStyleSheet = class { replaceSync() {} };
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+globalThis.requestAnimationFrame = (frame) => frames.push(frame);
+globalThis.document = { visibilityState: 'visible', addEventListener() {}, removeEventListener() {},
+  createElement: (tag) => (elements.has(tag) ? Object.assign(new (elements.get(tag))(), { tag }) : new Page(tag)),
+  createElementNS: (_, tag) => new Page(tag),
+  createTextNode: (words) => Object.assign(new Page('#text'), { words }) };
+globalThis.customElements = { define: (tag, type) => elements.set(tag, type), get: (tag) => elements.get(tag) };
+body = new Page('body');
+
+const { define } = await import('../src/thread/index.js');
+const { PERSON } = await import('../src/session.js');
+const { bindFollowUp, bindSession, bindSource, createKit, fill, onAction, queueActions, surface } = await import('../src/kit.js');
+const { memoryStore, openQueue } = await import('../src/offline/queue.js');
+const { pressFollowUp } = await import('../src/render/follow-up-view.js');
+define();
+
+const ANA = 'ana@north#1';
+const BEN = 'ben@south#1';
+const TEXT = 'Atlas of rivers';
+const AGENT = { type: 'agent', id: 'desk-helper' };
+const RENEW = { tool: 'loan.renew', label: 'Renew', arguments: { loan: 'L-1' } };
+const COLUMNS = [{ name: 'id', type: 'text' }, { name: 'title', type: 'text' }, { name: 'fee', type: 'number' },
+  { name: 'state', type: 'enum', values: ['open', 'late'] }];
+const ROWS = [{ id: 'A-1', title: 'First', fee: 1, state: 'open' }, { id: 'A-2', title: TEXT, fee: 2, state: 'late' }];
+const kit = createKit({ actor: AGENT });
+
+const paint = () => { const now = frames; frames = []; for (const frame of now) frame(); };
+const settle = async () => { await new Promise((done) => setTimeout(done, 5)); paint(); };
+const deep = (node) => [node, ...node.childNodes.flatMap(deep), ...(node.shadowRoot ? deep(node.shadowRoot) : [])];
+const shown = (root) => deep(root).map((node) => [node.words, node.value]).flat().filter((value) => typeof value === 'string').join(' ');
+const find = (root, test) => deep(root).find(test);
+const part = (root, name) => find(root, (node) => node.getAttribute?.('part') === name);
+const click = (node) => node.dispatchEvent(new Event('click', { bubbles: true }));
+
+let count = 0;
+function* message(text = TEXT) {
+  const messageId = `m${count += 1}`;
+  yield { type: 'TEXT_MESSAGE_START', messageId, role: 'assistant', metadata: { mugham: { actor: AGENT } } };
+  yield { type: 'TEXT_MESSAGE_CONTENT', messageId, delta: text };
+  yield { type: 'TEXT_MESSAGE_END', messageId };
+}
+const say = (thread, text) => { for (const event of message(text)) thread.push(event, { session: ANA }); };
+const thread = (parent) => {
+  const node = document.createElement('mu-thread');
+  parent?.append(node);
+  return node;
+};
+const work = (root, name = 'answer') => surface(root, { regions: [{ name, allow: ['card'], max: 1 }], actor: AGENT });
+const arrange = (on, title) => on.arrange({ arrange: 'answer', items: [fill('card', { title })] }, { session: ANA });
+// Cover the default content of the region with an arrange fill. With no session change, uncover puts it back.
+const cover = ({ desk, region }) => {
+  const kept = [...region.childNodes];
+  assert.deepEqual(arrange(work(desk), 'Cover'), []);
+  return () => { if (!kept[0].isConnected) region.replaceChildren(...kept); };
+};
+const SOURCES = {
+  table: { label: 'Loans', columns: ['Title'], source: { source: 'loans', columns: ['title'] } },
+  'card-grid': { label: 'Loans', labels: ['Title'], source: { source: 'loans', columns: ['title'] } },
+  'data-grid': { label: 'Loans', columns: [fill('data-grid-column', { key: 'title', label: 'Title', type: 'text' })],
+    source: { source: 'loans', columns: ['title'] } },
+  chart: { title: 'Fees', type: 'bar', units: 'EUR', x_label: 'Loan', y_label: 'Fee', labels: ['Fee'],
+    source: { source: 'loans', columns: ['title', 'fee'] } },
+};
+// A fetch gives the rows of ana only to the first open. Each later open gets no row.
+function loans(desk, wait = null) {
+  let opens = 0;
+  bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => {
+    const first = (opens += 1) === 1;
+    if (first) await wait;
+    return first ? ROWS : [];
+  } });
+}
+const gate = () => { let open; const wait = new Promise((done) => { open = done; }); return { wait, open }; };
+
+const control = (node) => find(node, (each) => each.tag === 'input');
+const type = (input, text) => {
+  input.focus();
+  input.value = text;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+};
+const key = (node, name) => node.dispatchEvent(Object.assign(new Event('keydown', { bubbles: true }), { key: name }));
+const note = fill('field', { label: 'Note', name: 'note' });
+const SAVE = { tool: 'note.save', title: 'Note', label: 'Save', arguments: {}, editable: { note: 'Note' } };
+const grid = (parent) => kit.mount('data-grid', { label: 'Notes', columns: SOURCES['data-grid'].columns,
+  rows: [fill('data-grid-row', { key: 'A-1', label: 'First', cells: [fill('text-cell', { value: 'Plain' })] })] },
+{ parent, action: { tool: 'note.set', title: 'Notes', rows: { 'A-1': 'First' }, columns: { title: { label: 'Title', type: 'text' } } } });
+const cell = (node) => deep(node).filter((each) => each.tag === 'td').at(-1);
+// The region has its first fill before it is below a session root.
+const early = () => {
+  const box = new Page('div');
+  const region = new Page('section');
+  region.dataset.muRegion = 'answer';
+  box.append(region);
+  assert.deepEqual(arrange(work(box), TEXT), []);
+  return box;
+};
+const bar = (change) => async ({ desk }) => {
+  loans(desk);
+  const source = { source: 'loans', columns: ['title', 'state'], view: { filter: [{ column: 'state', equals: 'open' }] } };
+  const node = kit.mount('table', { ...SOURCES.table, columns: ['Title', 'State'], source }, { parent: desk });
+  await settle();
+  const select = find(node, (each) => each.tag === 'select');
+  return () => change(select);
+};
+
+// Each row gives a start function. It starts the work as ana and gives the late work.
+const PLACES = {
+  'default-thread': (at) => { say(thread(at.region)); paint(); return cover(at); },
+  'default-thread-deep': (at) => {
+    const box = new Page('div');
+    at.region.append(box);
+    say(thread(box));
+    paint();
+    return cover(at);
+  },
+  ...Object.fromEntries(Object.entries(SOURCES).flatMap(([name, data]) => [
+    [`default-source ${name}`, async (at) => { loans(at.desk); kit.mount(name, data, { parent: at.region }); await settle(); return cover(at); }],
+    [`detached-source ${name}`, async ({ desk }) => {
+      loans(desk);
+      const node = kit.mount(name, data, { parent: desk });
+      await settle();
+      node.remove();
+      return () => desk.append(node);
+    }],
+    [`rows-late ${name}`, async ({ desk }) => { const { wait, open } = gate(); loans(desk, wait); kit.mount(name, data, { parent: desk }); return open; }],
+  ])),
+  'bound-rows': async ({ desk }) => {
+    bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', rows: ROWS });
+    kit.mount('table', SOURCES.table, { parent: desk });
+    await settle();
+    return () => {};
+  },
+  'detached-thread': ({ desk }) => { const node = thread(desk); say(node); paint(); node.remove(); return () => desk.append(node); },
+  'early-thread': ({ desk }) => { const node = thread(); say(node); paint(); return () => desk.append(node); },
+  'detached-push': ({ desk }) => { const node = thread(desk); node.remove(); return () => { say(node); desk.append(node); }; },
+  'earlier-surface': ({ desk }) => {
+    const side = new Page('section');
+    side.dataset.muRegion = 'side';
+    desk.append(side);
+    assert.deepEqual(arrange(work(desk), TEXT), []);
+    work(desk, 'side');
+    return () => {};
+  },
+  'detached-region': ({ desk, region }) => { assert.deepEqual(arrange(work(desk), TEXT), []); region.remove(); return () => desk.append(region); },
+  'early-region': ({ desk }) => { desk.append(early()); return () => {}; },
+  'early-region-detached': ({ desk }) => { const box = early(); desk.append(box); box.remove(); return () => desk.append(box); },
+  'early-region-unattached': ({ desk }) => { const box = early(); return () => desk.append(box); },
+  'kept-item': ({ desk }) => { const on = work(desk); arrange(on, TEXT); arrange(on, TEXT); return () => {}; },
+  'arrange-late': ({ desk }) => { const on = work(desk); return () => arrange(on, TEXT); },
+  'typed-text in default content': (at) => {
+    const node = kit.mount('field', { label: 'Note', name: 'note' }, { parent: at.region });
+    find(node, (each) => each.tag === 'input').value = TEXT;
+    return cover(at);
+  },
+  'typed-text in page content': ({ desk }) => {
+    const node = kit.mount('field', { label: 'Note', name: 'note' }, { parent: desk });
+    find(node, (each) => each.tag === 'input').value = TEXT;
+    return () => {};
+  },
+  'typed-text with the focus': ({ desk }) => { type(control(kit.mount('field', note.data, { parent: desk })), TEXT); return () => {}; },
+  'typed-text detached': ({ desk }) => {
+    const node = kit.mount('field', note.data, { parent: desk });
+    type(control(node), TEXT);
+    node.remove();
+    return () => desk.append(node);
+  },
+  'form-change': ({ desk }) => {
+    const node = kit.mount('editable-form', { title: 'Note', fields: [note], submit_label: 'Save' }, { parent: desk, action: SAVE });
+    type(control(node), TEXT);
+    return () => find(node, (each) => each.tag === 'form').dispatchEvent(new Event('submit', { cancelable: true }));
+  },
+  'form-card-change': ({ desk }) => {
+    const lines = [fill('form-line', { field: note })];
+    const node = kit.mount('form-card', { title: 'Note', sections: [fill('form-section', { title: 'All', lines })], submit_label: 'Save' },
+      { parent: desk, action: SAVE });
+    click(find(node, (each) => each.tag === 'button' && each.getAttribute('part') !== 'button'));
+    type(control(node), TEXT);
+    click(find(node, (each) => each.tag === 'button' && each.textContent === 'Save' && each.getAttribute('part') !== 'button'));
+    return () => find(node, (each) => each.tag === 'form').dispatchEvent(new Event('submit', { cancelable: true }));
+  },
+  'cell-draft': ({ desk }) => { const node = grid(desk); key(cell(node), 'Enter'); type(control(node), TEXT); return () => {}; },
+  'cell-draft in a region': (at) => { const node = grid(at.region); key(cell(node), 'Enter'); type(control(node), TEXT); return cover(at); },
+  // The region resets before the grid, and it removes the open editor.
+  'cell-draft in a later grid of a region': ({ desk, region }) => {
+    arrange(work(desk), 'Cover');
+    const node = grid(region);
+    key(cell(node), 'Enter');
+    type(control(node), TEXT);
+    return () => {};
+  },
+  'cell-change': ({ desk }) => {
+    const node = grid(desk);
+    key(cell(node), 'Enter');
+    type(control(node), TEXT);
+    key(control(node), 'Enter');
+    return () => {};
+  },
+  files: ({ desk }) => {
+    const node = kit.mount('upload', { label: 'Files' }, { parent: desk,
+      action: { tool: 'file.add', label: 'Files', accept: ['.txt'], max_size: 1000, max_files: 2 } });
+    const input = control(node);
+    input.files = [{ name: `${TEXT}.txt`, size: 3, type: 'text/plain' }];
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    return () => click(part(node, 'send') ?? find(node, (each) => each.tag === 'button'));
+  },
+  confirm: ({ desk }) => {
+    const node = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: { ...RENEW, confirm: { message: TEXT, label: 'Yes' } } });
+    click(find(node, (each) => each.tag === 'button'));
+    return () => {};
+  },
+  receipt: async ({ desk }) => {
+    const node = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: RENEW });
+    node.addEventListener('mu-action', ({ detail }) => node.receipt({ id: detail.id, ok: true, message: TEXT }));
+    click(find(node, (each) => each.tag === 'button'));
+    return () => {};
+  },
+  // The service answers after the change. offline-replay is the same receipt through the offline queue.
+  'receipt-late': ({ desk }) => {
+    const { wait, open } = gate();
+    const node = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: RENEW });
+    onAction(desk, async () => { await wait; return { ok: true, message: TEXT }; });
+    click(find(node, (each) => each.tag === 'button'));
+    return open;
+  },
+  'offline-replay': async ({ desk }) => {
+    const { wait, open } = gate();
+    const network = Object.assign(new EventTarget(), { online: false });
+    const queue = await openQueue({ store: memoryStore(), principal: 'ana', events: network, online: () => network.online,
+      send: async (request) => { await wait; return { id: request.id, key: request.key, ok: true, message: TEXT }; } });
+    queueActions(desk, queue);
+    const node = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: RENEW });
+    click(find(node, (each) => each.tag === 'button'));
+    await settle();
+    return async () => { network.online = true; network.dispatchEvent(new Event('online')); open(); await settle(); };
+  },
+  'follow-up': async ({ desk }) => {
+    loans(desk);
+    bindFollowUp(desk, 'ask', { label: 'Ask', template: 'Tell me about {title}.' });
+    const node = kit.mount('table', { ...SOURCES.table, follow_up: { followUp: 'ask', label: 'Ask' } }, { parent: desk });
+    await settle();
+    const buttons = deep(node).filter((each) => each.getAttribute?.('part') === 'follow-up');
+    assert.equal(buttons.length, 2);
+    return () => { for (const button of buttons) pressFollowUp(button, { isTrusted: true }); };
+  },
+  // The kit shows the fill of the page again after the change, and its rows stay rows of the old session.
+  'follow-up of a fill': ({ desk }) => {
+    bindFollowUp(desk, 'ask', { label: 'Ask', template: 'Tell me about {title}.' });
+    const node = kit.mount('data-grid', { label: 'Loans', columns: SOURCES['data-grid'].columns, follow_up: { followUp: 'ask', label: 'Ask' },
+      rows: [fill('data-grid-row', { key: 'A-1', label: 'First', cells: [fill('text-cell', { value: 'Plain' })] })] }, { parent: desk });
+    desk.addEventListener('mu-follow-up', () => sent.push(TEXT));
+    return () => pressFollowUp(part(node, 'follow-up'), { isTrusted: true });
+  },
+  'frame-push': ({ desk }) => { say(thread(desk)); return () => {}; },
+  'frame-read': async ({ desk }) => {
+    const { wait, open } = gate();
+    thread(desk).read((async function* source() { yield* message(); await wait; })());
+    for (let step = 0; step < 30; step += 1) await null;
+    return open;
+  },
+  timer: ({ desk }) => {
+    document.visibilityState = 'hidden';
+    say(thread(desk));
+    document.visibilityState = 'visible';
+    return () => new Promise((done) => setTimeout(done, 400));
+  },
+  'read-end': async ({ desk }) => {
+    const { wait, open } = gate();
+    thread(desk).read((async function* source() { await wait; yield* message(); })());
+    return open;
+  },
+  'rows-filter': bar((select) => {
+    select.value = 'late';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }),
+  'rows-sort': async ({ desk }) => {
+    loans(desk);
+    const source = { ...SOURCES.table.source, view: { sort: { column: 'title', order: 'descending' }, page: { size: 1, index: 0 } } };
+    const node = kit.mount('table', { ...SOURCES.table, source }, { parent: desk });
+    await settle();
+    const header = find(node, (each) => each.tag === 'th');
+    return () => click(find(header, (each) => each.tag === 'button'));
+  },
+  'rows-page': async ({ desk }) => {
+    loans(desk);
+    const source = { ...SOURCES.table.source, view: { page: { size: 1, index: 0 } } };
+    const node = kit.mount('table', { ...SOURCES.table, source }, { parent: desk });
+    await settle();
+    const next = part(node, 'page-next');
+    return () => click(next);
+  },
+};
+
+// These rows also run when only the shared record of the tabs changes, and when the read of that record fails. A region
+// is not here: its items stay until session.change, as each item that is on the page does.
+const SHARED = new Set(['frame-push', 'frame-read', 'read-end', 'timer', 'rows-page', 'rows-filter', 'rows-sort', 'receipt-late', 'arrange-late', 'follow-up', 'follow-up of a fill', 'detached-thread',
+  'early-thread', 'detached-push', ...Object.keys(SOURCES).flatMap((name) => [`rows-late ${name}`, `detached-source ${name}`])]);
+const WAYS = {
+  change: ({ session }) => session.change(BEN),
+  'sign-out': ({ session }) => session.end(),
+  'another tab': ({ record }) => { record.value = BEN; },
+  'a failed read': ({ record }) => { record.fails = true; },
+};
+
+async function run(start, way) {
+  frames = [];
+  const desk = new Page('div');
+  const region = new Page('section');
+  region.dataset.muRegion = 'answer';
+  desk.append(region);
+  body.append(desk);
+  const record = { value: ANA };
+  const { session } = bindSession(desk, { value: ANA, read: () => {
+    if (record.fails) throw new Error('no record');
+    return record.value;
+  } });
+  const at = { desk, region, record, session };
+  const late = await start(at);
+  if (way === 'change') record.value = BEN;
+  if (way === 'sign-out') record.value = null;
+  sent = [];
+  WAYS[way]?.(at);
+  const first = shown(desk);
+  await late();
+  await settle();
+  // A change of only the shared record leaves the text that already shows until session.change. No new text shows.
+  const page = (way === 'another tab' || way === 'a failed read') && first.includes(TEXT) ? '' : `${first} ${shown(desk)}`;
+  const result = `${page} ${sent.join(' ')}`;
+  // A change also stops the receipt timers of the row.
+  session.change('row end');
+  desk.remove();
+  return result;
+}
+
+for (const [name, start] of Object.entries(PLACES)) {
+  test(`${name}: with no change, the text shows`, async () => assert.ok((await run(start, 'none')).includes(TEXT)));
+  for (const way of Object.keys(WAYS)) {
+    if ((way === 'another tab' || way === 'a failed read') && !SHARED.has(name)) continue;
+    test(`${name}: after ${way}, no text of the old person shows`, async () => {
+      const result = await run(start, way);
+      assert.ok(!result.includes(TEXT), result);
+    });
+  }
+}
+
+for (const name of ['thread', 'table']) {
+  test(`a ${name} that moves to another session shows no text of the first session`, async () => {
+    const [top, first, second] = [new Page('div'), new Page('div'), new Page('div')];
+    top.append(first, second);
+    body.append(top);
+    bindSession(first, { value: ANA });
+    bindSession(second, { value: BEN });
+    loans(top);
+    const node = name === 'thread' ? thread(first) : kit.mount(name, SOURCES[name], { parent: first });
+    if (name === 'thread') say(node);
+    await settle();
+    assert.ok(shown(node).includes(TEXT));
+    second.append(node);
+    assert.ok(!shown(node).includes(TEXT));
+    await settle();
+    assert.ok(!shown(node).includes(TEXT));
+    top.remove();
+  });
+}
+
+const open = (value = ANA) => {
+  const desk = new Page('div');
+  body.append(desk);
+  const record = { value };
+  return { desk, record, ...bindSession(desk, { value, read: () => record.value }) };
+};
+const button = (node) => find(node, (each) => each.tag === 'button');
+
+test('a pending action and an open confirm step return to the start state, and a late wait detail changes nothing', () => {
+  const { desk, record, session } = open();
+  const sends = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: RENEW });
+  const asks = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: { ...RENEW, confirm: { message: 'Renew?', label: 'Yes' } } });
+  let request;
+  sends.addEventListener('mu-action', ({ detail }) => { request = detail; });
+  click(button(sends));
+  click(button(asks));
+  assert.deepEqual([sends.action.state, asks.dataset.state], ['pending', 'confirm']);
+  record.value = BEN;
+  session.change(BEN);
+  assert.deepEqual([sends.action.state, sends.dataset.state, asks.dataset.state], ['default', 'default', 'default']);
+  assert.equal(sends.hold({ id: request.id, key: request.key, reason: 'offline' }), false);
+  assert.equal(sends.receipt({ id: request.id, key: request.key, ok: true, message: TEXT }), false);
+  click(button(sends));
+  assert.equal(sends.action.state, 'pending');
+  session.end();
+  desk.remove();
+});
+
+test('an approval queue keeps no decision of the old person', () => {
+  const { desk, record, session } = open();
+  const items = [{ id: 'A-1', title: 'First', summary: 'One' }, { id: 'A-2', title: 'Second', summary: 'Two' }];
+  const node = kit.mount('approval-queue', { label: 'Loans', items }, { parent: desk });
+  const step = (tool) => ({ tool, confirm: { message: 'Sure?', label: 'Yes' } });
+  for (const { id } of items) node.bind(id, { approve: step('loan.approve'), reject: step('loan.reject') });
+  const requests = [];
+  node.addEventListener('mu-action', ({ detail }) => requests.push(detail));
+  const rows = () => deep(node).filter((each) => each.getAttribute?.('part') === 'item');
+  for (const row of rows()) { click(button(row)); click(part(row, 'accept')); }
+  assert.equal(requests.length, 2);
+  assert.equal(node.receipt({ id: requests[0].id, key: requests[0].key, ok: true, message: TEXT }), true);
+  assert.ok(shown(node).includes(TEXT));
+  // The page removes the second item, and its pending decision keeps the row.
+  node.fill = { ...node.fill, data: { label: 'Loans', items: items.slice(0, 1) } };
+  assert.equal(rows().length, 2);
+  record.value = BEN;
+  session.change(BEN);
+  assert.deepEqual(rows().map((row) => row.dataset.state), ['default']);
+  assert.ok(!shown(node).includes(TEXT) && !shown(node).includes('Second'), shown(node));
+  assert.equal(part(node, 'announcement').textContent, '');
+  desk.remove();
+});
+
+test('each part of a thread is empty after a change', () => {
+  const { desk, record, session } = open();
+  const node = thread(desk);
+  say(node);
+  node.push({ type: 'RUN_ERROR', message: TEXT }, { session: ANA });
+  paint();
+  assert.ok(shown(node).includes(TEXT));
+  record.value = BEN;
+  session.change(BEN);
+  paint();
+  assert.ok(!shown(node).includes(TEXT));
+  assert.equal(deep(node).filter((each) => each.tag === 'li').length, 0);
+  desk.remove();
+});
+
+test('each owner is clear before the page gets a call or an error, and an owner that fails shows no content', async () => {
+  const { desk, record, session } = open();
+  const seen = [];
+  bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => { seen.push(shown(desk)); return seen.length === 1 ? ROWS : []; } });
+  kit.mount('table', SOURCES.table, { parent: desk });
+  const fails = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: RENEW });
+  fails.addEventListener('mu-action', ({ detail }) => fails.receipt({ id: detail.id, ok: true, message: TEXT }));
+  click(button(fails));
+  const fields = [1, 2].map(() => kit.mount('field', note.data, { parent: desk }));
+  say(thread(desk));
+  await settle();
+  for (const field of fields) control(field).value = TEXT;
+  assert.ok(shown(fails).includes(TEXT));
+  fails[PERSON] = () => { throw new Error('reset failed'); };
+  const errors = [];
+  const before = globalThis.reportError;
+  globalThis.reportError = (error) => { errors.push(error.message); seen.push(shown(desk)); };
+  seen.length = 1;
+  record.value = BEN;
+  try { assert.deepEqual(session.change(BEN), []); } finally { globalThis.reportError = before; }
+  await settle();
+  assert.deepEqual(errors, ['reset failed']);
+  assert.equal(seen.length, 3);
+  assert.ok(seen.slice(1).every((words) => !words.includes(TEXT)), seen.join(' | '));
+  assert.equal(fails.shadowRoot.childNodes.length, 0);
+  assert.ok(control(fields[0]) && control(fields[1]));
+  assert.ok(!shown(desk).includes(TEXT));
+  desk.remove();
+});
+
+test('a source opens again after late rows, after a sign-out and after a first bind', async () => {
+  const { desk, record, session } = open();
+  const waits = [];
+  bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', fetch: () => new Promise((done) => waits.push(done)) });
+  const node = kit.mount('table', SOURCES.table, { parent: desk });
+  const give = async (title) => { waits.shift()?.([{ ...ROWS[0], title }]); await settle(); };
+  record.value = BEN;
+  await give(TEXT);
+  assert.ok(!shown(node).includes(TEXT));
+  session.change(BEN);
+  await give('Rows of ben');
+  assert.ok(shown(node).includes('Rows of ben'));
+  record.value = null;
+  session.end();
+  await give(TEXT);
+  assert.ok(!shown(node).includes(TEXT) && !shown(node).includes('Rows of ben'));
+  record.value = ANA;
+  session.change(ANA);
+  waits.splice(0, waits.length - 1);
+  await give('Rows of ana');
+  assert.ok(shown(node).includes('Rows of ana'));
+  desk.remove();
+
+  const late = new Page('div');
+  body.append(late);
+  bindSource(late, 'loans', { columns: COLUMNS, key: 'id', fetch: () => new Promise((done) => waits.push(done)) });
+  const first = kit.mount('table', SOURCES.table, { parent: late });
+  bindSession(late, { value: ANA });
+  await give('Rows before the bind');
+  await give('Rows of ana');
+  assert.ok(shown(first).includes('Rows of ana') && !shown(first).includes('Rows before the bind'), shown(first));
+  late.remove();
+});
+
+test('a removed owner leaves the registry', async () => {
+  setFlagsFromString('--expose-gc');
+  const collect = runInNewContext('gc');
+  const { desk } = open();
+  const left = [];
+  const remove = Set.prototype.delete;
+  Set.prototype.delete = function count(value) {
+    if (value instanceof WeakRef) left.push(value);
+    return remove.call(this, value);
+  };
+  try {
+    const refs = (() => [...Array(20)].map(() => {
+      const node = kit.mount('field', note.data, { parent: desk });
+      node.remove();
+      return new WeakRef(node);
+    }))();
+    for (let step = 0; step < 50 && left.length < 20; step += 1) {
+      await new Promise((done) => setTimeout(done, 10));
+      collect();
+    }
+    assert.equal(refs.filter((ref) => ref.deref()).length, 0);
+    assert.ok(left.length >= 20, String(left.length));
+  } finally {
+    Set.prototype.delete = remove;
+  }
+  desk.remove();
+});

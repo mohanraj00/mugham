@@ -1,6 +1,7 @@
 // The base class of each primitive. It validates a fill against the contract before it renders.
 import { actorErrors, authorErrors, fillErrors } from '../render/validate.js';
 import { BRAND, CONTRACTS } from '../render/registry.js';
+import { GIVEN, PERSON, onSessionChange, sessionClearing, sessionToken } from '../session.js';
 import { BASE, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails } from '../render/dom.js';
 
 export class MuElement extends HTMLElement {
@@ -19,6 +20,21 @@ export class MuElement extends HTMLElement {
     super();
     const root = this.attachShadow({ mode: 'open', delegatesFocus: this.constructor.focus });
     root.adoptedStyleSheets = [BASE, ...this.constructor.styles];
+    // A session change removes what a person typed, chose or sent, then shows the fill of the page again.
+    if (this[PERSON]) {
+      const blank = () => root.replaceChildren();
+      root.addEventListener('input', () => sessionToken(this));
+      for (const type of ['change', 'blur', 'focusout']) {
+        root.addEventListener(type, (event) => { if (sessionClearing()) event.stopImmediatePropagation(); }, true);
+      }
+      onSessionChange(this, () => {
+        this[PERSON]();
+        // A refused element shows only its refusal.
+        if (!this.#fill) return null;
+        blank();
+        return () => { this.fill = this.#fill; };
+      }, blank);
+    }
     // Each instance gets fill and actor as own accessors that it cannot change. Thus a class field of a
     // subclass, for example fill = null, cannot replace the validation: its definition throws a TypeError.
     const early = {};
@@ -70,6 +86,7 @@ export class MuElement extends HTMLElement {
       this.refuse(errors);
       return;
     }
+    if (value !== this.#fill) this[GIVEN] = sessionToken(this);
     this.#fill = structuredClone(value);
     this.dataset.state = this.state(this.#fill.data);
     // A render can give null for an optional part. Such a part shows nothing.

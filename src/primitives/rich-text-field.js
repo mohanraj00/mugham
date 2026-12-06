@@ -3,6 +3,7 @@ import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, FLOATING_TOOLTIP_CSS, compactCont
 import { parseLinkURL } from '../render/validate.js';
 import { RICH_TEXT_EDIT_LIMIT, richNode, richTextEditProblem, richTextLinkSchemes, richTextValueErrors, sameRichTextValue,
   watchRichTextLinkSchemes } from '../render/rich-text.js';
+import { PERSON } from '../session.js';
 import { FieldElement } from './fields.js';
 import { INLINE_MARKS, readRichTransfer, readRichTree, richSpan, richValue } from './rich-text-field-model.js';
 import { applyBlock, applyMark, caretAt, editLines, lineText, pasteLines, replaceRuns, richLines, samePoint,
@@ -101,6 +102,11 @@ export class MuRichTextField extends FieldElement {
   #policy;
   #unwatch;
   #composition = false;
+
+  [PERSON]() {
+    super[PERSON]();
+    this.#model = richValue([]);
+  }
 
   static rules(data) {
     return data.value ? richTextValueErrors(data.value).map((error) => 'data.' + error) : [];

@@ -13,10 +13,26 @@ const sessions = new WeakMap();
 // The count of all binds, changes and ends in this page. A result keeps the count of its start.
 let switches = 0;
 
-// The reset functions of each node. The map holds no node alive, and refs holds only weak references.
+// An owner is a node that keeps content of a session or of a person: a thread, a bound source view, a region, a queue
+// root, or an element with typed text, files or an action. resets has the { reset, blank } entries of each owner. The
+// map holds no node alive, and refs holds only weak references.
 const resets = new WeakMap();
 const refs = new Set();
 const gone = new FinalizationRegistry((ref) => refs.delete(ref));
+// The session of the content of each owner. An owner keeps it off the page, so a change also clears an owner that the
+// kit or the page holds and puts back later.
+const last = new WeakMap();
+
+// True while a change removes the content of the owners. The browser can send change, blur and focusout when a focused
+// control goes. An element must not save or send the text of the old person then.
+let clearing = false;
+export const sessionClearing = () => clearing;
+
+// The key of the element method that clears the text, the files and the action state that a person gave.
+export const PERSON = Symbol('mugham person state');
+
+// The key of the session token of the fill of an element. A new render of the same fill keeps it.
+export const GIVEN = Symbol('mugham fill session');
 
 const isObject = (value) => value !== null && (typeof value === 'object' || typeof value === 'function');
 
@@ -38,6 +54,13 @@ export function sessionOf(node) {
   return null;
 }
 
+// The binding that governs node: the nearest one, or the last one of an owner that has none above it now.
+function governs(node) {
+  const now = sessionOf(node);
+  if (now && resets.has(node)) last.set(node, now);
+  return now ?? last.get(node) ?? null;
+}
+
 // Bind a session on root. options is { value, read }. read is an optional function that gives the current session
 // value of the origin, for example from a record that all tabs share. Gives { errors, session }. If the errors list
 // is empty, the session is bound. session.change(next) gives a list of errors. session.end() signs out.
@@ -55,6 +78,10 @@ export function bindSession(root, options) {
   if (read !== undefined && typeof read !== 'function') return fail('read: must be a function');
   const binding = { root, value, read: read ?? null, at: ++switches, changed: 0 };
   sessions.set(root, binding);
+  for (const ref of refs) {
+    const node = ref.deref();
+    if (node && sessionOf(node) === binding) last.set(node, binding);
+  }
   const session = Object.freeze({
     get value() {
       return binding.value;
@@ -72,30 +99,47 @@ export function bindSession(root, options) {
   return Object.freeze({ errors: Object.freeze([]), session });
 }
 
-// Set the new value, then call each reset of a node that this binding governs. A reset that throws does not stop
-// the others. The browser reports its error.
+// True if a change of binding ends the content of node: the binding is above node now, or it is the last session of
+// node. An owner off the page with no known session can have content of any session, so each change ends it.
+function ends(binding, node) {
+  const now = sessionOf(node);
+  const before = last.get(node) ?? null;
+  return now === binding || before === binding || (!now && !before && node.isConnected === false);
+}
+
+// Set the new value, then clear each owner of this binding. Only after all owners are clear, call the functions that the
+// resets gave, because they show page content and call page code. An owner that throws does not stop the others. It
+// shows no content, and the browser reports its error.
 function switchTo(binding, next) {
   binding.value = next;
   binding.at = binding.changed = ++switches;
-  for (const ref of [...refs]) {
-    const node = ref.deref();
-    if (!node) {
-      refs.delete(ref);
-      continue;
+  const later = [];
+  const errors = [];
+  const run = (call, blank) => {
+    try {
+      return call();
+    } catch (error) {
+      errors.push(error);
+      blank?.();
+      return null;
     }
-    if (sessionOf(node) !== binding) continue;
-    for (const reset of [...(resets.get(node) ?? [])]) {
-      try {
-        reset();
-      } catch (error) {
-        globalThis.reportError?.(error);
-      }
+  };
+  const owners = [...refs].map((ref) => ref.deref()).filter((node) => node && ends(binding, node));
+  clearing = true;
+  for (const node of owners) {
+    for (const { reset, blank } of [...resets.get(node)]) {
+      const after = run(reset, blank);
+      if (typeof after === 'function') later.push([after, blank]);
     }
   }
+  clearing = false;
+  for (const [after, blank] of later) run(after, blank);
+  for (const error of errors) globalThis.reportError?.(error);
 }
 
-// Call reset when the session that governs node changes or ends. Gives a function that removes the reset.
-export function onSessionChange(node, reset) {
+// Make node an owner. reset clears its content when its session changes or ends. It can give a function that shows the
+// page content again. blank removes all content if one of the two throws. Gives a function that removes the reset.
+export function onSessionChange(node, reset, blank = null) {
   let own = resets.get(node);
   if (!own) {
     resets.set(node, own = new Set());
@@ -103,13 +147,16 @@ export function onSessionChange(node, reset) {
     refs.add(ref);
     gone.register(node, ref);
   }
-  own.add(reset);
-  return () => own.delete(reset);
+  const entry = { reset, blank };
+  own.add(entry);
+  governs(node);
+  return () => own.delete(entry);
 }
 
 // The session of a result at its start. Keep it with the call that starts the result.
 export function sessionToken(node) {
   const binding = sessionOf(node);
+  if (binding && resets.has(node)) last.set(node, binding);
   return Object.freeze({ binding, value: binding?.value ?? null, at: switches });
 }
 
@@ -137,14 +184,30 @@ export function sessionCurrent(node, token) {
 // True if data that the page gave at the switch count at can show at node. A change or an end after that count makes
 // it data of an old session. The first bind of a session does not.
 export function sessionKeeps(node, at) {
+  return sessionShows(node) && (governs(node)?.changed ?? 0) <= at;
+}
+
+// True if node can paint content of its session now. Call it immediately before each paint that does not come in the
+// same task as the check of the result: a frame, a timer, a promise step or a view change of a person.
+export function sessionShows(node) {
+  const now = governs(node);
+  return !now || (now.value !== null && originAgrees(now));
+}
+
+// Call it when an owner connects. at is the switch count of its content, or Infinity with no content. True if the
+// content cannot show at the new place: it is from another session, or the kit cannot confirm the session.
+export function sessionLeft(node, at) {
+  const before = last.get(node) ?? null;
   const now = sessionOf(node);
-  return !now || (now.value !== null && now.changed <= at && originAgrees(now));
+  if (now) last.set(node, now);
+  else last.delete(node);
+  return at !== Infinity && ((before !== null && before !== now) || !sessionKeeps(node, at));
 }
 
 // True if the page can show a result with the session value value at node. With no session at node, each result
 // shows. With a session, a missing value or a different value is refused.
 export function sessionAccepts(node, value) {
-  const now = sessionOf(node);
+  const now = governs(node);
   if (!now) return true;
   return typeof value === 'string' && now.value !== null && value === now.value && originAgrees(now);
 }

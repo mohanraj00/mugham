@@ -7,6 +7,8 @@
 // - The kit sends one mu-session-discard event for each discarded result, with only its kind.
 // - When another tab changes the shared record, the read function makes the kit discard the late results.
 // - After a sign-out, no result shows.
+// - Default content, text in a field, an open cell editor and a rich text editor keep no text of the old person, and no
+//   control sends that text when its focus goes. After a sign-in, a table opens its source again.
 // - Each control of the page stays in the viewport with the control size on hover and on keyboard focus.
 // If no step comes in 20 minutes, the check stops and fails with a clear message.
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -88,6 +90,78 @@ const NESTED = `(async () => {
   const after = { tables: shown(), card: region.children.length, text: region.textContent };
   page.remove();
   return { missing, own, before, after };
+})()`;
+
+// Content that the kit hides or that a person gave: a thread and a table in default content, a field, a rich text editor
+// with its undo, and a data grid with an open editor. A thread then gets an event in the frame before another tab changes.
+const PLACES = `(async () => {
+  const { bindSession, bindSource, createKit, fill, surface } = await import('/src/kit.js');
+  const AGENT = { type: 'agent', id: 'desk-helper' };
+  const OLD = 'Atlas of rivers';
+  const desk = document.createElement('div');
+  const region = document.createElement('section');
+  region.dataset.muRegion = 'places';
+  desk.append(region);
+  document.body.append(desk);
+  let record = 'ana#1';
+  const { session } = bindSession(desk, { value: record, read: () => record });
+  const change = (value) => { record = value; if (value) session.change(value); else session.end(); };
+  const columns = [{ name: 'id', type: 'text' }, { name: 'title', type: 'text' }];
+  bindSource(desk, 'places', { columns, key: 'id', fetch: async () => [{ id: 'A-1', title: record === 'ana#1' ? OLD : 'Rows of ' + record }] });
+  const kit = createKit({ actor: AGENT });
+  const wait = () => new Promise((done) => setTimeout(done, 200));
+  const say = (thread, id) => {
+    for (const event of [{ type: 'TEXT_MESSAGE_START', messageId: id, role: 'assistant', metadata: { mugham: { actor: AGENT } } },
+      { type: 'TEXT_MESSAGE_CONTENT', messageId: id, delta: OLD }, { type: 'TEXT_MESSAGE_END', messageId: id }]) thread.push(event, { session: 'ana#1' });
+  };
+  const thread = document.createElement('mu-thread');
+  region.append(thread);
+  say(thread, 'p1');
+  const table = kit.mount('table', { label: 'Places', columns: ['Title'], source: { source: 'places', columns: ['title'] } }, { parent: region });
+  const field = kit.mount('field', { label: 'Note', name: 'note' }, { parent: desk });
+  const rich = kit.mount('rich-text-field', { label: 'Text', name: 'text' }, { parent: desk });
+  const grid = kit.mount('data-grid', { label: 'Notes', columns: [fill('data-grid-column', { key: 'title', label: 'Title', type: 'text' })],
+    rows: [fill('data-grid-row', { key: 'A-1', label: 'First', cells: [fill('text-cell', { value: 'Plain' })] })] }, { parent: desk,
+    action: { tool: 'note.set', title: 'Notes', rows: { 'A-1': 'First' }, columns: { title: { label: 'Title', type: 'text' } } } });
+  await wait();
+  const values = () => ss.all('input, textarea', desk).map((node) => node.value).join(' ') + JSON.stringify([field.value, rich.value]);
+  const words = () => ss.text(desk) + values();
+  const covered = surface(desk, { regions: [{ name: 'places', allow: ['card'], max: 1 }], actor: AGENT });
+  const shown = ss.text(thread.shadowRoot).includes(OLD) && ss.text(table.shadowRoot).includes(OLD);
+  const cover = covered.arrange({ arrange: 'places', items: [fill('card', { title: 'Cover' })] }, { session: 'ana#1' }).length;
+  const editor = rich.shadowRoot.querySelector('[contenteditable]');
+  editor.focus();
+  document.execCommand('insertText', false, OLD);
+  const input = ss.all('input', field.shadowRoot)[0];
+  input.focus();
+  document.execCommand('insertText', false, OLD);
+  const cell = [...grid.shadowRoot.querySelectorAll('td')].at(-1);
+  cell.focus();
+  cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  document.execCommand('insertText', false, OLD);
+  const typed = [JSON.stringify(rich.value), field.value, ss.all('input', grid.shadowRoot)[0]?.value ?? ''].map((value) => value.includes(OLD));
+  const sent = [];
+  for (const type of ['mu-action', 'mu-edit']) desk.addEventListener(type, (event) => sent.push(JSON.stringify(event.detail)));
+  change('ben#1');
+  const now = words().includes(OLD);
+  rich.shadowRoot.querySelector('[contenteditable]').focus();
+  document.execCommand('undo');
+  await wait();
+  const after = { now, later: words().includes(OLD), sent: sent.join(' ').includes(OLD), rows: ss.text(table.shadowRoot).includes('Rows of ben#1') };
+  change(null);
+  await wait();
+  const out = ss.text(table.shadowRoot).includes('Rows of');
+  change('ana#1');
+  await wait();
+  const again = ss.text(table.shadowRoot).includes(OLD);
+  say(thread, 'p2');
+  record = 'ben#1';
+  await wait();
+  const frame = ss.text(thread.shadowRoot).includes(OLD);
+  desk.remove();
+  // The check adds these two components. The page does not show them, so its docs panel has no part for them.
+  for (const name of ['field', 'rich-text-field']) window.muSeen?.delete(name);
+  return { shown, cover, typed, after, out, again, frame };
 })()`;
 
 const CONTROLS = ['Ask about my loans', 'Deliver the late results', 'Switch to ben of tenant south', 'Switch in another tab', 'Sign out'];
@@ -249,6 +323,12 @@ async function main() {
       step(view, 'after a sign-out, no bound row, no row of a source above the session and no item of a nearer region shows',
         nested.missing === 1 && nested.own === 0 && JSON.stringify(nested.before) === JSON.stringify({ tables: [true, true], card: 1 })
         && JSON.stringify(nested.after) === JSON.stringify({ tables: [false, false], card: 0, text: 'Default content' }), nested);
+
+      watch.beat(`${view}: default content and typed text`);
+      const places = await run(PLACES);
+      step(view, 'default content, typed text, an open cell and a frame show and send no text of the old person, and the table opens again',
+        JSON.stringify(places) === JSON.stringify({ shown: true, cover: 0, typed: [true, true, true],
+          after: { now: false, later: false, sent: false, rows: true }, out: false, again: true, frame: false }), places);
     }
     await session.send('Emulation.clearDeviceMetricsOverride', {}, sessionId);
     report.steps.push(...await coverSteps(session, sessionId));
