@@ -205,11 +205,7 @@ The page gives the bound values in the key `values` of the declaration. Each key
 
 A region can give the key `bound`: an object that maps `<component>.<field>` to a list of 1 to 20 meanings, for example `{ "fact.value": ["amount-due"] }`. In that region, the field takes only a binding with one of these meanings. A region with no `bound` works as in release 1.2. The kit keeps a frozen copy of the values and of each `bound` map, so a later change of the page object changes nothing. A binding that is not valid, or a citation that the card provenance refuses, causes a `TypeError`.
 
-A fill names a binding with an object that has only the key `bind`:
-
-```json
-{ "component": "fact", "version": "1.0.0", "data": { "value": { "bind": "amount_due" } } }
-```
+A fill names a binding with an object that has only the key `bind`, for example the fact data `{ "value": { "bind": "amount_due" } }`.
 
 The kit shows the full binding as one unit, from its frozen copy: the label, the value, the unit, the subject and the source with its `Open source` button. A fill cannot set one of them. The fill can leave out the label of the fact. If it gives the label, the label must be equal to the label of the binding. In a card with bound values, the kit shows the caption `Model text` before each text that the model wrote: the summary, the status, the collapsed summary and each fact that is not bound. A bound value has no caption.
 
