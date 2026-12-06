@@ -147,6 +147,10 @@ Set `actor` before `fill`. If no actor is bound, the element refuses each fill w
 
 The citation slot has `source`, a name of 1 to 120 characters, and `locator`, an `https:` address. The kit shows the two as text and makes no link. The kit shows the parsed form of the locator, as the browser opens it. Thus a host that is not ASCII shows in its ASCII form, for example `https://xn--exmple-4nf.test/rules`. A locator that does not parse shows as its raw text, and the button opens nothing. A press on `Open source` sends a cancelable `mu-open` event with the locator. If the application does not cancel the event, the browser opens the locator in a new tab with no opener. `card`, `card-grid` and `citation` accept the slot. `excerpt` requires it.
 
+## Model text and bound values
+
+A contract field can take a value that the page checked and bound in code, as `{ "bind": "<name>" }`. The key `bind` of the field declares it, and `model_text: false` refuses each literal of a model. `fact.value` takes a bound value. The kit shows a binding as one unit, with its label, value, unit, subject and source, and a fill cannot change one of them. If two or more bindings have the same meaning, the page sets `subject` on each, and the kit always shows it. [The adaptive screens guide](adaptive.md#bind-a-checked-value) gives the binding and the checks. [The contract format](../../catalog/schema/README.md#model-text-and-bound-values) gives the keys.
+
 ## Format 2 and the action binding
 
 Format 2 removed the `actions` block of a contract and the `actions` list of a fill. A fill with an `actions` key is refused, as the list above shows. The application binds the tool in code, so a model cannot select a tool:
