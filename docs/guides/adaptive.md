@@ -257,7 +257,7 @@ items[0].data.facts[0].data.value: the field accepts amount-due here, not fee-be
 items[0].data.facts[0].data.label: must be the label of the binding fee_before_waiver, or absent
 ```
 
-The kit shows the full binding as one unit, from its frozen copy: the label, the value, the unit, the subject and the source with its `Open source` button. A fill cannot set one of them. The fill can leave out the label of the fact. If it gives the label, the label must be equal to the label of the binding. In a card with bound values, the kit shows the caption `Model text` before each text that the model wrote: the summary, the status, the collapsed summary and each fact that is not bound. A bound value has no caption.
+The kit shows the full binding as one unit, from its frozen copy: the label, the value, the unit, the subject and the source with its `Open source` button. A fill cannot set one of them. The fill can leave out the label of the fact. If it gives the label, the label must be equal to the label of the binding. In a card with bound values, the kit shows the caption `Model text` before each text that the model wrote: the summary, the status, the collapsed summary and each fact that is not bound. A bound value has no caption. Each card of a `card-grid` in the fill shows its bindings and captions in the same way. A card that the grid makes from a source row has no caption, because the page gives the row.
 
 The check refuses a fill if one of these is true:
 

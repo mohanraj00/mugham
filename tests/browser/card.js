@@ -323,6 +323,15 @@ async function browserChecks() {
     chosen.dataset.state === 'refused' && !chosen.shadowRoot.querySelector('dd'));
   chosen.fill = kit.fill('card', { title: 'Loan L-1', facts: [factOf({ bind: 'due_l1' })] }, { slots: { authorship: AUTHOR } });
   check('bound: a later fill shows its own binding', chosen.shadowRoot.querySelector('[part="bound"] > span').textContent === '80.00');
+  const grid = kit.mount('card-grid', { label: 'Loans', cards: ['due_l1', 'due_l2'].map((name) => kit.fill('card',
+    { title: 'Loan', summary: 'The waiver applies.', facts: [factOf({ bind: name })] })) },
+  { actor: AUTHOR, parent: stage, values: page, bound: { 'fact.value': ['amount-due'] } });
+  const inGrid = [...grid.shadowRoot.querySelectorAll('mu-card')].map(({ shadowRoot }) => [
+    ...[...shadowRoot.querySelectorAll('[part="bound"] > span, [part="bound"] [part="citation"]')].map((node) => node.textContent),
+    shadowRoot.querySelectorAll('[part="model-mark"]').length]);
+  check('bound: each card of a card grid shows its full binding and the model text caption',
+    JSON.stringify(inGrid) === JSON.stringify([['80.00', 'EUR', 'loan L-1', `Source: ${FEES.source}`, 1], ['15.00', 'EUR', 'loan L-2', 1]]),
+    JSON.stringify(inGrid));
   let thrown = null;
   try {
     kit.mount('card', { title: 'Loan' }, { actor: AUTHOR, values: { due: { ...page.due_l1, citation: { source: 'Fees', locator: 'http://example.org/fees' } } } });

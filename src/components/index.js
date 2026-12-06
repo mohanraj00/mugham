@@ -11,7 +11,7 @@ import { ACTION_RESULT_CSS, REFERENCE_CSS, showReference } from './receipt.js';
 import { sameRichTextValue } from '../render/rich-text.js';
 import { fillErrors } from '../render/validate.js';
 import { openLocator, safeLocator } from '../render/locator.js';
-import { BOUND_VALUES, MODEL_TEXT_LABEL } from '../render/bind.js';
+import { BOUND_CONTEXT, BOUND_VALUES, MODEL_TEXT_LABEL } from '../render/bind.js';
 import { CONTRACTS, registeredTag } from '../render/registry.js';
 import { MuTable } from './table.js';
 import { SourceView, cellText, cut } from '../render/source-view.js';
@@ -1142,8 +1142,9 @@ export class MuCardGrid extends MuElement {
     return index < 0 ? name : data.labels[index];
   }
 
-  #card(item) {
+  #card(item, context) {
     const card = document.createElement('mu-card');
+    if (context) card[BOUND_CONTEXT] = context;
     card[CARD_MESSAGE_ACTOR] = this[CARD_MESSAGE_ACTOR];
     card.setAttribute('exportparts', 'title: card-title, status: card-status, toggle: card-toggle, tooltip: card-tooltip');
     card.actor = this.actor;
@@ -1192,8 +1193,10 @@ export class MuCardGrid extends MuElement {
     if (data.source) return this.#renderSource(data);
     if (data.cards.length === 0) return [el('p', { class: 'empty', part: 'empty' }, 'No cards. Change the request, or try again later.')];
     const list = el('ul', { 'aria-label': data.label, part: 'list' });
-    // A nested card takes the slots and the actor of the grid, so each card shows them.
-    for (const item of data.cards) list.append(this.#card(item));
+    // A nested card takes the slots and the actor of the grid, so each card shows them. With bound values, it also takes
+    // the context of the grid and the fill with the name of each binding. Thus it shows the full binding and the model
+    // text caption. A card of a source row has no context, because the page gives its texts.
+    for (const item of this.fill.data.cards) list.append(this.#card(item, this[BOUND_CONTEXT]));
     if (!data.collapse_controls) return [list];
     const controls = el('div', { class: 'collapse-controls', role: 'group', 'aria-label': `${data.label}: card controls` });
     const expand = el('button', { type: 'button', part: 'expand-all', 'aria-label': 'Expand all' });

@@ -119,7 +119,7 @@ Example: a page binds `fee_before_waiver` with the label "Fee before waiver" and
 
 Two bindings can have the same meaning, for example the amount due of two loans. The kit cannot know which loan the text of a card names. Thus if two or more bindings have the same meaning, the page sets `subject` on each, and the kit always shows the subject with the value.
 
-In a surface with `values`, a card shows the caption "Model text" before its summary, its status, its collapsed summary and each fact that is not bound. A bound value has no caption. A surface with no `values` shows no caption.
+In a surface with `values`, a card shows the caption "Model text" before its summary, its status, its collapsed summary and each fact that is not bound. A bound value has no caption. This also applies to each card that a fill puts in a `card-grid`. A surface with no `values` shows no caption.
 
 The bound values of a surface do not change. For a new value, the page calls `surface()` again. The page owns the correctness of each value and the access check before it binds the value.
 
