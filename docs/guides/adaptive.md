@@ -460,7 +460,8 @@ Do these steps:
 1. Give the session value of each call to the late result that it starts. For a stream that the page pushes, give `thread.push(event, { session: value })`. For an arrange fill of the model, give `desk.arrange(fill, { session: value })`. `thread.read(source)`, a bound source, an action receipt and a follow-up keep their session without help.
 2. On a switch, call `session.change(next)`. At a sign-out, call `session.end()`.
 3. Connect the queue of the new principal with `queueActions` again. The kit closed the queue of the old principal, and its records stay in the store.
-4. Fill again each element that the page filled for the old person outside a region and outside the thread. The kit refuses its follow-ups and receipts, but it does not remove it.
+4. Bind each source with `rows` again, with the rows of the new session. The kit does not show the rows of the old session. A source with `fetch` needs no new bind.
+5. Fill again each element that the page filled for the old person outside a region and outside the thread. The kit refuses its follow-ups and receipts, but it does not remove it.
 
 After the call, the thread is empty, each region shows its default content, and each table and data grid of a bound source shows `loading` and then the rows of the new session.
 

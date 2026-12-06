@@ -33,10 +33,10 @@ The session governs each node below `root`, also in the open shadow roots. The k
 
 On a change or a sign-out, the kit does these steps below the root, in the same task as the call:
 
-1. Each bound source view aborts its open fetch, removes its shown rows and shows `loading`. Then it opens its source again, so the page fetch gives the rows of the new session.
+1. Each bound source view aborts its open fetch, removes its shown rows and shows `loading`. Then it opens its source again, so the page fetch gives the rows of the new session. See "Bound rows" for a source with `rows`.
 2. Each `mu-thread` removes each message, each partial message, each notice, each pending action and each open confirm step. Each running `read` stops at its next event.
 3. Each queue that `queueActions` connected closes and removes its listeners. It sends nothing more. Its records stay in the store for their principal. Connect the queue of the new principal with `queueActions` again.
-4. Each region of the newest `surface` over the root shows its default page content again.
+4. Each region of the newest `surface` shows its default page content again. The nearest session of the region governs it, also when the root of the surface is above the root of the session.
 5. Each [replay](replay.md) leaves the page.
 
 A thread removes also the final messages of the old session. They are data of the old person.
@@ -54,6 +54,17 @@ Each asynchronous result keeps the session of the call that started it. Before t
 | Follow-up | The fill that showed the row | The press. The kit sends no `mu-follow-up` event. |
 | Replay | `showReplay(parent, record, { session })` | A record with a missing or a different `session`. The call gives the state `late` and shows nothing. |
 | Arrange fill | `surface(...).arrange(value, { session })` | A fill with a missing or a different `session`. The call gives the error `(arrange): the fill does not belong to the current session`. |
+
+The nearest session of the element that shows the rows governs a source, also when the page bound the source above the root of the session. The nearest session of the region governs an arrange fill.
+
+### Bound rows
+
+A source with `rows` has no fetch, so its rows belong to the session at the time of the bind. After a change or a sign-out, the kit does not show them, and an element that names the source shows a refusal. Do one of these:
+
+- Bind the source with `fetch`, so that each open gives the rows of the current session.
+- After the change, call `bindSource` again with the same name on the same root and the rows of the new session, then fill the element again. The second bind is permitted only for a root that the changed session governs.
+
+The first bind of a session does not change the rows that the page bound before it.
 
 With no session bound, `push`, `arrange` and `showReplay` need no `session`, and each result shows as in release 1.2.0.
 

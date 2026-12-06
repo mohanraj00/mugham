@@ -2,7 +2,7 @@
 // The page binds each source in code. A fill names a source, its shown columns and a view state.
 // The view state can only narrow the rows that the page resolved. It never contains code.
 
-import { discardResult, sessionCurrent, sessionToken } from '../session.js';
+import { discardResult, sessionCurrent, sessionKeeps, sessionToken } from '../session.js';
 
 export const COLUMN_TYPES = Object.freeze(['text', 'number', 'date', 'boolean', 'enum']);
 export const VIEW_OPERATIONS = Object.freeze(['sort', 'filter', 'group', 'expand', 'page']);
@@ -330,7 +330,11 @@ export function bindSource(root, name, spec) {
 function bind(root, name, spec) {
   const sources = sourcesOf(root);
   if (typeof name !== 'string' || !NAME.test(name)) throw new SourceError('name: must be a lowercase name of 1 to 64 characters');
-  if (sources.has(name)) throw new SourceError(`name: the source ${name} is already bound on this root`);
+  // After a session change, the page can bind the rows of the new session in place of the rows of the old session.
+  const earlier = sources.get(name);
+  if (earlier && !(earlier.rows && !sessionKeeps(root, earlier.at))) {
+    throw new SourceError(`name: the source ${name} is already bound on this root`);
+  }
   if (!isPlain(spec)) throw new SourceError('spec: must be an object');
   for (const key of Object.keys(spec)) {
     if (!['columns', 'key', 'rows', 'fetch'].includes(key)) throw new SourceError(`spec: unknown key ${shown(key)}`);
@@ -360,6 +364,7 @@ function bind(root, name, spec) {
   };
   if (hasRows) {
     source.rows = checkedRows(source, fields.rows);
+    source.at = sessionToken(root).at;
   } else {
     source.fetch = fetch;
   }
@@ -429,12 +434,16 @@ function givePlace(source) {
 // most MAX_FETCHES calls at the same time. A later open waits until a call settles. An abort stops the open at
 // once, but its call keeps the place until the fetch of the page settles, so the bound holds for each page fetch.
 // The open keeps the session of its start (src/session.js). If the session changes before the rows come, the open
-// gives no rows, and a fetch that settles with rows sends one rows discard.
-export async function resolveSource(root, name, { signal } = {}) {
+// gives no rows, and a fetch that settles with rows sends one rows discard. host is the element that shows the rows.
+// Its nearest session governs, because the page can bind the source above the root of the session.
+export async function resolveSource(root, name, { signal, host = root } = {}) {
   const source = bound(root, name);
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
-  if (source.rows) return source.rows;
-  const session = sessionToken(root);
+  if (source.rows) {
+    if (!sessionKeeps(host, source.at)) throw new SourceError(`source ${source.name}: the bound rows belong to an earlier session`);
+    return source.rows;
+  }
+  const session = sessionToken(host);
   const cancelled = () => new Error(`source ${source.name}: the open was cancelled`);
   if (signal?.aborted) throw cancelled();
   const own = signal ?? new AbortController().signal;
@@ -475,7 +484,7 @@ export async function resolveSource(root, name, { signal } = {}) {
     }
     call.then(free, free);
     call.then(() => {
-      if (!sessionCurrent(root, session)) discardResult(root, session, 'rows');
+      if (!sessionCurrent(host, session)) discardResult(host, session, 'rows');
     }, () => {});
     rows = await Promise.race([call, stop]);
   } catch (cause) {
@@ -484,7 +493,7 @@ export async function resolveSource(root, name, { signal } = {}) {
   } finally {
     own.removeEventListener('abort', onAbort);
   }
-  if (own.aborted || !sessionCurrent(root, session)) throw cancelled();
+  if (own.aborted || !sessionCurrent(host, session)) throw cancelled();
   return checkedRows(source, rows);
 }
 
@@ -799,14 +808,14 @@ function startPage(source, rows, { columns, view = {} }) {
 
 // Resolve the source one time, then apply each view change of the person to those rows.
 // A change never calls the model and never fetches again.
-export async function openView(root, value, operations, { signal } = {}) {
+export async function openView(root, value, operations, { signal, host } = {}) {
   // Copy the operations and the value before the fetch. After the fetch, use only these frozen copies.
   const declared = Object.freeze([...operationsOf(operations)]);
   const checked = checkedCopy(root, value, declared);
   if (checked.errors.length) throw new SourceError(checked.errors.join('; '));
   const start = checked.value;
   const source = bound(root, start.source);
-  const rows = await resolveSource(root, start.source, { signal });
+  const rows = await resolveSource(root, start.source, { signal, host });
   const base = { source: start.source, columns: start.columns };
   let current = Object.freeze(start.view === undefined ? base : { ...base, view: start.view });
   let result = applyChecked(source, rows, current);

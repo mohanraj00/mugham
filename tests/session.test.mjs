@@ -215,3 +215,48 @@ test('a discard event carries no data of the result', async () => {
   assert.deepEqual(Object.keys(event.detail), ['kind']);
   assert.ok(!JSON.stringify(event.detail).includes('Secret'));
 });
+
+test('the bound rows of a source do not show after a change or an end', async () => {
+  const { root, session } = bound();
+  const host = node(root);
+  const rows = [{ id: 'L-1', title: 'River maps' }];
+  assert.deepEqual(bindSource(root, 'loans', { columns: COLUMNS, rows }).errors, []);
+  assert.deepEqual(await resolveSource(root, 'loans', { host }), rows);
+  assert.notDeepEqual(bindSource(root, 'loans', { columns: COLUMNS, rows }).errors, [], 'the rows of the current session stay bound');
+  session.change(BEN);
+  await assert.rejects(resolveSource(root, 'loans', { host }), /the bound rows belong to an earlier session/);
+  const next = [{ id: 'L-2', title: 'Clay pots' }];
+  assert.deepEqual(bindSource(root, 'loans', { columns: COLUMNS, rows: next }).errors, [], 'the page binds the rows of the new session');
+  assert.deepEqual(await resolveSource(root, 'loans', { host }), next);
+  session.end();
+  await assert.rejects(resolveSource(root, 'loans', { host }), /the bound rows belong to an earlier session/);
+});
+
+test('the first bind of a session keeps the rows that the page bound before it', async () => {
+  const root = node();
+  const rows = [{ id: 'L-1', title: 'River maps' }];
+  bindSource(root, 'loans', { columns: COLUMNS, rows });
+  const { session } = bindSession(root, { value: ANA });
+  assert.deepEqual(await resolveSource(root, 'loans'), rows);
+  session.change(BEN);
+  await assert.rejects(resolveSource(root, 'loans'), /an earlier session/);
+});
+
+test('the session of the element governs a source that the page bound above the session', async () => {
+  const page = node();
+  const desk = node(page);
+  const host = node(desk);
+  const { session } = bindSession(desk, { value: ANA });
+  let answer;
+  bindSource(page, 'loans', { columns: COLUMNS, fetch: () => new Promise((resolve) => { answer = resolve; }) });
+  bindSource(page, 'fixed', { columns: COLUMNS, rows: [{ id: 'L-1', title: 'River maps' }] });
+  const late = resolveSource(page, 'loans', { host });
+  session.end();
+  answer([{ id: 'L-1', title: 'River maps' }]);
+  await assert.rejects(late, /the open was cancelled/);
+  assert.deepEqual(kinds(desk), [{ kind: 'rows' }]);
+  const signedOut = resolveSource(page, 'loans', { host });
+  answer([{ id: 'L-1', title: 'River maps' }]);
+  await assert.rejects(signedOut, /the open was cancelled/);
+  await assert.rejects(resolveSource(page, 'fixed', { host }), /an earlier session/);
+});
