@@ -434,6 +434,9 @@ def value_errors(value, field, path, catalog, depth):
     if kind == 'text':
         if not isinstance(value, str):
             return [path + ': must be a string']
+        # Only the kit puts a bound value in such a field. A fill has no bound values here.
+        if field.get('model_text') is False:
+            return [path + ': this field takes only a value that the page bound, as { "bind": "<name>" }']
         if len(value) > field['max_length']:
             return ['%s: more than %d characters' % (path, field['max_length'])]
         if len(value) < field.get('min_length', 0):

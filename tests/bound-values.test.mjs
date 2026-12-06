@@ -4,6 +4,7 @@ import { fill } from '../src/kit.js';
 import { CONTRACTS } from '../src/render/registry.js';
 import { fillErrors } from '../src/render/validate.js';
 import { MODEL_TEXT_LABEL, boundOf, resolveBindings, valuesOf } from '../src/render/bind.js';
+import { errorTexts } from '../src/render/diagnostics.js';
 import { citationErrors, safeLocator } from '../src/render/locator.js';
 
 // The synthetic loan page of the issue: two checked values with the same subject and two meanings.
@@ -15,10 +16,13 @@ const PAGE = {
     meaning: 'amount-due' },
 };
 const values = valuesOf(PAGE, 'surface: values');
-const region = boundOf({ 'fact.value': ['amount-due'] }, CONTRACTS, ['card', 'fact'], 'regions[0].bound');
+const region = boundOf({ 'fact.value': ['amount-due'] }, CONTRACTS, 'regions[0].bound');
 const fact = (data) => fill('fact', data);
 const card = (facts, more = {}) => fill('card', { title: 'Loan L-1', facts, ...more });
-const check = (item, context = { values, bound: region }, path = '') => resolveBindings(item, CONTRACTS, context, path);
+const check = (item, context = { values, bound: region }, path = '') => {
+  const result = resolveBindings(item, CONTRACTS, context, path);
+  return { ...result, errors: errorTexts(result.errors) };
+};
 
 test('a bound fact passes, and the kit shows the full binding', () => {
   const { errors, fill: shown, bound } = check(card([fact({ value: { bind: 'amount_due' } })]));
@@ -59,19 +63,19 @@ test('an unknown binding, an extra key, a field with no bind and a field with no
     ['data.facts[0].data.value.value: unknown key']);
   assert.deepEqual(check(card([], { title: { bind: 'amount_due' } })).errors,
     ['data.title: this field does not take a bound value']);
-  assert.deepEqual(check(card([fact({ value: { bind: 'amount_due' } })]), { values, bound: new Map() }).errors,
+  assert.deepEqual(check(card([fact({ value: { bind: 'amount_due' } })]), { values, bound: {} }).errors,
     ['data.facts[0].data.value: the field accepts no bound meaning here']);
-  assert.deepEqual(check(card([fact({ value: { bind: 'amount_due' } })]), null).errors,
+  assert.deepEqual(check(card([fact({ value: { bind: 'amount_due' } })]), {}).errors,
     ['data.facts[0].data.value: no value has the binding name amount_due']);
 });
 
 test('a fill with no binding and no bound field keeps its 1.2 behavior', () => {
   const plain = card([fact({ label: 'Step 1', value: 'Find the loan in your account.' })]);
-  const { errors, fill: shown, bound } = check(plain, null);
+  const { errors, fill: shown, bound } = check(plain, {});
   assert.deepEqual(errors, []);
   assert.deepEqual(shown, plain);
   assert.equal(bound.size, 0);
-  assert.deepEqual(check(plain, { values, bound: new Map() }).errors, []);
+  assert.deepEqual(check(plain, { values, bound: {} }).errors, []);
 });
 
 test('two bindings with the same meaning keep their subjects, and the kit shows the subject of the chosen one', () => {
@@ -125,9 +129,8 @@ test('the binding check and the card provenance accept the same citations', () =
 });
 
 test('a bound field map that is not valid causes a TypeError', () => {
-  const bad = (bound, allow = ['card', 'fact']) => () => boundOf(bound, CONTRACTS, allow, 'regions[0].bound');
+  const bad = (bound) => () => boundOf(bound, CONTRACTS, 'regions[0].bound');
   assert.throws(bad({ 'fact.label': ['amount-due'] }), /the field label of fact does not take a bound value/);
-  assert.throws(bad({ 'fact.value': ['amount-due'] }, ['card']), /the region does not permit fact/);
   assert.throws(bad({ fact: ['amount-due'] }), /must name a component and its field/);
   assert.throws(bad({ 'fact.value': [] }), /must be a list of 1 to 20 different lowercase names/);
   assert.throws(bad({ 'fact.value': ['amount-due', 'amount-due'] }), /must be a list of 1 to 20/);

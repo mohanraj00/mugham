@@ -2,10 +2,14 @@
 // The page binds each source in code. A fill names a source, its shown columns and a view state.
 // The view state can only narrow the rows that the page resolved. It never contains code.
 
+import { countHint, diagnostic, errorTexts } from './diagnostics.js';
+
 export const COLUMN_TYPES = Object.freeze(['text', 'number', 'date', 'boolean', 'enum']);
 export const VIEW_OPERATIONS = Object.freeze(['sort', 'filter', 'group', 'expand', 'page']);
 export const FILTER_OPERATORS = Object.freeze(['equals', 'not-equals', 'one-of', 'at-least', 'at-most', 'contains']);
 export const SORT_ORDERS = Object.freeze(['ascending', 'descending']);
+const VIEW_KEYS = new Set(['source', 'columns', 'view', 'column', 'order', 'key', 'size', 'index',
+  ...VIEW_OPERATIONS, ...FILTER_OPERATORS]);
 
 const NAME = /^[a-z][a-z0-9_]{0,63}$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -62,14 +66,14 @@ function snapshot(value) {
 // stop at the first item over the limit, before the copy takes more time or memory. Thus a large value gets
 // its error and no full copy. Give { copy, errors }, or null for a value that cannot be copied, as
 // structuredClone does for a function, a symbol, a getter that throws or a revoked proxy.
-function boundedCopy(value) {
+function boundedCopy(value, path = 'value') {
   const errors = [];
   // copies keeps the copy of each object that the kit read. An object that occurs again gets the same copy,
   // as with structuredClone, so each object is read one time.
   const state = { count: 0, copies: new Map() };
   let copy;
   try {
-    copy = copyItem(value, 'value', errors, state, 0);
+    copy = copyItem(value, path, path, errors, state, 0);
   } catch (error) {
     if (error !== ITEM_LIMIT) return null;
   }
@@ -78,15 +82,33 @@ function boundedCopy(value) {
 
 const ITEM_LIMIT = Symbol('item limit');
 
-function copyItem(value, path, errors, state, depth) {
+function valueLimit(path, correctionPath) {
+  return diagnostic(path, 'too-many', `the value has more than ${MAX_ITEMS} items`,
+    { correctionPath, hint: `Use at most ${MAX_ITEMS} items in the value.` });
+}
+
+function depthLimit(path, correctionPath) {
+  return diagnostic(path, 'too-deep', `the value is deeper than ${MAX_DEPTH} levels`,
+    { correctionPath, hint: `Use at most ${MAX_DEPTH} levels in the value.` });
+}
+
+function safeChild(path, safePath, key) {
+  return path === safePath && VIEW_KEYS.has(key) ? `${safePath}.${key}` : safePath;
+}
+
+function safeIndex(path, safePath, index) {
+  return path === safePath ? `${safePath}[${index}]` : safePath;
+}
+
+function copyItem(value, path, correctionPath, errors, state, depth) {
   if ((state.count += 1) > MAX_ITEMS) {
-    errors.push(`${path}: the value has more than ${MAX_ITEMS} items`);
+    errors.push(valueLimit(path, correctionPath));
     throw ITEM_LIMIT;
   }
   // structuredClone throws for a function and a symbol, so the full value cannot be copied.
   const primitive = value === null || typeof value !== 'object' ? structuredClone(value) : null;
   if (depth > MAX_DEPTH) {
-    errors.push(`${path}: the value is deeper than ${MAX_DEPTH} levels`);
+    errors.push(depthLimit(path, correctionPath));
     return null;
   }
   if (value === null || typeof value !== 'object') return primitive;
@@ -94,24 +116,26 @@ function copyItem(value, path, errors, state, depth) {
   if (Array.isArray(value)) {
     const length = value.length;
     if (length > MAX_ITEMS) {
-      errors.push(`${path}: the value has more than ${MAX_ITEMS} items`);
+      errors.push(valueLimit(path, correctionPath));
       throw ITEM_LIMIT;
     }
     // An empty place stays empty, so that dataErrors can refuse it.
     const copy = new Array(length);
     state.copies.set(value, copy);
     for (let index = 0; index < length; index += 1) {
-      if (Object.hasOwn(value, index)) copy[index] = copyItem(value[index], `${path}[${index}]`, errors, state, depth + 1);
+      if (Object.hasOwn(value, index)) {
+        copy[index] = copyItem(value[index], `${path}[${index}]`, safeIndex(path, correctionPath, index), errors, state, depth + 1);
+      }
     }
     return copy;
   }
   if (!isPlain(value)) {
-    errors.push(`${path}: ${NOT_DATA}`);
+    errors.push(diagnostic(path, 'invalid-data', NOT_DATA, { correctionPath }));
     return null;
   }
   const keys = Object.keys(value);
   if (keys.length > MAX_ITEMS) {
-    errors.push(`${path}: the value has more than ${MAX_ITEMS} items`);
+    errors.push(valueLimit(path, correctionPath));
     throw ITEM_LIMIT;
   }
   const copy = {};
@@ -119,7 +143,7 @@ function copyItem(value, path, errors, state, depth) {
   for (const key of keys) {
     // defineProperty keeps a key such as __proto__ as data, as structuredClone does.
     Object.defineProperty(copy, key, {
-      value: copyItem(value[key], `${path}.${key}`, errors, state, depth + 1),
+      value: copyItem(value[key], `${path}.${key}`, safeChild(path, correctionPath, key), errors, state, depth + 1),
       enumerable: true, writable: true, configurable: true,
     });
   }
@@ -198,10 +222,10 @@ export function looksLikeCode(text) {
   return typeof text === 'string' && (callsAName(text) || CODE.some((pattern) => pattern.test(text)));
 }
 
-function adder(errors) {
+function adder(errors, stop = () => ERRORS_FULL) {
   return (error) => {
     if (errors.length < MAX_ERRORS) errors.push(error);
-    else if (errors[errors.length - 1] !== ERRORS_FULL) errors.push(ERRORS_FULL);
+    else if (errors.length === MAX_ERRORS) errors.push(stop());
   };
 }
 
@@ -490,44 +514,50 @@ function operationsOf(input) {
 }
 
 // Refuse values that are not plain data, and text that looks like code, at any depth.
-function dataErrors(value, path, add, state = { count: 0 }, depth = 0) {
+function dataErrors(value, path, add, state = { count: 0 }, depth = 0, correctionPath = path) {
   if ((state.count += 1) > MAX_ITEMS) {
-    if (state.count === MAX_ITEMS + 1) add(`${path}: the value has more than ${MAX_ITEMS} items`);
+    if (state.count === MAX_ITEMS + 1) add(valueLimit(path, correctionPath));
     return;
   }
-  if (depth > MAX_DEPTH) return add(`${path}: the value is deeper than ${MAX_DEPTH} levels`);
+  if (depth > MAX_DEPTH) return add(depthLimit(path, correctionPath));
   if (typeof value === 'string') {
-    if (looksLikeCode(value)) add(`${path}: looks like an expression, a formula or a function name, which a view cannot contain`);
+    if (looksLikeCode(value)) {
+      add(diagnostic(path, 'invalid-data', 'looks like an expression, a formula or a function name, which a view cannot contain',
+        { correctionPath, hint: 'Give plain text without an expression, formula or function.' }));
+    }
   } else if (Array.isArray(value)) {
-    if (value.length > MAX_ITEMS) return add(`${path}: the value has more than ${MAX_ITEMS} items`);
+    if (value.length > MAX_ITEMS) return add(valueLimit(path, correctionPath));
     const empty = emptyPlace(value);
-    if (empty >= 0) add(`${path}[${empty}]: ${EMPTY_PLACE}`);
-    value.forEach((item, index) => dataErrors(item, `${path}[${index}]`, add, state, depth + 1));
+    if (empty >= 0) add(diagnostic(`${path}[${empty}]`, 'missing-required', EMPTY_PLACE,
+      { correctionPath: safeIndex(path, correctionPath, empty) }));
+    value.forEach((item, index) => dataErrors(item, `${path}[${index}]`, add, state, depth + 1, safeIndex(path, correctionPath, index)));
   } else if (isPlain(value)) {
     for (const key of Object.keys(value)) {
-      if (looksLikeCode(key)) add(`${path}: the key ${shown(key)} looks like an expression, a formula or a function name, which a view cannot contain`);
-      else dataErrors(value[key], `${path}.${key}`, add, state, depth + 1);
+      if (looksLikeCode(key)) {
+        add(diagnostic(path, 'invalid-data', `the key ${shown(key)} looks like an expression, a formula or a function name, which a view cannot contain`,
+          { correctionPath, hint: 'Use only declared keys.' }));
+      } else dataErrors(value[key], `${path}.${key}`, add, state, depth + 1, safeChild(path, correctionPath, key));
     }
   } else if (!(value === null || typeof value === 'boolean' || Number.isFinite(value))) {
-    add(`${path}: ${NOT_DATA}`);
+    add(diagnostic(path, 'invalid-data', NOT_DATA, { correctionPath }));
   }
 }
 
 function exactKeys(value, keys, path, add) {
   if (!isPlain(value)) {
-    add(`${path}: must be an object`);
+    add(diagnostic(path, 'type-mismatch', 'must be an object', { hint: 'Give an object.' }));
     return false;
   }
   let good = true;
   for (const key of Object.keys(value)) {
     if (!keys.includes(key)) {
-      add(`${path}: unknown key ${shown(key)}`);
+      add(diagnostic(path, 'unknown-field', `unknown key ${shown(key)}`));
       good = false;
     }
   }
   for (const key of keys) {
     if (!Object.hasOwn(value, key)) {
-      add(`${path}.${key}: is missing`);
+      add(diagnostic(`${path}.${key}`, 'missing-required', 'is missing'));
       good = false;
     }
   }
@@ -542,11 +572,12 @@ const ANY_VALUE = `a text of ${MAX_VALUE} characters at most, a finite number, t
 function columnError(source, column, path, add) {
   if (source.shape) {
     if (typeof column === 'string' && NAME.test(column)) return 'any';
-    add(`${path}: must be a column name, a lowercase name of 1 to 64 characters`);
+    add(diagnostic(path, 'invalid-format', 'must be a column name, a lowercase name of 1 to 64 characters',
+      { hint: 'Give a lowercase column name of 1 to 64 characters.' }));
     return null;
   }
   if (typeof column !== 'string' || !source.types.has(column)) {
-    add(`${path}: the source ${source.name} has no column ${shown(column)}`);
+    add(diagnostic(path, 'unknown-field', `the source ${source.name} has no column ${shown(column)}`));
     return null;
   }
   return source.types.get(column);
@@ -555,20 +586,32 @@ function columnError(source, column, path, add) {
 function valueError(type, value, path, add, choices) {
   if (type === 'any') {
     if (!((typeof value === 'string' && value.length <= MAX_VALUE) || Number.isFinite(value) || typeof value === 'boolean')) {
-      add(`${path}: must be ${ANY_VALUE}`);
+      add(diagnostic(path, typeof value === 'string' ? 'too-long' : 'type-mismatch', `must be ${ANY_VALUE}`,
+        { hint: `Give ${ANY_VALUE}.` }));
     }
     return;
   }
-  if (!ofType(type, value, MAX_VALUE, choices)) add(`${path}: must be ${TYPE_TEXT[type](MAX_VALUE)}, as the column type is ${type}`);
+  if (!ofType(type, value, MAX_VALUE, choices)) {
+    add(diagnostic(path, 'type-mismatch', `must be ${TYPE_TEXT[type](MAX_VALUE)}, as the column type is ${type}`));
+  }
+}
+
+function listProblem(value) {
+  if (!Array.isArray(value)) return 'type-mismatch';
+  return value.length === 0 ? 'too-few' : 'too-many';
 }
 
 function filterErrors(source, filter, path, add) {
-  if (!isPlain(filter)) return add(`${path}: must be an object`);
+  if (!isPlain(filter)) return add(diagnostic(path, 'type-mismatch', 'must be an object', { hint: 'Give an object.' }));
   const operators = Object.keys(filter).filter((key) => key !== 'column');
-  for (const key of operators) if (!FILTER_OPERATORS.includes(key)) add(`${path}: unknown operator ${shown(key)}`);
+  for (const key of operators) {
+    if (!FILTER_OPERATORS.includes(key)) add(diagnostic(path, 'unknown-field', `unknown operator ${shown(key)}`,
+      { hint: `Use only declared operators: ${FILTER_OPERATORS.join(', ')}.` }));
+  }
   const type = columnError(source, filter.column, `${path}.column`, add);
   const known = operators.filter((key) => FILTER_OPERATORS.includes(key));
-  if (known.length !== 1) return add(`${path}: give exactly one operator from ${FILTER_OPERATORS.join(', ')}`);
+  if (known.length !== 1) return add(diagnostic(path, 'conflicting-fields', `give exactly one operator from ${FILTER_OPERATORS.join(', ')}`,
+    { hint: `Give exactly one operator from ${FILTER_OPERATORS.join(', ')}.` }));
   if (!type) return;
   const [operator] = known;
   const choices = source.shape ? undefined : source.choices.get(filter.column);
@@ -576,14 +619,19 @@ function filterErrors(source, filter, path, add) {
   const value = filter[operator];
   if (operator === 'one-of') {
     if (!Array.isArray(value) || value.length < 1 || value.length > MAX_CHOICES) {
-      return add(`${at}: must be a list of 1 to ${MAX_CHOICES} values`);
+      return add(diagnostic(at, listProblem(value), `must be a list of 1 to ${MAX_CHOICES} values`,
+        { hint: countHint(1, MAX_CHOICES, 'values') }));
     }
     value.forEach((item, index) => valueError(type, item, `${at}[${index}]`, add, choices));
   } else if (operator === 'contains') {
-    if (type !== 'text' && type !== 'any') add(`${at}: works only on a text column, and ${filter.column} is ${type}`);
+    if (type !== 'text' && type !== 'any') {
+      add(diagnostic(at, 'not-allowed-value', `works only on a text column, and ${filter.column} is ${type}`));
+    }
     else valueError(type, value, at, add, choices);
   } else if (operator === 'at-least' || operator === 'at-most') {
-    if (!COMPARES.has(type) && type !== 'any') add(`${at}: works only on a number or date column, and ${filter.column} is ${type}`);
+    if (!COMPARES.has(type) && type !== 'any') {
+      add(diagnostic(at, 'not-allowed-value', `works only on a number or date column, and ${filter.column} is ${type}`));
+    }
     else valueError(type, value, at, add, choices);
   } else {
     valueError(type, value, at, add, choices);
@@ -594,11 +642,15 @@ const OPERATION_CHECKS = {
   sort(source, sort, path, add) {
     if (!exactKeys(sort, ['column', 'order'], path, add)) return;
     columnError(source, sort.column, `${path}.column`, add);
-    if (!SORT_ORDERS.includes(sort.order)) add(`${path}.order: must be ascending or descending`);
+    if (!SORT_ORDERS.includes(sort.order)) add(diagnostic(path + '.order', 'not-allowed-value', 'must be ascending or descending',
+      { hint: 'Give ascending or descending.' }));
   },
   filter(source, filter, path, add) {
     if (!Array.isArray(filter)) return filterErrors(source, filter, path, add);
-    if (filter.length < 1 || filter.length > MAX_FILTERS) return add(`${path}: must be one filter or a list of 1 to ${MAX_FILTERS} filters`);
+    if (filter.length < 1 || filter.length > MAX_FILTERS) {
+      return add(diagnostic(path, listProblem(filter), `must be one filter or a list of 1 to ${MAX_FILTERS} filters`,
+        { hint: countHint(1, MAX_FILTERS, 'filters') }));
+    }
     filter.forEach((item, index) => filterErrors(source, item, `${path}[${index}]`, add));
   },
   group(source, group, path, add) {
@@ -607,16 +659,18 @@ const OPERATION_CHECKS = {
   expand(source, expand, path, add) {
     if (!exactKeys(expand, ['key'], path, add)) return;
     if (source.shape) return valueError('any', expand.key, `${path}.key`, add);
-    if (!source.key) return add(`${path}: the source ${source.name} declares no key column, so a row cannot expand`);
+    if (!source.key) return add(diagnostic(path, 'not-allowed-value', `the source ${source.name} declares no key column, so a row cannot expand`));
     valueError(source.types.get(source.key), expand.key, `${path}.key`, add);
   },
   page(source, page, path, add) {
     if (!exactKeys(page, ['size', 'index'], path, add)) return;
     if (!Number.isInteger(page.size) || page.size < 1 || page.size > MAX_PAGE_SIZE) {
-      add(`${path}.size: must be an integer from 1 to ${MAX_PAGE_SIZE}`);
+      add(diagnostic(path + '.size', Number.isInteger(page.size) ? 'out-of-range' : 'type-mismatch', `must be an integer from 1 to ${MAX_PAGE_SIZE}`,
+        { hint: `Give an integer from 1 to ${MAX_PAGE_SIZE}.` }));
     }
     if (!Number.isInteger(page.index) || page.index < 0 || page.index > MAX_PAGE_INDEX) {
-      add(`${path}.index: must be an integer from 0 to ${MAX_PAGE_INDEX}`);
+      add(diagnostic(path + '.index', Number.isInteger(page.index) ? 'out-of-range' : 'type-mismatch', `must be an integer from 0 to ${MAX_PAGE_INDEX}`,
+        { hint: `Give an integer from 0 to ${MAX_PAGE_INDEX}.` }));
     }
   },
 };
@@ -636,56 +690,64 @@ function checkedCopy(root, value, operations) {
     // A value that cannot be copied, for example a function or a symbol, is not plain data.
     // The kit does not read the input again to find the path, because each read can run code.
     if (!copy) return { errors: [`value: ${NOT_DATA}`], value: null };
-    if (copy.errors.length) return { errors: copy.errors.slice(0, MAX_ERRORS), value: null };
-    return { errors: viewErrors(root, copy.copy, declared), value: copy.copy };
+    if (copy.errors.length) return { errors: errorTexts(copy.errors.slice(0, MAX_ERRORS)), value: null };
+    return { errors: errorTexts(viewDiagnostics(root, copy.copy, declared)), value: copy.copy };
   } catch (error) {
     return { errors: [failText(error, 'value')], value: null };
   }
 }
 
 // Check a copied value. The root ANY_SOURCE checks only the shape, with no page. base is the path of the value.
-function viewErrors(root, value, declared, base = 'value') {
+function viewDiagnostics(root, value, declared, base = 'value') {
   const errors = [];
-  const add = adder(errors);
+  const add = adder(errors, () => diagnostic(base, 'too-many-errors', ERRORS_FULL, { message: ERRORS_FULL }));
   dataErrors(value, base, add);
   if (errors.length) return errors;
-  if (!isPlain(value)) return [`${base}: must be an object`];
+  if (!isPlain(value)) return [diagnostic(base, 'type-mismatch', 'must be an object', { hint: 'Give an object.' })];
   for (const key of Object.keys(value)) {
-    if (!['source', 'columns', 'view'].includes(key)) add(`${base}: unknown key ${shown(key)}`);
+    if (!['source', 'columns', 'view'].includes(key)) add(diagnostic(base, 'unknown-field', `unknown key ${shown(key)}`));
   }
   let source;
   if (root === ANY_SOURCE) {
     source = ANY_SOURCE;
     if (typeof value.source !== 'string' || !NAME.test(value.source)) {
-      add(`${base}.source: must be a source name, a lowercase name of 1 to 64 characters`);
+      const code = Object.hasOwn(value, 'source') ? 'invalid-format' : 'missing-required';
+      add(diagnostic(base + '.source', code, 'must be a source name, a lowercase name of 1 to 64 characters',
+        { hint: 'Give a lowercase source name of 1 to 64 characters.' }));
     }
   } else {
     source = bound(root, value.source);
     if (!source) {
-      add(`${base}.source: no source with the name ${shown(value.source)} is bound on this page`);
+      add(diagnostic(base + '.source', 'not-allowed-value', `no source with the name ${shown(value.source)} is bound on this page`));
       return errors;
     }
   }
   const columns = value.columns;
   if (!Array.isArray(columns) || columns.length < 1 || columns.length > MAX_COLUMNS) {
-    add(`${base}.columns: must be a list of 1 to ${MAX_COLUMNS} column names`);
+    const code = Object.hasOwn(value, 'columns') ? listProblem(columns) : 'missing-required';
+    add(diagnostic(base + '.columns', code, `must be a list of 1 to ${MAX_COLUMNS} column names`,
+      { hint: countHint(1, MAX_COLUMNS, 'column names') }));
   } else {
     const seen = new Set();
     columns.forEach((column, index) => {
       if (columnError(source, column, `${base}.columns[${index}]`, add) && seen.has(column)) {
-        add(`${base}.columns[${index}]: the column ${column} is in the list two times`);
+        add(diagnostic(`${base}.columns[${index}]`, 'duplicate-value', `the column ${column} is in the list two times`));
       }
       seen.add(column);
     });
   }
   if (!Object.hasOwn(value, 'view')) return errors;
   if (!isPlain(value.view)) {
-    add(`${base}.view: must be an object`);
+    add(diagnostic(base + '.view', 'type-mismatch', 'must be an object', { hint: 'Give an object.' }));
     return errors;
   }
   for (const [operation, state] of Object.entries(value.view)) {
-    if (!VIEW_OPERATIONS.includes(operation)) add(`${base}.view: unknown view operation ${shown(operation)}`);
-    else if (!declared.has(operation)) add(`${base}.view.${operation}: the component does not declare the operation ${operation}`);
+    if (!VIEW_OPERATIONS.includes(operation)) {
+      add(diagnostic(base + '.view', 'unknown-field', `unknown view operation ${shown(operation)}`));
+    } else if (!declared.has(operation)) {
+      add(diagnostic(`${base}.view.${operation}`, 'not-allowed-value', `the component does not declare the operation ${operation}`,
+        { hint: declared.size ? `Use only these view operations: ${[...declared].join(', ')}.` : 'Omit the view operation.' }));
+    }
     else OPERATION_CHECKS[operation](source, state, `${base}.view.${operation}`, add);
   }
   return errors;
@@ -696,14 +758,20 @@ function viewErrors(root, value, declared, base = 'value') {
 // also reads the bound source. Give a list of error texts that start with path. The fill check calls it for a
 // field of the type source.
 export function sourceShapeErrors(value, operations, path) {
+  return errorTexts(sourceShapeDiagnostics(value, operations, path));
+}
+
+export function sourceShapeDiagnostics(value, operations, path) {
   try {
     const declared = operationsOf(operations);
-    const copy = boundedCopy(value);
-    if (!copy) return [`${path}: ${NOT_DATA}`];
-    if (copy.errors.length) return copy.errors.slice(0, MAX_ERRORS).map((error) => path + error.slice('value'.length));
-    return viewErrors(ANY_SOURCE, copy.copy, declared, path);
+    const copy = boundedCopy(value, path);
+    if (!copy) return [diagnostic(path, 'invalid-data', NOT_DATA)];
+    if (copy.errors.length) return copy.errors.slice(0, MAX_ERRORS);
+    return viewDiagnostics(ANY_SOURCE, copy.copy, declared, path);
   } catch (error) {
-    return [failText(error, path)];
+    return error instanceof SourceError
+      ? [diagnostic('operations', 'not-allowed-value', null, { message: error.message, correctionPath: path })]
+      : [diagnostic(path, 'invalid-data', NOT_DATA)];
   }
 }
 

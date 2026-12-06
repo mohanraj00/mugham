@@ -13,8 +13,10 @@ const run = (...args) => {
 };
 const KINDS = ['fill', 'contract', 'short', 'resolve', 'envelope', 'stream', 'record', 'arrange'];
 
-for (const mode of [[], ['--full-text']]) {
-  test(`the kit passes each case of the set ${mode.length ? 'with full error texts' : 'with error paths'}`, () => {
+for (const [name, mode] of [
+  ['paths', []], ['texts', ['--full-text']], ['paths and codes', ['--codes']], ['texts and codes', ['--full-text', '--codes']],
+]) {
+  test(`the kit passes each case of the set with ${name}`, () => {
     const { code, report } = run('--kit', '.', ...mode);
     assert.deepEqual(report.failed, []);
     assert.equal(report.passed, true);

@@ -2,7 +2,9 @@ import FILL_SCHEMA from '../catalog/schema/fill.schema.json' with { type: 'json'
 import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type: 'json' };
 import { deliverReceipt } from './actions/action.js';
 import { BRAND, CONTRACTS, registeredTag } from './render/registry.js';
-import { actorErrors, fillErrors, versionKey } from './render/validate.js';
+import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/validate.js';
+import { BOUND_CONTEXT, boundDiagnostics, contextOf, resolveBindings, valuesOf } from './render/bind.js';
+import { correctionText, errorTexts } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
 
@@ -39,7 +41,13 @@ export function createKit({ actor } = {}) {
   };
 }
 
-export function mount(name, data, { actor = null, parent, slot, action, ...options } = {}) {
+// values and bound give the values that the page bound for this fill (docs/contracts/tree.md, "The meaning of a bound
+// value"). The element keeps a frozen copy of them, and it checks each later fill against that copy too.
+export function mount(name, data, { values, bound, ...options } = {}) {
+  return mountFill(name, data, options, contextOf(values, bound, CONTRACTS, 'mount'));
+}
+
+function mountFill(name, data, { actor = null, parent, slot, action, ...options }, context) {
   const value = buildFill(name, data, options, actor);
   const tag = registeredTag(name) ?? `mu-${name}`;
   if (globalThis.customElements?.get(tag)?.component !== name) {
@@ -52,6 +60,7 @@ export function mount(name, data, { actor = null, parent, slot, action, ...optio
     if (!('action' in element)) throw new TypeError(`mount: ${name} does not support an action binding`);
     element.action = action;
   }
+  if (context) element[BOUND_CONTEXT] = context;
   element.fill = value;
   parent?.append(element);
   return element;
@@ -86,8 +95,18 @@ export function queueActions(root, queue) {
   };
 }
 
-export function validateFill(value) {
-  return fillErrors(value, CONTRACTS);
+// With values, the check reads each bound value of the fill, as mount does with the same values and bound.
+export function validateFill(value, options) {
+  return errorTexts(checkFill(value, options));
+}
+
+export function checkFill(value, { values, bound } = {}) {
+  const context = contextOf(values, bound, CONTRACTS, 'validateFill');
+  return context ? boundDiagnostics(value, CONTRACTS, context).errors : fillDiagnostics(value, CONTRACTS);
+}
+
+export function correction(errors, options) {
+  return correctionText(errors, options);
 }
 
 // Check a fill and the composition rules of docs/contracts/composition.md. width is the declared width of the part
@@ -106,16 +125,21 @@ function declarationOf(declaration) {
   const errors = declarationErrors(declaration, CONTRACTS);
   if (declaration?.actor != null) errors.push(...actorErrors(declaration.actor).map((error) => 'actor: ' + error));
   if (errors.length) throw new TypeError('surface: ' + errors.join('; '));
+  const values = declaration.values === undefined ? undefined : valuesOf(declaration.values, 'surface: values');
   return Object.freeze({
-    regions: declaration.regions.map(({ name, allow, max, width }) => Object.freeze({ name, allow: Object.freeze([...allow]), max,
-      ...(width === undefined ? {} : { width }) })),
+    regions: declaration.regions.map(({ name, allow, max, width, bound }, index) => {
+      const context = contextOf(values, bound, CONTRACTS, 'surface', `surface: regions[${index}].bound`);
+      return Object.freeze({ name, allow: Object.freeze([...allow]), max, ...(width === undefined ? {} : { width }),
+        ...(context ? { bound: context.bound } : {}) });
+    }),
+    ...(values === undefined ? {} : { values }),
     actions: Object.freeze(Object.fromEntries(Object.entries(declaration.actions ?? {})
       .map(([id, binding]) => [id, structuredClone(binding)]))),
     ...(declaration.actor == null ? {} : { actor: actorOf(declaration.actor) }),
   });
 }
 
-// Check an arrange fill against a surface declaration { regions, actions, actor }. docs/contracts/tree.md gives
+// Check an arrange fill against a surface declaration { regions, actions, actor, values }. docs/contracts/tree.md gives
 // the rules. Returns a list of errors with paths, or an empty list. An invalid declaration causes a TypeError.
 export function validateArrange(value, declaration) {
   return arrangeErrors(value, declarationOf(declaration), CONTRACTS);
@@ -269,17 +293,20 @@ export function surface(root, declaration) {
       // The kit fills the new elements in a container that is not on the page. Thus the earlier content stays
       // on the page during the checks of the elements, and no event of a refused element reaches the page.
       const holder = document.createElement('div');
+      const { bound } = bounds.regions.find(({ name }) => name === value.arrange);
+      const context = bounds.values ? Object.freeze({ values: bounds.values, bound }) : null;
       try {
         value.items.forEach(({ action, component, version, data, slots }, index) => {
           if (nodes[index]) return;
-          const element = mount(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
-            ...(action === undefined ? {} : { action: bounds.actions[action] }) });
+          const element = mountFill(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
+            ...(action === undefined ? {} : { action: bounds.actions[action] }) }, context);
           arranged.set(element, { owner, key: keys[index] });
           nodes[index] = element;
           // An element can also refuse a fill for a rule of its own, for example a description that is not the
           // description of the binding. It shows a refusal and does not throw.
           if (element.dataset.state === 'refused') {
-            const own = typeof element.check === 'function' ? element.check(data) : [];
+            const shown = context ? resolveBindings({ component, version, data }, CONTRACTS, context).fill.data : data;
+            const own = typeof element.check === 'function' ? element.check(shown) : [];
             errors.push(...(own.length ? own.map((error) => `items[${index}].${error}`)
               : [`items[${index}]: the component refused the fill`]));
           }

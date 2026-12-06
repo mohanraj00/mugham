@@ -135,7 +135,8 @@
           "reduced_motion": true
         }
       },
-      "errors": []
+      "errors": [],
+      "errorCodes": []
     },
     {
       "name": "no contract",
@@ -143,7 +144,8 @@
       "contract": null,
       "errors": [
         "(contract): must be an object"
-      ]
+      ],
+      "errorCodes": ["type-mismatch"]
     },
     {
       "name": "an unknown key",
@@ -202,7 +204,8 @@
       },
       "errors": [
         "script: unknown key"
-      ]
+      ],
+      "errorCodes": ["unknown-field"]
     },
     {
       "name": "a different format",
@@ -260,7 +263,8 @@
       },
       "errors": [
         "format: must be 2"
-      ]
+      ],
+      "errorCodes": ["not-allowed-value"]
     },
     {
       "name": "a name that does not agree with the pattern",
@@ -318,7 +322,8 @@
       },
       "errors": [
         "name: does not agree with the pattern ^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
-      ]
+      ],
+      "errorCodes": ["invalid-format"]
     },
     {
       "name": "no default state",
@@ -375,7 +380,8 @@
       },
       "errors": [
         "states: must include default"
-      ]
+      ],
+      "errorCodes": ["not-allowed-value"]
     },
     {
       "name": "ai content with no authorship slot",
@@ -428,7 +434,8 @@
       },
       "errors": [
         "slots.authorship: a contract with ai_content must declare a required authorship slot"
-      ]
+      ],
+      "errorCodes": ["missing-required"]
     },
     {
       "name": "an accessible name from a number field",
@@ -486,7 +493,8 @@
       },
       "errors": [
         "accessibility.name: the field must be a required text field"
-      ]
+      ],
+      "errorCodes": ["type-mismatch"]
     },
     {
       "name": "the role none with an accessible name",
@@ -544,7 +552,8 @@
       },
       "errors": [
         "accessibility.name: a component with the role none has no accessible name"
-      ]
+      ],
+      "errorCodes": ["not-allowed-value"]
     },
     {
       "name": "min_length more than max_length",
@@ -603,7 +612,8 @@
       },
       "errors": [
         "data.label: min_length is more than max_length"
-      ]
+      ],
+      "errorCodes": ["invalid-limits"]
     },
     {
       "name": "minimum more than maximum",
@@ -661,7 +671,8 @@
       },
       "errors": [
         "data.seedlings: minimum is more than maximum"
-      ]
+      ],
+      "errorCodes": ["invalid-limits"]
     },
     {
       "name": "a component field with an unknown name",
@@ -719,7 +730,8 @@
       },
       "errors": [
         "data.loan: no contract has the name banner"
-      ]
+      ],
+      "errorCodes": ["unknown-component"]
     },
     {
       "name": "a list of an unknown component",
@@ -783,7 +795,8 @@
       },
       "errors": [
         "data.loan.items: no contract has the name banner"
-      ]
+      ],
+      "errorCodes": ["unknown-component"]
     },
     {
       "name": "a component field with its own name",
@@ -841,7 +854,8 @@
       },
       "errors": [
         "data.loan: no contract has the name seed-tray"
-      ]
+      ],
+      "errorCodes": ["unknown-component"]
     },
     {
       "name": "a contract that contains itself through the catalog",
@@ -899,7 +913,8 @@
       },
       "errors": [
         "data.loan: the contract contains itself through loan-card"
-      ]
+      ],
+      "errorCodes": ["recursive-contract"]
     },
     {
       "name": "a text field with no max_length",
@@ -956,7 +971,8 @@
       },
       "errors": [
         "data.label: missing key max_length"
-      ]
+      ],
+      "errorCodes": ["missing-required"]
     },
     {
       "name": "a component field can name a list of components",
@@ -1017,24 +1033,42 @@
       },
       "errors": [
         "data.loan: no contract has the name seed-tray-label"
-      ]
+      ],
+      "errorCodes": ["unknown-component"]
     },
-    {"name": "the full contract has field set to true", "since": "1.0.0", "contract": {"format": 2, "name": "loan-card", "version": "0.1.0", "kind": "component", "description": "A synthetic library loan.", "ai_content": true, "slots": {"authorship": {"required": true}, "citation": {"required": false}}, "data": {"title": {"type": "text", "label": "Title", "required": true, "max_length": 80}, "due": {"type": "date", "label": "Due date", "required": true}, "renewals": {"type": "integer", "label": "Renewals", "required": false, "minimum": 0, "maximum": 3}, "status": {"type": "enum", "label": "Status", "required": false, "values": ["on_loan", "late"]}, "facts": {"type": "list", "label": "Facts", "required": false, "max_items": 2, "items": {"type": "text", "label": "Fact", "required": true, "max_length": 40}}}, "states": ["default", "pending", "done", "error"], "tokens": ["color.surface", "space.2"], "accessibility": {"role": "article", "name": {"field": "title"}, "keyboard": ["Tab"], "forced_colors": true, "reduced_motion": true}, "field": true}, "errors": []},
-    {"name": "the full contract has field set to false", "since": "1.0.0", "contract": {"format": 2, "name": "loan-card", "version": "0.1.0", "kind": "component", "description": "A synthetic library loan.", "ai_content": true, "slots": {"authorship": {"required": true}, "citation": {"required": false}}, "data": {"title": {"type": "text", "label": "Title", "required": true, "max_length": 80}, "due": {"type": "date", "label": "Due date", "required": true}, "renewals": {"type": "integer", "label": "Renewals", "required": false, "minimum": 0, "maximum": 3}, "status": {"type": "enum", "label": "Status", "required": false, "values": ["on_loan", "late"]}, "facts": {"type": "list", "label": "Facts", "required": false, "max_items": 2, "items": {"type": "text", "label": "Fact", "required": true, "max_length": 40}}}, "states": ["default", "pending", "done", "error"], "tokens": ["color.surface", "space.2"], "accessibility": {"role": "article", "name": {"field": "title"}, "keyboard": ["Tab"], "forced_colors": true, "reduced_motion": true}, "field": false}, "errors": []},
-    {"name": "the full contract has field set to \"true\"", "since": "1.0.0", "contract": {"format": 2, "name": "loan-card", "version": "0.1.0", "kind": "component", "description": "A synthetic library loan.", "ai_content": true, "slots": {"authorship": {"required": true}, "citation": {"required": false}}, "data": {"title": {"type": "text", "label": "Title", "required": true, "max_length": 80}, "due": {"type": "date", "label": "Due date", "required": true}, "renewals": {"type": "integer", "label": "Renewals", "required": false, "minimum": 0, "maximum": 3}, "status": {"type": "enum", "label": "Status", "required": false, "values": ["on_loan", "late"]}, "facts": {"type": "list", "label": "Facts", "required": false, "max_items": 2, "items": {"type": "text", "label": "Fact", "required": true, "max_length": 40}}}, "states": ["default", "pending", "done", "error"], "tokens": ["color.surface", "space.2"], "accessibility": {"role": "article", "name": {"field": "title"}, "keyboard": ["Tab"], "forced_colors": true, "reduced_motion": true}, "field": "true"}, "errors": ["field: must be true or false"]},
-    {"name": "a deprecated mark on a contract, a field and a part is valid", "since": "1.0.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80, "deprecated": "Use a different field."}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "deprecated": "Use a different card.", "parts": [{"name": "old-title", "description": "The old title.", "guardrail": false, "deprecated": "Use the part title."}]}, "errors": []},
-    {"name": "an empty deprecated mark of a field is refused", "since": "1.0.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80, "deprecated": ""}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.label.deprecated: fewer than 1 characters"]},
-    {"name": "a deprecated mark of a contract must be a text", "since": "1.0.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "deprecated": 5}, "errors": ["deprecated: must be a string"]},
-    {"name": "a contract with a source field and an exactly_one group", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "exactly_one": [["notes", "source"]]}, "errors": []},
-    {"name": "an exactly_one group names only declared fields", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "exactly_one": [["notes", "shelf"]]}, "errors": ["exactly_one[0][1]: the contract has no field shelf"]},
-    {"name": "an exactly_one group names only optional fields", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "exactly_one": [["label", "source"]]}, "errors": ["exactly_one[0][0]: the field label must be optional"]},
-    {"name": "an exactly_one group has 2 to 3 fields", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "exactly_one": [["notes"]]}, "errors": ["exactly_one[0]: fewer than 2 items"]},
-    {"name": "a source field declares only known view operations", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "pivot"]}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "exactly_one": [["notes", "source"]]}, "errors": ["data.source.operations[1]: must be one of \"sort\", \"filter\", \"group\", \"expand\", \"page\""]},
-    {"name": "a list labels the columns of a source field", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}, "labels": {"type": "list", "label": "Note labels", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note label", "required": true, "max_length": 40}, "columns_of": {"field": "source", "skip": 0}}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": []},
-    {"name": "columns_of names a source field", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}, "labels": {"type": "list", "label": "Note labels", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note label", "required": true, "max_length": 40}, "columns_of": {"field": "notes", "skip": 0}}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.labels.columns_of.field: the contract has no source field notes"]},
-    {"name": "a list with columns_of is optional", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}, "labels": {"type": "list", "label": "Note labels", "required": true, "max_items": 3, "items": {"type": "text", "label": "Note label", "required": true, "max_length": 40}, "columns_of": {"field": "source", "skip": 0}}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.labels.columns_of: the field labels must be optional"]},
-    {"name": "a list with columns_of has text items", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}, "labels": {"type": "list", "label": "Note labels", "required": false, "max_items": 3, "items": {"type": "integer", "label": "Note size", "required": true, "minimum": 0, "maximum": 9}, "columns_of": {"field": "source", "skip": 0}}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.labels.columns_of: the items of the field labels must be text"]},
-    {"name": "a contract declares a follow-up field", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}, "follow_up": {"type": "follow_up", "label": "Follow-up action", "required": false}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": []},
-    {"name": "a follow-up field has no template", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}, "follow_up": {"type": "follow_up", "label": "Follow-up action", "required": false, "template": "Explain {title}."}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.follow_up: unknown key template"]}
+    {"name": "the full contract has field set to true", "since": "1.0.0", "contract": {"format": 2, "name": "loan-card", "version": "0.1.0", "kind": "component", "description": "A synthetic library loan.", "ai_content": true, "slots": {"authorship": {"required": true}, "citation": {"required": false}}, "data": {"title": {"type": "text", "label": "Title", "required": true, "max_length": 80}, "due": {"type": "date", "label": "Due date", "required": true}, "renewals": {"type": "integer", "label": "Renewals", "required": false, "minimum": 0, "maximum": 3}, "status": {"type": "enum", "label": "Status", "required": false, "values": ["on_loan", "late"]}, "facts": {"type": "list", "label": "Facts", "required": false, "max_items": 2, "items": {"type": "text", "label": "Fact", "required": true, "max_length": 40}}}, "states": ["default", "pending", "done", "error"], "tokens": ["color.surface", "space.2"], "accessibility": {"role": "article", "name": {"field": "title"}, "keyboard": ["Tab"], "forced_colors": true, "reduced_motion": true}, "field": true}, "errors": [],
+      "errorCodes": []},
+    {"name": "the full contract has field set to false", "since": "1.0.0", "contract": {"format": 2, "name": "loan-card", "version": "0.1.0", "kind": "component", "description": "A synthetic library loan.", "ai_content": true, "slots": {"authorship": {"required": true}, "citation": {"required": false}}, "data": {"title": {"type": "text", "label": "Title", "required": true, "max_length": 80}, "due": {"type": "date", "label": "Due date", "required": true}, "renewals": {"type": "integer", "label": "Renewals", "required": false, "minimum": 0, "maximum": 3}, "status": {"type": "enum", "label": "Status", "required": false, "values": ["on_loan", "late"]}, "facts": {"type": "list", "label": "Facts", "required": false, "max_items": 2, "items": {"type": "text", "label": "Fact", "required": true, "max_length": 40}}}, "states": ["default", "pending", "done", "error"], "tokens": ["color.surface", "space.2"], "accessibility": {"role": "article", "name": {"field": "title"}, "keyboard": ["Tab"], "forced_colors": true, "reduced_motion": true}, "field": false}, "errors": [],
+      "errorCodes": []},
+    {"name": "the full contract has field set to \"true\"", "since": "1.0.0", "contract": {"format": 2, "name": "loan-card", "version": "0.1.0", "kind": "component", "description": "A synthetic library loan.", "ai_content": true, "slots": {"authorship": {"required": true}, "citation": {"required": false}}, "data": {"title": {"type": "text", "label": "Title", "required": true, "max_length": 80}, "due": {"type": "date", "label": "Due date", "required": true}, "renewals": {"type": "integer", "label": "Renewals", "required": false, "minimum": 0, "maximum": 3}, "status": {"type": "enum", "label": "Status", "required": false, "values": ["on_loan", "late"]}, "facts": {"type": "list", "label": "Facts", "required": false, "max_items": 2, "items": {"type": "text", "label": "Fact", "required": true, "max_length": 40}}}, "states": ["default", "pending", "done", "error"], "tokens": ["color.surface", "space.2"], "accessibility": {"role": "article", "name": {"field": "title"}, "keyboard": ["Tab"], "forced_colors": true, "reduced_motion": true}, "field": "true"}, "errors": ["field: must be true or false"],
+      "errorCodes": ["type-mismatch"]},
+    {"name": "a deprecated mark on a contract, a field and a part is valid", "since": "1.0.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80, "deprecated": "Use a different field."}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "deprecated": "Use a different card.", "parts": [{"name": "old-title", "description": "The old title.", "guardrail": false, "deprecated": "Use the part title."}]}, "errors": [],
+      "errorCodes": []},
+    {"name": "an empty deprecated mark of a field is refused", "since": "1.0.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80, "deprecated": ""}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.label.deprecated: fewer than 1 characters"],
+      "errorCodes": ["too-short"]},
+    {"name": "a deprecated mark of a contract must be a text", "since": "1.0.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "deprecated": 5}, "errors": ["deprecated: must be a string"],
+      "errorCodes": ["type-mismatch"]},
+    {"name": "a contract with a source field and an exactly_one group", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "exactly_one": [["notes", "source"]]}, "errors": [],
+      "errorCodes": []},
+    {"name": "an exactly_one group names only declared fields", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "exactly_one": [["notes", "shelf"]]}, "errors": ["exactly_one[0][1]: the contract has no field shelf"],
+      "errorCodes": ["unknown-field"]},
+    {"name": "an exactly_one group names only optional fields", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "exactly_one": [["label", "source"]]}, "errors": ["exactly_one[0][0]: the field label must be optional"],
+      "errorCodes": ["conflicting-fields"]},
+    {"name": "an exactly_one group has 2 to 3 fields", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "exactly_one": [["notes"]]}, "errors": ["exactly_one[0]: fewer than 2 items"],
+      "errorCodes": ["too-few"]},
+    {"name": "a source field declares only known view operations", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "pivot"]}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}, "exactly_one": [["notes", "source"]]}, "errors": ["data.source.operations[1]: must be one of \"sort\", \"filter\", \"group\", \"expand\", \"page\""],
+      "errorCodes": ["not-allowed-value"]},
+    {"name": "a list labels the columns of a source field", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}, "labels": {"type": "list", "label": "Note labels", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note label", "required": true, "max_length": 40}, "columns_of": {"field": "source", "skip": 0}}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": [],
+      "errorCodes": []},
+    {"name": "columns_of names a source field", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}, "labels": {"type": "list", "label": "Note labels", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note label", "required": true, "max_length": 40}, "columns_of": {"field": "notes", "skip": 0}}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.labels.columns_of.field: the contract has no source field notes"],
+      "errorCodes": ["unknown-field"]},
+    {"name": "a list with columns_of is optional", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}, "labels": {"type": "list", "label": "Note labels", "required": true, "max_items": 3, "items": {"type": "text", "label": "Note label", "required": true, "max_length": 40}, "columns_of": {"field": "source", "skip": 0}}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.labels.columns_of: the field labels must be optional"],
+      "errorCodes": ["conflicting-fields"]},
+    {"name": "a list with columns_of has text items", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}, "labels": {"type": "list", "label": "Note labels", "required": false, "max_items": 3, "items": {"type": "integer", "label": "Note size", "required": true, "minimum": 0, "maximum": 9}, "columns_of": {"field": "source", "skip": 0}}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.labels.columns_of: the items of the field labels must be text"],
+      "errorCodes": ["type-mismatch"]},
+    {"name": "a contract declares a follow-up field", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}, "follow_up": {"type": "follow_up", "label": "Follow-up action", "required": false}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": [],
+      "errorCodes": []},
+    {"name": "a follow-up field has no template", "since": "1.2.0", "contract": {"format": 2, "name": "seed-tray", "version": "0.1.0", "kind": "component", "description": "A tray of seedlings with its label, its sow date and its stage.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 80}, "seedlings": {"type": "integer", "label": "Seedlings", "required": true, "minimum": 0, "maximum": 200}, "loan": {"type": "component", "label": "Loan", "required": false, "name": "loan-card"}, "notes": {"type": "list", "label": "Notes", "required": false, "max_items": 3, "items": {"type": "text", "label": "Note", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound notes", "required": false, "operations": ["sort", "page"]}, "follow_up": {"type": "follow_up", "label": "Follow-up action", "required": false, "template": "Explain {title}."}}, "states": ["default", "refused"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "article", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.follow_up: unknown key template"],
+      "errorCodes": ["unknown-field"]}
   ]
 }

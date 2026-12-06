@@ -2332,7 +2332,8 @@
           }
         ]
       },
-      "errors": []
+      "errors": [],
+      "errorCodes": []
     },
     {
       "name": "one item in a second region",
@@ -2350,7 +2351,8 @@
           }
         ]
       },
-      "errors": []
+      "errors": [],
+      "errorCodes": []
     },
     {
       "name": "a component that the region does not permit",
@@ -2370,7 +2372,8 @@
       },
       "errors": [
         "items[0].component: the region answer does not permit badge"
-      ]
+      ],
+      "errorCodes": ["not-allowed-value"]
     },
     {
       "name": "more items than the maximum of the region",
@@ -2414,7 +2417,8 @@
       },
       "errors": [
         "items: must be a list of 1 to 3 fills"
-      ]
+      ],
+      "errorCodes": ["too-many"]
     },
     {
       "name": "an empty list of items",
@@ -2425,7 +2429,8 @@
       },
       "errors": [
         "items: must be a list of 1 to 3 fills"
-      ]
+      ],
+      "errorCodes": ["too-few"]
     },
     {
       "name": "one item that is not valid refuses the full fill",
@@ -2452,7 +2457,8 @@
       },
       "errors": [
         "items[1].data.value: a required field is missing"
-      ]
+      ],
+      "errorCodes": ["missing-required"]
     },
     {
       "name": "a region that the page did not declare",
@@ -2472,7 +2478,8 @@
       },
       "errors": [
         "arrange: no region has the name footer"
-      ]
+      ],
+      "errorCodes": ["unknown-region"]
     },
     {
       "name": "a fill with no region",
@@ -2491,7 +2498,8 @@
       },
       "errors": [
         "arrange: a required field is missing"
-      ]
+      ],
+      "errorCodes": ["missing-required"]
     },
     {
       "name": "a fill with no items",
@@ -2501,7 +2509,8 @@
       },
       "errors": [
         "items: a required field is missing"
-      ]
+      ],
+      "errorCodes": ["missing-required"]
     },
     {
       "name": "a fill that is not an object",
@@ -2511,7 +2520,8 @@
       ],
       "errors": [
         "(arrange): must be an object"
-      ]
+      ],
+      "errorCodes": ["type-mismatch"]
     },
     {
       "name": "a script key in the fill",
@@ -2532,7 +2542,8 @@
       },
       "errors": [
         "script: unknown key"
-      ]
+      ],
+      "errorCodes": ["unknown-field"]
     },
     {
       "name": "a handler key in an item",
@@ -2553,7 +2564,8 @@
       },
       "errors": [
         "items[0]: unknown key onclick"
-      ]
+      ],
+      "errorCodes": ["unknown-field"]
     },
     {
       "name": "an action that the page did not bind",
@@ -2573,7 +2585,8 @@
       },
       "errors": [
         "items[0].action: the page bound no action with the id delete"
-      ]
+      ],
+      "errorCodes": ["unknown-action"]
     },
     {
       "name": "an action with a label that is not the label of the binding",
@@ -2593,7 +2606,8 @@
       },
       "errors": [
         "items[0].data.label: must be equal to the label of the bound action attach"
-      ]
+      ],
+      "errorCodes": ["label-mismatch"]
     },
     {
       "name": "an action component with no bound action",
@@ -2612,7 +2626,8 @@
       },
       "errors": [
         "items[0].action: a bound action is necessary for upload"
-      ]
+      ],
+      "errorCodes": ["missing-required"]
     },
     {
       "name": "an action on a component that takes no action",
@@ -2633,7 +2648,8 @@
       },
       "errors": [
         "items[0].action: fact does not take an action"
-      ]
+      ],
+      "errorCodes": ["not-allowed-value"]
     },
     {
       "name": "an item that sets its own actor",
@@ -2659,7 +2675,8 @@
       },
       "errors": [
         "items[0].slots.authorship: the page gives the actor, so a fill cannot set it"
-      ]
+      ],
+      "errorCodes": ["not-allowed-value"]
     },
     {
       "name": "an action button that agrees with its binding",
@@ -2686,7 +2703,8 @@
           }
         ]
       },
-      "errors": []
+      "errors": [],
+      "errorCodes": []
     },
     {
       "name": "an action button with a description that its binding does not give",
@@ -2707,7 +2725,8 @@
       },
       "errors": [
         "items[0].data.description: must be equal to the description of the bound action call"
-      ]
+      ],
+      "errorCodes": ["description-mismatch"]
     },
     {
       "name": "an action button with a label that is not the label of its binding",
@@ -2728,7 +2747,8 @@
       },
       "errors": [
         "items[0].data.label: must be equal to the label of the bound action renew"
-      ]
+      ],
+      "errorCodes": ["label-mismatch"]
     },
     {
       "name": "two equal items of one bound action",
@@ -2756,7 +2776,8 @@
       },
       "errors": [
         "items[1].action: the fill names the action call two times"
-      ]
+      ],
+      "errorCodes": ["duplicate-value"]
     },
     {
       "name": "two different items of one bound action",
@@ -2784,7 +2805,8 @@
       },
       "errors": [
         "items[1].action: the fill names the action call two times"
-      ]
+      ],
+      "errorCodes": ["duplicate-value"]
     },
     {
       "name": "two action ids with one tool and the same arguments",
@@ -2812,7 +2834,8 @@
       },
       "errors": [
         "items[1].action: the action call-desk has the tool and the arguments of the action call"
-      ]
+      ],
+      "errorCodes": ["duplicate-value"]
     },
     {
       "name": "a form binding on an action button",
@@ -2832,7 +2855,8 @@
       },
       "errors": [
         "items[0].action: action-button does not use the key title of the binding of the action note"
-      ]
+      ],
+      "errorCodes": ["not-allowed-value"]
     },
     {
       "name": "an upload binding on an action button",
@@ -2852,7 +2876,8 @@
       },
       "errors": [
         "items[0].action: action-button does not use the key accept of the binding of the action attach"
-      ]
+      ],
+      "errorCodes": ["not-allowed-value"]
     },
     {
       "name": "three columns in a narrow region",
@@ -2875,7 +2900,8 @@
           }
         ]
       },
-      "errors": []
+      "errors": [],
+      "errorCodes": []
     },
     {
       "name": "four columns in a narrow region",
@@ -2901,7 +2927,8 @@
       },
       "errors": [
         "items[0].data.columns: a narrow region shows 3 columns at most (rule grid-columns)"
-      ]
+      ],
+      "errorCodes": ["grid-columns"]
     },
     {
       "name": "a heading that skips a level",
@@ -2953,7 +2980,8 @@
       },
       "errors": [
         "items[0].data.blocks[1].data.level: a heading cannot skip a level (rule heading-order)"
-      ]
+      ],
+      "errorCodes": ["heading-order"]
     },
     {
       "name": "a read-only data grid with a bound source",
@@ -2997,7 +3025,8 @@
           }
         ]
       },
-      "errors": []
+      "errors": [],
+      "errorCodes": []
     },
     {
       "name": "an action on a data grid with a bound source",
@@ -3044,7 +3073,8 @@
       },
       "errors": [
         "items[0].action: a data-grid with a source does not take an action"
-      ]
+      ],
+      "errorCodes": ["not-allowed-value"]
     }
   ]
 }
