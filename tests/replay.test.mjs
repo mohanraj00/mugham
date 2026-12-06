@@ -89,30 +89,39 @@ test('the stored rows agree with the stored columns', () => {
   assert.deepEqual(validateReplay(record({ sources: [{ ...SOURCE, total: 1 }] })), ['sources[0].total: less than the count of the rows']);
 });
 
+test('the stored view agrees with the stored columns, and a deep record is refused', () => {
+  const view = { sort: { column: 'other', order: 'ascending' } };
+  assert.match(validateReplay(record({ sources: [{ ...SOURCE, view }] })).join(), /^sources\[0\]: .*other/);
+  let deep = {};
+  for (let level = 0; level < 60; level += 1) deep = { deep };
+  const content = { kind: 'fill', fill: outer('old-panel', { deep }) };
+  assert.deepEqual(validateReplay(record({ content, sources: [], contracts: { 'old-panel': '1.0.0' } })), ['(record): more than 40 levels']);
+});
+
 test('a record with available versions misses nothing', () => {
-  assert.deepEqual(missingParts(record(), { themes: ['default'] }), { reasons: [], asText: new Set() });
+  assert.deepEqual(missingParts(record(), { theme: 'default' }), { reasons: [], asText: new Set() });
 });
 
 test('a contract version that the kit does not have shows its component as text', () => {
   const content = { kind: 'arrange', region: 'answer', items: [{ ...TABLE, version: '9.0.0' }, outer('card', { title: 'Note' })] };
   const value = record({ content, contracts: { table: '9.0.0', card: '1.0.0' } });
   assert.deepEqual(validateReplay(value), [], 'the record is valid, also for a version that is not available');
-  assert.deepEqual(missingParts(value, { themes: ['default'] }),
+  assert.deepEqual(missingParts(value, { theme: 'default' }),
     { reasons: ['The component table 9.0.0 is not available.'], asText: new Set(['content.items[0]']) });
   const unknown = record({ content: { kind: 'fill', fill: outer('old-panel', { title: 'Note' }) }, sources: [], contracts: { 'old-panel': '1.0.0' } });
   assert.deepEqual(validateReplay(unknown), []);
-  assert.deepEqual(missingParts(unknown, { themes: ['default'] }).reasons, ['The component old-panel 1.0.0 is not available.']);
+  assert.deepEqual(missingParts(unknown, { theme: 'default' }).reasons, ['The component old-panel 1.0.0 is not available.']);
 });
 
 test('an image is not in the record, so it shows as text', () => {
   const image = outer('image', { url: 'https://images.example/a.png', alt: 'A map', width: 4, height: 3 });
   const value = record({ content: { kind: 'fill', fill: image }, sources: [], contracts: { image: '1.0.0' } });
-  assert.deepEqual(missingParts(value, { themes: ['default'] }),
+  assert.deepEqual(missingParts(value, { theme: 'default' }),
     { reasons: ['The record does not contain the image file.'], asText: new Set(['content.fill']) });
 });
 
 test('a theme that is not available gives a reason, and the components still show', () => {
-  assert.deepEqual(missingParts(record({ theme: 'slate' }), { themes: ['default'] }),
+  assert.deepEqual(missingParts(record({ theme: 'slate' }), { theme: 'default' }),
     { reasons: ['The theme slate is not available.'], asText: new Set() });
-  assert.deepEqual(missingParts(record({ theme: 'slate' }), { themes: ['default', 'slate'] }).reasons, []);
+  assert.deepEqual(missingParts(record({ theme: 'slate' }), { theme: 'slate' }).reasons, []);
 });

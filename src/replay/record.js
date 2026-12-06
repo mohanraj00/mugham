@@ -3,12 +3,13 @@
 // the fills, the rows of the start page of each bound source, and the versions. It has no action binding.
 import SCHEMA from './record-v1.schema.json' with { type: 'json' };
 import { BRAND, CONTRACTS } from '../render/registry.js';
-import { bindSource } from '../render/source.js';
+import { VIEW_OPERATIONS, bindSource, checkView } from '../render/source.js';
 import { fillErrors, schemaErrors, versionProblem } from '../render/validate.js';
 import { KIT_VERSION } from '../version.js';
 import { PART_NODES, inReplay, startOf } from './mark.js';
 
 const MAX_ERRORS = 20;
+const MAX_DEPTH = 40;
 const OPTION_KEYS = ['versions', 'theme', 'fixed', 'producer', 'messageId'];
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -32,6 +33,9 @@ export function fillsOf(record) {
 export const isFill = (value) => isObject(value) && typeof value.component === 'string' && typeof value.version === 'string'
   && isObject(value.data);
 
+const tooDeep = (value, depth = 0) => depth > MAX_DEPTH
+  || (value !== null && typeof value === 'object' && Object.values(value).some((item) => tooDeep(item, depth + 1)));
+
 // The fill and each fill in its data, at each depth.
 function nested(value, found = []) {
   if (isFill(value)) found.push(value);
@@ -51,7 +55,18 @@ function sourceErrors(entry, fill, path) {
   const names = entry.columns.map(({ name }) => name);
   const missing = (value.columns ?? []).find((name) => !names.includes(name));
   if (missing !== undefined) return [`${path}.columns: missing the shown column ${missing}`];
-  return bindSource({}, entry.name, sourceSpec(entry)).errors.map((error) => `${path}: ${error}`);
+  const root = {};
+  const bound = bindSource(root, entry.name, sourceSpec(entry)).errors;
+  if (bound.length) return bound.map((error) => `${path}: ${error}`);
+  // A component that shows as text has no contract here, so each view operation is permitted.
+  const operations = available(fill.component, fill.version) ? CONTRACTS[fill.component].data.source.operations : VIEW_OPERATIONS;
+  return checkView(root, replayFill(fill, entry).data.source, operations).map((error) => `${path}: ${error}`);
+}
+
+// The fill that a replay shows for a source entry: the start view, with the stored rows as the first page.
+export function replayFill(fill, { view }) {
+  const start = { ...view, ...(view.page ? { page: { ...view.page, index: 0 } } : {}) };
+  return { ...fill, data: { ...fill.data, source: { ...fill.data.source, view: start } } };
 }
 
 // The spec that binds the stored rows of an entry.
@@ -64,6 +79,7 @@ export function readReplay(value) {
   let record;
   try {
     record = JSON.parse(JSON.stringify(value));
+    if (tooDeep(record)) return fail([`(record): more than ${MAX_DEPTH} levels`]);
   } catch {
     return fail(['(record): must be JSON data']);
   }
@@ -104,8 +120,8 @@ function asTextReason(record, fill) {
 }
 
 // What a replay of a valid record misses: { reasons, asText }. asText has the path of each fill that shows as text.
-// themes are the names of the themes that the page can show.
-export function missingParts(record, { themes }) {
+// theme is the name of the theme that the page shows now.
+export function missingParts(record, { theme = 'default' } = {}) {
   const reasons = new Set();
   const asText = new Set();
   for (const { at, fill } of fillsOf(record)) {
@@ -114,17 +130,19 @@ export function missingParts(record, { themes }) {
     reasons.add(reason);
     asText.add(at);
   }
-  if (!themes.includes(record.theme)) reasons.add(`The theme ${record.theme} is not available.`);
+  if (theme !== record.theme) reasons.add(`The theme ${record.theme} is not available.`);
   return { reasons: [...reasons], asText };
 }
 
 const isElement = (value) => value?.constructor?.[BRAND] === true;
 
-// The content of a target, and the kit element of each fill path: { content, elements }. A problem throws a text.
+// The content of a target, the kit element of each fill path and the function that reads an element. A problem throws a text.
 function contentOf(target, messageId) {
   const elements = new Map();
   const take = (element, at) => {
     if (!isElement(element) || !element.fill) throw new TypeError(`${at}: the element shows no valid fill`);
+    // The page owns the child elements. They are not in the fill, so a record cannot show them again.
+    if (element.childElementCount) throw new TypeError(`${at}: the element has child elements, and a record has only fills`);
     elements.set(at, element);
     return structuredClone(element.fill);
   };
@@ -138,13 +156,13 @@ function contentOf(target, messageId) {
       if (part.type === 'component') return { type: 'component', fill: take(nodes[index], `content.parts[${index}].fill`) };
       return { type: 'notice', text: (part.text ?? part.errors.join(' ')).slice(0, 2000) };
     });
-    return { content: { kind: 'message', messageId, actor: message.actor, parts }, producer: message.producer, elements };
+    return { content: { kind: 'message', messageId, actor: message.actor, parts }, producer: message.producer, elements, take };
   }
-  if (isElement(target)) return { content: { kind: 'fill', fill: take(target, 'content.fill') }, elements };
+  if (isElement(target)) return { content: { kind: 'fill', fill: take(target, 'content.fill') }, elements, take };
   const region = target?.dataset?.muRegion;
   if (region === undefined) throw new TypeError('target: must be a kit element, a region of a surface or a thread');
   const items = [...target.children].map((element, index) => take(element, `content.items[${index}]`));
-  return { content: { kind: 'arrange', region, items }, elements };
+  return { content: { kind: 'arrange', region, items }, elements, take };
 }
 
 // Make the record of a target as it shows now: a kit element, a region element of a surface, or a thread with
@@ -158,12 +176,8 @@ export function captureReplay(target, options = {}) {
     const { versions = {}, theme = 'default', fixed = [], producer, messageId } = options;
     if (inReplay(target)) throw new TypeError('target: is in a replay');
     const read = contentOf(target, messageId);
-    const regions = fixed.map(({ name, elements }, region) => ({ name, fills: [...elements].map((element, index) => {
-      const at = `fixed[${region}].fills[${index}]`;
-      if (!isElement(element) || !element.fill) throw new TypeError(`${at}: the element shows no valid fill`);
-      read.elements.set(at, element);
-      return structuredClone(element.fill);
-    }) }));
+    const regions = fixed.map(({ name, elements }, region) => ({ name,
+      fills: [...elements].map((element, index) => read.take(element, `fixed[${region}].fills[${index}]`)) }));
     const sources = [...read.elements].filter(([, element]) => sourceOf(element.fill)).map(([at, element]) => {
       const start = startOf(element);
       const { source: name } = sourceOf(element.fill);

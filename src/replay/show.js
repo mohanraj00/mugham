@@ -1,0 +1,254 @@
+// The read-only render of a replay record (mohanraj00/mugham#317, docs/contracts/replay.md). The elements are in the
+// shadow root of one host. Each component with a source gets the stored rows on a root of its own, so the fetch of
+// the page is never called. No action is bound, and only the controls in VIEW_CONTROLS are active.
+import { CARD_MESSAGE_ACTOR } from '../components/index.js';
+import { BASE, EDGE, el, sheet } from '../render/dom.js';
+import { BRAND, registeredTag } from '../render/registry.js';
+import { bindSource } from '../render/source.js';
+import { discardResult, onSessionChange, sessionAccepts } from '../session.js';
+import { markReplay } from './mark.js';
+import { isFill, missingParts, readReplay, replayFill, sourceSpec } from './record.js';
+
+const NOTICE = 'The replay did not show because the record did not match the rules of the replay.';
+const CONTROLS = 'button, input, select, textarea, a[href], summary, [contenteditable]:not([contenteditable="false"])';
+// The controls that change only the view of the stored values, for each component. ANY is for each kit component.
+const SOURCE_CONTROLS = '[part="sort"], [part="page-previous"], [part="page-next"]';
+const ANY = 'summary, [part="read-more-toggle"]';
+const VIEW_CONTROLS = Object.freeze({
+  table: `th button, ${SOURCE_CONTROLS}`,
+  'data-grid': SOURCE_CONTROLS,
+  'card-grid': `[part="expand-all"], [part="collapse-all"], ${SOURCE_CONTROLS}`,
+  chart: `[aria-controls="chart-table"], ${SOURCE_CONTROLS}`,
+  card: '[part="toggle"]',
+  accordion: '[part="toggle"]',
+  'run-steps': '[part="toggle"]',
+  plan: '[part="toggle"]',
+  tabs: '[part="tab"]',
+  'service-status': '[part="trigger"]',
+});
+// These keys move the focus or close a tooltip. They change no value.
+const MOVE_KEYS = new Set(['Tab', 'Escape', 'Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const EVENTS = ['click', 'dblclick', 'auxclick', 'beforeinput', 'input', 'change', 'submit', 'reset', 'cut', 'paste', 'dragstart',
+  'dragover', 'drop', 'mu-open'];
+
+const CSS = sheet(`
+  :host { display: block; }
+  .replay { display: grid; gap: var(--mu-space-3); grid-template-columns: minmax(0, 1fr); border: 1px dashed ${EDGE};
+    border-radius: var(--mu-radius-2); padding: var(--mu-space-3); }
+  p, ul, dl, dd { margin: 0; }
+  ul { padding-inline-start: var(--mu-space-4); }
+  .label, .text, .notice, .values { overflow-wrap: anywhere; }
+  .label strong { font-weight: var(--mu-type-weight-strong); }
+  .region { display: grid; gap: var(--mu-space-3); grid-template-columns: minmax(0, 1fr); }
+  .text { white-space: pre-wrap; }
+  .muted, .notice, dt { color: var(--mu-color-text-muted); font: var(--mu-type-caption); }
+  .values { display: grid; gap: var(--mu-space-2); }
+  dd { white-space: pre-wrap; margin-inline-start: var(--mu-space-3); }
+  [part="record"] > summary { min-block-size: var(--mu-size-control); padding-block: var(--mu-space-2); cursor: pointer; }
+  .rows { overflow-x: auto; }
+  table { border-collapse: collapse; }
+  th, td { text-align: start; padding: var(--mu-space-1) var(--mu-space-2); border-block-end: 1px solid ${EDGE}; }
+  @media (forced-colors: active) {
+    .replay, th, td { border-color: CanvasText; }
+    .muted, .notice, dt { color: CanvasText; }
+  }
+`);
+
+const who = ({ type, id, name }) => `${type} ${id}${name ? ` (${name})` : ''}`;
+const plain = (value) => (value === null ? '' : String(value));
+
+// The stored values of a fill as text. A link, an image and markup in a value stay text.
+function valueText(value) {
+  if (isFill(value)) return fillText(value);
+  if (Array.isArray(value)) return el('ul', {}, ...value.map((item) => el('li', {}, valueText(item))));
+  if (value !== null && typeof value === 'object') {
+    return el('dl', {}, ...Object.entries(value).flatMap(([key, item]) => [el('dt', {}, key), el('dd', {}, valueText(item))]));
+  }
+  return plain(value);
+}
+
+function rowsText({ columns, rows }, label) {
+  return el('div', { class: 'rows', role: 'group', tabindex: '0', 'aria-label': label },
+    el('table', {}, el('thead', {}, el('tr', {}, ...columns.map(({ name }) => el('th', { scope: 'col' }, name)))),
+      el('tbody', {}, ...rows.map((row) => el('tr', {}, ...columns.map(({ name }) => el('td', {}, plain(row[name]))))))));
+}
+
+function fillText(fill, entry = null) {
+  const { source, ...data } = fill.data;
+  const author = fill.slots?.authorship;
+  return el('div', { class: 'values', part: 'values' }, el('p', { class: 'muted' }, `${fill.component} ${fill.version}`),
+    valueText(entry ? data : fill.data), entry ? rowsText(entry, `Stored rows of ${entry.name}`) : null,
+    fill.slots?.citation ? el('p', { class: 'muted' }, `Source: ${fill.slots.citation.source}, ${fill.slots.citation.locator}`) : null,
+    author ? el('p', { class: 'muted' }, `Author: ${who(author)}`) : null);
+}
+
+// True if control only changes the view. The shadow root of control belongs to a kit component, or to the replay.
+function isViewControl(control, root) {
+  const at = control.getRootNode();
+  if (at === root) return control.localName === 'summary';
+  const type = at.host?.constructor;
+  if (type?.[BRAND] !== true || registeredTag(type.component)) return false;
+  return control.matches(ANY) || (Object.hasOwn(VIEW_CONTROLS, type.component) && control.matches(VIEW_CONTROLS[type.component]));
+}
+
+// Stop each event of a control that is not a view control before a component gets it.
+function guard(root) {
+  const active = (event) => {
+    const control = event.composedPath().find((node) => node.matches?.(CONTROLS));
+    return control !== undefined && isViewControl(control, root);
+  };
+  for (const type of EVENTS) {
+    root.addEventListener(type, (event) => {
+      if (type !== 'mu-open' && active(event)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, { capture: true });
+  }
+  root.addEventListener('keydown', (event) => {
+    if (!MOVE_KEYS.has(event.key) && !active(event)) event.stopImmediatePropagation();
+  }, { capture: true });
+}
+
+// Show each control that is not a view control as not active, also after a component makes a new control. Gives a
+// function that stops the watch.
+function deactivate(root) {
+  const watched = new Set();
+  const mark = (at) => {
+    if (!watched.has(at)) {
+      watched.add(at);
+      observer.observe(at, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'contenteditable', 'href'] });
+    }
+    for (const node of at.querySelectorAll('*')) {
+      if (node.shadowRoot) mark(node.shadowRoot);
+      if (!node.matches(CONTROLS) || isViewControl(node, root)) continue;
+      // A set of the same value is also a mutation, so set the attribute only one time.
+      if (node.matches('button, input, select, textarea')) node.toggleAttribute('disabled', true);
+      else if (node.localName === 'a') node.removeAttribute('href');
+      else if (node.localName !== 'summary') {
+        // The browser does not let a page cancel the input of an input method, so the node must not be editable.
+        node.contentEditable = 'false';
+        node.setAttribute('aria-disabled', 'true');
+      }
+    }
+  };
+  const observer = new MutationObserver(() => mark(root));
+  mark(root);
+  return () => observer.disconnect();
+}
+
+// The versions of the record, for a person who checks it.
+function details({ kit, theme, contracts, sources, producer }) {
+  const items = [`Kit release ${kit}`, `Theme ${theme}`, ...new Set(sources.map(({ name, version }) => `Source ${name}, version ${version}`)),
+    ...Object.entries(contracts).map(([name, version]) => `Component ${name} ${version}`)];
+  if (producer) {
+    const { label, model, content, lock, fallback, reason } = producer;
+    items.push('Producer: ' + [label, model && `${model.name} ${model.version}`, content, lock && `lock ${lock}`,
+      fallback && `fallback${reason ? `: ${reason}` : ''}`].filter(Boolean).join(', '));
+  }
+  return el('details', { part: 'record' }, el('summary', {}, 'Record details'), el('ul', {}, ...items.map((item) => el('li', {}, item))));
+}
+
+// Show a record read-only at the end of parent. theme is the name of the theme that the page shows now. With a
+// session bound above parent, session is the session value of the call that asked for the record. Gives
+// { errors, state, remove }. state is full, partial, refused (only a notice shows) or late (nothing shows).
+export function showReplay(parent, value, { theme = 'default', session } = {}) {
+  if (!sessionAccepts(parent, session)) {
+    discardResult(parent, null, 'replay');
+    return Object.freeze({ errors: Object.freeze(['(replay): the record does not belong to the current session']), state: 'late', remove() {} });
+  }
+  const { errors, record } = readReplay(value);
+  const host = el('div', { role: 'group', 'aria-label': 'Replay' });
+  const root = host.attachShadow({ mode: 'open' });
+  root.adoptedStyleSheets = [BASE, CSS];
+  markReplay(host);
+  let stopMarks = () => {};
+  let stopSession = () => {};
+  const remove = () => {
+    stopMarks();
+    stopSession();
+    host.remove();
+  };
+  const reasons = new Set();
+  const label = el('div', { class: 'label', part: 'label' });
+  const setLabel = () => {
+    const partial = reasons.size > 0;
+    host.dataset.state = partial ? 'partial' : 'full';
+    label.replaceChildren(el('p', {}, el('strong', {}, partial ? 'Partial replay.' : 'Replay.'),
+      ` This is the stored screen of ${record.captured.slice(0, 10)}, ${record.captured.slice(11, 16)} UTC. It is read-only.`),
+    ...(partial ? [el('ul', {}, ...[...reasons].map((reason) => el('li', {}, reason)))] : []));
+  };
+  if (errors.length) {
+    host.dataset.state = 'refused';
+    root.append(el('p', { class: 'replay', role: 'status', part: 'notice' }, NOTICE));
+  } else {
+    const missing = missingParts(record, { theme });
+    missing.reasons.forEach((reason) => reasons.add(reason));
+    const entries = new Map(record.sources.map((entry) => [entry.at, entry]));
+    const shown = [];
+    const place = (at, fill) => {
+      const entry = entries.get(at) ?? null;
+      const box = el('div', { part: 'item' });
+      if (missing.asText.has(at)) box.append(fillText(fill, entry));
+      else shown.push({ box, entry, fill });
+      if (entry && entry.total > entry.rows.length) {
+        box.append(el('p', { class: 'muted', part: 'rows' }, `The record has ${entry.rows.length} of ${entry.total} rows.`));
+      }
+      return box;
+    };
+    const region = (name, ...items) => el('div', { class: 'region', role: 'group', 'aria-label': name, part: 'region' }, ...items);
+    const { content } = record;
+    const body = {
+      fill: () => [place('content.fill', content.fill)],
+      arrange: () => [region(content.region, ...content.items.map((fill, index) => place(`content.items[${index}]`, fill)))],
+      message: () => [region('Message', el('p', { class: 'muted', part: 'actor' }, `From ${who(content.actor)}`),
+        ...content.parts.map((part, index) => (part.type === 'component' ? place(`content.parts[${index}].fill`, part.fill)
+          : el('p', { class: part.type, part: part.type }, part.text))))],
+    }[content.kind]();
+    root.append(el('div', { class: 'replay', part: 'replay' }, label, ...body,
+      ...record.fixed.map(({ name, fills }, at) => region(name, ...fills.map((fill, index) => place(`fixed[${at}].fills[${index}]`, fill)))),
+      details(record)));
+    // Each element is below the marked host before it gets its fill, so it sends no event and reads no page binding.
+    for (const { box, entry, fill } of shown) mountStored(box, entry, fill, content.actor, (reason) => {
+      reasons.add(reason);
+      setLabel();
+    });
+    setLabel();
+    guard(root);
+    stopMarks = deactivate(root);
+  }
+  parent.append(host);
+  stopSession = onSessionChange(host, remove);
+  return Object.freeze({ errors, get state() { return host.dataset.state; }, remove });
+}
+
+function mountStored(box, entry, fill, messageActor, fail) {
+  const asText = () => {
+    box.querySelector(':scope > [data-replay]')?.remove();
+    box.prepend(fillText(fill, entry));
+    fail(`The component ${fill.component} cannot show the stored values.`);
+  };
+  const tag = registeredTag(fill.component) ?? `mu-${fill.component}`;
+  if (customElements.get(tag)?.component !== fill.component) {
+    asText();
+    return;
+  }
+  if (entry) bindSource(box, entry.name, sourceSpec(entry));
+  const element = document.createElement(tag);
+  element.dataset.replay = '';
+  box.prepend(element);
+  if (messageActor && ['card', 'card-grid'].includes(fill.component)) element[CARD_MESSAGE_ACTOR] = messageActor;
+  if (fill.slots?.authorship) element.actor = fill.slots.authorship;
+  element.fill = entry ? replayFill(fill, entry) : fill;
+  const refused = () => element.dataset.state === 'refused';
+  if (refused()) {
+    asText();
+    return;
+  }
+  // A component with a source can refuse the stored rows after it opens them.
+  const observer = new MutationObserver(() => {
+    if (!refused()) return;
+    observer.disconnect();
+    asText();
+  });
+  observer.observe(element, { attributes: true, attributeFilter: ['data-state'] });
+}

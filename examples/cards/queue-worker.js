@@ -26,6 +26,7 @@ const SRC = [
   'actions/follow-up.js',
   'render/follow-up-view.js',
   'session.js',
+  'version.js', 'replay/mark.js', 'replay/record.js', 'replay/record-v1.schema.json', 'replay/show.js',
 ];
 const CATALOG = [
   'accordion.json', 'action-button.json', 'action-queue.json', 'app-shell.json', 'approval-queue.json', 'avatar.json', 'badge.json', 'breadcrumbs.json', 'button.json', 'card-grid.json', 'card.json', 'chart-series.json',

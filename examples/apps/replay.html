@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>Replay</title>
+  <link rel="stylesheet" href="../../src/tokens/tokens.css">
+  <link rel="stylesheet" href="../../src/styles/page.css">
+  <script type="module" src="replay.js"></script>
+  <script type="module" src="../frame.js"></script>
+</head>
+<body>
+  <main id="loan">
+    <h1>Replay</h1>
+    <p>The page shows an answer about a loan. Keep the record, then load the new payments. The replay shows the answer as it was first, with the stored rows. It is read-only.</p>
+    <div class="controls">
+      <button type="button" id="keep">Keep the record</button>
+      <button type="button" id="update">Load the new payments</button>
+      <button type="button" id="show">Show the replay</button>
+      <button type="button" id="old">Show a record with an old component</button>
+      <button type="button" id="damaged">Show a damaged record</button>
+    </div>
+    <p id="status" role="status"></p>
+    <h2>Answer now</h2>
+    <section data-mu-region="answer" aria-label="Answer"></section>
+    <h2>Stored answer</h2>
+    <section id="stored" aria-label="Stored answer"></section>
+    <p id="calls"></p>
+  </main>
+</body>
+</html>

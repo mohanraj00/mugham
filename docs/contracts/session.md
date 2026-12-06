@@ -37,6 +37,7 @@ On a change or a sign-out, the kit does these steps below the root, in the same 
 2. Each `mu-thread` removes each message, each partial message, each notice, each pending action and each open confirm step. Each running `read` stops at its next event.
 3. Each queue that `queueActions` connected closes and removes its listeners. It sends nothing more. Its records stay in the store for their principal. Connect the queue of the new principal with `queueActions` again.
 4. Each region of the newest `surface` over the root shows its default page content again.
+5. Each [replay](replay.md) leaves the page.
 
 A thread removes also the final messages of the old session. They are data of the old person.
 
@@ -51,9 +52,10 @@ Each asynchronous result keeps the session of the call that started it. Before t
 | Source rows | The open of a bound source | The rows of a fetch that settles after the change. |
 | Receipt | The action of a person | The receipt. The element gets no receipt and no state. |
 | Follow-up | The fill that showed the row | The press. The kit sends no `mu-follow-up` event. |
+| Replay | `showReplay(parent, record, { session })` | A record with a missing or a different `session`. The call gives the state `late` and shows nothing. |
 | Arrange fill | `surface(...).arrange(value, { session })` | A fill with a missing or a different `session`. The call gives the error `(arrange): the fill does not belong to the current session`. |
 
-With no session bound, `push` and `arrange` need no `session`, and each result shows as in release 1.2.0.
+With no session bound, `push`, `arrange` and `showReplay` need no `session`, and each result shows as in release 1.2.0.
 
 ## Several tabs
 
@@ -70,7 +72,7 @@ Between step 3 and step 4, `read` makes each tab discard the late results of the
 
 ## Events
 
-The kit sends one `mu-session-discard` event for each discarded result. The event goes to the root of the session, or to the root of the start session if the node left the page. It bubbles and it is composed. Its detail is `{ kind }`, and `kind` is `stream`, `snapshot`, `rows`, `receipt`, `follow-up` or `arrange`. The event has no data of the result.
+The kit sends one `mu-session-discard` event for each discarded result. The event goes to the root of the session, or to the root of the start session if the node left the page. It bubbles and it is composed. Its detail is `{ kind }`, and `kind` is `stream`, `snapshot`, `rows`, `receipt`, `follow-up`, `arrange` or `replay`. The event has no data of the result.
 
 ## Compatibility
 
