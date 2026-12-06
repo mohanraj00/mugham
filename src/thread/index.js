@@ -8,6 +8,7 @@ import { CARD_MESSAGE_ACTOR, define as defineComponents } from '../components/in
 import { BASE, EDGE, LIFT, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails, sheet } from '../render/dom.js';
 import { registeredTag } from '../render/registry.js';
 import { PART_NODES } from '../replay/mark.js';
+import { discardResult, onSessionChange, sessionAccepts, sessionCurrent, sessionToken } from '../session.js';
 import { ReadMore, READ_MORE_CSS, READ_MORE_LABELS, clampErrors } from '../primitives/read-more.js';
 
 // The element of each catalog contract that a part can show. A registered contract has its own element
@@ -85,6 +86,9 @@ function stable(value) {
 }
 
 // A short text of a message for the live region. A refusal has its own announcement.
+// The kind of a discarded event: a snapshot or a stream event.
+const discardKind = (event) => (typeof event?.type === 'string' && event.type.endsWith('_SNAPSHOT') ? 'snapshot' : 'stream');
+
 function summary(message) {
   const text = message.parts.filter((part) => part.type === 'text').map((part) => part.text).join(' ').trim();
   if (text) return cut(text, MAX_SUMMARY);
@@ -152,6 +156,8 @@ export class MuThread extends HTMLElement {
   #followUps = 0;
   // The number of the last scheduled update.
   #token = 0;
+  // The number of the session changes that the thread saw. A read of an earlier number stops (#314).
+  #generation = 0;
   #state = 'idle';
   #list = el('ol', { 'aria-label': 'Thread', part: 'list' });
   #stream = el('p', { class: 'stream', part: 'stream' });
@@ -170,6 +176,8 @@ export class MuThread extends HTMLElement {
     root.addEventListener('mu-upload', (event) => this.#act(event));
     // A component sends a follow-up of the person with mu-follow-up. The detail is { followUp, label, row, ref }.
     root.addEventListener('mu-follow-up', (event) => this.#onFollowUp(event));
+    // A session change or a sign-out removes the content of the old session (src/session.js).
+    onSessionChange(this, () => this.#endSession());
   }
 
   // A custom element cannot set an attribute in its constructor, so the state attribute starts here.
@@ -222,8 +230,41 @@ export class MuThread extends HTMLElement {
   }
 
   // An event that changes no state gives no update. Thus a stream of unknown events costs no render.
-  push(event) {
+  // With a session bound above the thread, give the session value of the call that started the stream as
+  // options.session. The thread discards an event with a missing or a different value (#314).
+  push(event, options) {
+    if (!sessionAccepts(this, options?.session)) {
+      discardResult(this, null, discardKind(event));
+      return;
+    }
+    this.#accept(event);
+  }
+
+  #accept(event) {
     if (this.#reader.push(event, { actorFor: this.actorFor, requireActor: this.requireActor })) this.#schedule();
+  }
+
+  // Remove each message, notice, pending action and open confirm step of the old session. Each running read stops
+  // at its next event, and a scheduled update does nothing.
+  #endSession() {
+    this.#generation += 1;
+    this.#token += 1;
+    this.#scheduled = false;
+    for (const { control } of this.#textParts.values()) control?.disconnect();
+    this.#textParts.clear();
+    this.#reader = createReader();
+    this.#items.clear();
+    this.#notices.clear();
+    this.#waiting.clear();
+    this.#said = { updates: [], notices: [] };
+    this.#errors = 0;
+    this.#followUps = 0;
+    this.#list.replaceChildren();
+    this.#stream.replaceChildren();
+    this.#stream.hidden = true;
+    this.#source.hidden = true;
+    this.#live.replaceChildren();
+    this.#set('idle');
   }
 
   // The thread updates the page one time for each frame, not one time for each event. A page can
@@ -246,15 +287,27 @@ export class MuThread extends HTMLElement {
     this.#render();
   }
 
-  // Reads each event of an async source in order. The transport is the application's.
+  // Reads each event of an async source in order. The transport is the application's. The read keeps the session of
+  // its start. After a session change, it discards the next event and stops the source.
   async read(source) {
+    const generation = this.#generation;
+    const session = sessionToken(this);
     this.#set('reading');
     try {
-      for await (const event of source) this.push(event);
+      for await (const event of source) {
+        if (generation !== this.#generation || !sessionCurrent(this, session)) {
+          discardResult(this, session, discardKind(event));
+          if (generation === this.#generation) this.#set('idle');
+          return;
+        }
+        this.#accept(event);
+      }
+      if (generation !== this.#generation) return;
       // The page shows all events before the state is ended.
       if (this.#scheduled) this.#flush();
       this.#set('ended');
     } catch {
+      if (generation !== this.#generation) return;
       this.#source.hidden = false;
       this.#set('failed');
       this.#said.notices.push(SOURCE_FAILED);

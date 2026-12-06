@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>Session change</title>
+  <link rel="stylesheet" href="../../src/tokens/tokens.css">
+  <link rel="stylesheet" href="../../src/styles/page.css">
+  <script type="module" src="session-change.js"></script>
+  <script type="module" src="../frame.js"></script>
+</head>
+<body>
+  <main id="desk">
+    <h1>Session change</h1>
+    <p>The page binds a session on this desk. The fixture answers wait until you select <strong>Deliver the late results</strong>. Ask a question, renew the loans, then switch the person before you deliver. No late result of the old person shows on the screen of the new person.</p>
+    <p id="who" role="status"></p>
+    <div class="controls">
+      <button type="button" id="ask">Ask about my loans</button>
+      <button type="button" id="deliver">Deliver the late results</button>
+      <button type="button" id="switch">Switch to ben of tenant south</button>
+      <button type="button" id="other-tab">Switch in another tab</button>
+      <button type="button" id="sign-out">Sign out</button>
+    </div>
+    <h2>Answer</h2>
+    <section data-mu-region="answer" aria-label="Answer">
+      <p>Ask a question to see the answer here.</p>
+    </section>
+    <h2>Thread</h2>
+    <mu-thread></mu-thread>
+    <h2>My loans</h2>
+    <mu-table></mu-table>
+    <h2>Rows that the page did not fill again</h2>
+    <p>The page filled this grid for the first person and does not fill it again. A follow-up from one of its rows sends nothing after a change.</p>
+    <mu-data-grid id="recent"></mu-data-grid>
+    <h2>Discarded results</h2>
+    <ul id="discards" aria-live="polite"></ul>
+    <h2>Sent follow-ups</h2>
+    <ul id="sent"></ul>
+    <p id="store"></p>
+  </main>
+</body>
+</html>

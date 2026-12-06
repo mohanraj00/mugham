@@ -5,6 +5,7 @@
 import { el } from './dom.js';
 import { checkView, openView, sourceColumns, sourceRoot } from './source.js';
 import { inReplay, keepStart } from '../replay/mark.js';
+import { onSessionChange } from '../session.js';
 
 // The page size that a component uses when it declares the operation page and the fill gives no page state.
 export const DEFAULT_PAGE_SIZE = 25;
@@ -66,6 +67,8 @@ export class SourceView {
     this.#check = check;
     // The start page of the source for a replay record, or null before the rows come.
     keepStart(host, () => this.#view?.start() ?? null);
+    // A session change aborts the fetch, removes the rows and opens the source again (#314).
+    onSessionChange(host, () => this.#restart());
   }
 
   // The operations that the contract of the component declares.
@@ -170,6 +173,14 @@ export class SourceView {
     this.#root = null;
     this.#view = null;
     this.#columns = null;
+  }
+
+  #restart() {
+    const value = this.#value;
+    if (value === null) return;
+    this.close();
+    this.#wait();
+    this.open(value);
   }
 
   #reset() {
