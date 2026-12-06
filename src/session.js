@@ -7,7 +7,8 @@ const MAX_VALUE = 128;
 const KEYS = ['value', 'read'];
 const VALUE_ERROR = 'must be a text of 1 to 128 characters';
 
-// The binding of each root: { root, value, read, at }. at is the switch count of the last bind, change or end.
+// The binding of each root: { root, value, read, at, changed }. at is the switch count of the last bind, change or end.
+// changed is the switch count of the last change or end, or 0.
 const sessions = new WeakMap();
 // The count of all binds, changes and ends in this page. A result keeps the count of its start.
 let switches = 0;
@@ -52,7 +53,7 @@ export function bindSession(root, options) {
   const [error] = valueErrors(value, 'value');
   if (error) return fail(error);
   if (read !== undefined && typeof read !== 'function') return fail('read: must be a function');
-  const binding = { root, value, read: read ?? null, at: ++switches };
+  const binding = { root, value, read: read ?? null, at: ++switches, changed: 0 };
   sessions.set(root, binding);
   const session = Object.freeze({
     get value() {
@@ -75,7 +76,7 @@ export function bindSession(root, options) {
 // the others. The browser reports its error.
 function switchTo(binding, next) {
   binding.value = next;
-  binding.at = ++switches;
+  binding.at = binding.changed = ++switches;
   for (const ref of [...refs]) {
     const node = ref.deref();
     if (!node) {
@@ -131,6 +132,13 @@ export function sessionCurrent(node, token) {
   if (!token || (token.binding !== null && token.binding !== now) || now.at > token.at || now.value === null) return false;
   if (token.binding !== null && token.value !== now.value) return false;
   return originAgrees(now);
+}
+
+// True if data that the page gave at the switch count at can show at node. A change or an end after that count makes
+// it data of an old session. The first bind of a session does not.
+export function sessionKeeps(node, at) {
+  const now = sessionOf(node);
+  return !now || (now.value !== null && now.changed <= at && originAgrees(now));
 }
 
 // True if the page can show a result with the session value value at node. With no session at node, each result

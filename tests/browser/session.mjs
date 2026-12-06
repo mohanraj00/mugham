@@ -55,6 +55,41 @@ const HELPERS = `window.ss = {
 };
 true`;
 
+// Three sessions in one page: a source with bound rows, a source above the session and a region with a nearer session
+// than the root of its surface.
+const NESTED = `(async () => {
+  const { bindSession, bindSource, createKit, fill, surface } = await import('/src/kit.js');
+  const AGENT = { type: 'agent', id: 'desk-helper' };
+  const page = document.createElement('div');
+  const inner = document.createElement('div');
+  const region = document.createElement('section');
+  region.dataset.muRegion = 'nested';
+  region.append('Default content');
+  inner.append(region);
+  page.append(inner);
+  document.body.append(page);
+  const rows = [{ id: 'A-1', title: 'Atlas of rivers' }];
+  const columns = [{ name: 'id', type: 'text' }, { name: 'title', type: 'text' }];
+  bindSource(inner, 'own_rows', { columns, key: 'id', rows });
+  bindSource(page, 'page_fetch', { columns, key: 'id', fetch: async () => rows });
+  const { session } = bindSession(inner, { value: 'ana#1' });
+  const kit = createKit({ actor: AGENT });
+  const tables = ['own_rows', 'page_fetch'].map((source) => kit.mount('table', { label: source, columns: ['Title'], source: { source, columns: ['title'] } }, { parent: inner }));
+  const work = surface(page, { regions: [{ name: 'nested', allow: ['card'], max: 1 }], actor: AGENT });
+  const value = { arrange: 'nested', items: [fill('card', { title: 'Atlas of rivers' })] };
+  const missing = work.arrange(value).length;
+  const own = work.arrange(value, { session: 'ana#1' }).length;
+  const wait = () => new Promise((done) => setTimeout(done, 200));
+  const shown = () => tables.map((table) => ss.text(table.shadowRoot).includes('Atlas of rivers'));
+  await wait();
+  const before = { tables: shown(), card: region.children.length };
+  session.end();
+  await wait();
+  const after = { tables: shown(), card: region.children.length, text: region.textContent };
+  page.remove();
+  return { missing, own, before, after };
+})()`;
+
 const CONTROLS = ['Ask about my loans', 'Deliver the late results', 'Switch to ben of tenant south', 'Switch in another tab', 'Sign out'];
 const inPlace = (item) => item.left >= 0 && item.right <= item.viewport && item.scroll <= 0 && item.width >= item.least && item.height >= item.least;
 
@@ -208,6 +243,12 @@ async function main() {
       step(view, 'Tab reaches each control, and each focused control stays in the viewport with a focus ring',
         focused.size === CONTROLS.length && badFocus.length === 0, badFocus.length ? badFocus : [...focused.keys()]);
       report.steps.push(...(await pageRules(session, sessionId, `${PAGE} ${view}`)));
+
+      watch.beat(`${view}: bound rows, a source above the session and a region with a nearer session`);
+      const nested = await run(NESTED);
+      step(view, 'after a sign-out, no bound row, no row of a source above the session and no item of a nearer region shows',
+        nested.missing === 1 && nested.own === 0 && JSON.stringify(nested.before) === JSON.stringify({ tables: [true, true], card: 1 })
+        && JSON.stringify(nested.after) === JSON.stringify({ tables: [false, false], card: 0, text: 'Default content' }), nested);
     }
     await session.send('Emulation.clearDeviceMetricsOverride', {}, sessionId);
     report.steps.push(...await coverSteps(session, sessionId));

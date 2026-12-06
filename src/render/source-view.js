@@ -144,7 +144,7 @@ export class SourceView {
     this.#wait();
     // A new open or a close aborts this signal, so the fetch of the page can stop.
     this.#abort = new AbortController();
-    openView(root, start, this.#operations, { signal: this.#abort.signal }).then((view) => {
+    openView(root, start, this.#operations, { signal: this.#abort.signal, host: this.#host }).then((view) => {
       if (run !== this.#run) return;
       this.#opening = false;
       this.#view = view;

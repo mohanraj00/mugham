@@ -140,7 +140,7 @@ const arranged = new WeakMap();
 const newest = new WeakMap();
 // The default content of the page in each region element: the nodes that no arrange fill made.
 const defaults = new WeakMap();
-// The session reset of the newest surface over each root.
+// The session resets of the newest surface over each root, one for each region.
 const surfaceResets = new WeakMap();
 const BUSY = new Set(['pending', 'confirm']);
 
@@ -247,22 +247,22 @@ export function surface(root, declaration) {
     newest.set(place, owner);
     if (!defaults.has(place)) defaults.set(place, [...place.childNodes].filter((node) => !arranged.has(node)));
   }
-  // A session change or a sign-out puts the default content of the page back in each region of this surface.
-  surfaceResets.get(root)?.();
-  surfaceResets.set(root, onSessionChange(root, () => {
-    for (const place of places.values()) {
-      const kept = defaults.get(place);
-      const same = place.childNodes.length === kept.length && kept.every((node, index) => place.childNodes[index] === node);
-      if (newest.get(place) === owner && !same) place.replaceChildren(...kept);
-    }
-  }));
+  // A session change or a sign-out puts the default content of the page back in each region that the session governs.
+  // A region can have a nearer session than root.
+  surfaceResets.get(root)?.forEach((stop) => stop());
+  surfaceResets.set(root, [...places.values()].map((place) => onSessionChange(place, () => {
+    const kept = defaults.get(place);
+    const same = place.childNodes.length === kept.length && kept.every((node, index) => place.childNodes[index] === node);
+    if (newest.get(place) === owner && !same) place.replaceChildren(...kept);
+  })));
   return Object.freeze({
     regions: Object.freeze(bounds.regions.map(({ name }) => name)),
-    // With a session bound above root, give the session value of the call that asked for the fill as
+    // With a session bound above the region, give the session value of the call that asked for the fill as
     // options.session. A fill with a missing or a different value is refused, and the regions do not change.
     arrange(value, options) {
-      if (!sessionAccepts(root, options?.session)) {
-        discardResult(root, null, 'arrange');
+      const target = places.get(value?.arrange) ?? root;
+      if (!sessionAccepts(target, options?.session)) {
+        discardResult(target, null, 'arrange');
         return ['(arrange): the fill does not belong to the current session'];
       }
       const errors = arrangeErrors(value, bounds, CONTRACTS);

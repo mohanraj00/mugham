@@ -84,10 +84,10 @@ function stable(value) {
   return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stable(value[key])).join(',') + '}';
 }
 
-// A short text of a message for the live region. A refusal has its own announcement.
 // The kind of a discarded event: a snapshot or a stream event.
 const discardKind = (event) => (typeof event?.type === 'string' && event.type.endsWith('_SNAPSHOT') ? 'snapshot' : 'stream');
 
+// A short text of a message for the live region. A refusal has its own announcement.
 function summary(message) {
   const text = message.parts.filter((part) => part.type === 'text').map((part) => part.text).join(' ').trim();
   if (text) return cut(text, MAX_SUMMARY);
