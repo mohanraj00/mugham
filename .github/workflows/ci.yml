@@ -187,7 +187,8 @@ jobs:
           python-version: 3.14.6
       # The published image ghcr.io/mohanraj00/aavanam-server:1.0.0, pinned by the full digest of its index that the
       # registry gives: sha256:bc35531eeb790e7d08e073b3f97509d02d1304f61f166b5183d2d9f84c901edb.
-      # The validator of the policy is the seam test on port 8771.
+      # The validator of the policy is the seam test on port 8771. The backend declares the profile aavanam/layer/v1,
+      # so that the layer cases of the seam test run.
       - name: Start the aavanam backend 1.0.0
         env:
           AAVANAM_IMAGE: ghcr.io/mohanraj00/aavanam-server@sha256:bc35531eeb790e7d08e073b3f97509d02d1304f61f166b5183d2d9f84c901edb
@@ -197,7 +198,7 @@ jobs:
             -v "$RUNNER_TEMP/aavanam:/run/aavanam" \
             -e AAVANAM_PG_DSN='postgres://postgres@127.0.0.1:5432/store?sslmode=disable' \
             "$AAVANAM_IMAGE" --read-addr 127.0.0.1:8437 --write-socket /run/aavanam/write.sock \
-            --section hours=serving --policy example/accept=http://127.0.0.1:8771/accept
+            --section hours=serving --policy example/accept=http://127.0.0.1:8771/accept --profile aavanam/layer/v1
           for _ in $(seq 60); do
             if curl -fsS http://127.0.0.1:8437/v1/about > /dev/null && [ -S "$RUNNER_TEMP/aavanam/write.sock" ]; then exit 0; fi
             sleep 1
@@ -207,6 +208,7 @@ jobs:
       - name: Run the seam test
         env:
           MUGHAM_SEAM_REQUIRED: '1'
+          MUGHAM_SEAM_LAYER: '1'
           MUGHAM_SEAM_READ_URL: http://127.0.0.1:8437
         run: MUGHAM_SEAM_WRITE_SOCKET="$RUNNER_TEMP/aavanam/write.sock" python3 -B -m unittest -v tests.test_cited_answer_seam
       - name: Show the backend log

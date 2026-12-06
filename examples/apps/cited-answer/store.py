@@ -4,12 +4,14 @@ The answer service reads content through the read API `aavanam-read/v1` of an aa
 stores with the same interface, `call(operation, request)`, which gives the result envelope of the operation:
 
 - `FixtureStore`: the default. It keeps the synthetic pages of fixture.json in memory and gives the operations
-  that the answer service uses: `open_context` (one head), `list_items` (kinds and a filter with `equals`),
-  `search_text`, `read` and `close_context`. It makes the descriptors and their references by the rules of the
-  base profile, so a released store that has the same pages gives the same references.
+  that the answer service uses: `open_context` (one head or one snapshot root, and an optional layer),
+  `list_items` (kinds and a filter with `equals`), `search_text`, `read` and `close_context`. It makes the
+  descriptors and their references by the rules of the base profile, so a released store that has the same pages
+  gives the same references. The layers of fixture.json follow the layer profile `aavanam/layer/v1`.
 - `HttpStore`: an adapter for the read API of a released aavanam backend: POST /v1/op/<operation>.
 
-`load` writes the pages of fixture.json to a store through its write operations. The seam test uses it.
+`load` writes the pages of fixture.json to a store through its write operations, and `load_layers` writes its
+layers. The seam test uses them.
 """
 import base64
 import hashlib
@@ -58,35 +60,56 @@ def payload(data, media_type):
     return {'digest': 'sha256:' + hashlib.sha256(data).hexdigest(), 'media_type': media_type, 'size': len(data)}
 
 
-def objects(fixture):
-    """The descriptors of the fixture in the order of their writes, and the snapshot of the collection.
+def _page_unit(add, fixture, page, empty):
+    """Add the objects of one page: an artifact with a text payload, an overlay with the branch of the page as
+    metadata, so that a filter of `list_items` can select it (DSC-FLT-2), and one knowledge unit. Gives the unit."""
+    data = page['text'].encode('utf-8')
+    artifact = add({'descriptor_profile': PROFILE, 'kind': 'artifact', 'artifact_type': fixture['artifact_type'],
+                    'logical_id': page['logical_id'], 'payload': payload(data, fixture['media_type']),
+                    'ext': {SOURCE_NS: {'title': page['title'], 'locator': page['locator']}}}, data)
+    overlay = add({'descriptor_profile': PROFILE, 'kind': 'overlay', 'subject': artifact, 'origin': fixture['origin'],
+                   'values': {'branch': page['branch']}})
+    overlays = add({'descriptor_profile': PROFILE, 'kind': 'overlay-set', 'members': [overlay]})
+    return add({'descriptor_profile': PROFILE, 'kind': 'knowledge-unit', 'logical_id': 'unit/' + page['logical_id'],
+                'binding_set': empty, 'narratives': [artifact], 'overlay_sets': [overlays]})
 
-    Each page is an artifact with a text payload in one knowledge unit. An overlay declares the branch of the page as
-    metadata, so a filter of `list_items` can select it (DSC-FLT-2). A set of references is sorted (KND-SCH-5)."""
+
+def _writer():
     written = []
 
     def add(descriptor, data=None):
         ref = revision(descriptor)
         written.append({'ref': ref, 'descriptor': descriptor, 'data': data})
         return ref
+    return written, add
 
+
+def objects(fixture):
+    """The descriptors of the fixture in the order of their writes, and the snapshot of the collection.
+
+    Each page is an artifact with a text payload in one knowledge unit. A set of references is sorted (KND-SCH-5)."""
+    written, add = _writer()
     empty = add({'descriptor_profile': PROFILE, 'kind': 'binding-set'})
-    units = []
-    for page in fixture['pages']:
-        data = page['text'].encode('utf-8')
-        artifact = add({'descriptor_profile': PROFILE, 'kind': 'artifact', 'artifact_type': fixture['artifact_type'],
-                        'logical_id': page['logical_id'], 'payload': payload(data, fixture['media_type']),
-                        'ext': {SOURCE_NS: {'title': page['title'], 'locator': page['locator']}}}, data)
-        overlay = add({'descriptor_profile': PROFILE, 'kind': 'overlay', 'subject': artifact, 'origin': fixture['origin'],
-                       'values': {'branch': page['branch']}})
-        overlays = add({'descriptor_profile': PROFILE, 'kind': 'overlay-set', 'members': [overlay]})
-        units.append(add({'descriptor_profile': PROFILE, 'kind': 'knowledge-unit', 'logical_id': 'unit/' + page['logical_id'],
-                          'binding_set': empty, 'narratives': [artifact], 'overlay_sets': [overlays]}))
+    units = [_page_unit(add, fixture, page, empty) for page in fixture['pages']]
     data = b'Synthetic review: accepted.'
     receipt = add({'descriptor_profile': PROFILE, 'kind': 'receipt', 'producer': fixture['producer'],
                    'payload': payload(data, 'text/plain')}, data)
     snapshot = {'descriptor_profile': PROFILE, 'kind': 'snapshot', 'collection': fixture['collection'], 'units': sorted(units)}
     return written, snapshot, receipt
+
+
+def layer_objects(fixture):
+    """For each layer of the fixture: the descriptors of its pages in the order of their writes, and the layer
+    (LYR-DEF-1). The base of each layer is the collection of the fixture, and its scope is the name of the layer. A
+    page of a layer with the `logical_id` of a base page replaces the unit of that page in a layered read (LYR-PRE-1)."""
+    found = []
+    for layer in fixture.get('layers', []):
+        written, add = _writer()
+        empty = add({'descriptor_profile': PROFILE, 'kind': 'binding-set'})
+        units = [_page_unit(add, fixture, page, empty) for page in layer['pages']]
+        found.append((written, {'descriptor_profile': PROFILE, 'kind': 'layer', 'base': fixture['collection'],
+                                'scope': layer['scope'], 'units': sorted(units)}))
+    return found
 
 
 # The word rule of a text search (CRD-TXT-3). A word byte is an ASCII letter, an ASCII digit or a byte of 128 or more.
@@ -123,7 +146,8 @@ def envelope(operation, status, items, context=None):
 
 class FixtureStore:
     """A fixture of the read API with the synthetic pages of fixture.json, in memory. It gives the result
-    envelopes of the operations that the answer service uses, for the members of one published snapshot."""
+    envelopes of the operations that the answer service uses. A read context has the members of the published
+    snapshot, or of a snapshot root, and of one layer of the fixture if the request names it (LYR-PRE-2)."""
 
     def __init__(self, fixture=None):
         fixture = fixture or read_fixture()
@@ -131,18 +155,26 @@ class FixtureStore:
         self.collection = fixture['collection']
         self.head = revision(snapshot)
         self.objects = {item['ref']: item for item in written}
-        units = [self.objects[ref]['descriptor'] for ref in snapshot['units']]
+        self.objects[self.head] = {'ref': self.head, 'descriptor': snapshot, 'data': None}
+        for layer_written, layer in layer_objects(fixture):
+            for item in layer_written:
+                self.objects.setdefault(item['ref'], item)
+            self.objects[revision(layer)] = {'ref': revision(layer), 'descriptor': layer, 'data': None}
         # The members of a context on the head: the snapshot and the closure of its units.
-        members = {self.head}
-        for unit in units:
+        self.members = {self.head} | self._closure(snapshot['units'])
+        self.layers = any(item['descriptor']['kind'] == 'layer' for item in self.objects.values())
+        # The open contexts: {identity: {'members': set, 'base': set, 'layered': bool}}.
+        self.contexts = {}
+        self.next = 1
+
+    def _closure(self, units):
+        members = set(units)
+        for ref in units:
+            unit = self.objects[ref]['descriptor']
             members.update([unit['binding_set'], *unit['narratives'], *unit['overlay_sets']])
             for overlays in unit['overlay_sets']:
                 members.update(self.objects[overlays]['descriptor']['members'])
-        members.update(ref for ref in snapshot['units'])
-        self.members = members
-        self.objects[self.head] = {'ref': self.head, 'descriptor': snapshot, 'data': None}
-        self.contexts = set()
-        self.next = 1
+        return members
 
     def about(self):
         return {'api': API, 'api_minor': 1, 'profile': PROFILE, 'operations': sorted(OPERATIONS)}
@@ -154,25 +186,64 @@ class FixtureStore:
         return handler(request)
 
     def _member(self, request):
-        context = request.get('context')
-        return context if context in self.contexts else None
+        return self.contexts.get(request.get('context'))
+
+    @staticmethod
+    def _item(status, code, ref):
+        return {'status': status, 'reasons': [{'code': code, 'refs': [ref]}]}
 
     def _open_context(self, request):
-        if set(request) != {'heads'} or request['heads'] != [self.collection]:
+        """One head or one snapshot root, and an optional layer (CTX-OPN-1, LYR-OPN-1, LYR-OPN-2)."""
+        roots, heads, layer = request.get('roots', []), request.get('heads', []), request.get('layer')
+        allowed = {'roots', 'heads'} | ({'layer'} if self.layers else set())
+        if (set(request) - allowed or not isinstance(roots, list) or not isinstance(heads, list)
+                or len(roots) + len(heads) != 1 or heads not in ([], [self.collection])
+                or ('layer' in request and not (isinstance(layer, dict) and set(layer) == {'ref', 'scope'}
+                                                and isinstance(layer['ref'], str) and isinstance(layer['scope'], str) and layer['scope']))):
             return envelope('open_context', 'failed', [], None)
+        root = roots[0] if roots else self.head
+        descriptor = (self.objects.get(root) or {}).get('descriptor')
+        if descriptor is None:
+            items = [self._item('not_found', 'unknown_ref', root)]
+        elif descriptor['kind'] != 'snapshot':
+            items = [self._item('unsupported', 'unsupported_target_kind', root)]
+        else:
+            items = [{'status': 'ok', 'ref': root, 'removed': []}]
+        base = {root} | self._closure(descriptor['units']) if items[0]['status'] == 'ok' else set()
+        members = base
+        if layer is not None:
+            found = (self.objects.get(layer['ref']) or {}).get('descriptor')
+            if found is None:
+                items.append(self._item('not_found', 'unknown_ref', layer['ref']))
+            elif found['kind'] != 'layer':
+                items.append(self._item('unsupported', 'unsupported_target_kind', layer['ref']))
+            elif found['scope'] != layer['scope']:
+                items.append(self._item('incompatible', 'layer_scope_mismatch', layer['ref']))
+            elif items[0]['status'] == 'ok' and descriptor['collection'] != found['base']:
+                items.append(self._item('incompatible', 'layer_base_mismatch', layer['ref']))
+            else:
+                items.append({'status': 'ok', 'ref': layer['ref']})
+                added = {(self.objects[ref]['descriptor']['kind'], self.objects[ref]['descriptor'].get('logical_id')) for ref in found['units']}
+                kept = [ref for ref in descriptor['units']
+                        if (self.objects[ref]['descriptor']['kind'], self.objects[ref]['descriptor'].get('logical_id')) not in added]
+                members = {root, layer['ref']} | self._closure(kept) | self._closure(found['units'])
+        statuses = [item['status'] for item in items if item['status'] != 'ok']
+        if statuses:
+            status = min(statuses, key=('failed', 'unsupported', 'incompatible', 'ambiguous', 'unresolved', 'not_found').index)
+            return envelope('open_context', status, items, None)
         context = 'fixture-context-%d' % self.next
         self.next += 1
-        self.contexts.add(context)
-        return envelope('open_context', 'ok', [{'status': 'ok', 'ref': self.head, 'removed': []}], context)
+        self.contexts[context] = {'members': members, 'base': base, 'layered': layer is not None}
+        return envelope('open_context', 'ok', items, context)
 
     def _close_context(self, request):
-        self.contexts.discard(request.get('context'))
+        self.contexts.pop(request.get('context'), None)
         return envelope('close_context', 'ok', [], request.get('context'))
 
-    def _values(self, ref):
+    def _values(self, members, ref):
         """The declared metadata of a member: the values of each overlay in the context that has it as subject."""
         values = {}
-        for member in self.members:
+        for member in members:
             descriptor = self.objects[member]['descriptor']
             if descriptor['kind'] == 'overlay' and descriptor['subject'] == ref:
                 values.update(descriptor['values'])
@@ -185,17 +256,17 @@ class FixtureStore:
         kinds = set(request.get('kinds') or [])
         equals = (request.get('filter') or {}).get('equals', {})
         items = []
-        for ref in sorted(self.members):
+        for ref in sorted(context['members']):
             descriptor = self.objects[ref]['descriptor']
             if kinds and descriptor['kind'] not in kinds:
                 continue
-            values = self._values(ref)
+            values = self._values(context['members'], ref)
             if any(key not in values for key in equals):
                 items.append({'status': 'unresolved', 'reasons': [{'code': 'no_metadata', 'refs': [ref]}]})
             elif all(values[key] == value for key, value in equals.items()):
                 items.append({'status': 'ok', 'ref': ref, 'kind': descriptor['kind'], 'logical_id': descriptor.get('logical_id')})
         status = 'ok' if all(item['status'] == 'ok' for item in items) else 'partial'
-        return envelope('list_items', status, items, context)
+        return envelope('list_items', status, items, request['context'])
 
     def _search_text(self, request):
         context = self._member(request)
@@ -203,7 +274,9 @@ class FixtureStore:
         if context is None or not query:
             return envelope('search_text', 'failed', [], request.get('context'))
         items = []
-        for ref in sorted(self.members):
+        # The snapshot of a match: the root, if the root closure has the object. Else no snapshot (CRD-TXT-6).
+        root = [ref for ref in context['base'] if self.objects[ref]['descriptor']['kind'] == 'snapshot']
+        for ref in sorted(context['members']):
             item = self.objects[ref]
             descriptor = item['descriptor']
             if descriptor['kind'] != 'artifact' or not is_text(descriptor['payload']['media_type']):
@@ -211,21 +284,23 @@ class FixtureStore:
             found = words(item['data'])
             for index in range(len(found) - len(query) + 1):
                 if [word for _s, _e, word in found[index:index + len(query)]] == query:
-                    items.append({'status': 'ok', 'ref': ref, 'snapshots': [self.head], 'selector': {
+                    items.append({'status': 'ok', 'ref': ref, 'snapshots': root if ref in context['base'] else [], 'selector': {
                         'selector_profile': 'aavanam/bytes/v1', 'start': found[index][0], 'end': found[index + len(query) - 1][1]}})
-        return envelope('search_text', 'ok', items, context)
+        return envelope('search_text', 'ok', items, request['context'])
 
     def _read(self, request):
         context = self._member(request)
         if context is None:
             return envelope('read', 'failed', [], request.get('context'))
         ref = request.get('ref')
-        if ref not in self.members:
-            return envelope('read', 'not_found', [{'status': 'not_found', 'reasons': [{'code': 'not_in_context', 'refs': [ref]}]}], context)
+        if ref not in context['members']:
+            # A layered context does not show that the store has the object (LYR-ISO-2).
+            code = 'unknown_ref' if context['layered'] else 'not_in_context'
+            return envelope('read', 'not_found', [self._item('not_found', code, ref)], request['context'])
         item = self.objects[ref]
         data = None if item['data'] is None else base64.b64encode(item['data']).decode('ascii')
         return envelope('read', 'ok', [{'status': 'ok', 'ref': ref, 'kind': item['descriptor']['kind'],
-                                        'descriptor': item['descriptor'], 'selector': None, 'data': data, 'row': None}], context)
+                                        'descriptor': item['descriptor'], 'selector': None, 'data': data, 'row': None}], request['context'])
 
 
 class HttpStore:
@@ -319,20 +394,8 @@ def load(call, fixture=None):
     `serving` and the policy of the fixture, with a validator that accepts the receipt. Gives the head reference."""
     fixture = fixture or read_fixture()
     written, snapshot, receipt = objects(fixture)
-
-    def ok(operation, request):
-        result = call(operation, request)
-        if result.get('status') != 'ok':
-            raise StoreError('%s is not ok: %s' % (operation, json.dumps(result)[:400]))
-        return result['items']
-
-    for item in written:
-        payloads = {}
-        if item['data'] is not None:
-            payloads[item['descriptor']['payload']['digest']] = base64.b64encode(item['data']).decode('ascii')
-        [put] = ok('put', {'descriptors': [canonical(item['descriptor']).decode('utf-8')], 'payloads': payloads})
-        if put.get('ref') != item['ref']:
-            raise StoreError('the store gave the reference %s for %s' % (put.get('ref'), item['ref']))
+    ok = _ok(call)
+    _put(ok, written)
     request = {key: value for key, value in snapshot.items() if key not in ('descriptor_profile', 'kind')}
     [made] = ok('create_snapshot', request)
     if made.get('ref') != revision(snapshot):
@@ -340,3 +403,34 @@ def load(call, fixture=None):
     [candidate] = ok('create_candidate', {'snapshot': made['ref'], 'policy': fixture['policy'], 'expected_head': None})
     [published] = ok('publish', {'candidate': candidate['candidate'], 'receipt': receipt})
     return published['head']
+
+
+def _ok(call):
+    def ok(operation, request):
+        result = call(operation, request)
+        if result.get('status') != 'ok':
+            raise StoreError('%s is not ok: %s' % (operation, json.dumps(result)[:400]))
+        return result['items']
+    return ok
+
+
+def _put(ok, written):
+    """Write each object with `put`, in order, and check its reference."""
+    for item in written:
+        payloads = {}
+        if item['data'] is not None:
+            payloads[item['descriptor']['payload']['digest']] = base64.b64encode(item['data']).decode('ascii')
+        [put] = ok('put', {'descriptors': [canonical(item['descriptor']).decode('utf-8')], 'payloads': payloads})
+        if put.get('ref') != item['ref']:
+            raise StoreError('the store gave the reference %s for %s' % (put.get('ref'), item['ref']))
+
+
+def load_layers(call, fixture=None):
+    """Write each layer of the fixture to a store, after its members (LYR-DEF-3). The store must declare the profile
+    `aavanam/layer/v1`. A layer has no head, so the application keeps its reference. Gives {scope: layer reference}."""
+    ok = _ok(call)
+    found = {}
+    for written, layer in layer_objects(fixture or read_fixture()):
+        _put(ok, written + [{'ref': revision(layer), 'descriptor': layer, 'data': None}])
+        found[layer['scope']] = revision(layer)
+    return found
