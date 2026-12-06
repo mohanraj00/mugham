@@ -17,6 +17,9 @@ one excerpt event for each part. The page shows an excerpt in the thread after a
 Other GET paths give the files of src/, catalog/ and examples/ only. By default the server listens on 127.0.0.1 only.
 For a deploy, --bind gives a different address, and each --host gives a public host name that the server accepts in
 the Host header, in addition to 127.0.0.1 and localhost with the port.
+
+The host options --snapshot, --answer, --route and --layer are off by default (#310). examples/apps/cited-answer/host.py
+describes them.
 """
 import argparse
 import itertools
@@ -24,6 +27,7 @@ import json
 from pathlib import Path
 import sys
 import threading
+import traceback
 
 ROOT = Path(__file__).resolve().parents[1]
 # The answer rule and the stores are part of the example app.
@@ -31,6 +35,7 @@ sys.path.insert(0, str(ROOT / 'examples' / 'apps' / 'cited-answer'))
 
 from thread_server import FileHandler, Server  # noqa: E402  the file server of the examples
 import answer as rule  # noqa: E402
+import host as hosting  # noqa: E402
 import store as stores  # noqa: E402
 
 DEFAULT_PORT = 8772
@@ -109,8 +114,14 @@ class Handler(FileHandler):
     def do_POST(self):
         if not self.host_ok():
             return self.send(403, b'', 'text/plain')
-        if self.path != '/api/ask':
-            return self.send(404, b'', 'text/plain')
+        if self.path == '/api/ask':
+            return self.page()
+        if self.server.route is not None and self.path == self.server.route:
+            return self.line()
+        return self.send(404, b'', 'text/plain')
+
+    def body(self):
+        """The JSON body of a POST request, or None after an error response. Each route has these checks."""
         # Only a page of this server can send a question. Behind a gateway that ends TLS, the page of a public host
         # name that --host gives has an https origin.
         origin = self.headers.get('Origin')
@@ -127,43 +138,114 @@ class Handler(FileHandler):
         if size < 0 or size > MAX_BODY:
             return self.send(413, b'', 'text/plain')
         try:
-            request = json.loads(self.rfile.read(size))
+            return json.loads(self.rfile.read(size))
         except (ValueError, UnicodeDecodeError):
-            return self.send(400, b'', 'text/plain')
+            self.send(400, b'', 'text/plain')
+            return None
+
+    def answer(self, question, branch, label):
+        """The result of one question. A store error or an error of the host answer function is a refusal."""
+        layer = (label, self.server.layers[label]) if label is not None else None
+        where = {'collection': COLLECTION, rule.FILTER_KEY: branch}
+        try:
+            return rule.answer(self.server.store, question, COLLECTION, branch, self.server.snapshot, layer, self.server.function)
+        except stores.StoreError as error:
+            return rule.refusal('store_error', 'The store gave no usable result: %s' % error, where)
+        except Exception:  # noqa: BLE001  the code of the host can raise each error
+            if self.server.function is None:
+                raise
+            # The log has the details. The reply does not show them.
+            traceback.print_exc(file=sys.stderr)
+            return rule.refusal('answer_error', 'The answer function gave no usable result.', where)
+
+    def page(self):
+        request = self.body()
+        if request is None:
+            return None
         question = request.get('question') if isinstance(request, dict) else None
         branch = request.get('branch') if isinstance(request, dict) else None
+        label = request.get('label') if isinstance(request, dict) else None
         if (not isinstance(question, str) or not question.strip() or len(question) > rule.MAX_QUESTION
                 or branch not in self.server.branches or request.get('collection') != COLLECTION):
             return self.json(400, {'error': 'Give a question of 1 to %d characters and a branch of the list.' % rule.MAX_QUESTION})
+        if label is not None and label not in self.server.layers:
+            return self.json(400, {'error': 'The label is not configured.'})
         question = question.strip()
         with self.server.lock:
             number = next(self.server.numbers)
-        try:
-            result = rule.answer(self.server.store, question, COLLECTION, branch)
-        except stores.StoreError as error:
-            result = rule.refusal('store_error', 'The store gave no usable result: %s' % error,
-                                  {'collection': COLLECTION, rule.FILTER_KEY: branch})
+        result = self.answer(question, branch, label)
         events, excerpts = thread_events(number, question, result)
         self.json(200, {'status': result['status'], 'reason': result.get('reason'), 'head': result.get('head'),
                         'parts': [{key: part[key] for key in ('ref', 'logical_id', 'title', 'locator', 'text')} for part in result['parts']],
                         'events': events, 'excerpts': excerpts})
 
+    def line(self):
+        """The line adapter: one JSON request with an id, and one JSON reply with the same id."""
+        request = self.body()
+        if request is None:
+            return None
+        try:
+            id, question, branch, label = hosting.line_request(request, self.server.branches, rule.MAX_QUESTION)
+            if label is not None and label not in self.server.layers:
+                raise hosting.LineError('the label is not configured', id)
+        except hosting.LineError as error:
+            return self.json(400, {'v': 1, 'id': error.id, 'error': str(error)})
+        return self.json(200, hosting.line_reply(id, self.answer(question, branch, label), version))
 
-def make_server(port=0, read_url=None, bind='127.0.0.1', hosts=()):
+
+def check_views(store, snapshot, layers):
+    """Open and close each read context that the options name, so that a bad snapshot or layer stops the start."""
+    for layer in [None, *sorted(layers.items())] if snapshot or layers else []:
+        read = rule.Read(store, COLLECTION, snapshot, layer)
+        try:
+            read.open()
+        finally:
+            read.close()
+
+
+def make_server(port=0, read_url=None, bind='127.0.0.1', hosts=(), snapshot=None, function=None, route=None, layers=None):
+    """The service. `snapshot`, `function`, `route` and `layers` are the host options, all off by default."""
     fixture = stores.read_fixture()
+    layers = dict(layers or {})
+    if read_url:
+        store = stores.HttpStore(read_url)
+        store.about()
+        mode = 'aavanam-read/v1 at %s' % store.base
+    else:
+        store = stores.FixtureStore(fixture)
+        mode = 'fixture'
+    check_views(store, snapshot, layers)
     server = Server((bind, port), Handler)
     server.hosts = frozenset(hosts)
-    if read_url:
-        server.store = stores.HttpStore(read_url)
-        server.store.about()
-        server.mode = 'aavanam-read/v1 at %s' % server.store.base
-    else:
-        server.store = stores.FixtureStore(fixture)
-        server.mode = 'fixture'
+    server.store, server.mode = store, mode
+    server.snapshot, server.function, server.route, server.layers = snapshot, function, route, layers
     server.branches = fixture['branches']
     server.numbers = itertools.count(1)
     server.lock = threading.Lock()
     return server
+
+
+def options(server):
+    """The host options of a server, for its start lines."""
+    found = []
+    if server.snapshot:
+        found.append('  snapshot: %s' % server.snapshot)
+    if server.function is not None:
+        found.append('  answer: %s.%s' % (server.function.__module__, server.function.__qualname__))
+    if server.route:
+        found.append('  route: %s' % server.route)
+    found += ['  layer: %s=%s' % item for item in sorted(server.layers.items())]
+    return found
+
+
+def value(check):
+    """An argparse type from a check of host.py."""
+    def parse(text):
+        try:
+            return check(text)
+        except ValueError as error:
+            raise argparse.ArgumentTypeError(str(error)) from None
+    return parse
 
 
 def main(argv=None):
@@ -172,9 +254,19 @@ def main(argv=None):
     parser.add_argument('--read-url', help='the origin of the read API of an aavanam backend. The default is the fixture')
     parser.add_argument('--bind', default='127.0.0.1', help='the address to listen on (default %(default)s)')
     parser.add_argument('--host', action='append', default=[], help='a public host name and port that the server accepts in the Host header, for example answers.example.test')
+    parser.add_argument('--snapshot', type=value(hosting.reference), help='a snapshot reference. Each read opens on it, and the server does not read the head')
+    parser.add_argument('--answer', help='the answer function of the host as MODULE:FUNCTION. The module must be on PYTHONPATH')
+    parser.add_argument('--route', type=value(hosting.check_route), help='a POST path with the line adapter, for example /v1/answer')
+    parser.add_argument('--layer', action='append', default=[], help='LABEL=LAYER: the layer reference for a label of a request. The option can occur more than one time')
     args = parser.parse_args(argv)
     try:
-        server = make_server(DEFAULT_PORT if args.port is None else args.port, args.read_url, args.bind, args.host)
+        layers = hosting.parse_layers(args.layer)
+        function = hosting.load_function(args.answer) if args.answer else None
+    except ValueError as error:
+        parser.error(str(error))
+    host = {'snapshot': args.snapshot, 'function': function, 'route': args.route, 'layers': layers}
+    try:
+        server = make_server(DEFAULT_PORT if args.port is None else args.port, args.read_url, args.bind, args.host, **host)
     except stores.StoreError as error:
         print('The read API cannot be used: %s' % error, file=sys.stderr)
         return 1
@@ -182,9 +274,11 @@ def main(argv=None):
         if args.port is not None:
             print('The server cannot use port %d: %s. Choose a different port with the --port option.' % (args.port, error.strerror or error), file=sys.stderr)
             return 1
-        server = make_server(0, args.read_url, args.bind, args.host)
+        server = make_server(0, args.read_url, args.bind, args.host, **host)
     print('http://127.0.0.1:%d/examples/apps/cited-answer/' % server.server_address[1], flush=True)
     print('  store: %s' % server.mode, flush=True)
+    for line in options(server):
+        print(line, flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

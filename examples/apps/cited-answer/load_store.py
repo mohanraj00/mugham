@@ -11,6 +11,9 @@ receipt of the fixture, for the policy of the fixture. The script writes each ob
 the same reference as the canonical form, and publishes the snapshot as the head. If the head is already
 published, it writes nothing. Then it asks each sample question through the read API and through the fixture,
 and it gives 1 if an answer is different.
+
+With --layers, the script also writes each layer of fixture.json and prints its reference, for the option --layer of
+the answer service. The backend must then declare the profile `aavanam/layer/v1`.
 """
 import argparse
 import http.server
@@ -94,12 +97,16 @@ def main(argv=None):
     parser.add_argument('--write-socket', required=True, help='the path of the write socket of aavanam-server')
     parser.add_argument('--read-url', default='http://127.0.0.1:8437', help='the origin of the read API (default %(default)s)')
     parser.add_argument('--validator-port', type=int, default=VALIDATOR_PORT, help='the port of the validator (default %(default)s)')
+    parser.add_argument('--layers', action='store_true', help='also write each layer of the fixture and print its reference')
     args = parser.parse_args(argv)
     try:
         read = stores.HttpStore(args.read_url)
         read.about()
         head = publish(args.write_socket, read, args.validator_port)
         print('head: %s' % head)
+        if args.layers:
+            for label, ref in sorted(stores.load_layers(stores.socket_call(args.write_socket)).items()):
+                print('layer: %s=%s' % (label, ref))
         different = compare(read)
     except (stores.StoreError, OSError) as error:
         print('The load stopped: %s' % error, file=sys.stderr)

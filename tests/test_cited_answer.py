@@ -203,7 +203,7 @@ class RuleTest(unittest.TestCase):
         store = Failing()
         with self.assertRaises(stores.StoreError):
             rule.answer(store, EAST, 'hours', 'east')
-        self.assertEqual(store.contexts, set())
+        self.assertEqual(store.contexts, {})
 
         class NoContext(stores.FixtureStore):
             def call(self, operation, request):

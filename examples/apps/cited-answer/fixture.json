@@ -18,5 +18,16 @@
     {"logical_id": "hours/north/week", "branch": "north", "title": "North branch opening hours",
      "locator": "https://library.example/hours/north",
      "text": "North branch opening hours. From Monday to Saturday the north branch is open from 10:00 to 18:00. On Sunday the north branch is open from 12:00 to 16:00."}
+  ],
+  "layers": [
+    {"scope": "members", "note": "A layer for the members of the library. It replaces the east week page and adds a page for the west branch.",
+     "pages": [
+       {"logical_id": "hours/east/week", "branch": "east", "title": "East branch opening hours for members",
+        "locator": "https://library.example/members/hours/east",
+        "text": "East branch opening hours for members. On Saturday the east branch is open from 08:00 to 16:00 for members. On Sunday the east branch is closed."},
+       {"logical_id": "hours/west/week", "branch": "west", "title": "West branch opening hours for members",
+        "locator": "https://library.example/members/hours/west",
+        "text": "West branch opening hours for members. On Saturday the west branch is open from 09:00 to 12:00."}
+     ]}
   ]
 }
