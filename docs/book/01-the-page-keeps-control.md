@@ -1,12 +1,12 @@
 # Chapter 1. The page keeps control
 
-A person opens a library loan desk and asks, "When must I return Tide tables?" In a fixed web form, the developer can write a template for the answer and put a date from the loan record into it. The loan desk can also ask a [model](glossary.md#model) to produce an answer. The application gives it the question and the loan record as input. The model produces text. It can give a different answer on each call, even if the question and record stay the same.
+A person opens a library loan desk and asks, "When must I return Tide tables?" In a fixed web form, the developer can write a template for the answer and put a date from the loan record into it. The loan desk can also ask a [model](glossary.md#model) to produce an answer. The application gives it the question and the loan record as input. The model produces text. The application can ask for a sentence or for text it can read as named values. A model can give a different answer on each call, even if the question and record stay the same.
 
 A model can read text that other people wrote. For example, the loan record can contain a description from a catalog or a note from a person at the desk. That text can contain a request to add a payment link. The model can repeat that request or follow it when it makes the answer. Treat the answer as untrusted input, even when it comes back from the application that called the model.
 
 ## What goes wrong with direct HTML
 
-A short way to put the answer on the [page](glossary.md#page) is to assign the returned text to `innerHTML`. This tells the browser to read the text as HTML. The next two blocks are a fixed demonstration in a text file. The example page does not load or run the assignment.
+A short way to put the answer on the [page](glossary.md#page) is to assign the returned text to `innerHTML`. In the next line, `modelOutput` holds that text. The assignment tells the browser to read the text as HTML. The next two blocks are a fixed demonstration in a text file. The example page does not load or run the assignment.
 
 <!-- source: examples/book/01-unsafe-example.txt -->
 ```js
@@ -135,6 +135,6 @@ mount: no defined element for card
 
 ## What you know now
 
-The model can change the words in the answer. Page code chooses the card, where it appears and the controls a person can use. The kit checks the values and shows the accepted text inside the card.
+The model can change the words in the answer. On this page, code chooses the card, where it appears and the controls a person can use. The kit checks the values and shows the accepted text inside the card.
 
 [Chapter 2](02-the-catalog-and-its-contracts.md) shows how to read the card rules and give the return date its own field.

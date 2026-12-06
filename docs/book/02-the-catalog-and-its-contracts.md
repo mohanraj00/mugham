@@ -14,14 +14,14 @@ The [catalog](glossary.md#catalog) gives you the list of components. To answer o
 
 | Field | Rule | Use in the loan desk |
 |---|---|---|
-| `title` | Required text, from 1 to 120 characters. | Give the book title. The card also uses this value as its [accessible name](glossary.md#accessible-name). |
+| `title` | Required text, from 1 to 120 characters. | Give the book title. The card also uses it as its [accessible name](glossary.md#accessible-name), the name the browser gives to assistive software. |
 | `summary` | Optional text, up to 1,000 characters. | Leave it out in this step. |
 | `date` | Optional date in `YYYY-MM-DD` form. | Give `2026-05-06`. |
 | `date_label` | Optional text. | Give `Due` so the person knows what the date means. |
 
 The card contract uses the named size `title` for the title field. The [catalog defaults](../../catalog/schema/defaults.json) give that size a limit of 120 characters. A field with no `required` setting uses the default for fields, which is `false`. The kit applies these defaults before it checks the values. Read the defaults with the short contract when a rule is not written out in the file.
 
-The contract also lists what the component exposes to the person. The [accessibility](glossary.md#accessibility) section of the card contract names the `article` role and takes the name from `title`. The `states` list includes ways the card can show different views, such as when it is collapsed. The `tokens` list names values that help set its look. For a date change, you need the rules in `data`. The other sections tell you where to look if you need to change how the component works or looks.
+The contract also lists what the component exposes to the person. The [accessibility](glossary.md#accessibility) section names the card's [role](glossary.md#role) as `article` and takes its accessible name from `title`. The role tells the browser what kind of element the card is. The `states` list includes ways the card can show different views, such as when it is collapsed. The `tokens` list names design values, such as the space around the title. [Chapter 19](19-tokens-and-scales.md) explains tokens. For a date change, you need the rules in `data`.
 
 The date field illustrates the difference between the rules and what the person sees. The `date` rule checks that the input has a year, a month and a day in the stated form and that the date exists. The card then shows the accepted value with the label. The code uses `Date` as the label if you leave `date_label` out. The library can use the word `Due` while the card continues to use the same date rule.
 

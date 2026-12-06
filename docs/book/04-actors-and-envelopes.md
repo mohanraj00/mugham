@@ -46,7 +46,7 @@ Copy the third page and script to `04-loan-desk.html` and `04-loan-desk.js`. Cha
       <p id="message-status" role="status"></p>
 ```
 
-In the [full script](../../examples/book/04-loan-desk.js), keep `define()`, import `readEnvelope` and use the corrected fill from chapter 3 as `answer`. Replace the code that switches between fills with a message. The `envelope` and `agui` values identify the format the reader expects. The component part also gives `format: 2`, the fill format used inside the envelope. The [envelope contract](../contracts/envelope.md#the-envelope) gives each field.
+In the [full script](../../examples/book/04-loan-desk.js), keep `define()`, import `readEnvelope` and use the corrected fill from chapter 3 as `answer`. Replace the code that switches between fills with a message. The `envelope` and `agui` values identify the format the reader expects. The component part also gives `format: 2`, the fill format used inside the envelope. The card contract version stays in the fill. The [envelope contract](../contracts/envelope.md#the-envelope) gives each field.
 
 <!-- source: examples/book/04-loan-desk.js -->
 ```js

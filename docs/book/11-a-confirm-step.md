@@ -28,7 +28,7 @@ Kit shows the page's confirmation message and focuses Cancel
 
 When a person selects Renew, the kit shows the confirmation message from the page and puts focus on Cancel. Cancel or Escape closes the step without sending a request. Confirm renewal closes the step, shows Pending and sends the request.
 
-You can tell the difference between the `confirm` and `pending` states by asking whether a request has left the button. During `confirm`, the handler has not run. The person can still decide. During `pending`, the request can already have reached the service. The desk waits for its receipt. Keeping these states separate lets you explain what can still be canceled at each point.
+You can tell the difference between the `confirm` and `pending` states by asking whether the current request has left the button. During `confirm`, the handler has not run for that request. The person can still decide. During `pending`, the request can already have reached the service. The desk waits for its receipt. Keeping these states separate lets you explain what can still be canceled at each point.
 
 ## Add the confirm step to Renew
 
@@ -59,7 +59,7 @@ Open the confirm step once more and select **Confirm renewal**. The list now sho
 
 Do not put `confirm` in the fill. It belongs to the binding. Set the top-level `label` of the binding to `Renew` and set `confirm.label` to `Confirm renewal`. If you change the outer label alone to `Confirm renewal`, the button input still says `Renew`. The element then refuses the same label mismatch that chapter 9 showed.
 
-The confirm step records the person's choice in the page flow. It does not give that person permission to renew someone else's loan. The service must still check the loan and the person who requests the operation. It can refuse the request if the loan cannot be renewed. The kit then shows the outcome of that receipt. The [catalog's confirm step](../../catalog/README.md#the-confirm-step) gives the rules for the binding and controls.
+The confirm step gives the person a choice before sending. The service must still check the loan and the person who requests the operation. It can refuse the request if the loan cannot be renewed. The kit then shows the outcome of that receipt. The [catalog's confirm step](../../catalog/README.md#the-confirm-step) gives the rules for the binding and controls.
 
 ## What you know now
 

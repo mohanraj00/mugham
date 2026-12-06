@@ -58,7 +58,7 @@ const service = loanService();
 onAction(renew, (tool, args) => service.renew(tool, args));
 ```
 
-Open `/examples/book/09-loan-desk.html`. The answer still gives the original date. Select **Renew**. The button shows `Done: Return Tide tables by 2026-05-20.` from the fixture result. The answer card still shows the date from the message that the page loaded. This step changes the fixture record and shows the result on the button. It does not load a new message.
+Open `/examples/book/09-loan-desk.html`. The answer still gives the original date. Select **Renew**. The fixture returns a [receipt](glossary.md#receipt), which reports the result of the request. The button shows `Done: Return Tide tables by 2026-05-20.` The answer card still shows the date from the message that the page loaded. Chapter 10 explains how the button uses the receipt.
 
 ## Limits and common errors
 

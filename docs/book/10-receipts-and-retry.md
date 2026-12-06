@@ -4,7 +4,7 @@ A person selects **Renew** for *Tide tables*. The service changes the return dat
 
 ## A receipt tells the page what happened
 
-The kit shows [Pending](glossary.md#pending) after it sends the request. The request tells the service what the person wants to do. It carries no proof that the service did it. A [receipt](glossary.md#receipt) tells the page what the service reports for that action. An accepted receipt with `ok: true` lets the kit show [Done](glossary.md#done). A receipt with `ok: false` shows **Not done** and can give the reason. Without a receipt the outcome is still unknown.
+The kit shows [Pending](glossary.md#pending) as it sends the request. The request tells the service what the person wants to do. It carries no proof that the service did it. A [receipt](glossary.md#receipt) tells the page what the service reports for that action. The renewal button shows [Done](glossary.md#done) after it accepts a receipt with `ok: true`. A receipt with `ok: false` shows **Not done** and can give the reason. Without a receipt the outcome is still unknown.
 
 A [request ID](glossary.md#request-id) identifies one attempt. The kit makes a new ID when the person selects [Retry](glossary.md#retry). It keeps the same [idempotency key](glossary.md#idempotency-key) for both attempts. The key means that the person still wants the first renewal. A new renewal of the same book can use the same loan ID and tool, so neither the book title nor the loan ID can take the place of the key.
 

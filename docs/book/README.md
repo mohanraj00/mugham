@@ -39,9 +39,9 @@ The book keeps the seven parts in the issue order. First you learn how the page 
 
 ## Part 6. Look and access
 
-19. Tokens and scales (not written yet). Learn how to use the kit spacing and type scales to give related items a consistent look.
-20. Themes and density (not written yet). Learn how page code sets the colors and spacing of the loan desk.
-21. Access in different modes (not written yet). Learn how to check the desk with a keyboard, a screen reader, forced colors and reduced motion.
+19. [Tokens and scales](19-tokens-and-scales.md). Learn how one named value gives related parts of the page and its components the same space or type.
+20. [Themes and density](20-themes-and-density.md). Learn how to change colors and spacing while the loan data and actions keep their meaning.
+21. [Access in different modes](21-access-in-different-modes.md). Learn which access rules the kit provides and how to check the whole desk by hand.
 
 ## Part 7. Production
 

@@ -2,6 +2,7 @@
 // and a small DOM stand-in. The browser check uses the same HTML, module and kit in a browser.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -9,7 +10,7 @@ const ROOT = new URL('../', import.meta.url);
 const BOOK = new URL('docs/book/', ROOT);
 const EXAMPLE = new URL('examples/book/', ROOT);
 const GLOSSARY = new URL('glossary.md', BOOK);
-const CHAPTERS = ['01', '02', '03', '04', '09', '10', '11', '12'];
+const CHAPTERS = ['01', '02', '03', '04', '09', '10', '11', '12', '19', '20', '21'];
 const BLOCK = /(?:^<!-- (?:source: (\S+)|(diagram)) -->\n)?^```([^\n]*)\n([\s\S]*?)^```[ \t]*$/gm;
 const LINK = /\]\([ \t]*(?:<([^>\n]+)>|([^\s)]+))|^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(?:<([^>\n]+)>|(\S+))/gm;
 const read = (url) => readFileSync(url, 'utf8');
@@ -41,6 +42,7 @@ test('each book code sample is an exact part of a checked source', () => {
     ['01-unsafe-example.txt', ['js', 'html']], ['01-errors.txt', ['text']],
     ['03-refused.json', ['json']], ['03-corrected.json', ['json']], ['03-correction.txt', ['text']],
     ['09-refusals.json', ['json']], ['09-refusals.txt', ['text']], ['10-receipts.js', ['js']],
+    ['19-loan-desk.css', ['css']],
   ].map(([file, types]) => [`examples/book/${file}`, types]));
   const seen = new Set();
   for (const page of documents) {
@@ -155,6 +157,7 @@ async function loadPage(t, number) {
 
   const elements = new Map();
   const nodes = new Map();
+  const root = new TestNode('html');
   const dom = {
     Node: TestNode,
     HTMLElement: TestElement,
@@ -165,12 +168,17 @@ async function loadPage(t, number) {
       define: (name, element) => elements.set(name, element),
     },
     document: {
+      documentElement: root,
       getElementById(id) {
         if (nodes.has(id)) return nodes.get(id);
         const match = html.match(new RegExp(`<([a-z][a-z0-9-]*)[^>]*\\bid="${id}"[^>]*>`));
         if (!match) return null;
         const node = dom.document.createElement(match[1]);
         node.hidden = /\bhidden\b/.test(match[0]);
+        if (match[1] === 'select') {
+          const options = html.slice(match.index + match[0].length).split('</select>')[0];
+          node.value = options.match(/<option value="([^"]*)"/)[1];
+        }
         nodes.set(id, node);
         return node;
       },
@@ -183,16 +191,22 @@ async function loadPage(t, number) {
     Object.defineProperty(globalThis, key, { value, configurable: true });
     t.after(() => before ? Object.defineProperty(globalThis, key, before) : delete globalThis[key]);
   }
-  // Run the page entry again when a second test opens the same chapter with a fresh DOM.
-  script.searchParams.set('test', t.name);
-  if (Number(number) >= 9) {
-    // The action pages import the answer page. In one Node process, refresh that page for each test DOM.
-    const answerScript = new URL('04-loan-desk.js', EXAMPLE);
-    answerScript.search = script.search;
-    await import(answerScript.href);
+  // A browser evaluates the desk modules again for each page. Give each test DOM its own copies of those modules.
+  const hook = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      const result = nextResolve(specifier, context);
+      const url = new URL(result.url);
+      if (!result.url.startsWith(EXAMPLE.href) || !url.pathname.endsWith('-loan-desk.js')) return result;
+      url.searchParams.set('test', t.name);
+      return { ...result, url: url.href };
+    },
+  });
+  try {
+    const module = await import(script.href);
+    return { module, elements, root, node: dom.document.getElementById };
+  } finally {
+    hook.deregister();
   }
-  const module = await import(script.href);
-  return { module, elements, node: dom.document.getElementById };
 }
 
 class TestElement extends TestNode {
@@ -472,4 +486,66 @@ test('chapter 12 requires an edit type and records the date, editor and the old 
   assert.equal(part(root, 'status').textContent, 'Pending');
   await settle();
   assert.equal(part(root, 'status').textContent, 'Done: The loan note was saved.');
+});
+
+test('chapter 19 shares a declared gap across groups and finds a mistyped token', async (t) => {
+  const { node } = await loadPage(t, '19');
+  const html = sample('19-loan-desk.html');
+  assert.match(html, /<article class="loan-group" id="message"/);
+  assert.match(html, /<section class="loan-group" aria-labelledby="note-heading"/);
+  assert.match(html, /<small id="fixture-note"><\/small>/);
+  assert.equal(node('speaker').textContent, 'Agent: Loan helper');
+  assert.equal(node('fixture-note').textContent, 'Fixture note: Return to shelf B.');
+  assert.equal(node('renewal').children[0].action.confirm.label, 'Confirm renewal');
+
+  const tokens = read(new URL('src/tokens/tokens.css', ROOT));
+  const names = new Set([...tokens.matchAll(/^\s*(--mu-[a-z0-9-]+):/gm)].map(([, name]) => name));
+  const unknown = (css) => [...css.matchAll(/var\((--mu-[a-z0-9-]+)/g)].map(([, name]) => name).filter((name) => !names.has(name));
+  const style = sample('19-loan-desk.css');
+  assert.match(style, /gap: var\(--mu-space-2\);/);
+  assert.deepEqual(unknown(style), []);
+  assert.deepEqual(unknown(style.replace('--mu-space-2', '--mu-space-9')), ['--mu-space-9']);
+});
+
+test('chapter 20 changes appearance while the same renewal waits for its receipt', async (t) => {
+  const { node, root } = await loadPage(t, '20');
+  const [renew] = node('renewal').children;
+  const mode = node('color-mode');
+  const density = node('density');
+  assert.equal(root.attributes.has('data-mu-mode'), false);
+  assert.equal(root.attributes.get('data-mu-density'), 'comfortable');
+  click(part(renew.shadowRoot, 'button'));
+  click(part(renew.shadowRoot, 'accept'));
+  await settle();
+  const key = renew.action.key;
+
+  for (const modeValue of ['light', 'dark', '']) {
+    mode.value = modeValue;
+    mode.dispatchEvent(new Event('change'));
+    assert.equal(root.attributes.get('data-mu-mode'), modeValue || undefined);
+  }
+  density.value = 'compact';
+  density.dispatchEvent(new Event('change'));
+  assert.equal(root.attributes.get('data-mu-density'), 'compact');
+  assert.equal(node('renewal').children[0], renew);
+  assert.equal(renew.action.key, key);
+  assert.equal(part(renew.shadowRoot, 'status').textContent, 'Pending: No receipt came back.');
+  click(part(renew.shadowRoot, 'retry'));
+  await settle();
+  assert.equal(part(renew.shadowRoot, 'status').textContent, 'Done: Return Tide tables by 2026-05-20.');
+});
+
+test('chapter 21 names its controls and gives the skip link a heading outside the Tab order', async (t) => {
+  const { node } = await loadPage(t, '21');
+  const html = sample('21-loan-desk.html');
+  assert.match(html, /<a href="#renewal-heading">Skip to loan actions<\/a>/);
+  assert.match(html, /<section class="loan-group" aria-labelledby="renewal-heading">\s*<h3 id="renewal-heading" tabindex="-1">Loan actions<\/h3>/);
+  for (const [id, name] of [['color-mode', 'Color mode'], ['density', 'Density']]) {
+    assert.ok(html.includes(`<label for="${id}">${name}</label>`));
+    assert.equal(node(id).tag, 'select');
+  }
+  const [renew] = node('renewal').children;
+  assert.equal(part(renew.shadowRoot, 'button').textContent, 'Renew');
+  const [form] = node('note-editor').children;
+  assert.equal(part(form.shadowRoot, 'form').attributes.get('aria-label'), 'Loan note for Tide tables');
 });

@@ -18,6 +18,6 @@ The [book](../../docs/book/README.md) builds a library loan desk with synthetic 
 
 ## Part 6. Look and access
 
-19. Use the kit spacing and type scales for the heading, answer and controls. Check the CSS custom properties for the tokens you use.
-20. Apply a theme pack. Add page controls for light and dark mode and for comfortable and compact density. Check that the controls keep their labels.
-21. Move through the desk with the keyboard and check the focus mark. Check accessible names and status text with a screen reader. Check the controls and status in forced colors and reduced motion.
+19. [Use the space and type scales](../../docs/book/19-tokens-and-scales.md). The [page](19-loan-desk.html) and [style sheet](19-loan-desk.css) group the answer and note form with one spacing token. The [script](19-loan-desk.js) loads the chapter 12 desk.
+20. [Change the look and density](../../docs/book/20-themes-and-density.md). The [page](20-loan-desk.html) loads a theme pack and the [script](20-loan-desk.js) sets the color mode and density from the page controls.
+21. [Check access in different modes](../../docs/book/21-access-in-different-modes.md). The [page](21-loan-desk.html) adds a route to the loan actions. The [script](21-loan-desk.js) keeps the same desk for the keyboard, screen reader, forced colors and reduced motion checks.

@@ -52,6 +52,10 @@ A [component](#component) that shows a title and can show a summary and other de
 
 The set of [component contracts](#contract) that the kit supplies.
 
+## Color mode
+
+The choice of the light or dark values of a [theme](#theme). The page can make that choice or follow the browser preference.
+
 ## Component
 
 A reusable part of a page, such as a card or a button. The kit offers components as custom HTML elements.
@@ -68,6 +72,14 @@ The rules for a component. A contract declares the data the component accepts an
 
 The version number in a component contract. The kit uses the version of the contract and the version in the fill to check if they agree.
 
+## Contrast
+
+The difference in brightness between two colors, given as a ratio. For example, dark text on a white card has more contrast than white text on the same card.
+
+## Control target
+
+The area that a person can click or tap to operate a control. For example, the target for Renew includes the button around the word.
+
 ## Correction edit
 
 A [typed edit](#typed-edit) that replaces an incorrect value with a correct value.
@@ -82,7 +94,7 @@ A named CSS value that a style rule can read. The names of the kit's custom prop
 
 ## Density
 
-The amount of space that the page and its components use for text, gaps and controls. The kit has comfortable and compact settings.
+The amount of space that the page and its components use for text, gaps and controls. Comfortable and compact density use different values for these items and keep the same touch minimum.
 
 ## Done
 
@@ -180,9 +192,13 @@ A value that identifies one attempt to send an action. A retry gets a new reques
 
 Another attempt to send the same action after a receipt fails to arrive. The kit gives the attempt a new [request ID](#request-id).
 
+## Role
+
+The kind of element the browser exposes to assistive software. For example, Renew has the role `button` and the name `Renew`.
+
 ## Scale
 
-A set of named steps for a design choice, such as small, medium and large gaps.
+A set of named steps for a design choice. For example, the loan desk uses one step for gaps within a group and a larger step between groups.
 
 ## Screen reader
 
@@ -210,7 +226,7 @@ A style sheet that sets the kit's color, corner and shadow tokens.
 
 ## Token
 
-A named design value, such as a text color or a gap size. The kit exposes tokens as [CSS custom properties](#css-custom-property).
+A named design decision, such as the text color or the space between related items. The kit exposes tokens as [CSS custom properties](#css-custom-property). The loan desk shares `--mu-space-2` with the card and form.
 
 ## Tool
 

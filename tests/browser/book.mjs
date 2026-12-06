@@ -1,4 +1,4 @@
-// The Foundations and Actions pages. Run with the helpers used by the guide browser checks.
+// The Foundations, Actions and Look and access pages. Run with the guide browser helpers.
 import { readFileSync } from 'node:fs';
 import { waitFor } from './wait.js';
 
@@ -117,11 +117,83 @@ async function tryNote() {
   return { startsHidden, opensOnChange, refused, requests, pending, done: status(), record: document.getElementById('edit-record').textContent };
 }
 
+function trySpacing() {
+  const main = document.querySelector('main');
+  const groups = [...main.querySelectorAll('.loan-group')];
+  const card = main.querySelector('mu-card').shadowRoot.querySelector('article');
+  const form = main.querySelector('mu-editable-form').shadowRoot.querySelector('form');
+  const gap = () => [...groups, card, form].map((node) => parseFloat(getComputedStyle(node).rowGap));
+  const start = gap();
+  main.style.setProperty('--mu-space-2', '0.625rem');
+  const changed = gap();
+  main.style.removeProperty('--mu-space-2');
+  return { start, changed, rem: parseFloat(getComputedStyle(document.documentElement).fontSize) };
+}
+
+function appearance(mode, density) {
+  const choose = (id, value) => {
+    const select = document.getElementById(id);
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+  };
+  choose('color-mode', mode);
+  choose('density', density);
+  const root = document.documentElement;
+  const renew = document.querySelector('#renewal mu-action-button').shadowRoot.querySelector('[part="button"]');
+  return {
+    mode: root.getAttribute('data-mu-mode'), scheme: getComputedStyle(root).colorScheme,
+    gap: parseFloat(getComputedStyle(document.getElementById('message')).rowGap),
+    page: getComputedStyle(document.body).backgroundColor,
+    coarse: matchMedia('(pointer: coarse)').matches,
+    target: parseFloat(getComputedStyle(renew).minHeight),
+    label: renew.textContent,
+    rem: parseFloat(getComputedStyle(root).fontSize),
+  };
+}
+
+async function checkAccess(session, sessionId, evaluatePage, sleep, step) {
+  const media = (...features) => session.send('Emulation.setEmulatedMedia', { features }, sessionId);
+  const press = async (key, windowsVirtualKeyCode) => {
+    const event = { key, code: key, windowsVirtualKeyCode };
+    await session.send('Input.dispatchKeyEvent', { type: 'keyDown', ...event }, sessionId);
+    await session.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event }, sessionId);
+  };
+  try {
+    await media({ name: 'forced-colors', value: 'active' });
+    await evaluatePage(`document.querySelector('a[href="#renewal-heading"]').focus()`);
+    await press('Enter', 13);
+    const heading = await waitFor(() => evaluatePage('document.activeElement.id'), (id) => id === 'renewal-heading',
+      { retries: 20, pause: () => sleep(25) });
+    await press('Tab', 9);
+    const focus = await evaluatePage(`(() => {
+      const active = document.activeElement?.shadowRoot?.activeElement;
+      if (!active) return null;
+      const style = getComputedStyle(active);
+      return { label: active.textContent, visible: active.matches(':focus-visible'), outline: style.outlineStyle, width: style.outlineWidth };
+    })()`);
+    step('the skip link reaches Loan actions and the next Tab shows a focus outline in forced colors', heading === 'renewal-heading'
+      && focus?.label === 'Renew' && focus.visible && focus.outline === 'solid' && focus.width === '2px', { heading, focus });
+
+    await media({ name: 'prefers-reduced-motion', value: 'reduce' });
+    const view = await evaluatePage(`(() => {
+      const renew = document.querySelector('#renewal mu-action-button').shadowRoot.querySelector('[part="button"]');
+      const controls = [renew, document.getElementById('density')];
+      return { label: renew.textContent, quiet: controls.every((control) => {
+        const style = getComputedStyle(control);
+        return [style.transitionDuration, style.animationDuration].join(',').split(',').every((value) => parseFloat(value) === 0);
+      }) };
+    })()`);
+    step('reduced motion keeps the labels and removes the transition and animation durations', view.label === 'Renew' && view.quiet, view);
+  } finally {
+    await media();
+  }
+}
+
 export async function bookChecks(session, sessionId, base, { evaluate, open, sleep, pageRules }) {
   const steps = [];
   const evaluatePage = (expression) => evaluate(session, sessionId, expression);
   const read = () => evaluatePage(`(${readDesk})()`);
-  for (const number of ['01', '02', '03', '04', '09', '10', '11', '12']) {
+  for (const number of ['01', '02', '03', '04', '09', '10', '11', '12', '19', '20', '21']) {
     const page = `examples/book/${number}-loan-desk.html`;
     const step = (name, ok, detail) => steps.push({ page, step: name, ok: Boolean(ok), detail: JSON.stringify(detail) });
     await open(session, sessionId, `${base}/${page}`);
@@ -164,6 +236,29 @@ export async function bookChecks(session, sessionId, base, { evaluate, open, sle
         && edit.field === 'note' && edit.old_value === 'Return to shelf B.' && edit.new_value === 'Return to shelf C.'
         && edit.actor.id === 'desk-reader' && JSON.parse(result.record)[0].time === edit.time, result);
       step('the form shows Done after the receipt', result?.pending === 'Pending' && result.done === 'Done: The loan note was saved.', result);
+    } else if (number === '19') {
+      const gaps = await evaluatePage(`(${trySpacing})()`);
+      step('the card, form and page groups use the same spacing token', gaps.start.length === 4
+        && gaps.start.every((gap) => gap === gaps.rem * 0.5) && gaps.changed.every((gap) => gap === gaps.rem * 0.625), gaps);
+    } else if (number === '20') {
+      const choose = (mode, density) => evaluatePage(`(${appearance})(${JSON.stringify(mode)}, ${JSON.stringify(density)})`);
+      const light = await choose('light', 'comfortable');
+      const compact = await choose('dark', 'compact');
+      step('color mode changes the Slate palette and compact reduces the gap', light.scheme === 'light'
+        && light.page === 'rgb(243, 245, 248)' && compact.scheme === 'dark' && compact.page === 'rgb(13, 17, 22)'
+        && light.gap === light.rem * 0.5 && compact.gap === compact.rem * 0.375
+        && light.label === 'Renew' && compact.label === light.label, { light, compact });
+      try {
+        await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 }, sessionId);
+        const comfortableTouch = await choose('', 'comfortable');
+        const compactTouch = await choose('', 'compact');
+        step('the coarse pointer keeps the same minimum in both densities', [comfortableTouch, compactTouch].every((view) =>
+          view.coarse && view.target === view.rem * 2.75 && view.mode === null), { comfortableTouch, compactTouch });
+      } finally {
+        await session.send('Emulation.setTouchEmulationEnabled', { enabled: false }, sessionId);
+      }
+    } else if (number === '21') {
+      await checkAccess(session, sessionId, evaluatePage, sleep, step);
     } else {
       const badFills = number === '09' ? Object.values(JSON.parse(fixture('09-refusals.json'))) : [];
       const result = await evaluatePage(`(${tryRenewal})(${JSON.stringify(number)}, ${JSON.stringify(badFills)})`);
