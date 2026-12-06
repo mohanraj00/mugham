@@ -4,6 +4,7 @@
 // that text. The engine never builds a RegExp or a Function from a value, and it never evaluates text.
 
 import { shown } from '../render/source.js';
+import { diagnostic, errorTexts, textHint } from '../render/diagnostics.js';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const SLOT = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
@@ -99,14 +100,25 @@ export function bindFollowUp(root, id, options) {
 // The shape check of a follow-up reference in a fill, { followUp, label }. The fill check runs it. It cannot know
 // the bindings of the page, so the element checks the binding with validateFollowUp. path is the field path.
 export function followUpShapeErrors(value, path) {
-  if (!isPlain(value)) return [`${path}: must be an object with the keys followUp and label`];
+  return errorTexts(followUpShapeDiagnostics(value, path));
+}
+
+export function followUpShapeDiagnostics(value, path) {
+  if (!isPlain(value)) return [diagnostic(path, 'type-mismatch', 'must be an object with the keys followUp and label',
+    { hint: 'Give an object with followUp and label.' })];
   const unknown = Object.keys(value).filter((key) => !REFERENCE_KEYS.has(key));
-  if (unknown.length) return unknown.map((key) => `${path}: unknown key ${shown(key)}`);
+  if (unknown.length) return unknown.map((key) => diagnostic(path, 'unknown-field', `unknown key ${shown(key)}`,
+    { hint: 'Use only the keys followUp and label.' }));
   const errors = [];
-  if (!isId(value.followUp)) errors.push(`${path}.followUp: ${ID_ERROR}`);
+  if (!isId(value.followUp)) {
+    const code = Object.hasOwn(value, 'followUp') ? 'invalid-format' : 'missing-required';
+    errors.push(diagnostic(path + '.followUp', code, ID_ERROR, { hint: 'Give an ID of 1 to 64 characters in the declared format.' }));
+  }
   const { label } = value;
   if (typeof label !== 'string' || label.length === 0 || [...label].length > MAX_LABEL) {
-    errors.push(`${path}.label: must be a text of 1 to ${MAX_LABEL} characters`);
+    const code = !Object.hasOwn(value, 'label') ? 'missing-required'
+      : typeof label !== 'string' ? 'type-mismatch' : label.length === 0 ? 'too-short' : 'too-long';
+    errors.push(diagnostic(path + '.label', code, `must be a text of 1 to ${MAX_LABEL} characters`, { hint: textHint(1, MAX_LABEL) }));
   }
   return errors;
 }

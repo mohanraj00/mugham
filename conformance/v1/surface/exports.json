@@ -9,6 +9,8 @@
    "bindSession",
    "bindSource",
    "captureReplay",
+   "checkFill",
+   "correction",
    "createKit",
    "createRunSteps",
    "describe",

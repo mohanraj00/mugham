@@ -103,7 +103,13 @@ def load_cases(folder, manifest, kit=None):
     def add(kind, file, index, item, request, expected):
         since = item.get('since')
         version(since)
-        cases.append({'id': '%s#%d' % (file, index), 'kind': kind, 'name': item['name'], 'since': since,
+        case_id = '%s#%d' % (file, index)
+        if 'errorCodes' in item:
+            codes = item['errorCodes']
+            if not is_texts(codes) or len(codes) != len(expected['errors']):
+                raise Stop('the case %s needs one code for each error' % case_id)
+            expected['errorCodes'] = codes
+        cases.append({'id': case_id, 'kind': kind, 'name': item['name'], 'since': since,
                       'request': request, 'expected': expected})
 
     fills = read_json(folder / 'catalog/fills.json')
@@ -125,7 +131,7 @@ def load_cases(folder, manifest, kit=None):
         # The full form of each catalog contract belongs to the release of the set, not to an earlier release.
         resolved, files = read_json(folder / 'catalog/resolved.json'), kit_contracts(kit)
         for index, name in enumerate(sorted(set(resolved) | set(files))):
-            item = {'name': 'the full form of the catalog contract ' + name, 'since': manifest['kit']}
+            item = {'name': 'the full form of the catalog contract ' + name, 'since': manifest['kit'], 'errorCodes': []}
             add('resolve', 'catalog/resolved.json', index, item, {'contract': files.get(name)},
                 {'errors': [], 'resolved': resolved.get(name)})
     envelopes = read_json(folder / 'envelope/envelopes.json')
@@ -222,19 +228,33 @@ def answers(command, cases, timeout):
     return found
 
 
-def failure(case, answer, full_text):
+def with_code_pairs(answer):
+    """Compare each error and its code together, with the same multiplicity."""
+    errors, codes = answer['errors'], answer['errorCodes']
+    pairs = None
+    if is_texts(errors) and is_texts(codes) and len(errors) == len(codes):
+        pairs = sorted([[path_of(error), code] for error, code in zip(errors, codes)])
+    return {**{key: value for key, value in answer.items() if key not in ('errors', 'errorCodes')}, 'errors': pairs}
+
+
+def failure(case, answer, full_text, codes=False):
     """Return None if the answer agrees with the expected answer of the case. If not, return a description."""
     if answer is None:
         return {'id': case['id'], 'name': case['name'], 'problem': 'the command gave no answer'}
-    expected = case['expected']
+    expected = {key: value for key, value in case['expected'].items() if codes or key != 'errorCodes'}
     got = {key: answer.get(key) for key in expected}
-    left, right = (expected, got) if full_text else (paths_only(expected), paths_only(got))
+    if full_text:
+        left, right = expected, got
+    elif 'errorCodes' in expected:
+        left, right = with_code_pairs(expected), with_code_pairs(got)
+    else:
+        left, right = paths_only(expected), paths_only(got)
     if same(left, right):
         return None
     return {'id': case['id'], 'name': case['name'], 'expected': left, 'got': right}
 
 
-def run(folder, command, kit=None, since=None, kinds=None, full_text=False, timeout=120):
+def run(folder, command, kit=None, since=None, kinds=None, full_text=False, timeout=120, codes=False):
     """Run the set in folder and return the report."""
     manifest = read_manifest(folder)
     limit = version(since) if since else None
@@ -252,10 +272,13 @@ def run(folder, command, kit=None, since=None, kinds=None, full_text=False, time
     unknown = sorted(set(found) - {case['id'] for case in cases})
     if unknown:
         raise Stop('the command gave an answer for an id that is not in the run: %s' % unknown[0])
-    failed = [item for item in (failure(case, found.get(case['id']), full_text) for case in cases) if item]
+    failed = [item for item in (failure(case, found.get(case['id']), full_text, codes) for case in cases) if item]
     counts = {kind: sum(1 for case in cases if case['kind'] == kind) for kind in kinds}
+    compared = 'full error texts' if full_text else 'error paths'
+    if codes:
+        compared += ' and codes'
     return {'passed': not failed, 'set': folder.name, 'kit': manifest['kit'],
-            'compared': 'full error texts' if full_text else 'error paths', 'since': since, 'cases': counts,
+            'compared': compared, 'since': since, 'cases': counts,
             'skipped': skipped, 'failed': failed}
 
 
@@ -267,6 +290,7 @@ def main(argv=None):
     parser.add_argument('--since', help='run only the cases of this release and the earlier releases')
     parser.add_argument('--kind', action='append', choices=KINDS, help='run only this kind. You can give it again')
     parser.add_argument('--full-text', action='store_true', help='compare the full error texts, not only the paths')
+    parser.add_argument('--codes', action='store_true', help='also compare the codes in each case that has them')
     parser.add_argument('--timeout', type=int, default=120, help='the time limit of the command, in seconds')
     parser.add_argument('--write-manifest', metavar='RELEASE', nargs='?', const='',
                         help='for a maintainer: write the manifest of the set again. RELEASE changes its kit release')
@@ -292,7 +316,7 @@ def main(argv=None):
             raise Stop('give --kit, --validator or the two')
         if args.timeout < 1:
             raise Stop('the time limit must be 1 second or more')
-        report = run(folder, command, args.kit, args.since, args.kind, args.full_text, args.timeout)
+        report = run(folder, command, args.kit, args.since, args.kind, args.full_text, args.timeout, codes=args.codes)
     except Stop as stop:
         print(json.dumps({'passed': False, 'error': str(stop)}, indent=2))
         return 2

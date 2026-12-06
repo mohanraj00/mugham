@@ -336,151 +336,175 @@
   "loan-list": {"format": 2, "name": "loan-list", "version": "0.1.0", "kind": "component", "description": "A list of loans.", "ai_content": false, "data": {"label": {"type": "text", "label": "Label", "required": true, "max_length": 40}, "rows": {"type": "list", "label": "Loans", "required": false, "max_items": 3, "items": {"type": "text", "label": "Loan", "required": true, "max_length": 40}}, "source": {"type": "source", "label": "Bound loans", "required": false, "operations": ["sort", "filter", "page"]}}, "exactly_one": [["rows", "source"]], "states": ["default", "empty"], "tokens": [], "accessibility": {"role": "list", "name": {"field": "label"}, "keyboard": [], "forced_colors": true, "reduced_motion": true}}
  },
  "cases": [
-  {"name": "a block fill cannot set an approval mark", "since": "1.0.0", "fill": {"component": "rich-paragraph", "version": "0.1.0", "data": {"content": [], "approval": {"state": "approved", "by": "Branch reviewer", "at": "2026-11-26T10:00:00Z"}}, "slots": {"authorship": {"type": "agent", "id": "newsletter-agent"}}}, "errors": ["data.approval: the contract does not declare this field"]},
-  {"name": "a block refuses an undeclared data field", "since": "1.0.0", "fill": {"component": "rich-paragraph", "version": "0.1.0", "data": {"content": [], "review": {"state": "pending"}}, "slots": {"authorship": {"type": "agent", "id": "newsletter-agent"}}}, "errors": ["data.review: the contract does not declare this field"]},
+  {"name": "a block fill cannot set an approval mark", "since": "1.0.0", "fill": {"component": "rich-paragraph", "version": "0.1.0", "data": {"content": [], "approval": {"state": "approved", "by": "Branch reviewer", "at": "2026-11-26T10:00:00Z"}}, "slots": {"authorship": {"type": "agent", "id": "newsletter-agent"}}}, "errors": ["data.approval: the contract does not declare this field"], "errorCodes": ["unknown-field"]},
+  {"name": "a block refuses an undeclared data field", "since": "1.0.0", "fill": {"component": "rich-paragraph", "version": "0.1.0", "data": {"content": [], "review": {"state": "pending"}}, "slots": {"authorship": {"type": "agent", "id": "newsletter-agent"}}}, "errors": ["data.review: the contract does not declare this field"], "errorCodes": ["unknown-field"]},
   {
    "name": "run steps take a tool call as text",
    "since": "1.0.0",
    "fill": {"component": "run-steps", "version": "0.1.0", "data": {"label": "Library research", "steps": [{"id": "search", "name": "Search the catalog", "state": "pending", "tool_name": "catalog.search", "tool_arguments": "<q>moss</q>", "tool_result": "One match"}]}, "slots": {"authorship": {"type": "agent", "id": "catalog-assistant"}}},
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "run steps refuse a repeated id with a different state",
    "since": "1.0.0",
    "fill": {"component": "run-steps", "version": "0.1.0", "data": {"label": "Library research", "steps": [{"id": "search", "name": "Search the catalog", "state": "pending"}, {"id": "search", "name": "Search the catalog", "state": "done"}]}, "slots": {"authorship": {"type": "agent", "id": "catalog-assistant"}}},
-   "errors": ["data.steps[1].id: must be unique"]
+   "errors": ["data.steps[1].id: must be unique"],
+   "errorCodes": ["duplicate-value"]
   },
   {
    "name": "run steps require a tool name for tool output",
    "since": "1.0.0",
    "fill": {"component": "run-steps", "version": "0.1.0", "data": {"label": "Library research", "steps": [{"id": "search", "name": "Search the catalog", "state": "pending", "tool_result": "One match"}]}, "slots": {"authorship": {"type": "agent", "id": "catalog-assistant"}}},
-   "errors": ["data.steps[0].tool_name: give a name for the tool call"]
+   "errors": ["data.steps[0].tool_name: give a name for the tool call"],
+   "errorCodes": ["missing-required"]
   },
   {
    "name": "run steps refuse a blank step name",
    "since": "1.0.0",
    "fill": {"component": "run-steps", "version": "0.1.0", "data": {"label": "Library research", "steps": [{"id": "search", "name": " \t", "state": "pending"}]}, "slots": {"authorship": {"type": "agent", "id": "catalog-assistant"}}},
-   "errors": ["data.steps[0].name: give text"]
+   "errors": ["data.steps[0].name: give text"],
+   "errorCodes": ["too-short"]
   },
   {
    "name": "a plan takes a task in progress",
    "since": "1.0.0",
    "fill": {"component": "plan", "version": "0.1.0", "data": {"label": "Library research", "tasks": [{"id": "find", "name": "Find a book", "state": "in_progress"}]}, "slots": {"authorship": {"type": "agent", "id": "catalog-assistant"}}},
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "a plan refuses a repeated id with a different name",
    "since": "1.0.0",
    "fill": {"component": "plan", "version": "0.1.0", "data": {"label": "Library research", "tasks": [{"id": "find", "name": "Find a book", "state": "in_progress"}, {"id": "find", "name": "Check availability", "state": "in_progress"}]}, "slots": {"authorship": {"type": "agent", "id": "catalog-assistant"}}},
-   "errors": ["data.tasks[1].id: must be unique"]
+   "errors": ["data.tasks[1].id: must be unique"],
+   "errorCodes": ["duplicate-value"]
   },
   {
    "name": "approval queue takes a titled proposal as text",
    "since": "1.0.0",
    "fill": {"component": "approval-queue", "version": "0.1.0", "data": {"label": "Library approvals", "items": [{"id": "hold", "title": "Place a hold", "summary": "Keep <one> book at the east branch."}]}, "slots": {"authorship": {"type": "agent", "id": "catalog-assistant"}}},
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "approval queue refuses a repeated id with a different title",
    "since": "1.0.0",
    "fill": {"component": "approval-queue", "version": "0.1.0", "data": {"label": "Library approvals", "items": [{"id": "hold", "title": "First hold", "summary": "Keep the first book."}, {"id": "hold", "title": "Second hold", "summary": "Keep the second book."}]}, "slots": {"authorship": {"type": "agent", "id": "catalog-assistant"}}},
-   "errors": ["data.items[1].id: must be unique"]
+   "errors": ["data.items[1].id: must be unique"],
+   "errorCodes": ["duplicate-value"]
   },
   {
    "name": "approval queue refuses blank names, ids and summaries",
    "since": "1.0.0",
    "fill": {"component": "approval-queue", "version": "0.1.0", "data": {"label": " ", "items": [{"id": "\t", "title": " ", "summary": " "}]}, "slots": {"authorship": {"type": "agent", "id": "catalog-assistant"}}},
-   "errors": ["data.label: give text", "data.items[0].id: give text", "data.items[0].title: give text", "data.items[0].summary: give text"]
+   "errors": ["data.label: give text", "data.items[0].id: give text", "data.items[0].title: give text", "data.items[0].summary: give text"],
+   "errorCodes": ["too-short", "too-short", "too-short", "too-short"]
   },
   {
    "name": "approval queue refuses a proposal with a claimed result",
    "since": "1.0.0",
    "fill": {"component": "approval-queue", "version": "0.1.0", "data": {"label": "Library approvals", "items": [{"id": "hold", "title": "Place a hold", "summary": "Keep the book.", "state": "approved"}]}, "slots": {"authorship": {"type": "agent", "id": "catalog-assistant"}}},
-   "errors": ["data.items[0].state: the contract does not declare this field"]
+   "errors": ["data.items[0].state: the contract does not declare this field"],
+   "errorCodes": ["unknown-field"]
   },
   {
    "name": "a plan refuses a run step state",
    "since": "1.0.0",
    "fill": {"component": "plan", "version": "0.1.0", "data": {"label": "Library research", "tasks": [{"id": "find", "name": "Find a book", "state": "running"}]}, "slots": {"authorship": {"type": "agent", "id": "catalog-assistant"}}},
-   "errors": ["data.tasks[0].state: must be one of pending, in_progress, done, failed, skipped"]
+   "errors": ["data.tasks[0].state: must be one of pending, in_progress, done, failed, skipped"],
+   "errorCodes": ["not-allowed-value"]
   },
   {
    "name": "empty-state accepts scalar text",
    "since": "1.0.0",
    "fill": {"component": "empty-state", "version": "0.1.0", "data": {"title": "No loans <found>", "text": "Try another search."}},
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "empty-state refuses blank text and title",
    "since": "1.0.0",
    "fill": {"component": "empty-state", "version": "0.1.0", "data": {"title": "\u2003", "text": "\ufeff"}},
-   "errors": ["data.title: give text", "data.text: give text"]
+   "errors": ["data.title: give text", "data.text: give text"],
+   "errorCodes": ["too-short", "too-short"]
   },
   {
    "name": "empty-state refuses a control in a fill",
    "since": "1.0.0",
    "fill": {"component": "empty-state", "version": "0.1.0", "data": {"title": "No loans <found>", "text": "Try another search.", "action": "Search"}},
-   "errors": ["data.action: the contract does not declare this field"]
+   "errors": ["data.action: the contract does not declare this field"],
+   "errorCodes": ["unknown-field"]
   },
   {
    "name": "skeleton accepts six lines",
    "since": "1.0.0",
    "fill": {"component": "skeleton", "version": "0.1.0", "data": {"label": "Loading loans", "lines": 6}},
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "skeleton refuses a blank name",
    "since": "1.0.0",
    "fill": {"component": "skeleton", "version": "0.1.0", "data": {"label": "\ufeff", "lines": 6}},
-   "errors": ["data.label: give text"]
+   "errors": ["data.label: give text"],
+   "errorCodes": ["too-short"]
   },
   {
    "name": "skeleton refuses a fractional line count",
    "since": "1.0.0",
    "fill": {"component": "skeleton", "version": "0.1.0", "data": {"label": "Loading loans", "lines": 2.5}},
-   "errors": ["data.lines: must be an integer"]
+   "errors": ["data.lines: must be an integer"],
+   "errorCodes": ["type-mismatch"]
   },
   {
    "name": "skeleton refuses more than six lines",
    "since": "1.0.0",
    "fill": {"component": "skeleton", "version": "0.1.0", "data": {"label": "Loading loans", "lines": 7}},
-   "errors": ["data.lines: more than the maximum 6"]
+   "errors": ["data.lines: more than the maximum 6"],
+   "errorCodes": ["out-of-range"]
   },
   {
    "name": "badge accepts text and tone",
    "since": "1.0.0",
    "fill": {"component": "badge", "version": "0.1.0", "data": {"text": "On loan", "tone": "info"}},
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "badge refuses a blank label",
    "since": "1.0.0",
    "fill": {"component": "badge", "version": "0.1.0", "data": {"text": "\u00a0", "tone": "info"}},
-   "errors": ["data.text: give text"]
+   "errors": ["data.text: give text"],
+   "errorCodes": ["too-short"]
   },
   {
    "name": "badge refuses an undeclared tone",
    "since": "1.0.0",
    "fill": {"component": "badge", "version": "0.1.0", "data": {"text": "On loan", "tone": "urgent"}},
-   "errors": ["data.tone: must be one of neutral, info, success, warning, danger"]
+   "errors": ["data.tone: must be one of neutral, info, success, warning, danger"],
+   "errorCodes": ["not-allowed-value"]
   },
   {
    "name": "avatar accepts a name with no letter",
    "since": "1.0.0",
    "fill": {"component": "avatar", "version": "0.1.0", "data": {"name": "123 ..."}},
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "avatar refuses a blank name",
    "since": "1.0.0",
    "fill": {"component": "avatar", "version": "0.1.0", "data": {"name": "\u2003"}},
-   "errors": ["data.name: give text"]
+   "errors": ["data.name: give text"],
+   "errorCodes": ["too-short"]
   },
   {
    "name": "avatar refuses a URL field",
    "since": "1.0.0",
    "fill": {"component": "avatar", "version": "0.1.0", "data": {"name": "Sample Reader", "url": "https://example.org/reader"}},
-   "errors": ["data.url: the contract does not declare this field"]
+   "errors": ["data.url: the contract does not declare this field"],
+   "errorCodes": ["unknown-field"]
   },
   {
    "name": "breadcrumbs accept relative paths and HTTPS addresses",
@@ -495,7 +519,8 @@
     {"label": "Main", "href": "#main"},
     {"label": "Current page"}
    ]}},
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "breadcrumbs refuse a javascript address",
@@ -503,7 +528,8 @@
    "fill": {"component": "breadcrumbs", "version": "0.1.0", "data": {"label": "Path", "items": [
     {"label": "Loans", "href": "javascript:alert(1)"}, {"label": "Current page"}
    ]}},
-   "errors": ["data.items[0].href: give a relative path or an https address"]
+   "errors": ["data.items[0].href: give a relative path or an https address"],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "breadcrumbs refuse a data address",
@@ -511,7 +537,8 @@
    "fill": {"component": "breadcrumbs", "version": "0.1.0", "data": {"label": "Path", "items": [
     {"label": "Loans", "href": "data:text/html,x"}, {"label": "Current page"}
    ]}},
-   "errors": ["data.items[0].href: give a relative path or an https address"]
+   "errors": ["data.items[0].href: give a relative path or an https address"],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "breadcrumbs refuse an HTTP address",
@@ -519,7 +546,8 @@
    "fill": {"component": "breadcrumbs", "version": "0.1.0", "data": {"label": "Path", "items": [
     {"label": "Loans", "href": "http://example.org/a"}, {"label": "Current page"}
    ]}},
-   "errors": ["data.items[0].href: give a relative path or an https address"]
+   "errors": ["data.items[0].href: give a relative path or an https address"],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "breadcrumbs refuse a host without a scheme",
@@ -527,7 +555,8 @@
    "fill": {"component": "breadcrumbs", "version": "0.1.0", "data": {"label": "Path", "items": [
     {"label": "Loans", "href": "//example.org/a"}, {"label": "Current page"}
    ]}},
-   "errors": ["data.items[0].href: give a relative path or an https address"]
+   "errors": ["data.items[0].href: give a relative path or an https address"],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "breadcrumbs refuse a path with a space",
@@ -535,7 +564,8 @@
    "fill": {"component": "breadcrumbs", "version": "0.1.0", "data": {"label": "Path", "items": [
     {"label": "Loans", "href": "/staff loans"}, {"label": "Current page"}
    ]}},
-   "errors": ["data.items[0].href: give a relative path or an https address"]
+   "errors": ["data.items[0].href: give a relative path or an https address"],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "breadcrumbs refuse an HTTPS address with a user name on the last item",
@@ -543,7 +573,8 @@
    "fill": {"component": "breadcrumbs", "version": "0.1.0", "data": {"label": "Path", "items": [
     {"label": "Loans", "href": "/loans"}, {"label": "Current page", "href": "https://reader@example.org/a"}
    ]}},
-   "errors": ["data.items[1].href: give a relative path or an https address"]
+   "errors": ["data.items[1].href: give a relative path or an https address"],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "breadcrumbs give link errors in item order",
@@ -581,71 +612,82 @@
     "data.items[12].href: give a relative path or an https address",
     "data.items[13].href: give a relative path or an https address",
     "data.items[14].href: give a relative path or an https address"
-   ]
+   ],
+   "errorCodes": ["invalid-format", "invalid-format", "invalid-format", "invalid-format", "invalid-format", "invalid-format", "invalid-format", "invalid-format", "invalid-format", "invalid-format", "invalid-format", "invalid-format", "invalid-format", "invalid-format", "invalid-format"]
   },
   {
    "name": "pagination refuses a page above the page count",
    "since": "1.0.0",
    "fill": {"component": "pagination", "version": "0.1.0", "data": {"label": "Pages", "page": 3, "page_count": 2}},
-   "errors": ["data.page: must be at most page_count"]
+   "errors": ["data.page: must be at most page_count"],
+   "errorCodes": ["out-of-range"]
   },
   {
    "name": "steps accept the first step at index zero",
    "since": "1.0.0",
    "fill": {"component": "steps", "version": "0.1.0", "data": {"label": "Member steps", "labels": ["Details"], "current": 0}},
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "steps refuse an index outside the list",
    "since": "1.0.0",
    "fill": {"component": "steps", "version": "0.1.0", "data": {"label": "Member steps", "labels": ["Details"], "current": 1}},
-   "errors": ["data.current: must be within labels"]
+   "errors": ["data.current: must be within labels"],
+   "errorCodes": ["out-of-range"]
   },
   {
    "name": "steps refuse blank list and step labels",
    "since": "1.0.0",
    "fill": {"component": "steps", "version": "0.1.0", "data": {"label": "\u00a0", "labels": ["Details", "\t\ufeff"], "current": 1}},
-   "errors": ["data.label: give text", "data.labels[1]: give text"]
+   "errors": ["data.label: give text", "data.labels[1]: give text"],
+   "errorCodes": ["too-short", "too-short"]
   },
   {
    "name": "progress accepts a known decimal value",
    "since": "1.0.0",
    "fill": {"component": "progress", "version": "0.1.0", "data": {"label": "Files copied", "maximum": 2.5, "value": 1.5}},
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "progress accepts an omitted value",
    "since": "1.0.0",
    "fill": {"component": "progress", "version": "0.1.0", "data": {"label": "Files copied", "maximum": 2}},
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "progress refuses a blank name",
    "since": "1.0.0",
    "fill": {"component": "progress", "version": "0.1.0", "data": {"label": "\u2003", "maximum": 2}},
-   "errors": ["data.label: give text"]
+   "errors": ["data.label: give text"],
+   "errorCodes": ["too-short"]
   },
   {
    "name": "progress refuses a value above the maximum",
    "since": "1.0.0",
    "fill": {"component": "progress", "version": "0.1.0", "data": {"label": "Files copied", "maximum": 2.5, "value": 3}},
-   "errors": ["data.value: must be at most maximum"]
+   "errors": ["data.value: must be at most maximum"],
+   "errorCodes": ["out-of-range"]
   },
   {
    "name": "progress refuses a zero maximum and a negative value",
    "since": "1.0.0",
    "fill": {"component": "progress", "version": "0.1.0", "data": {"label": "Files copied", "maximum": 0, "value": -1}},
-   "errors": ["data.maximum: less than the minimum 5e-324", "data.value: less than the minimum 0"]
+   "errors": ["data.maximum: less than the minimum 5e-324", "data.value: less than the minimum 0"],
+   "errorCodes": ["out-of-range", "out-of-range"]
   },
   {
    "name": "progress refuses a value that is not finite",
    "since": "1.0.0",
    "fill": {"component": "progress", "version": "0.1.0", "data": {"label": "Files copied", "maximum": 3, "value": 1e309}},
-   "errors": ["data.value: must be a number"]
+   "errors": ["data.value: must be a number"],
+   "errorCodes": ["type-mismatch"]
   },
-  {"name": "a component reference accepts a field contract", "since": "1.0.0", "fill": {"component": "sample-form", "version": "0.1.0", "data": {"fields": [{"component": "sample-color", "version": "0.1.0", "data": {}}]}}, "errors": []},
-  {"name": "a component reference refuses a contract with field false", "since": "1.0.0", "fill": {"component": "sample-form", "version": "0.1.0", "data": {"fields": [{"component": "sample-label", "version": "0.1.0", "data": {}}]}}, "errors": ["data.fields[0].component: must be a field"]},
-  {"name": "a component reference refuses an undeclared component", "since": "1.0.0", "fill": {"component": "sample-form", "version": "0.1.0", "data": {"fields": [{"component": "other", "version": "0.1.0", "data": {}}]}}, "errors": ["data.fields[0].component: no contract has the name other"]},
+  {"name": "a component reference accepts a field contract", "since": "1.0.0", "fill": {"component": "sample-form", "version": "0.1.0", "data": {"fields": [{"component": "sample-color", "version": "0.1.0", "data": {}}]}}, "errors": [], "errorCodes": []},
+  {"name": "a component reference refuses a contract with field false", "since": "1.0.0", "fill": {"component": "sample-form", "version": "0.1.0", "data": {"fields": [{"component": "sample-label", "version": "0.1.0", "data": {}}]}}, "errors": ["data.fields[0].component: must be a field"], "errorCodes": ["not-allowed-value"]},
+  {"name": "a component reference refuses an undeclared component", "since": "1.0.0", "fill": {"component": "sample-form", "version": "0.1.0", "data": {"fields": [{"component": "other", "version": "0.1.0", "data": {}}]}}, "errors": ["data.fields[0].component: no contract has the name other"], "errorCodes": ["unknown-component"]},
   {
    "name": "a date-time fill accepts a two-part time zone",
    "since": "1.0.0",
@@ -658,7 +700,8 @@
      "time_zone": "Europe/Oslo"
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "a date-time fill accepts a three-part time zone",
@@ -672,7 +715,8 @@
      "time_zone": "America/Argentina/Buenos_Aires"
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "a date-time fill accepts an unknown time zone with the correct form",
@@ -686,7 +730,8 @@
      "time_zone": "Moon/Base"
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "a date-time fill refuses a UTC offset as a time zone",
@@ -702,7 +747,8 @@
    },
    "errors": [
     "data.time_zone: must have the form Area/Location"
-   ]
+   ],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "a date-time fill refuses a one-part time zone",
@@ -718,7 +764,8 @@
    },
    "errors": [
     "data.time_zone: must have the form Area/Location"
-   ]
+   ],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "a date-time fill refuses an empty time zone",
@@ -734,7 +781,8 @@
    },
    "errors": [
     "data.time_zone: must have the form Area/Location"
-   ]
+   ],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "valid loan",
@@ -758,7 +806,8 @@
      }
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "undeclared component",
@@ -784,7 +833,8 @@
    },
    "errors": [
     "component: no contract has the name banner"
-   ]
+   ],
+   "errorCodes": ["unknown-component"]
   },
   {
    "name": "final newline in name",
@@ -810,7 +860,8 @@
    },
    "errors": [
     "component: does not agree with the pattern ^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
-   ]
+   ],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "not an object",
@@ -818,7 +869,8 @@
    "fill": [],
    "errors": [
     "(fill): must be an object"
-   ]
+   ],
+   "errorCodes": ["type-mismatch"]
   },
   {
    "name": "null fill",
@@ -826,7 +878,8 @@
    "fill": null,
    "errors": [
     "(fill): must be an object"
-   ]
+   ],
+   "errorCodes": ["type-mismatch"]
   },
   {
    "name": "integral float",
@@ -850,7 +903,8 @@
      }
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "version = \"0.2.0\"",
@@ -876,7 +930,8 @@
    },
    "errors": [
     "version: must be 0.1.0"
-   ]
+   ],
+   "errorCodes": ["unknown-version"]
   },
   {
    "name": "data.script = \"x\"",
@@ -903,7 +958,8 @@
    },
    "errors": [
     "data.script: the contract does not declare this field"
-   ]
+   ],
+   "errorCodes": ["unknown-field"]
   },
   {
    "name": "data.title = removed",
@@ -928,7 +984,8 @@
    },
    "errors": [
     "data.title: a required field is missing"
-   ]
+   ],
+   "errorCodes": ["missing-required"]
   },
   {
    "name": "data.title = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
@@ -954,7 +1011,8 @@
    },
    "errors": [
     "data.title: more than 80 characters"
-   ]
+   ],
+   "errorCodes": ["too-long"]
   },
   {
    "name": "data.title = 7",
@@ -980,7 +1038,8 @@
    },
    "errors": [
     "data.title: must be a string"
-   ]
+   ],
+   "errorCodes": ["type-mismatch"]
   },
   {
    "name": "data.due = \"2026-02-30\"",
@@ -1006,7 +1065,8 @@
    },
    "errors": [
     "data.due: must be a date as YYYY-MM-DD"
-   ]
+   ],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "data.due = \"2026-2-3\"",
@@ -1032,7 +1092,8 @@
    },
    "errors": [
     "data.due: must be a date as YYYY-MM-DD"
-   ]
+   ],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "data.due = \"0000-01-01\"",
@@ -1058,7 +1119,8 @@
    },
    "errors": [
     "data.due: must be a date as YYYY-MM-DD"
-   ]
+   ],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "data.due = \"2024-02-29\"",
@@ -1082,7 +1144,8 @@
      }
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "data.renewals = true",
@@ -1108,7 +1171,8 @@
    },
    "errors": [
     "data.renewals: must be an integer"
-   ]
+   ],
+   "errorCodes": ["type-mismatch"]
   },
   {
    "name": "data.renewals = 1.5",
@@ -1134,7 +1198,8 @@
    },
    "errors": [
     "data.renewals: must be an integer"
-   ]
+   ],
+   "errorCodes": ["type-mismatch"]
   },
   {
    "name": "data.renewals = 9",
@@ -1160,7 +1225,8 @@
    },
    "errors": [
     "data.renewals: more than the maximum 3"
-   ]
+   ],
+   "errorCodes": ["out-of-range"]
   },
   {
    "name": "data.status = \"lost\"",
@@ -1187,7 +1253,8 @@
    },
    "errors": [
     "data.status: must be one of on_loan, late"
-   ]
+   ],
+   "errorCodes": ["not-allowed-value"]
   },
   {
    "name": "data.facts = [\"a\", \"b\", \"c\"]",
@@ -1214,7 +1281,8 @@
    },
    "errors": [
     "data.facts: more than 2 items"
-   ]
+   ],
+   "errorCodes": ["too-many"]
   },
   {
    "name": "data.facts = [\"a\", 5]",
@@ -1240,7 +1308,8 @@
    },
    "errors": [
     "data.facts[1]: must be a string"
-   ]
+   ],
+   "errorCodes": ["type-mismatch"]
   },
   {
    "name": "style = \"x\"",
@@ -1267,7 +1336,8 @@
    },
    "errors": [
     "style: unknown key"
-   ]
+   ],
+   "errorCodes": ["unknown-field"]
   },
   {
    "name": "data.__proto__ = {\"x\": 1}",
@@ -1296,7 +1366,8 @@
    },
    "errors": [
     "data.__proto__: the contract does not declare this field"
-   ]
+   ],
+   "errorCodes": ["unknown-field"]
   },
   {
    "name": "data.constructor = \"x\"",
@@ -1323,7 +1394,8 @@
    },
    "errors": [
     "data.constructor: the contract does not declare this field"
-   ]
+   ],
+   "errorCodes": ["unknown-field"]
   },
   {
    "name": "data.title = \"\\ud83d\\ude00\\ud83d\\ude00\\ud83",
@@ -1347,7 +1419,8 @@
      }
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "data.title = \"\\ud83d\\ude00\\ud83d\\ude00\\ud83",
@@ -1373,7 +1446,8 @@
    },
    "errors": [
     "data.title: more than 80 characters"
-   ]
+   ],
+   "errorCodes": ["too-long"]
   },
   {
    "name": "markup stays text: <img src=x onerror=alert(1)>",
@@ -1397,7 +1471,8 @@
      }
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "markup stays text: <script>alert(1)</script>",
@@ -1421,7 +1496,8 @@
      }
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "markup stays text: &lt;b&gt;",
@@ -1445,7 +1521,8 @@
      }
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "markup stays text: javascript:alert(1)",
@@ -1469,7 +1546,8 @@
      }
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "nested valid",
@@ -1509,7 +1587,8 @@
      ]
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "nested wrong component",
@@ -1552,7 +1631,8 @@
    "errors": [
     "data.cards[0].component: must be loan-card",
     "data.cards[1].component: must be loan-card"
-   ]
+   ],
+   "errorCodes": ["not-allowed-value", "not-allowed-value"]
   },
   {
    "name": "nested bad date",
@@ -1595,7 +1675,8 @@
    "errors": [
     "data.cards[0].data.due: must be a date as YYYY-MM-DD",
     "data.cards[1].data.due: must be a date as YYYY-MM-DD"
-   ]
+   ],
+   "errorCodes": ["invalid-format", "invalid-format"]
   },
   {
    "name": "nested not an object",
@@ -1625,7 +1706,8 @@
    },
    "errors": [
     "data.cards[0]: must be an object"
-   ]
+   ],
+   "errorCodes": ["type-mismatch"]
   },
   {
    "name": "a fill with 11 unknown keys gets one error",
@@ -1662,7 +1744,8 @@
    },
    "errors": [
     "(fill): more than 10 unknown keys"
-   ]
+   ],
+   "errorCodes": ["too-many"]
   },
   {
    "name": "a fill with 10 unknown keys gets an error for each key",
@@ -1707,7 +1790,8 @@
     "x7: unknown key",
     "x8: unknown key",
     "x9: unknown key"
-   ]
+   ],
+   "errorCodes": ["unknown-field", "unknown-field", "unknown-field", "unknown-field", "unknown-field", "unknown-field", "unknown-field", "unknown-field", "unknown-field", "unknown-field"]
   },
   {
    "name": "an unknown key of 50 characters shows as its first 40 characters",
@@ -1734,7 +1818,8 @@
    },
    "errors": [
     "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq...: unknown key"
-   ]
+   ],
+   "errorCodes": ["unknown-field"]
   },
   {
    "name": "an undeclared field of 50 characters shows as its first 40 characters",
@@ -1761,7 +1846,8 @@
    },
    "errors": [
     "data.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq...: the contract does not declare this field"
-   ]
+   ],
+   "errorCodes": ["unknown-field"]
   },
   {
    "name": "an undeclared field of 40 characters shows in full",
@@ -1788,7 +1874,8 @@
    },
    "errors": [
     "data.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq: the contract does not declare this field"
-   ]
+   ],
+   "errorCodes": ["unknown-field"]
   },
   {
    "name": "format 2 refuses a fill with actions",
@@ -1817,7 +1904,8 @@
    },
    "errors": [
     "actions: unknown key"
-   ]
+   ],
+   "errorCodes": ["unknown-field"]
   },
   {
    "name": "a fill with no slots leaves the required authorship slot empty",
@@ -1837,7 +1925,8 @@
    },
    "errors": [
     "slots.authorship: a required slot is missing"
-   ]
+   ],
+   "errorCodes": ["missing-required"]
   },
   {
    "name": "a fill with only a citation leaves the required authorship slot empty",
@@ -1863,7 +1952,8 @@
    },
    "errors": [
     "slots.authorship: a required slot is missing"
-   ]
+   ],
+   "errorCodes": ["missing-required"]
   },
   {
    "name": "a fill with both slots filled",
@@ -1892,7 +1982,8 @@
      }
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "markup in a slot stays text",
@@ -1921,7 +2012,8 @@
      }
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "an authorship slot with an unknown actor type",
@@ -1947,7 +2039,8 @@
    },
    "errors": [
     "slots.authorship.type: must be one of \"human\", \"agent\", \"system\""
-   ]
+   ],
+   "errorCodes": ["not-allowed-value"]
   },
   {
    "name": "an authorship slot with an empty id",
@@ -1973,7 +2066,8 @@
    },
    "errors": [
     "slots.authorship.id: fewer than 1 characters"
-   ]
+   ],
+   "errorCodes": ["too-short"]
   },
   {
    "name": "a citation with no locator",
@@ -2002,7 +2096,8 @@
    },
    "errors": [
     "slots.citation: missing key locator"
-   ]
+   ],
+   "errorCodes": ["missing-required"]
   },
   {
    "name": "a citation with the locator \"http://example.org/rules\"",
@@ -2032,7 +2127,8 @@
    },
    "errors": [
     "slots.citation.locator: does not agree with the pattern ^https://[^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff/?#@]+([/?#][^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]*)?$"
-   ]
+   ],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "a citation with the locator \"javascript:alert(1)\"",
@@ -2062,7 +2158,8 @@
    },
    "errors": [
     "slots.citation.locator: does not agree with the pattern ^https://[^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff/?#@]+([/?#][^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]*)?$"
-   ]
+   ],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "a citation with the locator \"https://person@example.org/rules\"",
@@ -2092,7 +2189,8 @@
    },
    "errors": [
     "slots.citation.locator: does not agree with the pattern ^https://[^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff/?#@]+([/?#][^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]*)?$"
-   ]
+   ],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "a citation with the locator \"https://example.org/a b\"",
@@ -2122,7 +2220,8 @@
    },
    "errors": [
     "slots.citation.locator: does not agree with the pattern ^https://[^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff/?#@]+([/?#][^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]*)?$"
-   ]
+   ],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "a citation with the locator \"https://example.org/\\u202egnp.exe\"",
@@ -2152,7 +2251,8 @@
    },
    "errors": [
     "slots.citation.locator: does not agree with the pattern ^https://[^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff/?#@]+([/?#][^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]*)?$"
-   ]
+   ],
+   "errorCodes": ["invalid-format"]
   },
   {
    "name": "an unknown slot",
@@ -2179,7 +2279,8 @@
    },
    "errors": [
     "slots: unknown key stamp"
-   ]
+   ],
+   "errorCodes": ["slot-not-declared"]
   },
   {
    "name": "a slot that the contract does not declare",
@@ -2227,7 +2328,8 @@
    },
    "errors": [
     "slots.citation: the contract does not declare this slot"
-   ]
+   ],
+   "errorCodes": ["slot-not-declared"]
   },
   {
    "name": "a nested fill with slots",
@@ -2275,7 +2377,8 @@
    },
    "errors": [
     "data.cards[0].slots: a nested fill takes the slots of its outer fill"
-   ]
+   ],
+   "errorCodes": ["not-allowed-value"]
   },
   {
    "name": "a list of named components takes each named component",
@@ -2322,7 +2425,8 @@
      ]
     }
    },
-   "errors": []
+   "errors": [],
+   "errorCodes": []
   },
   {
    "name": "a list of named components refuses a component that it does not name",
@@ -2358,46 +2462,47 @@
    },
    "errors": [
     "data.items[1].component: must be loan-card or loan-grid"
-   ]
+   ],
+   "errorCodes": ["not-allowed-value"]
   },
-  {"name": "a fill with the version of its contract is valid", "since": "1.0.0", "fill": {"component": "sample-note", "version": "1.2.0", "data": {"text": "Water the tray."}}, "errors": []},
-  {"name": "a fill with an older minor version is valid", "since": "1.0.0", "fill": {"component": "sample-note", "version": "1.0.0", "data": {"text": "Water the tray."}}, "errors": []},
-  {"name": "a fill with the minor version before the contract is valid", "since": "1.0.0", "fill": {"component": "sample-note", "version": "1.1.4", "data": {"text": "Water the tray."}}, "errors": []},
-  {"name": "a fill with a different patch number is valid", "since": "1.0.0", "fill": {"component": "sample-note", "version": "1.2.9", "data": {"text": "Water the tray."}}, "errors": []},
-  {"name": "a fill with a newer minor version is refused", "since": "1.0.0", "fill": {"component": "sample-note", "version": "1.3.0", "data": {"text": "Water the tray."}}, "errors": ["version: must have the major version 1 and a minor version of 2 maximum"]},
-  {"name": "a fill with a newer major version is refused", "since": "1.0.0", "fill": {"component": "sample-note", "version": "2.0.0", "data": {"text": "Water the tray."}}, "errors": ["version: must have the major version 1 and a minor version of 2 maximum"]},
-  {"name": "a fill with major version 0 is refused for a contract of major version 1", "since": "1.0.0", "fill": {"component": "sample-note", "version": "0.1.0", "data": {"text": "Water the tray."}}, "errors": ["version: must have the major version 1 and a minor version of 2 maximum"]},
-  {"name": "a nested fill with an older minor version is valid", "since": "1.0.0", "fill": {"component": "sample-board", "version": "1.0.0", "data": {"notes": [{"component": "sample-note", "version": "1.1.0", "data": {}}]}}, "errors": []},
-  {"name": "a nested fill with a newer minor version is refused", "since": "1.0.0", "fill": {"component": "sample-board", "version": "1.0.0", "data": {"notes": [{"component": "sample-note", "version": "1.3.0", "data": {}}]}}, "errors": ["data.notes[0].version: must have the major version 1 and a minor version of 2 maximum"]},
-  {"name": "an outer fill with a newer patch number and minor version 0 is valid", "since": "1.0.0", "fill": {"component": "sample-board", "version": "1.0.3", "data": {"notes": [{"component": "sample-note", "version": "1.2.0", "data": {}}]}}, "errors": []},
-  {"name": "an outer fill with a newer minor version is refused", "since": "1.0.0", "fill": {"component": "sample-board", "version": "1.1.0", "data": {"notes": [{"component": "sample-note", "version": "1.2.0", "data": {}}]}}, "errors": ["version: must have the major version 1 and a minor version of 0 maximum"]},
-  {"name": "a contract of major version 0 refuses a different patch number", "since": "1.0.0", "fill": {"component": "sample-label", "version": "0.1.1", "data": {}}, "errors": ["version: must be 0.1.0"]},
-  {"name": "a contract of major version 0 refuses an older minor version", "since": "1.0.0", "fill": {"component": "sample-label", "version": "0.0.9", "data": {}}, "errors": ["version: must be 0.1.0"]},
-  {"name": "a contract of major version 0 refuses major version 1", "since": "1.0.0", "fill": {"component": "sample-label", "version": "1.0.0", "data": {}}, "errors": ["version: must be 0.1.0"]},
-  {"name": "a contract of major version 0 accepts its exact version", "since": "1.0.0", "fill": {"component": "sample-label", "version": "0.1.0", "data": {}}, "errors": []},
-  {"name": "a list gives its rows", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "rows": ["Atlas of rivers"]}}, "errors": []},
-  {"name": "a list names a bound source, its columns and a start view", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"], "view": {"sort": {"column": "due", "order": "ascending"}, "filter": [{"column": "title", "contains": "river"}], "page": {"size": 10, "index": 0}}}}}, "errors": []},
-  {"name": "a fill with rows and a source is refused", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "rows": ["Atlas of rivers"], "source": {"source": "loans", "columns": ["title", "due"]}}}, "errors": ["data: give exactly one of the fields rows and source"]},
-  {"name": "a fill with no rows and no source is refused", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans"}}, "errors": ["data: give exactly one of the fields rows and source"]},
-  {"name": "a source value cannot contain an expression", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"], "view": {"filter": {"column": "title", "equals": "=SUM(A1:A9)"}}}}}, "errors": ["data.source.view.filter.equals: looks like an expression, a formula or a function name, which a view cannot contain"]},
-  {"name": "a source value cannot call a function", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"], "view": {"filter": {"column": "title", "contains": "fetch(x)"}}}}}, "errors": ["data.source.view.filter.contains: looks like an expression, a formula or a function name, which a view cannot contain"]},
-  {"name": "a view operation that the contract does not declare is refused", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"], "view": {"group": {"column": "title"}}}}}, "errors": ["data.source.view.group: the component does not declare the operation group"]},
-  {"name": "a source value has only the keys source, columns and view", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"], "fetch": "loans"}}}, "errors": ["data.source: unknown key \"fetch\""]},
-  {"name": "a source name is a lowercase name", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "Loans", "columns": ["title", "due"]}}}, "errors": ["data.source.source: must be a source name, a lowercase name of 1 to 64 characters"]},
-  {"name": "a source value names each column one time", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "title"]}}}, "errors": ["data.source.columns[1]: the column title is in the list two times"]},
-  {"name": "a page of a source view has a size of 1 to 100", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"], "view": {"page": {"size": 500, "index": 0}}}}}, "errors": ["data.source.view.page.size: must be an integer from 1 to 100"]},
-  {"name": "a list labels each source column after the first", "since": "1.2.0", "fill": {"component": "loan-chart", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["month", "count", "due"]}, "labels": ["Loans", "Late loans"]}}, "errors": []},
-  {"name": "a column label list goes only with the source", "since": "1.2.0", "fill": {"component": "loan-chart", "version": "0.1.0", "data": {"label": "Loans", "rows": ["Atlas of rivers"], "labels": ["Loans"]}}, "errors": ["data.labels: give this field only with the field source"]},
-  {"name": "a source with labels after the first column has at least 2 columns", "since": "1.2.0", "fill": {"component": "loan-chart", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["month"]}, "labels": ["Loans"]}}, "errors": ["data.source.columns: give at least 2 columns"]},
-  {"name": "a source with column labels needs the labels", "since": "1.2.0", "fill": {"component": "loan-chart", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["month", "count"]}}}, "errors": ["data.labels: give 1 item, one for each column of the field source after the first"]},
-  {"name": "a column label list has one label for each column after the first", "since": "1.2.0", "fill": {"component": "loan-chart", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["month", "count"]}, "labels": ["Loans", "Late loans"]}}, "errors": ["data.labels: must have 1 item, one for each column of the field source after the first"]},
-  {"name": "a column label list has one label for each column", "since": "1.2.0", "fill": {"component": "loan-tiles", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"]}, "labels": ["Title"]}}, "errors": ["data.labels: must have 2 items, one for each column of the field source"]},
-  {"name": "a fill names a follow-up by its id and its label", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": {"followUp": "explain-row", "label": "Explain"}}}, "errors": []},
-  {"name": "a follow-up reference is an object", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": "explain-row"}}, "errors": ["data.follow_up: must be an object with the keys followUp and label"]},
-  {"name": "a follow-up reference has only the keys followUp and label", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": {"followUp": "explain-row", "label": "Explain", "text": "Explain all loans."}}}, "errors": ["data.follow_up: unknown key \"text\""]},
-  {"name": "a follow-up id starts with a letter or a digit", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": {"followUp": "-row", "label": "Explain"}}}, "errors": ["data.follow_up.followUp: the id must be 1 to 64 letters, digits, \".\", \"_\" or \"-\", and start with a letter or a digit"]},
-  {"name": "a follow-up reference gives its id", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": {"label": "Explain"}}}, "errors": ["data.follow_up.followUp: the id must be 1 to 64 letters, digits, \".\", \"_\" or \"-\", and start with a letter or a digit"]},
-  {"name": "a follow-up label is not empty", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": {"followUp": "explain-row", "label": ""}}}, "errors": ["data.follow_up.label: must be a text of 1 to 80 characters"]},
-  {"name": "a follow-up label has 80 characters maximum", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": {"followUp": "explain-row", "label": "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE"}}}, "errors": ["data.follow_up.label: must be a text of 1 to 80 characters"]}
+  {"name": "a fill with the version of its contract is valid", "since": "1.0.0", "fill": {"component": "sample-note", "version": "1.2.0", "data": {"text": "Water the tray."}}, "errors": [], "errorCodes": []},
+  {"name": "a fill with an older minor version is valid", "since": "1.0.0", "fill": {"component": "sample-note", "version": "1.0.0", "data": {"text": "Water the tray."}}, "errors": [], "errorCodes": []},
+  {"name": "a fill with the minor version before the contract is valid", "since": "1.0.0", "fill": {"component": "sample-note", "version": "1.1.4", "data": {"text": "Water the tray."}}, "errors": [], "errorCodes": []},
+  {"name": "a fill with a different patch number is valid", "since": "1.0.0", "fill": {"component": "sample-note", "version": "1.2.9", "data": {"text": "Water the tray."}}, "errors": [], "errorCodes": []},
+  {"name": "a fill with a newer minor version is refused", "since": "1.0.0", "fill": {"component": "sample-note", "version": "1.3.0", "data": {"text": "Water the tray."}}, "errors": ["version: must have the major version 1 and a minor version of 2 maximum"], "errorCodes": ["unknown-version"]},
+  {"name": "a fill with a newer major version is refused", "since": "1.0.0", "fill": {"component": "sample-note", "version": "2.0.0", "data": {"text": "Water the tray."}}, "errors": ["version: must have the major version 1 and a minor version of 2 maximum"], "errorCodes": ["unknown-version"]},
+  {"name": "a fill with major version 0 is refused for a contract of major version 1", "since": "1.0.0", "fill": {"component": "sample-note", "version": "0.1.0", "data": {"text": "Water the tray."}}, "errors": ["version: must have the major version 1 and a minor version of 2 maximum"], "errorCodes": ["unknown-version"]},
+  {"name": "a nested fill with an older minor version is valid", "since": "1.0.0", "fill": {"component": "sample-board", "version": "1.0.0", "data": {"notes": [{"component": "sample-note", "version": "1.1.0", "data": {}}]}}, "errors": [], "errorCodes": []},
+  {"name": "a nested fill with a newer minor version is refused", "since": "1.0.0", "fill": {"component": "sample-board", "version": "1.0.0", "data": {"notes": [{"component": "sample-note", "version": "1.3.0", "data": {}}]}}, "errors": ["data.notes[0].version: must have the major version 1 and a minor version of 2 maximum"], "errorCodes": ["unknown-version"]},
+  {"name": "an outer fill with a newer patch number and minor version 0 is valid", "since": "1.0.0", "fill": {"component": "sample-board", "version": "1.0.3", "data": {"notes": [{"component": "sample-note", "version": "1.2.0", "data": {}}]}}, "errors": [], "errorCodes": []},
+  {"name": "an outer fill with a newer minor version is refused", "since": "1.0.0", "fill": {"component": "sample-board", "version": "1.1.0", "data": {"notes": [{"component": "sample-note", "version": "1.2.0", "data": {}}]}}, "errors": ["version: must have the major version 1 and a minor version of 0 maximum"], "errorCodes": ["unknown-version"]},
+  {"name": "a contract of major version 0 refuses a different patch number", "since": "1.0.0", "fill": {"component": "sample-label", "version": "0.1.1", "data": {}}, "errors": ["version: must be 0.1.0"], "errorCodes": ["unknown-version"]},
+  {"name": "a contract of major version 0 refuses an older minor version", "since": "1.0.0", "fill": {"component": "sample-label", "version": "0.0.9", "data": {}}, "errors": ["version: must be 0.1.0"], "errorCodes": ["unknown-version"]},
+  {"name": "a contract of major version 0 refuses major version 1", "since": "1.0.0", "fill": {"component": "sample-label", "version": "1.0.0", "data": {}}, "errors": ["version: must be 0.1.0"], "errorCodes": ["unknown-version"]},
+  {"name": "a contract of major version 0 accepts its exact version", "since": "1.0.0", "fill": {"component": "sample-label", "version": "0.1.0", "data": {}}, "errors": [], "errorCodes": []},
+  {"name": "a list gives its rows", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "rows": ["Atlas of rivers"]}}, "errors": [], "errorCodes": []},
+  {"name": "a list names a bound source, its columns and a start view", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"], "view": {"sort": {"column": "due", "order": "ascending"}, "filter": [{"column": "title", "contains": "river"}], "page": {"size": 10, "index": 0}}}}}, "errors": [], "errorCodes": []},
+  {"name": "a fill with rows and a source is refused", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "rows": ["Atlas of rivers"], "source": {"source": "loans", "columns": ["title", "due"]}}}, "errors": ["data: give exactly one of the fields rows and source"], "errorCodes": ["conflicting-fields"]},
+  {"name": "a fill with no rows and no source is refused", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans"}}, "errors": ["data: give exactly one of the fields rows and source"], "errorCodes": ["conflicting-fields"]},
+  {"name": "a source value cannot contain an expression", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"], "view": {"filter": {"column": "title", "equals": "=SUM(A1:A9)"}}}}}, "errors": ["data.source.view.filter.equals: looks like an expression, a formula or a function name, which a view cannot contain"], "errorCodes": ["invalid-data"]},
+  {"name": "a source value cannot call a function", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"], "view": {"filter": {"column": "title", "contains": "fetch(x)"}}}}}, "errors": ["data.source.view.filter.contains: looks like an expression, a formula or a function name, which a view cannot contain"], "errorCodes": ["invalid-data"]},
+  {"name": "a view operation that the contract does not declare is refused", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"], "view": {"group": {"column": "title"}}}}}, "errors": ["data.source.view.group: the component does not declare the operation group"], "errorCodes": ["not-allowed-value"]},
+  {"name": "a source value has only the keys source, columns and view", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"], "fetch": "loans"}}}, "errors": ["data.source: unknown key \"fetch\""], "errorCodes": ["unknown-field"]},
+  {"name": "a source name is a lowercase name", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "Loans", "columns": ["title", "due"]}}}, "errors": ["data.source.source: must be a source name, a lowercase name of 1 to 64 characters"], "errorCodes": ["invalid-format"]},
+  {"name": "a source value names each column one time", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "title"]}}}, "errors": ["data.source.columns[1]: the column title is in the list two times"], "errorCodes": ["duplicate-value"]},
+  {"name": "a page of a source view has a size of 1 to 100", "since": "1.2.0", "fill": {"component": "loan-list", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"], "view": {"page": {"size": 500, "index": 0}}}}}, "errors": ["data.source.view.page.size: must be an integer from 1 to 100"], "errorCodes": ["out-of-range"]},
+  {"name": "a list labels each source column after the first", "since": "1.2.0", "fill": {"component": "loan-chart", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["month", "count", "due"]}, "labels": ["Loans", "Late loans"]}}, "errors": [], "errorCodes": []},
+  {"name": "a column label list goes only with the source", "since": "1.2.0", "fill": {"component": "loan-chart", "version": "0.1.0", "data": {"label": "Loans", "rows": ["Atlas of rivers"], "labels": ["Loans"]}}, "errors": ["data.labels: give this field only with the field source"], "errorCodes": ["conflicting-fields"]},
+  {"name": "a source with labels after the first column has at least 2 columns", "since": "1.2.0", "fill": {"component": "loan-chart", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["month"]}, "labels": ["Loans"]}}, "errors": ["data.source.columns: give at least 2 columns"], "errorCodes": ["too-few"]},
+  {"name": "a source with column labels needs the labels", "since": "1.2.0", "fill": {"component": "loan-chart", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["month", "count"]}}}, "errors": ["data.labels: give 1 item, one for each column of the field source after the first"], "errorCodes": ["missing-required"]},
+  {"name": "a column label list has one label for each column after the first", "since": "1.2.0", "fill": {"component": "loan-chart", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["month", "count"]}, "labels": ["Loans", "Late loans"]}}, "errors": ["data.labels: must have 1 item, one for each column of the field source after the first"], "errorCodes": ["count-mismatch"]},
+  {"name": "a column label list has one label for each column", "since": "1.2.0", "fill": {"component": "loan-tiles", "version": "0.1.0", "data": {"label": "Loans", "source": {"source": "loans", "columns": ["title", "due"]}, "labels": ["Title"]}}, "errors": ["data.labels: must have 2 items, one for each column of the field source"], "errorCodes": ["count-mismatch"]},
+  {"name": "a fill names a follow-up by its id and its label", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": {"followUp": "explain-row", "label": "Explain"}}}, "errors": [], "errorCodes": []},
+  {"name": "a follow-up reference is an object", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": "explain-row"}}, "errors": ["data.follow_up: must be an object with the keys followUp and label"], "errorCodes": ["type-mismatch"]},
+  {"name": "a follow-up reference has only the keys followUp and label", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": {"followUp": "explain-row", "label": "Explain", "text": "Explain all loans."}}}, "errors": ["data.follow_up: unknown key \"text\""], "errorCodes": ["unknown-field"]},
+  {"name": "a follow-up id starts with a letter or a digit", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": {"followUp": "-row", "label": "Explain"}}}, "errors": ["data.follow_up.followUp: the id must be 1 to 64 letters, digits, \".\", \"_\" or \"-\", and start with a letter or a digit"], "errorCodes": ["invalid-format"]},
+  {"name": "a follow-up reference gives its id", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": {"label": "Explain"}}}, "errors": ["data.follow_up.followUp: the id must be 1 to 64 letters, digits, \".\", \"_\" or \"-\", and start with a letter or a digit"], "errorCodes": ["missing-required"]},
+  {"name": "a follow-up label is not empty", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": {"followUp": "explain-row", "label": ""}}}, "errors": ["data.follow_up.label: must be a text of 1 to 80 characters"], "errorCodes": ["too-short"]},
+  {"name": "a follow-up label has 80 characters maximum", "since": "1.2.0", "fill": {"component": "loan-note", "version": "0.1.0", "data": {"title": "Atlas of rivers", "follow_up": {"followUp": "explain-row", "label": "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE"}}}, "errors": ["data.follow_up.label: must be a text of 1 to 80 characters"], "errorCodes": ["too-long"]}
  ]
 }

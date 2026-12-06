@@ -31,6 +31,7 @@ conformance/
       tokens.json      the token names and the values of the page attributes
       refusal.json     the refusal sentence, the next step, the disclosure label and the event name
       exports.json     the stable exports of the kit modules that the docs name
+      error-codes.json the stable codes for fill, contract and Arrange errors
 ```
 
 Each major version of the contract has one folder. A major release starts a new folder, for example `v2/`. The old folder stays in the tree for one major release.
@@ -71,6 +72,7 @@ In a checkout of the repository, the kit is the root folder: `python3 -I conform
 | `--since RELEASE` | Run only the cases that have a `since` value of this release or of an earlier release. |
 | `--kind KIND` | Run only one kind of case. You can give the option more than one time. |
 | `--full-text` | Compare the full text of each error. The default compares only the error paths. |
+| `--codes` | Also compare error codes in each case that gives them. |
 | `--timeout SECONDS` | The time limit of the command. The default is 120. |
 | `--set NAME` | The folder of the set. The default is `v1`. |
 
@@ -80,6 +82,7 @@ From release 1.0.0, the path of a validator error is stable, and the words after
 
 - By default, the runner changes each list of error texts to the sorted list of its paths, in the expected answer and in the answer of the command. Then it compares the two answers. Thus the words and the order of the errors do not count. The number of errors for each path counts.
 - With `--full-text`, the runner compares the full texts in their order. The kit tests use this mode, because the two validators of the kit give the same texts. A second validator can have different words.
+- With `--codes`, the runner compares the code for each error in a fill, contract, short contract or Arrange case. It pairs each path with its code before sorting. With both `--codes` and `--full-text`, it compares the texts and the codes in their order. A case without expected codes keeps its usual comparison.
 - The runner compares each other value as JSON data. The order of the keys of an object does not count.
 
 ## The cases
@@ -116,7 +119,7 @@ A validator that does not have a reader for a kind cannot pass that kind. Select
 
 ## The surface snapshots
 
-The files in `v1/surface/` are snapshots of the stable surface. They are not cases, and the runner does not send them to a validator. Use them as lists: the part names that a page style can select, the token names that a theme can set, and the refusal text that a test can match.
+The files in `v1/surface/` are snapshots of the stable surface. The runner does not send them to a validator. They list part names, token names, refusal text, exports and validation error codes.
 
 In the repository, `python3 -B tools/surface.py` compares the snapshots with the kit, and `tests/test_surface.py` runs the same check. The check fails if a listed item is not in the kit, has a new name or has a different guardrail value. These changes need a major release. The check also fails for a new item, until `python3 -B tools/surface.py --write` adds it to the snapshot. The tool never removes an item.
 
@@ -136,6 +139,12 @@ An answer has the same `id` and the keys of the answer of its kind:
 {"id": "catalog/fills.json#3", "errors": ["data.title: a required field is missing"]}
 ```
 
+In code mode, also give one `errorCodes` entry for each text in `errors`, in the same order. Use an empty list for a coded case with no errors. The [validation contract](../docs/contracts/composition.md#validation-error-codes) gives the permitted codes.
+
+```json
+{"id": "catalog/fills.json#3", "errors": ["data.title: supply the title"], "errorCodes": ["missing-required"]}
+```
+
 These rules apply to the command:
 
 - End each answer with a line feed. Do not put a line feed inside an answer.
@@ -151,6 +160,6 @@ These rules apply to the command:
 - Do not change the expected result of an earlier case, apart from a security fix.
 - After each change of a file of the set, write the manifest again: `python3 -B conformance/run.py --write-manifest`. `tests/test_conformance.py` and `tools/build.py` fail if the manifest is not current.
 - The manifest names the release that the set goes out with. To change it, give the release: `python3 -B conformance/run.py --write-manifest 1.2.1`. When you prepare a release, give the manifest the version of that release. The release workflow stops if the manifest names a different release than the tag.
-- A new part, token or export changes a snapshot in `v1/surface/`. Run `python3 -B tools/surface.py --write`, then write the manifest again.
+- A new part, token, export or validation code changes a snapshot in `v1/surface/`. Run `python3 -B tools/surface.py --write`, then write the manifest again.
 - A change of a catalog contract changes `v1/catalog/resolved.json`. Thus it changes this folder, and it is a level 1 change.
 - `make check` runs the set against the kit and against the Python validator. `tools/build.py` writes the conformance archive, and the byte check covers it.

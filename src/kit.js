@@ -2,7 +2,8 @@ import FILL_SCHEMA from '../catalog/schema/fill.schema.json' with { type: 'json'
 import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type: 'json' };
 import { deliverReceipt } from './actions/action.js';
 import { BRAND, CONTRACTS, registeredTag } from './render/registry.js';
-import { actorErrors, fillErrors, versionKey } from './render/validate.js';
+import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/validate.js';
+import { correctionText } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
 import { discardResult, onSessionChange, sessionAccepts } from './session.js';
@@ -100,6 +101,14 @@ export function queueActions(root, queue) {
 
 export function validateFill(value) {
   return fillErrors(value, CONTRACTS);
+}
+
+export function checkFill(value) {
+  return fillDiagnostics(value, CONTRACTS);
+}
+
+export function correction(errors, options) {
+  return correctionText(errors, options);
 }
 
 // Check a fill and the composition rules of docs/contracts/composition.md. width is the declared width of the part

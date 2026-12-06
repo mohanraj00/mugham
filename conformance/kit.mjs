@@ -10,18 +10,26 @@ if (process.argv.length !== 3) {
 }
 const kit = pathToFileURL(resolve(process.argv[2]) + '/');
 const load = (path) => import(new URL(path, kit).href);
-const { contractErrors, fillErrors } = await load('src/render/validate.js');
-const { resolveContract } = await load('src/render/resolve.js');
+const { contractDiagnostics, contractErrors, fillDiagnostics, fillErrors } = await load('src/render/validate.js');
+const { resolveContract, resolveContractDiagnostics } = await load('src/render/resolve.js');
 const { readEnvelope, readStream } = await load('src/envelope/envelope.js');
 const { memoryStore, openQueue } = await load('src/offline/queue.js');
-const { arrangeErrors } = await load('src/render/arrange.js');
+const { arrangeDiagnostics, arrangeErrors } = await load('src/render/arrange.js');
+
+const coded = (issues) => ({
+  errors: issues.map(({ message }) => message),
+  errorCodes: issues.map(({ code }) => code),
+});
+const answerFor = (diagnostics, texts, ...args) => diagnostics ? coded(diagnostics(...args)) : { errors: texts(...args) };
 
 // The full form of a contract, and the errors of the short form. With a catalog, a short form with no error
 // gives the errors of its full form.
 const resolved = (item, checked) => {
-  const { contract, errors } = resolveContract(item.contract);
-  if (errors.length) return { resolved: null, errors };
-  return { resolved: contract, errors: checked ? contractErrors(contract, item.catalog) : [] };
+  const resolve = resolveContractDiagnostics ?? resolveContract;
+  const { contract, errors } = resolve(item.contract);
+  if (errors.length) return { resolved: null, ...(resolveContractDiagnostics ? coded(errors) : { errors }) };
+  if (checked) return { resolved: contract, ...answerFor(contractDiagnostics, contractErrors, contract, item.catalog) };
+  return { resolved: contract, ...(resolveContractDiagnostics ? coded([]) : { errors: [] }) };
 };
 
 // The state of the entry that the queue shows for one stored record. The queue has no connection, so it sends
@@ -37,15 +45,15 @@ const recordState = async (record) => {
 };
 
 const ANSWERS = {
-  fill: (item) => ({ errors: fillErrors(item.fill, item.catalog) }),
-  contract: (item) => ({ errors: contractErrors(item.contract, item.catalog) }),
+  fill: (item) => answerFor(fillDiagnostics, fillErrors, item.fill, item.catalog),
+  contract: (item) => answerFor(contractDiagnostics, contractErrors, item.contract, item.catalog),
   short: (item) => resolved(item, true),
   resolve: (item) => resolved(item, false),
   // The reader uses the catalog of the kit.
   envelope: (item) => ({ result: readEnvelope(item.envelope, undefined, item.options) }),
   stream: (item) => ({ result: readStream(item.events) }),
   record: (item) => recordState(item.record),
-  arrange: (item) => ({ errors: arrangeErrors(item.arrange, item.surface, item.catalog) }),
+  arrange: (item) => answerFor(arrangeDiagnostics, arrangeErrors, item.arrange, item.surface, item.catalog),
 };
 
 for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
