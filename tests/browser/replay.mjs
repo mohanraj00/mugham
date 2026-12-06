@@ -247,7 +247,7 @@ async function main() {
       await press('Show the replay');
       const stored = await until(`rp.host() && rp.stored().length === 3 && rp.stored()`);
       step(view, 'the replay shows the rows of v7 in the stored order', JSON.stringify(stored) === JSON.stringify(V7), stored);
-      const label = await run(`({ state: rp.host().dataset.state, text: rp.text(rp.host().shadowRoot.querySelector('[part="label"]')) })`);
+      const label = await run(`({ state: rp.host().dataset.state, text: rp.text(rp.host().shadowRoot.querySelector('.label')) })`);
       step(view, 'the label marks the replay and gives the time of the record', label.state === 'full'
         && /^Replay\. This is the stored screen of [0-9]{4}-[0-9]{2}-[0-9]{2}, [0-9]{2}:[0-9]{2} UTC\. It is read-only\.$/.test(label.text), label);
       const off = await run(`rp.inside('button, select, input, textarea').map((node) => [node.textContent.trim().slice(0, 20), node.getAttribute('part'), node.disabled])`);
@@ -292,7 +292,7 @@ async function main() {
         badFocus.length ? badFocus : [focused.map((item) => item.name), inactive]);
       await key('Enter', 'Enter', 13);
       await session.send('Input.dispatchKeyEvent', { type: 'char', text: '\r' }, sessionId);
-      const details = await run(`rp.text(rp.inside('[part="record"]')[0])`);
+      const details = await run(`rp.text(rp.inside('.record')[0])`);
       step(view, 'the record details give the version of the source and the producer', details.includes('Source payments, version v7')
         && details.includes('Producer: loan-helper, loan-answer 4'), details);
       report.steps.push(...(await pageRules(session, sessionId, `${PAGE} ${view}`)));

@@ -44,7 +44,7 @@ const CSS = sheet(`
   .muted, .notice, dt { color: var(--mu-color-text-muted); font: var(--mu-type-caption); }
   .values { display: grid; gap: var(--mu-space-2); }
   dd { white-space: pre-wrap; margin-inline-start: var(--mu-space-3); }
-  [part="record"] > summary { min-block-size: var(--mu-size-control); padding-block: var(--mu-space-2); cursor: pointer; }
+  .record > summary { min-block-size: var(--mu-size-control); padding-block: var(--mu-space-2); cursor: pointer; }
   .rows { overflow-x: auto; }
   table { border-collapse: collapse; }
   th, td { text-align: start; padding: var(--mu-space-1) var(--mu-space-2); border-block-end: 1px solid ${EDGE}; }
@@ -76,7 +76,7 @@ function rowsText({ columns, rows }, label) {
 function fillText(fill, entry = null) {
   const { source, ...data } = fill.data;
   const author = fill.slots?.authorship;
-  return el('div', { class: 'values', part: 'values' }, el('p', { class: 'muted' }, `${fill.component} ${fill.version}`),
+  return el('div', { class: 'values' }, el('p', { class: 'muted' }, `${fill.component} ${fill.version}`),
     valueText(entry ? data : fill.data), entry ? rowsText(entry, `Stored rows of ${entry.name}`) : null,
     fill.slots?.citation ? el('p', { class: 'muted' }, `Source: ${fill.slots.citation.source}, ${fill.slots.citation.locator}`) : null,
     author ? el('p', { class: 'muted' }, `Author: ${who(author)}`) : null);
@@ -145,7 +145,7 @@ function details({ kit, theme, contracts, sources, producer }) {
     items.push('Producer: ' + [label, model && `${model.name} ${model.version}`, content, lock && `lock ${lock}`,
       fallback && `fallback${reason ? `: ${reason}` : ''}`].filter(Boolean).join(', '));
   }
-  return el('details', { part: 'record' }, el('summary', {}, 'Record details'), el('ul', {}, ...items.map((item) => el('li', {}, item))));
+  return el('details', { class: 'record' }, el('summary', {}, 'Record details'), el('ul', {}, ...items.map((item) => el('li', {}, item))));
 }
 
 // Show a record read-only at the end of parent. theme is the name of the theme that the page shows now. With a
@@ -169,7 +169,7 @@ export function showReplay(parent, value, { theme = 'default', session } = {}) {
     host.remove();
   };
   const reasons = new Set();
-  const label = el('div', { class: 'label', part: 'label' });
+  const label = el('div', { class: 'label' });
   const setLabel = () => {
     const partial = reasons.size > 0;
     host.dataset.state = partial ? 'partial' : 'full';
@@ -179,7 +179,7 @@ export function showReplay(parent, value, { theme = 'default', session } = {}) {
   };
   if (errors.length) {
     host.dataset.state = 'refused';
-    root.append(el('p', { class: 'replay', role: 'status', part: 'notice' }, NOTICE));
+    root.append(el('p', { class: 'replay', role: 'status' }, NOTICE));
   } else {
     const missing = missingParts(record, { theme });
     missing.reasons.forEach((reason) => reasons.add(reason));
@@ -187,24 +187,24 @@ export function showReplay(parent, value, { theme = 'default', session } = {}) {
     const shown = [];
     const place = (at, fill) => {
       const entry = entries.get(at) ?? null;
-      const box = el('div', { part: 'item' });
+      const box = el('div');
       if (missing.asText.has(at)) box.append(fillText(fill, entry));
       else shown.push({ box, entry, fill });
       if (entry && entry.total > entry.rows.length) {
-        box.append(el('p', { class: 'muted', part: 'rows' }, `The record has ${entry.rows.length} of ${entry.total} rows.`));
+        box.append(el('p', { class: 'muted' }, `The record has ${entry.rows.length} of ${entry.total} rows.`));
       }
       return box;
     };
-    const region = (name, ...items) => el('div', { class: 'region', role: 'group', 'aria-label': name, part: 'region' }, ...items);
+    const region = (name, ...items) => el('div', { class: 'region', role: 'group', 'aria-label': name }, ...items);
     const { content } = record;
     const body = {
       fill: () => [place('content.fill', content.fill)],
       arrange: () => [region(content.region, ...content.items.map((fill, index) => place(`content.items[${index}]`, fill)))],
-      message: () => [region('Message', el('p', { class: 'muted', part: 'actor' }, `From ${who(content.actor)}`),
+      message: () => [region('Message', el('p', { class: 'muted' }, `From ${who(content.actor)}`),
         ...content.parts.map((part, index) => (part.type === 'component' ? place(`content.parts[${index}].fill`, part.fill)
-          : el('p', { class: part.type, part: part.type }, part.text))))],
+          : el('p', { class: part.type }, part.text))))],
     }[content.kind]();
-    root.append(el('div', { class: 'replay', part: 'replay' }, label, ...body,
+    root.append(el('div', { class: 'replay' }, label, ...body,
       ...record.fixed.map(({ name, fills }, at) => region(name, ...fills.map((fill, index) => place(`fixed[${at}].fills[${index}]`, fill)))),
       details(record)));
     // Each element is below the marked host before it gets its fill, so it sends no event and reads no page binding.
