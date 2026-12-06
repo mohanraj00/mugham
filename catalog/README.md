@@ -1,6 +1,6 @@
 # Component catalog
 
-Release: v1.2.0
+Release: v1.2.1
 
 Each JSON file in this folder is the contract of one component. Each file has the short form: it states only the values that are not a default of [schema/defaults.json](schema/defaults.json). [schema/README.md](schema/README.md) gives the format, the defaults and the full form.
 

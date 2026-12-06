@@ -5,7 +5,7 @@
 
 # mugham
 
-Release: v1.2.0
+Release: v1.2.1
 
 Mugham is a UI toolkit for agentic applications: a chat thread for people and agents, cards, action buttons, editable forms and card grids. Developers build the screens of an application from its component catalog, and agents fill the components with data. The page keeps control:
 

@@ -57,6 +57,13 @@ A major release is necessary for these changes:
 
 A security fix can refuse an input that the kit accepted before. It can come in a patch release or a minor release. The changelog lists it under `Security`, with the steps for a consumer.
 
+## Release 1.2.1
+
+Release 1.2.1 is a patch release. It removes no stable item, adds no stable item and gives no stable item a new name. It changes no value of `catalog/schema/defaults.json`, no `guardrail` value and no refusal text.
+
+- **The host options of the cited answer example.** The options `--snapshot`, `--answer`, `--route`, `--layer` and `--layer-header` of `tools/cited_answer_server.py`, the line adapter and its reply are part of the example app `examples/apps/cited-answer/`. The example app is not a stable item, so the options and the line reply are not stable items. With no option, the service is the same as in release 1.2.0.
+- **The conformance set.** The manifest names release `1.2.1`. The release adds no case and changes no case.
+
 ## Release 1.2.0
 
 Release 1.2.0 is a minor release. It removes no stable item and gives no stable item a new name. It changes no value of `catalog/schema/defaults.json`, no `guardrail` value and no refusal text. This list gives each change of the release. For each change, it tells if the change is compatible under the rules above.

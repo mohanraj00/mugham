@@ -1,6 +1,10 @@
 # Status
 
-2026-12-05. Release 1.2.0 is ready for the owner to tag. The v1.2 scope is complete. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 1.1.0 to release 1.2.0, from release 1.0.0 to release 1.1.0 and from release 0.9.0 to release 1.0.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
+2026-12-05. Release 1.2.1 is ready for the owner to tag. The v1.2.1 scope is complete. Release 1.2.1 is a patch release of the cited answer example. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 1.2.0 to release 1.2.1, from release 1.1.0 to release 1.2.0, from release 1.0.0 to release 1.1.0 and from release 0.9.0 to release 1.0.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
+
+## In release 1.2.1
+
+- Host options for the cited answer example: a fixed snapshot, an answer function of the host, a route with a line adapter, a layer for a label and a label from a request header. The example README lists each path that the example needs (#310).
 
 ## In release 1.2.0
 
@@ -109,7 +113,8 @@ The GitHub milestones hold the issues of each release.
 | v1.0 | A stable envelope and catalog contract, with a compatibility statement, a conformance set and an upgrade guide. Complete, in release 1.0.0 |
 | v1.1 | Fixes from the security review of release 1.0.0, a provenance attestation for each release and a cited answer example app. Complete, in release 1.1.0 |
 | v1.2 | A producer record, Arrange of a region inside page bounds, bound data sources, follow-ups from components, design rules and theme packs, composition cases, one example server with a guided tour and guides for adaptive screens and design. Complete, in release 1.2.0 |
+| v1.2.1 | Host options for the cited answer example. Complete, in release 1.2.1 |
 
 ## Next
 
-1. The owner tags release 1.2.0.
+1. The owner tags release 1.2.1.

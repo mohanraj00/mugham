@@ -1,6 +1,26 @@
 # Upgrade guide
 
-This guide has three parts. The first part is for a consumer that uses release 1.1.0. The second part is for an application, an adapter or a service dashboard that uses release 1.0.0. The third part is for a consumer that uses release 0.9.0. Do the parts from your release up, for example the third part, then the second part, then the first part. The [compatibility statement](COMPATIBILITY.md) tells which items are stable.
+This guide has four parts. The first part is for a consumer that uses release 1.2.0. The second part is for a consumer that uses release 1.1.0. The third part is for an application, an adapter or a service dashboard that uses release 1.0.0. The fourth part is for a consumer that uses release 0.9.0. Do the parts from your release up, for example the fourth part, then the third part, then the second part, then the first part. The [compatibility statement](COMPATIBILITY.md) tells which items are stable.
+
+## Upgrade from release 1.2.0 to release 1.2.1
+
+Release 1.2.1 is a patch release. It removes no item of release 1.2.0, and it changes no stable shape. It changes only the cited answer example `examples/apps/cited-answer/`. A page that uses the kit needs no change.
+
+### 1. Use the host options of the cited answer example (optional)
+
+The example service has new host options: `--snapshot`, `--answer`, `--route`, `--layer` and `--layer-header`. Each option is off by default. With no option, the service is the same as in release 1.2.0, so a host that does not use an option needs no change. "Host options" in the [example README](../examples/apps/cited-answer/README.md#host-options) gives each option.
+
+If you use the options, do these steps:
+
+1. Pin one commit of this repository, and keep each path of "The paths of the example" in the example README.
+2. If you give an answer function with `--answer`, give a citation for each part. A part that does not pass the citation and excerpt contracts gives an `answer_error` refusal.
+3. If you use the line route of `--route`, read `reply`, `snapshot` and `citations` of the reply.
+4. If an auth proxy sets the scope of the user, give `--layer-header` with the name of the header. Then a request with no configured label in the header gets HTTP 403 and the reason `unknown_scope`.
+5. Make the proxy remove that header from the request of the client before it sets its own header.
+
+### 2. Run the conformance set
+
+The manifest names release `1.2.1`. The release adds no case and changes no case.
 
 ## Upgrade from release 1.1.0 to release 1.2.0
 

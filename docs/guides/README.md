@@ -1,6 +1,6 @@
 # Guides
 
-Release: v1.2.0
+Release: v1.2.1
 
 Each guide states facts that the code proves. The code of each guide is in [examples/guides/](../../examples/guides/). `tools/browser_check.mjs` runs each guide page and checks the expected results. `tests/test_guides.py` checks that each code block is part of a checked file. `tests/adaptive-guide.test.mjs` checks each code block of the adaptive screens guide and the design guide.
 
