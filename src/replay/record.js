@@ -9,7 +9,7 @@ import { STORED_GROUPS, groupValue } from '../render/group.js';
 import { BRAND, CONTRACTS, registeredTag } from '../render/registry.js';
 import { VIEW_OPERATIONS, bindSource, checkView, matches, sourceShapeErrors } from '../render/source.js';
 import { authorErrors, fillErrors, schemaErrors, versionProblem } from '../render/validate.js';
-import { GIVEN, sessionClearing, sessionHolds, sessionOf, sessionSame, sessionShows } from '../session.js';
+import { GIVEN, sessionClearing, sessionHolds, sessionLeft, sessionOf, sessionSame, sessionShows } from '../session.js';
 import { KIT_VERSION } from '../version.js';
 import { PART_NODES, inReplay, startOf } from './mark.js';
 
@@ -321,6 +321,8 @@ export function captureReplay(target, options = {}) {
     if (inReplay(target)) throw new TypeError('target: is in a replay');
     // During a clear, an owner can still have the content of the old session.
     if (sessionClearing()) throw new TypeError('target: the session changes now');
+    // The content of a thread is not a fill, so compare also the session of the target.
+    if (sessionLeft(target)) throw new TypeError('target: the content does not belong to the current session');
     const place = sessionOf(target);
     const { elements, parts } = collect(target, given);
     const tokens = elements.map(([, element]) => element[GIVEN]);

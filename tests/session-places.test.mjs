@@ -3574,6 +3574,29 @@ for (const [name, swap] of Object.entries(SWAPS)) {
   });
 }
 
+for (const name of ['thread', 'region']) {
+  test(`a capture of a ${name} that moved to another session off the page gives an error`, () => {
+    const { desk } = open();
+    const other = new Page('div');
+    const { session } = bindSession(other, { value: BEN });
+    const { box, region } = regionIn(desk);
+    const node = name === 'thread' ? thread(desk) : region;
+    if (name === 'thread') { say(node, TEXT); paint(); }
+    else assert.deepEqual(work(box).arrange({ arrange: 'answer', items: [fill('card', { title: TEXT })] }, { session: ANA }), []);
+    const messageId = node.messages?.[0].messageId;
+    const capture = () => take({ node, options: messageId ? { messageId } : {} });
+    assert.deepEqual(capture().errors, []);
+    (name === 'thread' ? node : box).remove();
+    assert.deepEqual(capture().errors, [], 'off the page with its own session');
+    other.append(name === 'thread' ? node : box);
+    assert.equal(capture().record, null);
+    desk.append(name === 'thread' ? node : box);
+    assert.deepEqual(capture().errors, [], 'again below its own session');
+    session.end();
+    leave(desk);
+  });
+}
+
 test('a capture gives an error while the thread paints', () => {
   const { desk } = open();
   const node = thread(desk);
@@ -3752,7 +3775,7 @@ async function sequence(seed, seen) {
   first.append(shelf);
   // The model of the sessions: { session, value, period, stale } of each bound place.
   const bound = new Map();
-  const above = (node) => { const all = []; for (let at = node; at; at = at.parentNode) if (bound.has(at)) all.push(bound.get(at)); return all; };
+  const above = (node) => { const all = []; for (let at = node; at; at = at.parentNode ?? at.host) if (bound.has(at)) all.push(bound.get(at)); return all; };
   const owners = {};
   const before = new Map();
   // The period of new content of node: the nearest session, or the last one of an owner off the page.
@@ -3855,6 +3878,14 @@ async function sequence(seed, seen) {
     card.fill = kit.outer('card', { title: `Page of-${cardName}`, follow_up: { followUp: 'ask', label: 'Ask' } });
   };
   fillCard();
+  // The page also has a card in the thread. corner is the node above it, and it can get a nearer session.
+  const corner = Object.assign(new Page('div'), { name: 'corner' });
+  owners.talk.shadowRoot.append(corner);
+  bindFollowUp(owners.talk, 'ask', { label: 'Ask', template: 'Tell me about {title}.' });
+  const nearCard = kit.mount('card', { title: 'Page' }, { parent: corner });
+  const replies = () => deep(owners.talk).filter((each) => each.tag === 'li' && each.getAttribute('class')?.includes('follow-up')).length;
+  // The content of the thread, with no content of the page in it.
+  const content = (node) => (node === owners.talk ? node.shadowRoot.childNodes.filter((each) => each !== corner).flatMap(named) : named(node));
   const ready = () => { const now = governs(card); return live && card.isConnected && !now?.stale && now?.value !== null; };
   // The next read of the session of node moves a node one time.
   const slip = (node, moves) => {
@@ -3899,7 +3930,7 @@ async function sequence(seed, seen) {
   };
   const ops = {
     bind() {
-      const place = (acts || nests) && !bound.size ? first : nests && !bound.has(nook) ? nook : pick([first, second, inner, nook].filter((each) => !bound.has(each)));
+      const place = (acts || nests) && !bound.size ? first : nests && !bound.has(nook) ? nook : pick([first, second, inner, nook, corner].filter((each) => !bound.has(each)));
       if (!place) return null;
       const name = `p${periods += 1}`;
       const each = { name: place.name, value: name, period: name, stale: false, shared: acts || nests || next() < 0.5 };
@@ -4041,6 +4072,41 @@ async function sequence(seed, seen) {
       fillCard();
       return `card ${cardName}`;
     },
+    // A press on the card in the thread. The read of its session can move the thread, and a listener can change the session.
+    reply() {
+      if (!nearCard.isConnected) return null;
+      const fresh = !part(nearCard, 'follow-up') || next() < 0.6;
+      // The read can change the session during the fill or the press, so look at the state before them.
+      const now = above(nearCard)[0];
+      const must = fresh && !now?.stale && now?.value !== null;
+      if (fresh) nearCard.fill = kit.outer('card', { title: `Reply of-${label(nearCard)}`, follow_up: { followUp: 'ask', label: 'Ask' } });
+      const same = now === above(owners.talk)[0];
+      const far = above(owners.talk)[0];
+      let turned = false;
+      const listen = () => { turned = true; turn(far); };
+      if (far && far.value !== null && next() < 0.3) corner.addEventListener('mu-follow-up', listen);
+      const moved = slip(nearCard, owners.talk);
+      const count = replies();
+      const went = pressFollowUp(part(nearCard, 'follow-up'), { isTrusted: true });
+      corner.removeEventListener('mu-follow-up', listen);
+      const took = replies() - count;
+      // The message is content of the thread, so the first session of the thread takes it.
+      for (const name of took > 0 ? named(nearCard) : []) if (of(name) === 'none' && made.has(name)) made.get(name).node = owners.talk;
+      const slipped = moved();
+      if (slipped || turned) {
+        // A move in the same session changes nothing. A thread off the page keeps its session.
+        if (took > 0 && (turned || !same || governs(owners.talk) !== far)) faults.push('the thread took a follow-up of a session that changed');
+        seen.late += 1;
+        return slipped ? 'slipped' : 'turned';
+      }
+      if (took > 0 && !same) faults.push('the thread took a follow-up of another session');
+      if (must) {
+        if (!went) faults.push('the follow-up in the thread did not go out');
+        if (same && took !== 1) faults.push('the thread did not take its follow-up');
+        seen[same ? 'replies' : 'others'] += 1;
+      }
+      return `${now?.name ?? 'none'} ${took}`;
+    },
     ask() {
       if (!card.isConnected) return null;
       const must = ready();
@@ -4173,7 +4239,7 @@ async function sequence(seed, seen) {
       before.set(node, all[0] ?? null);
       if (node === box) before.set(region, all[0] ?? null);
       const can = ['none', ...(node === owners.fixed || node === kept ? all : all.slice(0, 1)).map((each) => each.period)];
-      const wrong = named(node).find((each) => !can.includes(of(each)));
+      const wrong = content(node).find((each) => !can.includes(of(each)));
       if (wrong) faults.push(`${name} shows content of ${wrong}, and the session is ${all[0]?.period ?? 'none'}`);
     }
   };
@@ -4199,7 +4265,7 @@ async function sequence(seed, seen) {
   // These calls make or move content, so they come more often.
   const names = acts ? ['act', 'press', 'exit', 'exit', 'exit', 'record', 'record', 'record', 'withdraw', 'withdraw', 'withdraw', 'withdraw', 'network', 'network', 'arrange', 'change']
     : nests ? ['fixed', 'fixed', 'outer', 'outer', 'change', 'bind', 'record', 'capture', 'capture']
-    : [...Object.keys(ops), 'push', 'push', 'arrange', 'move', 'move', 'detach', 'attach', 'act', 'capture', 'capture', 'replay', 'ask', 'page'];
+    : [...Object.keys(ops), 'push', 'push', 'arrange', 'move', 'move', 'detach', 'attach', 'act', 'capture', 'capture', 'replay', 'ask', 'page', 'reply', 'reply'];
   // Half of the pages give values or rows before the first bind.
   const start = [...(next() < 0.5 ? [pick(['surface', 'fixed'])] : []), 'bind', 'bind'];
   for (let step = 0; step < STEPS && !faults.length; step += 1) {
@@ -4232,7 +4298,7 @@ async function sequence(seed, seen) {
 }
 
 test(`${SEQUENCES} random sequences from the seed ${SEED} show and send nothing of an old session`, async () => {
-  const seen = { messages: 0, items: 0, values: 0, calls: 0, sends: 0, turns: 0, withdrawn: 0, outer: 0, captures: 0, replays: 0, slips: 0, asks: 0, cancel: 0, retry: 0, main: 0 };
+  const seen = { messages: 0, items: 0, values: 0, calls: 0, sends: 0, turns: 0, withdrawn: 0, outer: 0, captures: 0, replays: 0, slips: 0, asks: 0, replies: 0, others: 0, late: 0, cancel: 0, retry: 0, main: 0 };
   for (const name of GROUPED) for (const action of ['group', 'remove group', 'close group', 'open group', 'open row', 'close row']) {
     seen[`${name} ${action}`] = 0;
   }

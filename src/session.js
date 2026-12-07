@@ -291,11 +291,17 @@ export function sessionShows(node) {
   return !now || (now.value !== null && originAgrees(now));
 }
 
+// The session of the place of node, or the last one of an owner that is off the page with no session above it.
+const placeOf = (node) => sessionOf(node) ?? (node.isConnected === false ? last.get(node) : null) ?? null;
+
+// True if the page moved an owner to a place of another session, and the kit did not compare yet, for example off the page.
+export const sessionLeft = (node) => last.has(node) && last.get(node) !== placeOf(node);
+
 // True if the owner node still has the session of token, with no change, end or clear after it. The first bind of a
 // session is no change. A page node can be at a new place with no compare yet, so its last session also counts.
 export function sessionSame(node, token) {
   const own = governs(node) && last.get(node);
-  return own === (sessionOf(node) ?? (node.isConnected === false ? own : null)) && Math.max(own?.changed ?? 0, cleared.get(node) ?? 0) <= token.at;
+  return (own ?? null) === placeOf(node) && Math.max(own?.changed ?? 0, cleared.get(node) ?? 0) <= token.at;
 }
 
 // True if the owner node has the session of token and can show its content now. The read of the page can change the session

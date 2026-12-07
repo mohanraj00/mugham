@@ -101,7 +101,7 @@ The check does not throw. It refuses a record if one of these conditions is true
 
 A record has only content of the present session. With a session bound above the target, these rules apply:
 
-1. Each fill must belong to the present session. A fill from before the first bind or the first connect belongs to the first session that governs its element. After a change, a sign-out or a move to a different session, the function gives an error until the page fills the element again.
+1. Each fill must belong to the present session. A fill from before the first bind or the first connect belongs to the first session that governs its element. After a change, a sign-out or a move to a different session, the function gives an error until the page fills the element again. If the page moves a thread or a region to a different session off the page, the function gives an error.
 2. The function calls the `read` of the session. If `read` does not agree with the session, the function gives an error.
 3. If `read` changes the session, ends it or changes the content, the function gives an error. The same rule applies if `read` moves an element to a different session, replaces it or fills it again, also with equal data. The function copies the options before it reads the target.
 4. During the clear of a session, the function gives an error.
