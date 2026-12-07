@@ -85,14 +85,18 @@ Call the function after the first page of each source is open. Before that, the 
 
 A record has only content of the present session. With a session bound above the target, these rules apply:
 
-1. The page must give each fill in the present session. After a bind, a change, a sign-out or a move to a different session, the function gives an error until the page fills the element again.
+1. Each fill must belong to the present session. A fill from before the first bind or the first connect belongs to the first session that governs its element. After a change, a sign-out or a move to a different session, the function gives an error until the page fills the element again.
 2. The function calls the `read` of the session. If `read` does not agree with the session, the function gives an error.
-3. If `read` changes the session, ends it or fills an element again, the function gives an error.
+3. If `read` changes the session, ends it, moves the target or fills an element again, the function gives an error. The function copies the options before it reads the target.
 4. During the clear of a session, the function gives an error.
 
 With an error, `record` is `null`.
 
 `validateReplay(record)` from `src/kit.js` gives the list of errors of a record. The two functions do not need a browser to load, so a server can check a record before it keeps it.
+
+### The author and the producer
+
+The record obeys the actor rule of the [thread](../../src/thread/README.md). In a message, only a card can name an author that is not the actor of the message. A card in a message of an agent or a system cannot name a person. A producer record obeys the rules of the [envelope](envelope.md). If a record does not obey these rules, the kit refuses it.
 
 ## Show a record
 
@@ -131,7 +135,7 @@ The kit never shows a value that is not in the record. A version is available if
 
 The render obeys the rules of the [session change](session.md). With a session bound above `parent`, give the session value of the call that asked for the record as `session`. For a missing or a different value, the kit shows nothing, gives the state `late` and sends one `mu-session-discard` event with the kind `replay`.
 
-A session change or a sign-out removes each replay below its root. A move of a replay to a different session also removes it. The replay is then empty, also if the page keeps the element and adds it again. `state` becomes `late`. If `read` changes or ends the session while `showReplay` runs, nothing shows.
+A session change or a sign-out removes each replay below its root. A move of a replay to a different session also removes it. The replay is then empty, also if the page keeps the element and adds it again. `state` becomes `late`. If page code binds, changes or ends the session or moves `parent` while `showReplay` runs, nothing shows.
 
 ## What the application owns
 

@@ -6,7 +6,7 @@ import { BOUND_CONTEXT, isBindValue } from '../render/bind.js';
 import { BASE, EDGE, el, sheet } from '../render/dom.js';
 import { BRAND, registeredTag } from '../render/registry.js';
 import { bindSource } from '../render/source.js';
-import { discardResult, onSessionChange, sessionAccepts, sessionStays, sessionToken, watchConnect } from '../session.js';
+import { discardResult, onSessionChange, sessionAccepts, sessionOf, sessionStays, sessionToken, watchConnect } from '../session.js';
 import { markReplay } from './mark.js';
 import { isFill, missingParts, readReplay, replayFill, sourceSpec, storedContext, valuesAt } from './record.js';
 
@@ -164,8 +164,12 @@ export function showReplay(parent, value, { theme = 'default', session } = {}) {
     discardResult(parent, null, 'replay');
     return nothing('(replay): the record does not belong to the current session', 'late');
   };
-  if (!sessionAccepts(parent, session)) return late();
+  // Page code can run in each read, in the copy of the record and in the paint. Each of them can move the parent, or bind,
+  // change or end a session, so compare the place with the place at the start.
   const token = sessionToken(parent);
+  const place = sessionOf(parent);
+  const here = () => parent.isConnected && sessionOf(parent) === place && (place?.changed ?? 0) <= token.at;
+  if (!sessionAccepts(parent, session) || !here()) return late();
   const { errors, record } = readReplay(value);
   if (!customElements.get(TAG)) customElements.define(TAG, watchConnect(class extends HTMLElement {}));
   const host = el(TAG, { role: 'group', 'aria-label': 'Replay' });
@@ -187,6 +191,7 @@ export function showReplay(parent, value, { theme = 'default', session } = {}) {
   const reasons = new Set();
   const label = el('div', { class: 'label' });
   const setLabel = () => {
+    if (host.dataset.state === 'late') return;
     const partial = reasons.size > 0;
     host.dataset.state = partial ? 'partial' : 'full';
     label.replaceChildren(el('p', {}, el('strong', {}, partial ? 'Partial replay.' : 'Replay.'),
@@ -233,9 +238,11 @@ export function showReplay(parent, value, { theme = 'default', session } = {}) {
     guard(root);
     stopMarks = deactivate(root);
   }
-  parent.append(host);
-  // The check of the record and the paint can call page code. If the session changed there, the replay is clear again.
-  if (!sessionStays(host, token)) return late();
+  if (here()) parent.append(host);
+  if (!host.isConnected || !sessionStays(host, token) || !here()) {
+    remove();
+    return late();
+  }
   return Object.freeze({ errors, get state() { return host.dataset.state; }, remove });
 }
 

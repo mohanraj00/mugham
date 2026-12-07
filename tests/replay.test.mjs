@@ -125,3 +125,36 @@ test('a theme that is not available gives a reason, and the components still sho
     { reasons: ['The theme slate is not available.'], asText: new Set() });
   assert.deepEqual(missingParts(record({ theme: 'slate' }), { theme: 'slate' }).reasons, []);
 });
+
+const PERSON = { type: 'human', id: 'ana' };
+const message = (actor, component, author, more = {}) => {
+  const fill = { component, version: more.version ?? '1.0.0', data: more.data ?? { title: 'Loan' }, slots: { authorship: author } };
+  return record({ content: { kind: 'message', messageId: 'm1', actor, parts: [{ type: 'component', fill }] }, contracts: { [component]: fill.version, ...more.contracts },
+    sources: [], fixed: [], ...more.record });
+};
+
+test('a component of a message has the author that the thread permits, also as text', () => {
+  const other = { type: 'agent', id: 'other-agent' };
+  for (const version of ['1.0.0', '9.0.0']) {
+    assert.deepEqual(validateReplay(message(AUTHOR, 'card', AUTHOR, { version })), []);
+    assert.deepEqual(validateReplay(message(AUTHOR, 'card', other, { version })), [], 'the page can bind another agent as the author of a card');
+    assert.deepEqual(validateReplay(message(PERSON, 'card', PERSON, { version })), []);
+    assert.match(validateReplay(message(AUTHOR, 'card', PERSON, { version }))[0], /^content\.parts\[0\]\.fill\.slots\.authorship: /);
+    assert.match(validateReplay(message({ type: 'system', id: 'desk' }, 'card', PERSON, { version }))[0], /slots\.authorship: /);
+  }
+  const status = { version: '9.0.0', data: { label: 'Paid' } };
+  assert.deepEqual(validateReplay(message(AUTHOR, 'status', AUTHOR, status)), []);
+  assert.match(validateReplay(message(AUTHOR, 'status', other, status))[0], /slots\.authorship: /);
+  const inner = { component: 'card', version: '9.0.0', data: { title: 'In' }, slots: { authorship: PERSON } };
+  assert.match(validateReplay(message(AUTHOR, 'card', AUTHOR, { version: '9.0.0', data: { items: [inner] } }))[0], /slots\.authorship: /);
+});
+
+test('a producer record obeys the rules of the envelope', () => {
+  const made = (producer, actor = AUTHOR) => validateReplay(message(actor, 'card', actor, { record: { producer } }));
+  assert.deepEqual(made({ label: 'Loans' }), []);
+  assert.deepEqual(made({ label: 'Loans', fallback: true, reason: 'slow' }), []);
+  for (const producer of [{ label: 'Loans', reason: 'slow' }, { label: 'Loans', fallback: false, reason: 'slow' }]) {
+    assert.match(made(producer)[0], /^producer\.reason: /);
+  }
+  assert.match(made({ label: 'Loans' }, PERSON)[0], /^producer: /);
+});

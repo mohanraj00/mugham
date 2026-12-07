@@ -6,7 +6,7 @@
 import { followUpBinding, refText, validateFollowUp } from '../actions/follow-up.js';
 import { el } from './dom.js';
 import { inReplay } from '../replay/mark.js';
-import { GIVEN, discardResult, sessionCurrent, sessionToken } from '../session.js';
+import { GIVEN, discardResult, sessionCurrent, sessionHolds, sessionToken } from '../session.js';
 
 // The engine cuts a reference text to its own limit.
 export { refText };
@@ -56,7 +56,7 @@ const presses = new WeakMap();
 export function pressFollowUp(button, event) {
   const press = presses.get(button);
   if (!press || !event.isTrusted || inReplay(press.host)) return false;
-  if (!sessionCurrent(press.host, press.session)) {
+  if (!press.current(press.host, press.session)) {
     discardResult(press.host, press.session, 'follow-up');
     return false;
   }
@@ -81,9 +81,9 @@ export function followUpButton(host, reference, slots, row, ref, rowLabel) {
   const button = el('button', { type: 'button', part: 'follow-up', 'aria-label': `${reference.label}: ${rowLabel}` }, reference.label);
   const fixed = typeof row === 'function' ? null : Object.freeze({ ...row });
   // A row of the fill has the session of the fill. A row of a source has the session of its open, which is the current one.
-  const session = (host.fill?.data.source ? null : host[GIVEN]) ?? sessionToken(host);
+  const given = host.fill?.data.source ? null : host[GIVEN];
   presses.set(button, { host, reference, slots, row: fixed ? () => fixed : () => Object.freeze({ ...row() }),
-    ref: Object.freeze({ ...ref }), session });
+    ref: Object.freeze({ ...ref }), session: given ?? sessionToken(host), current: given ? sessionHolds : sessionCurrent });
   markFollowUp(button);
   button.addEventListener('click', (event) => pressFollowUp(button, event));
   return button;

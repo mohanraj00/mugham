@@ -2844,6 +2844,99 @@ test('a capture gives nothing if the read of a fixed region changes the session 
   leave(second.desk);
 });
 
+// Page code runs in a read and in the copy of a value of the page. It can also move the target.
+for (const [name, make] of Object.entries(TARGETS)) {
+  test(`capture of ${name}: a read that moves it to another session gives no old content`, async () => {
+    let calls = 0;
+    for (let number = 1; number <= 4; number += 1) {
+      const desk = plain();
+      const other = open(BEN).desk;
+      const hook = { at: 0, reads: 0 };
+      bindSession(desk, { value: ANA, read: () => { if ((hook.reads += 1) === hook.at) hook.call(); return ANA; } });
+      const target = make(desk, ANA);
+      await ticks();
+      let called = false;
+      Object.assign(hook, { at: number, reads: 0, call: () => { called = true; other.append(target.top ?? target.node); } });
+      assert.equal(JSON.stringify(take(target)).includes(TEXT), !called, `read ${number}`);
+      calls += called;
+      leave(desk);
+      leave(other);
+    }
+    assert.ok(calls > 0);
+  });
+}
+for (const how of ['change', 'sign-out', 'a move to another session', 'a fill']) {
+  test(`a capture gives nothing if the copy of a page value calls ${how}`, () => {
+    for (const key of ['producer', 'versions', 'theme']) {
+      const place = open();
+      const { node, fillAgain } = TARGETS.card(place.desk, ANA);
+      const value = { toJSON() {
+        if (how === 'a fill') fillAgain(); else ENDS[how]({ ...place, node });
+        return { producer: { label: 'Loans' }, versions: {}, theme: 'default' }[key];
+      } };
+      assert.ok(!JSON.stringify(captureReplay(node, { [key]: value })).includes(TEXT), key);
+      leave(place.desk);
+    }
+  });
+}
+
+// A fill, its follow-ups and its captures have one owner: the first session that governs the element.
+const ASKED = {
+  card: { title: TEXT, follow_up: { followUp: 'ask', label: 'Ask' } },
+  'data-grid': { label: 'Loans', columns: SOURCES['data-grid'].columns, follow_up: { followUp: 'ask', label: 'Ask' },
+    rows: [fill('data-grid-row', { key: 'A-1', label: 'First', cells: [fill('text-cell', { value: TEXT })] })] },
+};
+const asked = (parent) => {
+  const asks = [];
+  for (const desk of [parent].flat()) {
+    bindFollowUp(desk, 'ask', { label: 'Ask', template: 'Tell me about {title}.' });
+    desk.addEventListener('mu-follow-up', (event) => asks.push(event.detail.row.title));
+  }
+  return asks;
+};
+const pressed = (node) => pressFollowUp(part(node, 'follow-up'), { isTrusted: true });
+const FIRST = {
+  'a bind after the connect': (desk, bind, mount) => { const node = mount(desk); bind(); return node; },
+  'a connect after the bind': (desk, bind, mount) => { bind(); const off = new Page('div'); const node = mount(off); desk.append(node); return node; },
+  'a bind, then the first connect': (desk, bind, mount) => { const off = new Page('div'); const node = mount(off); bind(); desk.append(node); return node; },
+  'a connect in a page part': (desk, bind, mount) => { const off = new Page('div'); const node = mount(off); bind(); desk.append(off); return node; },
+};
+for (const name of Object.keys(ASKED)) for (const [order, make] of Object.entries(FIRST)) {
+  const start = () => {
+    const desk = plain();
+    const other = open(BEN);
+    const asks = asked([desk, other.desk]);
+    let session;
+    const node = make(desk, () => { ({ session } = bindSession(desk, { value: ANA })); }, (parent) => {
+      if (parent !== desk) bindFollowUp(parent, 'ask', { label: 'Ask', template: 'Tell me about {title}.' });
+      return kit.mount(name, ASKED[name], { parent });
+    });
+    return { desk, other, asks, node, session };
+  };
+  test(`${name}: a fill with ${order} belongs to the first session: its capture and its follow-up work there`, () => {
+    const { desk, other, asks, node } = start();
+    assert.deepEqual(take({ node }).errors, []);
+    assert.equal(pressed(node), true);
+    assert.deepEqual(asks, [TEXT]);
+    leave(desk);
+    leave(other.desk);
+  });
+  for (const way of ['a move', 'a change', 'a sign-out', 'a move and back']) {
+    test(`${name}: a fill with ${order} gives no capture and no follow-up after ${way}`, () => {
+      const { desk, other, asks, node, session } = start();
+      if (way.startsWith('a move')) other.desk.append(node);
+      if (way === 'a move and back') desk.append(node);
+      if (way === 'a change') session.change(BEN);
+      if (way === 'a sign-out') session.end();
+      assert.ok(!JSON.stringify(take({ node })).includes(TEXT));
+      assert.equal(pressed(node), false);
+      assert.deepEqual(asks, []);
+      leave(desk);
+      leave(other.desk);
+    });
+  }
+}
+
 // The records of a past answer: with kit elements, with text only, and with a component that the kit does not have.
 async function stored() {
   const { desk } = open();
@@ -2936,6 +3029,47 @@ for (const how of ['change', 'sign-out']) {
     assert.equal(replay.state, 'late');
     assert.equal(desk.children.length, 0);
     leave(desk);
+  });
+}
+
+for (const name of ['card', 'thread']) {
+  test(`replay of ${name}: a read that moves the parent shows nothing in the other session`, () => {
+    let calls = 0;
+    for (let number = 1; number <= 4; number += 1) {
+      const desk = plain();
+      const other = open(BEN).desk;
+      const box = new Page('div');
+      desk.append(box);
+      let reads = 0;
+      let called = false;
+      bindSession(desk, { value: ANA, read: () => { if ((reads += 1) === number) { called = true; other.append(box); } return ANA; } });
+      const { state } = showReplay(box, PAST[name], { session: ANA });
+      assert.equal(box.children.length, called ? 0 : 1, `read ${number}`);
+      assert.equal(state === 'late', called);
+      calls += called;
+      leave(desk);
+      leave(other);
+    }
+    assert.ok(calls > 0);
+  });
+}
+for (const how of ['a move to another session', 'a first bind', 'a removal']) {
+  test(`a replay shows nothing if the read of its record calls ${how}`, () => {
+    const desk = plain();
+    const other = open(BEN).desk;
+    const box = new Page('div');
+    desk.append(box);
+    if (how !== 'a first bind') bindSession(desk, { value: ANA });
+    const value = { ...PAST.card, toJSON() {
+      if (how === 'a first bind') bindSession(desk, { value: ANA });
+      else if (how === 'a removal') box.remove();
+      else other.append(box);
+      return PAST.card;
+    } };
+    assert.equal(showReplay(box, value, { session: ANA }).state, 'late');
+    assert.equal(box.children.length, 0);
+    leave(desk);
+    leave(other);
   });
 }
 
@@ -3052,7 +3186,9 @@ for (const name of ['table', 'data-grid']) {
 // - an action that shows as canceled does not go out after that, and one action never goes out with two keys.
 // - a capture gives only content of the present period of its target, and nothing while the shared record does not agree;
 // - a replay is content of the place where the page showed it, with the same rules as a message.
-// A read can also cancel or clear the actions of the queue, or change or end an outer session, one time at a later call.
+// - the follow-up and the capture of a fill work in the first session that governs its element, until that session changes or
+//   ends or the element moves to another session.
+// In a capture and in a replay, a read can move the target. A read can also cancel or clear the actions of the queue, or change or end an outer session, one time at a later call.
 // Content that the kit must show is also checked, so a kit that shows nothing does not pass.
 const SEED = Number(process.env.MUGHAM_SEED ?? 314);
 const SEQUENCES = Number(process.env.MUGHAM_SEQUENCES ?? 1500);
@@ -3179,9 +3315,29 @@ async function sequence(seed, seen) {
   first.append(owners.queue);
   owners.past = new Page('div');
   pick(places).append(owners.past);
-  // The card is a fill of the page, so a change does not clear it. Only its capture is checked.
-  const card = kit.mount('card', { title: 'Page' }, { parent: pick(places) });
-  let cardName = null;
+  // The card is a fill of the page, so a change does not clear it. Its capture and its follow-up are checked. live is true
+  // while the kit must permit them. aside is never on the page, so the card can get its fill before a connect.
+  const aside = new Page('div');
+  for (const root of [top, aside]) bindFollowUp(root, 'ask', { label: 'Ask', template: 'Tell me about {title}.' });
+  const card = kit.mount('card', { title: 'Page' }, { parent: pick([...places, aside]) });
+  let cardName;
+  let live;
+  const fillCard = () => {
+    cardName = label(card);
+    live = true;
+    card.fill = kit.outer('card', { title: `Page of-${cardName}`, follow_up: { followUp: 'ask', label: 'Ask' } });
+  };
+  fillCard();
+  const ready = () => { const now = governs(card); return live && card.isConnected && !now?.stale && now?.value !== null; };
+  // The next read of the session of node moves a node one time.
+  const slip = (node, moves) => {
+    const each = above(node)[0];
+    if (!each?.shared || each.later || next() < 0.3) return () => false;
+    let done = false;
+    const later = { calls: Math.floor(next() * 3), call: () => { done = true; pick(places).append(moves); seen.slips += 1; } };
+    each.later = later;
+    return () => { if (each.later === later) each.later = null; return done; };
+  };
   let records = ['card', 'table', 'thread'].map((name) => JSON.stringify(PAST[name]).replaceAll(TEXT, 'Past of-first'));
   const network = Object.assign(new EventTarget(), { online: false });
   let queue = null;
@@ -3200,6 +3356,7 @@ async function sequence(seed, seen) {
     waits = null;
     each.stale = false;
     each.value = each.period = `p${periods += 1}`;
+    if (of(cardName) === 'none') live = false;
     each.session.change(each.value);
   };
   const finish = (each) => {
@@ -3210,6 +3367,7 @@ async function sequence(seed, seen) {
     each.stale = false;
     each.value = null;
     each.period = `p${periods += 1}`;
+    if (of(cardName) === 'none') live = false;
     each.session.end();
   };
   const ops = {
@@ -3352,16 +3510,30 @@ async function sequence(seed, seen) {
       return `${place.name} ${name} ${errors.length ? 'refused' : 'done'}`;
     },
     page() {
-      if (next() < 0.5) { const place = pick(places); place.append(card); return `card to ${place.name}`; }
-      cardName = label(card);
-      card.fill = kit.outer('card', { title: `Page of-${cardName}` });
+      if (next() < 0.5) { const place = pick([...places, aside]); place.append(card); return `card to ${place.name ?? 'aside'}`; }
+      fillCard();
       return `card ${cardName}`;
     },
+    ask() {
+      if (!card.isConnected) return null;
+      const must = ready();
+      const went = pressFollowUp(part(card, 'follow-up'), { isTrusted: true });
+      const now = governs(card);
+      if (went && (of(cardName) !== period(card) || now?.stale || now?.value === null)) faults.push(`the follow-up of ${cardName} went out`);
+      if (must && !went) faults.push(`the follow-up of ${cardName} did not go out`);
+      if (went) seen.asks += 1;
+      return `${cardName} ${went}`;
+    },
     capture() {
-      const [name, node] = pick(Object.entries({ card, card2: card, region, talk: owners.talk, talk2: talk, rows: owners.rows, fixed: owners.fixed, kept }));
+      let [name, node] = pick(Object.entries({ card, card2: card, region, talk: owners.talk, talk2: talk, rows: owners.rows, fixed: owners.fixed, kept }));
       const messageId = node.messages?.at(-1)?.messageId;
+      const must = node === card && ready() && !above(card)[0]?.later;
+      const moved = slip(node, { region: box, talk2: box, kept: shelf }[name] ?? node);
       const { record, errors } = captureReplay(node, { versions: { loans: 'v1', fixed: 'v1' }, ...(messageId ? { messageId } : {}) });
+      const slipped = moved();
+      if (slipped) name = `${name} slipped`;
       check();
+      if (must && !slipped && !record) faults.push(`no record of the card ${cardName}: ${errors[0]}`);
       if (!record) return `${name} ${errors[0]}`;
       const all = above(node);
       const now = governs(node);
@@ -3380,8 +3552,10 @@ async function sequence(seed, seen) {
       const value = next() < 0.8 ? period(node) : pick([...old, ...values()]);
       const name = governs(node)?.stale ? NEVER : label(node, period(node) === 'none' ? 'none' : value);
       const before = node.childNodes.length;
+      const moved = slip(node, node);
       const { state } = showReplay(node, JSON.parse(pick(records).replace(/\bof-\w+/g, `of-${name}`)), { session: value });
       const now = above(node)[0];
+      if (moved()) return `${name} slipped ${state}`;
       if (!node.isConnected) {
         if (state !== 'refused' || node.childNodes.length > before) faults.push('a replay off the page shows');
       } else if (!now || (now.value === value && !now.stale)) {
@@ -3460,6 +3634,10 @@ async function sequence(seed, seen) {
     for (const each of made.values()) if (each.period === 'none' && seen(each.node)) each.period = period(each.node);
     // A move of the region to another session ends the values, also if the region comes back.
     if (given !== null && region.isConnected && of(given) !== period(region)) sure = false;
+    if (card.isConnected) {
+      before.set(card, above(card)[0] ?? null);
+      if (of(cardName) !== period(card)) live = false;
+    } else if (of(cardName) === 'none' && above(card).length) live = false; // The session of a root off the page also takes the fill.
     for (const [name, node] of Object.entries({ ...owners, talk2: talk, kept })) {
       // The shelf is a page node, so the kit knows its session only after the page bound rows on it.
       if (node === shelf) { if (node.isConnected && filled) before.set(node, above(node)[0] ?? null); continue; }
@@ -3494,7 +3672,7 @@ async function sequence(seed, seen) {
   // These calls make or move content, so they come more often.
   const names = acts ? ['act', 'press', 'exit', 'exit', 'exit', 'record', 'record', 'record', 'withdraw', 'withdraw', 'withdraw', 'withdraw', 'network', 'network', 'arrange', 'change']
     : nests ? ['fixed', 'fixed', 'outer', 'outer', 'change', 'bind', 'record', 'capture', 'capture']
-    : [...Object.keys(ops), 'push', 'push', 'arrange', 'move', 'move', 'detach', 'attach', 'act', 'capture', 'capture', 'replay'];
+    : [...Object.keys(ops), 'push', 'push', 'arrange', 'move', 'move', 'detach', 'attach', 'act', 'capture', 'capture', 'replay', 'ask', 'page'];
   // Half of the pages give values or rows before the first bind.
   const start = [...(next() < 0.5 ? [pick(['surface', 'fixed'])] : []), 'bind', 'bind'];
   for (let step = 0; step < STEPS && !faults.length; step += 1) {
@@ -3527,7 +3705,7 @@ async function sequence(seed, seen) {
 }
 
 test(`${SEQUENCES} random sequences from the seed ${SEED} show and send nothing of an old session`, async () => {
-  const seen = { messages: 0, items: 0, values: 0, calls: 0, sends: 0, turns: 0, withdrawn: 0, outer: 0, captures: 0, replays: 0, cancel: 0, retry: 0, main: 0 };
+  const seen = { messages: 0, items: 0, values: 0, calls: 0, sends: 0, turns: 0, withdrawn: 0, outer: 0, captures: 0, replays: 0, slips: 0, asks: 0, cancel: 0, retry: 0, main: 0 };
   for (const name of GROUPED) for (const action of ['group', 'remove group', 'close group', 'open group', 'open row', 'close row']) {
     seen[`${name} ${action}`] = 0;
   }

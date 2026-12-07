@@ -3,12 +3,13 @@
 // the fills, the rows of the start page of each bound source, and the versions. It has no action binding.
 import SCHEMA from './record-v1.schema.json' with { type: 'json' };
 import { BOUND_CONTEXT, bindingErrors, boundDiagnostics, contextOf, isBindValue } from '../render/bind.js';
+import { producerErrors } from '../envelope/envelope.js';
 import { errorTexts } from '../render/diagnostics.js';
 import { STORED_GROUPS, groupValue } from '../render/group.js';
 import { BRAND, CONTRACTS } from '../render/registry.js';
 import { VIEW_OPERATIONS, bindSource, checkView } from '../render/source.js';
-import { fillErrors, schemaErrors, versionProblem } from '../render/validate.js';
-import { GIVEN, sessionClearing, sessionCurrent, sessionShows, sessionToken } from '../session.js';
+import { authorErrors, fillErrors, schemaErrors, versionProblem } from '../render/validate.js';
+import { GIVEN, sessionClearing, sessionHolds, sessionOf, sessionSame, sessionShows, sessionToken } from '../session.js';
 import { KIT_VERSION } from '../version.js';
 import { PART_NODES, inReplay, startOf } from './mark.js';
 
@@ -105,6 +106,13 @@ export const sourceSpec = ({ columns, key, rows, groups }) => ({ columns, rows, 
 export const storedContext = (entry) => (entry ? contextOf(entry.values, entry.bound, CONTRACTS, 'values') : null);
 export const valuesAt = ({ values = [] }, at) => values.find((entry) => entry.at === at) ?? null;
 
+// The actor rule of the thread for a component of a message. The page can bind another author only for a card, and never a
+// person in a message of an agent or a system.
+function messageAuthorErrors(fill, actor) {
+  const person = fill.slots?.authorship?.type === 'human' && actor.type !== 'human';
+  return fill.component === 'card' && !person ? [] : authorErrors(fill, actor);
+}
+
 // Read a record one time as JSON data. Gives { errors, record }: record is a copy, or null if the errors list is
 // not empty. A version that is not available is not an error, because the replay shows its values as text.
 export function readReplay(value) {
@@ -122,6 +130,10 @@ export function readReplay(value) {
   const fills = fillsOf(record);
   const names = new Set(fills.flatMap(({ fill }) => nested(fill).map(({ component }) => component)));
   for (const name of names) if (!own(record.contracts, name)) errors.push(`contracts: missing ${name}`);
+  if (own(record, 'producer')) errors.push(...producerErrors(record.producer, 'producer', record.content.actor));
+  if (record.content.kind === 'message') for (const { at, fill } of CONTENT_KINDS.message(record.content)) {
+    errors.push(...nested(fill).flatMap((each) => messageAuthorErrors(each, record.content.actor)).map((error) => `${at}.${error}`));
+  }
   if (errors.length) return fail(errors);
   const paths = new Set();
   (record.values ?? []).forEach((entry, index) => {
@@ -246,6 +258,13 @@ function collect(target, { versions = {}, fixed = [], producer, messageId }) {
     ...(values.length ? { values } : {}), fixed: regions } };
 }
 
+// A copy of the options. The getters and the toJSON functions of the page run only here, before the kit reads the target.
+function copyOptions({ fixed = [], ...data }) {
+  const copy = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)
+    .map(([key, value]) => [key, JSON.parse(JSON.stringify(value) ?? 'null')]));
+  return { ...copy, fixed: [...fixed].map(({ name, elements }) => ({ name: String(name), elements: [...elements] })) };
+}
+
 // Make the record of a target as it shows now: a kit element, a region element of a surface, or a thread with
 // options.messageId. The start page of each bound source must be open. options gives the values that only the page
 // knows: versions (source name to version), theme, fixed ([{ name, elements }]) and producer. Gives { errors, record }.
@@ -254,21 +273,28 @@ export function captureReplay(target, options = {}) {
     if (!isObject(options)) throw new TypeError('options: must be an object');
     const unknown = Object.keys(options).find((key) => !OPTION_KEYS.includes(key));
     if (unknown !== undefined) throw new TypeError(`options: unknown key ${unknown.slice(0, 40)}`);
-    const given = { ...options };
+    const given = copyOptions(options);
     if (inReplay(target)) throw new TypeError('target: is in a replay');
     // During a clear, an owner can still have the content of the old session.
     if (sessionClearing()) throw new TypeError('target: the session changes now');
     const { at: count } = sessionToken(null);
+    const place = sessionOf(target);
     const { elements, parts } = collect(target, given);
+    const tokens = elements.map(([, element]) => element[GIVEN]);
     if (!sessionShows(target)) throw new TypeError('target: the session is not current');
-    for (const [at, element] of elements) {
-      if (!sessionCurrent(element, element[GIVEN])) throw new TypeError(`${at}: the fill does not belong to the current session`);
-    }
-    // The checks call the read function of the page. It can change a session or fill an element, so compare again.
-    const same = sessionToken(null).at === count && JSON.stringify(collect(target, given).parts) === JSON.stringify(parts);
-    if (!same) throw new TypeError('target: the content changed during the capture');
+    elements.forEach(([at, element], index) => {
+      if (!sessionHolds(element, tokens[index])) throw new TypeError(`${at}: the fill does not belong to the current session`);
+    });
     const { theme = 'default' } = given;
-    return Object.freeze(readReplay({ format: SCHEMA.properties.format.const, captured: new Date().toISOString(), kit: KIT_VERSION, theme, ...parts }));
+    const result = readReplay({ format: SCHEMA.properties.format.const, captured: new Date().toISOString(), kit: KIT_VERSION, theme, ...parts });
+    // The checks call the read function of the page. It can change a session, move the target or fill an element. No page
+    // code runs after this compare.
+    const now = collect(target, given);
+    const same = sessionToken(null).at === count && sessionOf(target) === place && now.elements.length === elements.length
+      && now.elements.every(([, element], index) => element === elements[index][1] && element[GIVEN] === tokens[index] && sessionSame(element, tokens[index]))
+      && JSON.stringify(now.parts) === JSON.stringify(parts);
+    if (!same) throw new TypeError('target: the content changed during the capture');
+    return Object.freeze(result);
   } catch (error) {
     return Object.freeze({ errors: list([String(error?.message ?? error)]), record: null });
   }

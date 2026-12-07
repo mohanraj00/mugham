@@ -14,7 +14,7 @@ const sessions = new WeakMap();
 let switches = 0;
 
 // An owner is a node that keeps content of a session or of a person: a thread, a bound source view, a region, a queue
-// root, or an element with typed text, files or an action. resets has the { reset, blank } entries of each owner. The
+// root, or a kit element with a fill. resets has the { reset, blank } entries of each owner. The
 // map holds no node alive, and refs holds only weak references.
 const resets = new WeakMap();
 const refs = new Set();
@@ -35,7 +35,8 @@ export const sessionClearing = () => work !== null;
 // The key of the element method that clears the text, the files and the action state that a person gave.
 export const PERSON = Symbol('mugham person state');
 
-// The key of the session token of the fill of an element. A new render of the same fill keeps it.
+// The key of the session token of the fill of an element. A new render of the same fill keeps it. The element is an owner, so
+// sessionHolds tells if the fill still belongs to the first session that governed the element.
 export const GIVEN = Symbol('mugham fill session');
 
 const isObject = (value) => value !== null && (typeof value === 'object' || typeof value === 'function');
@@ -161,9 +162,6 @@ export function watchConnect(type) {
       if (resets.has(at) && moved(at)) owners.push(at);
     }
     if (owners.length) clear(owners);
-    // A fill from a time with no session belongs to the first session that governs its element.
-    const now = switches && this[GIVEN]?.binding === null && this.isConnected ? sessionOf(this) : null;
-    if (now) this[GIVEN] = Object.freeze({ ...this[GIVEN], binding: now, value: now.value });
     connectedCallback?.call(this);
   };
   watched.add(value);
@@ -193,7 +191,7 @@ function clear(owners) {
       return null;
     }
   };
-  const nodes = [...refs].map((ref) => ref.deref());
+  const nodes = [...refs].map((ref) => ref.deref()).filter((node) => rowRoots.has(node));
   const all = new Set(owners);
   for (const root of all) for (const node of nodes) if (rowRoots.get(node) === root) all.add(node);
   for (const node of all) {
@@ -277,10 +275,14 @@ export function sessionSame(node, token) {
   return own === (sessionOf(node) ?? (node.isConnected === false ? own : null)) && Math.max(own?.changed ?? 0, cleared.get(node) ?? 0) <= token.at;
 }
 
+// True if the owner node has the session of token and can show its content now. The read of the page can change the session
+// or move node, so compare again after it.
+export const sessionHolds = (node, token) => sessionSame(node, token) && sessionShows(node) && sessionSame(node, token);
+
 // Call it after an owner shows content, if page code can run during the paint. If the session of token ended, is not the
 // session of node now or does not agree with read, the owner is clear again, and the result is false.
 export function sessionStays(node, token) {
-  if (sessionSame(node, token) && sessionShows(node)) return true;
+  if (sessionHolds(node, token)) return true;
   clear([node]);
   return false;
 }
