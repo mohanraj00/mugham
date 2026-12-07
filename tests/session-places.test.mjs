@@ -1441,6 +1441,65 @@ test('a refused push or arrange off the page sends its discard event to the root
   desk.remove();
 });
 
+// Fixed rows of the outer session ana, open below the nearer session ben.
+const outer = async (names) => {
+  const at = open();
+  const inner = new Page('div');
+  at.desk.append(inner);
+  bindSource(at.desk, 'loans', { columns: COLUMNS, key: 'id', rows: ROWS });
+  const { session: near } = bindSession(inner, { value: BEN });
+  bindSource(inner, 'own', { columns: COLUMNS, key: 'id', rows: [{ ...ROWS[0], title: 'Row of ben' }] });
+  const nodes = names.map((name) => kit.mount(name, SOURCES[name], { parent: inner }));
+  await settle();
+  return { ...at, inner, near, nodes };
+};
+for (const name of ['table', 'data-grid', 'chart', 'card-grid']) {
+  for (const end of ['change', 'sign-out']) {
+    test(`an open ${name} below a nearer session loses the fixed rows of the outer session after its ${end}`, async () => {
+      const { desk, record, session, inner, nodes: [node] } = await outer([name]);
+      assert.ok(shown(node).includes(TEXT));
+      const text = kit.mount('field', note.data, { parent: inner });
+      type(control(text), 'Text of ben');
+      const own = kit.mount(name, { ...SOURCES[name], source: { ...SOURCES[name].source, source: 'own' } }, { parent: inner });
+      await settle();
+      assert.ok(shown(own).includes('Row of ben'));
+      record.value = end === 'change' ? 'cem@west#1' : null;
+      if (end === 'change') session.change(record.value);
+      else session.end();
+      assert.ok(!shown(node).includes(TEXT));
+      assert.ok(shown(own).includes('Row of ben') && shown(text).includes('Text of ben'));
+      await settle();
+      assert.ok(!shown(node).includes(TEXT));
+      assert.equal(node.dataset.state, 'refused');
+      desk.remove();
+    });
+  }
+  test(`a ${name} that opened another source or closed keeps no record of the outer session`, async () => {
+    const { desk, record, session, nodes: [node, closed] } = await outer([name, 'data-grid']);
+    node.fill = kit.outer(name, { ...SOURCES[name], source: { ...SOURCES[name].source, source: 'own' } });
+    closed.fill = kit.outer('data-grid', { label: 'Notes', columns: SOURCES['data-grid'].columns,
+      rows: [fill('data-grid-row', { key: 'A-1', label: 'First', cells: [fill('text-cell', { value: 'Plain' })] })] });
+    closed.action = { tool: 'note.set', title: 'Notes', rows: { 'A-1': 'First' }, columns: { title: { label: 'Title', type: 'text' } } };
+    await settle();
+    key(cell(closed), 'Enter');
+    type(control(closed), 'Text of ben');
+    record.value = null;
+    session.end();
+    assert.ok(shown(node).includes('Row of ben') && shown(closed).includes('Text of ben'));
+    await settle();
+    assert.ok(shown(node).includes('Row of ben') && shown(closed).includes('Text of ben'));
+    desk.remove();
+  });
+}
+
+test('an open of fixed rows with no host element gives the rows', async () => {
+  const { resolveSource } = await import('../src/render/source.js');
+  const { desk } = open();
+  bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', rows: ROWS });
+  for (const options of [undefined, { host: undefined }, { host: null }]) assert.equal((await resolveSource(desk, 'loans', options)).length, 2);
+  desk.remove();
+});
+
 // Random orders of the same few calls, with a fixed seed. The expected result comes from docs/contracts/session.md, and
 // the model reads no state of the kit. Each content and each action has the name of the period of its session: the time
 // from a bind, a change or an end to the next one. After each step:
@@ -1450,7 +1509,7 @@ test('a refused push or arrange off the page sends its discard event to the root
 //   the page can send while the session of the action has the same period;
 // - after a sign-out, the kit calls no fetch.
 // Content that the kit must show is also checked, so a kit that shows nothing does not pass.
-const SEED = 314;
+const SEED = Number(process.env.MUGHAM_SEED ?? 314);
 const SEQUENCES = Number(process.env.MUGHAM_SEQUENCES ?? 1500);
 const STEPS = 20;
 const random = (seed) => () => {

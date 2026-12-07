@@ -23,6 +23,13 @@ const gone = new FinalizationRegistry((ref) => refs.delete(ref));
 // kit or the page holds and puts back later.
 const last = new WeakMap();
 
+// The session of the fixed rows that an owner shows. It can be above the session of the owner. Its change clears the owner.
+const uses = new WeakMap();
+export function sessionUses(node, binding) {
+  if (binding && resets.has(node)) uses.set(node, binding);
+  else uses.delete(node);
+}
+
 // The later calls and the errors of a clear while it removes the content of the owners, or null. The browser can send
 // change, blur and focusout when a focused control goes. An element must not save or send the text of the old person then.
 let work = null;
@@ -127,12 +134,12 @@ export function bindSession(root, options) {
   return Object.freeze({ errors: Object.freeze([]), session });
 }
 
-// True if a change of binding ends the content of node: the binding is above node now, or it is the last session of
-// node. An owner off the page with no known session can have content of any session, so each change ends it.
+// True if a change of binding ends the content of node: the binding is above node now, it is the last session of node,
+// or node shows its fixed rows. An owner off the page with no known session can have content of any session, so each change ends it.
 function ends(binding, node) {
   const now = sessionOf(node);
   const before = last.get(node) ?? null;
-  return now === binding || before === binding || (!now && !before && node.isConnected === false);
+  return now === binding || before === binding || uses.get(node) === binding || (!now && !before && node.isConnected === false);
 }
 
 // Record the session that governs an owner now. True if its content is of another session.

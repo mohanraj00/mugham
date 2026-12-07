@@ -4,7 +4,7 @@
 // never calls the model and never fetches again.
 import { el } from './dom.js';
 import { SourceError, checkView, openView, sourceColumns, sourceRoot } from './source.js';
-import { discardResult, onSessionChange, sessionCurrent, sessionShows, sessionToken } from '../session.js';
+import { discardResult, onSessionChange, sessionCurrent, sessionShows, sessionToken, sessionUses } from '../session.js';
 
 // The page size that a component uses when it declares the operation page and the fill gives no page state.
 export const DEFAULT_PAGE_SIZE = 25;
@@ -196,6 +196,7 @@ export class SourceView {
     this.#abort?.abort();
     this.#abort = null;
     this.#run += 1;
+    sessionUses(this.#host, null);
     this.#opening = false;
     this.#bar.replaceChildren();
     this.#selects = [];

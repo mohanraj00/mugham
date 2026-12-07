@@ -2,7 +2,7 @@
 // The page binds each source in code. A fill names a source, its shown columns and a view state.
 // The view state can only narrow the rows that the page resolved. It never contains code.
 
-import { discardResult, sessionCurrent, sessionKeeps, sessionOf, sessionToken } from '../session.js';
+import { discardResult, sessionCurrent, sessionKeeps, sessionOf, sessionToken, sessionUses } from '../session.js';
 import { countHint, diagnostic, errorTexts } from './diagnostics.js';
 
 export const COLUMN_TYPES = Object.freeze(['text', 'number', 'date', 'boolean', 'enum']);
@@ -468,6 +468,7 @@ export async function resolveSource(root, name, { signal, host = root } = {}) {
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
   if (source.rows) {
     if (!keepsRows(source, root, host)) throw new SourceError(`source ${source.name}: the bound rows belong to an earlier session`);
+    sessionUses(host, source.binding);
     return source.rows;
   }
   const session = sessionToken(host);

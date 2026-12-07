@@ -117,7 +117,7 @@ The nearest session of the element that shows the rows governs a source, also wh
 
 ### Bound rows
 
-A source with `rows` has no fetch, so its rows belong to the session at the time of the bind. After a change or a sign-out, the kit does not show them. The same applies if the page moves the root of the source to another session, and to an element below a nearer session: the rows end with the session in which the page bound them. After a sign-out, an element that names the source shows `loading`. After a change or a move, it shows a refusal. Do one of these:
+A source with `rows` has no fetch, so its rows belong to the session at the time of the bind. After a change or a sign-out, the kit does not show them. The same applies if the page moves the root of the source to another session, and to an element below a nearer session: the rows end with the session in which the page bound them. If such an element is open, a change or a sign-out of the outer session clears it in the same task. A data grid then also loses its edits that are not sent, because they are edits of those rows. Other elements below the nearer session keep their content. After a sign-out of its nearest session, an element that names the source shows `loading`. In each other case, it shows a refusal. Do one of these:
 
 - Bind the source with `fetch`, so that each open gives the rows of the current session.
 - After the change or the move, call `bindSource` again with the same name on the same root and the rows of the new session, then fill the element again. The second bind is permitted only if the first rows cannot show at that root now.
