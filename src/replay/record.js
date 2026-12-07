@@ -6,8 +6,8 @@ import { BOUND_CONTEXT, bindingErrors, boundDiagnostics, contextOf, isBindValue 
 import { producerErrors } from '../envelope/envelope.js';
 import { errorTexts } from '../render/diagnostics.js';
 import { STORED_GROUPS, groupValue } from '../render/group.js';
-import { BRAND, CONTRACTS } from '../render/registry.js';
-import { VIEW_OPERATIONS, bindSource, checkView } from '../render/source.js';
+import { BRAND, CONTRACTS, registeredTag } from '../render/registry.js';
+import { VIEW_OPERATIONS, bindSource, checkView, matches, sourceShapeErrors } from '../render/source.js';
 import { authorErrors, fillErrors, schemaErrors, versionProblem } from '../render/validate.js';
 import { GIVEN, sessionClearing, sessionHolds, sessionOf, sessionSame, sessionShows, sessionToken } from '../session.js';
 import { KIT_VERSION } from '../version.js';
@@ -15,6 +15,9 @@ import { PART_NODES, inReplay, startOf } from './mark.js';
 
 const MAX_ERRORS = 20;
 const MAX_DEPTH = 40;
+const MAX_LIST = 10000;
+const MAX_ITEMS = 200000;
+const MAX_TEXT = 4000000;
 const OPTION_KEYS = ['versions', 'theme', 'fixed', 'producer', 'messageId'];
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -38,8 +41,24 @@ export function fillsOf(record) {
 export const isFill = (value) => isObject(value) && typeof value.component === 'string' && typeof value.version === 'string'
   && isObject(value.data);
 
-const tooDeep = (value, depth = 0) => depth > MAX_DEPTH
-  || (value !== null && typeof value === 'object' && Object.values(value).some((item) => tooDeep(item, depth + 1)));
+// A copy of value as JSON data. It stops at a limit during the copy, so a large value does not use the time of the page.
+function copyData(value) {
+  const depths = new WeakMap();
+  let items = 0;
+  let text = 0;
+  const limit = (count, max, name) => { if (count > max) throw new RangeError(`(record): more than ${max} ${name}`); };
+  return JSON.parse(JSON.stringify(value, function count(key, item) {
+    limit(items += 1, MAX_ITEMS, 'items');
+    limit(text += key.length + (typeof item === 'string' ? item.length : 0), MAX_TEXT, 'characters');
+    if (item !== null && typeof item === 'object') {
+      const depth = (depths.get(this) ?? 0) + 1;
+      depths.set(item, depth);
+      limit(depth, MAX_DEPTH, 'levels');
+      limit(Array.isArray(item) ? item.length : Object.keys(item).length, MAX_LIST, 'items in a list');
+    }
+    return item;
+  }) ?? 'null');
+}
 
 // The fill and each fill in its data, at each depth.
 function nested(value, found = []) {
@@ -72,13 +91,16 @@ function groupErrors({ view, rows, groups }, path) {
     if (seen.has(value) || !agrees) return [`${path}.groups[${index}]: does not agree with the view and the rows`];
     seen.add(value);
   }
-  if ([...counts.keys()].some((value) => !seen.has(value))) return [`${path}.groups: missing the group of a row`];
-  return view.page && rows.length > view.page.size ? [`${path}.rows: more than one page`] : [];
+  return [...counts.keys()].some((value) => !seen.has(value)) ? [`${path}.groups: missing the group of a row`] : [];
 }
 
 // The errors of one source entry against its fill. The bind check of the kit checks the columns, the key and the rows.
 function sourceErrors(entry, fill, path) {
   const value = sourceOf(fill);
+  // A component that shows as text has no contract here, so each view operation is permitted.
+  const operations = available(fill.component, fill.version) ? CONTRACTS[fill.component].data.source.operations : VIEW_OPERATIONS;
+  const shape = sourceShapeErrors(value, operations, `${entry.at}.data.source`);
+  if (shape.length) return shape;
   if (entry.name !== value.source) return [`${path}.name: the fill names the source ${value.source}`];
   if (entry.total < entry.rows.length) return [`${path}.total: less than the count of the rows`];
   const names = entry.columns.map(({ name }) => name);
@@ -87,10 +109,14 @@ function sourceErrors(entry, fill, path) {
   const root = {};
   const bound = bindSource(root, entry.name, sourceSpec(entry)).errors;
   if (bound.length) return bound.map((error) => `${path}: ${error}`);
-  // A component that shows as text has no contract here, so each view operation is permitted.
-  const operations = available(fill.component, fill.version) ? CONTRACTS[fill.component].data.source.operations : VIEW_OPERATIONS;
   const errors = checkView(root, replayFill(fill, entry).data.source, operations).map((error) => `${path}: ${error}`);
-  return errors.length ? errors : groupErrors(entry, path);
+  if (errors.length) return errors;
+  const { view, rows } = entry;
+  const filters = [view.filter ?? []].flat();
+  const other = rows.findIndex((row) => !filters.every((filter) => matches(filter, row[filter.column])));
+  if (other >= 0) return [`${path}.rows[${other}]: does not agree with the stored filter`];
+  if (view.page && rows.length > view.page.size) return [`${path}.rows: more than one page`];
+  return groupErrors(entry, path);
 }
 
 // The fill that a replay shows for a source entry: the start view, with the stored rows as the first page.
@@ -106,6 +132,8 @@ export const sourceSpec = ({ columns, key, rows, groups }) => ({ columns, rows, 
 export const storedContext = (entry) => (entry ? contextOf(entry.values, entry.bound, CONTRACTS, 'values') : null);
 export const valuesAt = ({ values = [] }, at) => values.find((entry) => entry.at === at) ?? null;
 
+const fail = (errors) => ({ errors: list(errors), record: null });
+
 // The actor rule of the thread for a component of a message. The page can bind another author only for a card, and never a
 // person in a message of an agent or a system.
 function messageAuthorErrors(fill, actor) {
@@ -116,14 +144,20 @@ function messageAuthorErrors(fill, actor) {
 // Read a record one time as JSON data. Gives { errors, record }: record is a copy, or null if the errors list is
 // not empty. A version that is not available is not an error, because the replay shows its values as text.
 export function readReplay(value) {
-  const fail = (errors) => ({ errors: list(errors), record: null });
   let record;
   try {
-    record = JSON.parse(JSON.stringify(value));
-    if (tooDeep(record)) return fail([`(record): more than ${MAX_DEPTH} levels`]);
-  } catch {
-    return fail(['(record): must be JSON data']);
+    record = copyData(value);
+  } catch (error) {
+    return fail([error instanceof RangeError && error.message.startsWith('(record): ') ? error.message : '(record): must be JSON data']);
   }
+  try {
+    return checkRecord(record);
+  } catch {
+    return fail(['(record): the kit cannot check the record']);
+  }
+}
+
+function checkRecord(record) {
   const schema = schemaErrors(record, SCHEMA, SCHEMA, '', '(record)');
   if (schema.length) return fail(schema);
   const errors = [];
@@ -154,6 +188,7 @@ export function readReplay(value) {
       errors.push(`${at}: ${error.message}`);
     }
   }
+  if (errors.length) return fail(errors);
   const withSource = new Map(fills.filter(({ fill }) => sourceOf(fill)).map(({ at, fill }) => [at, fill]));
   const seen = new Set();
   record.sources.forEach((entry, index) => {
@@ -182,12 +217,14 @@ function asTextReason(record, at, fill) {
 }
 
 // What a replay of a valid record misses: { reasons, asText }. asText has the path of each fill that shows as text.
-// theme is the name of the theme that the page shows now.
-export function missingParts(record, { theme = 'default' } = {}) {
+// theme is the name of the theme that the page shows now. components has the names of the registered components that the page
+// permits in a replay. Each other one shows as text, because its element is page code.
+export function missingParts(record, { theme = 'default', components = [] } = {}) {
   const reasons = new Set();
   const asText = new Set();
   for (const { at, fill } of fillsOf(record)) {
-    const reason = asTextReason(record, at, fill);
+    const code = nested(fill).find(({ component }) => registeredTag(component) && !components.includes(component));
+    const reason = asTextReason(record, at, fill) ?? (code ? `The page does not permit the component ${code.component} in a replay.` : null);
     if (!reason) continue;
     reasons.add(reason);
     asText.add(at);
@@ -206,13 +243,18 @@ function contentOf(target, messageId) {
     // The page owns the child elements. They are not in the fill, so a record cannot show them again.
     if (element.childElementCount) throw new TypeError(`${at}: the element has child elements, and a record has only fills`);
     elements.set(at, element);
-    return structuredClone(element.fill);
+    const fill = structuredClone(element.fill);
+    // The record has only the parts of the start view that the first screen shows.
+    const view = sourceOf(fill)?.view && startOf(element)?.view;
+    if (view) fill.data.source.view = view;
+    return fill;
   };
   if (typeof target?.[PART_NODES] === 'function') {
     const message = target.messages.find((item) => item.messageId === messageId);
     if (!message) throw new TypeError('messageId: the thread has no message with this id');
     if (message.state !== 'final') throw new TypeError('messageId: the message is not final');
-    const nodes = target[PART_NODES](messageId);
+    const nodes = target[PART_NODES](message);
+    if (!nodes) throw new TypeError('messageId: the message changed, and the thread does not show the change yet');
     const parts = message.parts.map((part, index) => {
       if (part.type === 'text') return { type: 'text', text: part.text };
       if (part.type === 'component') return { type: 'component', fill: take(nodes[index], `content.parts[${index}].fill`) };

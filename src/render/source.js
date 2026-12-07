@@ -839,7 +839,7 @@ export function sourceShapeDiagnostics(value, operations, path) {
   }
 }
 
-function matches(filter, cell) {
+export function matches(filter, cell) {
   if (cell === null) return false;
   if (Object.hasOwn(filter, 'equals')) return cell === filter.equals;
   if (Object.hasOwn(filter, 'not-equals')) return cell !== filter['not-equals'];
@@ -909,11 +909,16 @@ export function applyView(root, rows, value, operations) {
   }
 }
 
-function startPage(source, rows, { columns, view = {} }) {
-  const used = [source.key, view.sort?.column, view.group?.column, ...[view.filter ?? []].flat().map(({ column }) => column)];
-  const needed = new Set([...columns, ...used.filter((name) => typeof name === 'string')]);
+// The first screen shows the columns of the value, the group column in each header, the key in each Details button and the
+// equals filter of an enum column in its select. The rows are in their order, so a sort by a hidden column is not necessary.
+function startPage(source, rows, { columns, view = {} }, operations) {
+  const needed = new Set([...columns, ...[view.group?.column, operations.includes('expand') ? source.key : null].filter(Boolean)]);
+  const filters = [view.filter ?? []].flat().filter((each) => needed.has(each.column) || (Object.hasOwn(each, 'equals') && source.choices.has(each.column)));
+  for (const { column } of filters) needed.add(column);
   const page = applyChecked(source, rows, { columns: [...needed], view });
-  return { ...(source.key ? { key: source.key } : {}), columns: source.columns.filter(({ name }) => needed.has(name)), view,
+  const { sort, filter, expand, ...rest } = view;
+  const start = { ...(sort && needed.has(sort.column) ? { sort } : {}), ...(filters.length ? { filter: filters } : {}), ...rest, ...(page.expanded ? { expand } : {}) };
+  return { ...(needed.has(source.key) ? { key: source.key } : {}), columns: source.columns.filter(({ name }) => needed.has(name)), view: start,
     rows: page.rows, ...(page.groups ? { groups: page.groups.map(({ value, collapsed, count }) => ({ value, collapsed, count })) } : {}),
     total: page.page.total };
 }
@@ -935,9 +940,8 @@ export async function openView(root, value, operations, { signal, host } = {}) {
   return Object.freeze({
     value: () => structuredClone(current),
     result: () => result,
-    // The start page for a replay record (src/replay/record.js): the rows before a change of the person, with only
-    // the shown columns, the key column and the columns of the start view.
-    start: () => startPage(source, rows, start),
+    // The start page for a replay record (src/replay/record.js): the rows before a change of the person, with only what shows.
+    start: () => startPage(source, rows, start, declared),
     // Give a list of error texts. If the list is empty, the new view state is in use.
     change(view) {
       const next = checkedCopy(root, { ...base, view }, declared);

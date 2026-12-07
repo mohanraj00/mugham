@@ -61,13 +61,20 @@ const CSS = sheet(`
 const who = ({ type, id, name }) => `${type} ${id}${name ? ` (${name})` : ''}`;
 const plain = (value) => (value === null ? '' : String(value));
 
+// An element with many children. A call with each child as an argument can be too large for the browser.
+const elOf = (tag, children) => {
+  const node = el(tag);
+  for (const child of children) node.append(child);
+  return node;
+};
+
 // The stored values of a fill as text. A link, an image and markup in a value stay text.
 function valueText(value, values) {
   if (isFill(value)) return fillText(value, null, values);
-  if (Array.isArray(value)) return el('ul', {}, ...value.map((item) => el('li', {}, valueText(item, values))));
+  if (Array.isArray(value)) return elOf('ul', value.map((item) => el('li', {}, valueText(item, values))));
   if (isBindValue(value) && Object.hasOwn(values, value.bind)) return valueText(values[value.bind], {});
   if (value !== null && typeof value === 'object') {
-    return el('dl', {}, ...Object.entries(value).flatMap(([key, item]) => [el('dt', {}, key), el('dd', {}, valueText(item, values))]));
+    return elOf('dl', Object.entries(value).flatMap(([key, item]) => [el('dt', {}, key), el('dd', {}, valueText(item, values))]));
   }
   return plain(value);
 }
@@ -154,10 +161,12 @@ function details({ kit, theme, contracts, sources, producer }) {
 }
 
 // Show a record read-only at the end of parent. theme is the name of the theme that the page shows now. With a
-// session bound above parent, session is the session value of the call that asked for the record. Gives
-// { errors, state, remove }. state is full, partial, refused (only a notice shows) or late (nothing shows). A parent that
-// is not on the page has no session that the kit can compare, so nothing shows there.
-export function showReplay(parent, value, { theme = 'default', session } = {}) {
+// session bound above parent, session is the session value of the call that asked for the record.
+// components names the registered components that can show. Gives { errors, state, remove }. state is full, partial,
+// refused (only a notice shows) or late (nothing shows). A parent that is not on the page has no session that the kit can
+// compare, so nothing shows there.
+export function showReplay(parent, value, { theme = 'default', session, components = [] } = {}) {
+  const permitted = [...components];
   const nothing = (error, state) => Object.freeze({ errors: Object.freeze([error]), state, remove() {} });
   if (!parent?.isConnected) return nothing('parent: must be on the page', 'refused');
   const late = () => {
@@ -202,7 +211,7 @@ export function showReplay(parent, value, { theme = 'default', session } = {}) {
     host.dataset.state = 'refused';
     root.append(el('p', { class: 'replay', role: 'status' }, NOTICE));
   } else {
-    const missing = missingParts(record, { theme });
+    const missing = missingParts(record, { theme, components: permitted });
     missing.reasons.forEach((reason) => reasons.add(reason));
     const entries = new Map(record.sources.map((entry) => [entry.at, entry]));
     const shown = [];

@@ -511,9 +511,11 @@ export class MuThread extends HTMLElement {
     return held;
   }
 
-  // The part nodes of one message, for the capture of a replay record (src/replay/record.js).
-  [PART_NODES](messageId) {
-    return [...(this.#items.get(messageId)?.nodes ?? [])];
+  // The part nodes of one message, for the capture of a replay record (src/replay/record.js). Null if the screen does not
+  // show this message yet, or if a pending action or an open confirm step holds an old part.
+  [PART_NODES](message) {
+    const entry = this.#items.get(message.messageId);
+    return entry?.json === stable(message) ? [...(entry.nodes ?? [])] : null;
   }
 
   #busy(node) {

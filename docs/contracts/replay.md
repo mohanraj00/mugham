@@ -49,7 +49,13 @@ Two components can show one source with different views. Thus an entry belongs t
 | `total` | The count of the rows of the start view on all pages. With a group, it counts only the rows of the open groups. |
 | `groups` | Only with a group in the view. The group headers of the start page, in their order: a list of `{ value, collapsed, count }`. `count` is the count of the rows of the group on all pages. |
 
-An entry has only the shown columns, the key column and the columns that the start view uses. The detail of an expanded row shows only the shown columns. A closed group has its header in `groups`, and the record has none of its rows. A sort, a filter or a page change of the person does not change the entry.
+An entry has only what the first screen shows:
+
+- the shown columns and the group column;
+- the key column, if the component has Details buttons, because each button names its key;
+- the column of an `equals` filter on an enum column, because its select shows the value.
+
+The entry has no other filter or sort by a hidden column. The rows keep the order that the person saw. It has the key of an expanded row only if the first page showed that row. The fill in the record has the same start view. The detail of an expanded row shows only the shown columns. A closed group has its header in `groups`, and the record has none of its rows. A sort, a filter or a page change of the person does not change the entry.
 
 ### The bound values
 
@@ -58,7 +64,7 @@ A fill can name a value of the page with `{ "bind": "<name>" }`. The fill in the
 | Key | Value |
 |---|---|
 | `at` | The path of the fill in the record, for example `content.items[0]`. |
-| `values` | The bindings that the fill names. A binding that the fill does not name is not in the record. |
+| `values` | The bindings that the fill names. A binding that the fill does not name is not in the record. A bound value in a closed card is in the record, because the person can open the card on that screen. |
 | `bound` | The meanings that the region permits for each bound field. |
 
 ## Make a record
@@ -69,7 +75,7 @@ The target is one of these:
 
 - a kit element;
 - a region element of a surface, with the attribute `data-mu-region`;
-- a `mu-thread`, with the option `messageId`. The message must be final.
+- a `mu-thread`, with the option `messageId`. The message must be final, and the thread must show it. If a change of the message waits for a paint, or if a pending action or an open confirm step holds an old part, the function gives an error.
 
 | Option | Value |
 |---|---|
@@ -80,6 +86,14 @@ The target is one of these:
 | `messageId` | The message of a thread. |
 
 Call the function after the first page of each source is open. Before that, the function gives an error. An element with child elements also gives an error, because the page owns the child elements and a fill does not have them.
+
+### The check of a record
+
+The check does not throw. It refuses a record if one of these conditions is true:
+
+- The record has more than 40 levels, 200,000 items, 4,000,000 characters, or 10,000 items in one list or object. The check stops at the limit during the copy.
+- A stored row does not agree with a stored filter, or an entry has more rows than one page.
+- A fill, a source reference or a group does not agree with its rules.
 
 ### The session of a record
 
@@ -100,7 +114,7 @@ The record obeys the actor rule of the [thread](../../src/thread/README.md). In 
 
 ## Show a record
 
-`showReplay(parent, record, { theme, session })` from `src/replay/show.js` adds the replay at the end of `parent`. The parent must be on the page. The function gives `{ errors, state, remove }`. `remove()` takes the replay off the page. `theme` is the name of the theme that the page shows now, and its default is `default`. Call `define()` of `src/components/index.js` first.
+`showReplay(parent, record, { theme, session, components })` from `src/replay/show.js` adds the replay at the end of `parent`. The parent must be on the page. The function gives `{ errors, state, remove }`. `remove()` takes the replay off the page. `theme` is the name of the theme that the page shows now, and its default is `default`. Call `define()` of `src/components/index.js` first.
 
 | `state` | What shows |
 |---|---|
@@ -117,7 +131,7 @@ The record obeys the actor rule of the [thread](../../src/thread/README.md). In 
 4. A person can change only the order and the page of the stored rows, and can open and close the parts of a component.
 5. If the source had more rows than the record, a line gives the two counts.
 6. A sort changes the order of the rows in each group. The groups keep their stored order.
-7. A control of a registered component is not active. The page owns the code of a registered component, so that code must not read data of the page or call a service when it renders.
+7. A registered component shows as text, also in a kit component, because its element is page code. To show it, name it in the list `components`. Its controls are then not active, and its code must not read data of the page or call a service.
 
 ### The version check
 
@@ -127,6 +141,7 @@ The record obeys the actor rule of the [thread](../../src/thread/README.md). In 
 | The kit does not have a contract version, or the element is not defined | `partial`. The fill shows its stored values as text, and the stored rows as a plain table. |
 | A fill has an image | `partial`. The record does not have the image file, so the kit does not load it. The fill shows as text. |
 | The record does not have each bound value that a fill names | `partial`. The fill shows as text. |
+| `components` does not name a registered component of a fill | `partial`. The fill shows as text. |
 | The theme is not the theme of the page | `partial`. The components show in the theme of the page. |
 
 The kit never shows a value that is not in the record. A version is available if the version rule of a fill accepts it ([catalog](../../catalog/README.md)).

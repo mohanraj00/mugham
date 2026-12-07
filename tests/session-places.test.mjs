@@ -3172,6 +3172,103 @@ for (const name of ['table', 'data-grid']) {
   });
 }
 
+// A record has only what the first screen shows.
+for (const name of ['table', 'data-grid', 'card-grid', 'chart']) {
+  test(`a record of a ${name} has no column, filter or open row that did not show`, async () => {
+    const { desk } = open();
+    bindSource(desk, 'loans', { columns: [...COLUMNS, { name: 'secret', type: 'text' }], key: 'id', rows: [['A-1', 5], ['A-2', 1], ['A-3', 9], ['A-4', 3]].map(([id, fee]) =>
+      ({ id: `key-${id}`, title: `Title ${id}`, fee, state: 'open', secret: 'hidden-text' })) });
+    const expands = GROUPED.includes(name);
+    const shows = name === 'chart' ? ['title', 'fee'] : ['title'];
+    const by = name === 'chart' ? 'secret' : 'fee';
+    const view = { sort: { column: by, order: 'ascending' }, filter: [{ column: 'secret', contains: 'hidden' }, { column: 'state', equals: 'open' }],
+      page: { size: 2, index: 0 }, ...(expands ? { expand: { key: 'key-A-3' } } : {}) };
+    const data = SOURCES[name];
+    const node = kit.mount(name, { ...data, source: { ...data.source, columns: shows, view } }, { parent: desk });
+    await ticks();
+    assert.notEqual(node.dataset.state, 'refused');
+    const { errors, record } = take({ node });
+    assert.deepEqual(errors, []);
+    const [entry] = record.sources;
+    assert.deepEqual(entry.columns.map((column) => column.name).sort(), [...shows, 'state', ...(expands ? ['id'] : [])].sort());
+    assert.equal(entry.view.sort, undefined);
+    assert.deepEqual([entry.view.filter].flat(), [{ column: 'state', equals: 'open' }]);
+    assert.equal(entry.rows.length, 2);
+    if (by === 'fee') assert.deepEqual(entry.rows.map((row) => row.title), ['Title A-2', 'Title A-4'], 'the order of the hidden column');
+    assert.doesNotMatch(JSON.stringify(record), /hidden|key-A-3|secret/);
+    const replay = showReplay(desk, record, { session: ANA });
+    await ticks();
+    assert.equal(replay.state, 'full');
+    const words = shown(desk.children.at(-1));
+    assert.ok(words.indexOf(entry.rows[0].title) < words.indexOf(entry.rows[1].title));
+    leave(desk);
+  });
+}
+
+test('a capture of a thread describes only a screen that shows', () => {
+  const { desk } = open();
+  const node = thread(desk);
+  const push = (event) => node.push(event, { session: ANA });
+  for (const event of message()) push(event);
+  const { messageId } = node.messages[0];
+  const late = take({ node, options: { messageId } });
+  assert.equal(late.record, null);
+  assert.match(late.errors[0], /^messageId: .*does not show/);
+  paint();
+  assert.deepEqual(take({ node, options: { messageId } }).errors, []);
+  // Another message that waits for its paint does not stop the capture of this one.
+  for (const event of message('Next')) push(event);
+  assert.deepEqual(take({ node, options: { messageId } }).errors, []);
+  leave(desk);
+});
+test('a capture of a thread gives an error while a pending action holds a part', async () => {
+  const { desk } = open();
+  const node = thread(desk);
+  node.bind = () => RENEW;
+  node.perform = () => new Promise(() => {});
+  const give = (label, producer) => {
+    const event = { ...snapshot('action-button', { label }), messageId: 'held' };
+    event.metadata = { mugham: { ...event.metadata.mugham, producer: { label: producer } } };
+    node.push(event, { session: ANA });
+  };
+  give('Renew', 'Maker one');
+  paint();
+  assert.equal(node.messages[0].state, 'final');
+  const held = { node, options: { messageId: 'held' } };
+  assert.deepEqual(take(held).errors, []);
+  click(button(find(node, (each) => each.tag === 'mu-action-button')));
+  give('Other', 'Maker two');
+  paint();
+  assert.match(shown(node), /Maker one/);
+  assert.match(take(held).errors[0], /^messageId: .*does not show/);
+  leave(desk);
+});
+
+test('a registered component of the page shows as text, and the page can permit it by name', async () => {
+  let made = 0;
+  class Meter extends MuElement {
+    static component = 'water-meter';
+    connectedCallback() { made += 1; this.dispatchEvent(new CustomEvent('meter-refresh', { bubbles: true, composed: true })); super.connectedCallback?.(); }
+    state() { return 'default'; }
+    render({ label }) { return [document.createTextNode(label)]; }
+  }
+  register({ name: 'water-meter', description: 'A meter label.', version: '1.0.0', data: { label: { type: 'text', size: 'line', required: true } } }, Meter);
+  const { desk } = open();
+  const heard = [];
+  desk.addEventListener('meter-refresh', () => heard.push('refresh'));
+  const node = kit.mount('water-meter', { label: TEXT }, { parent: desk });
+  const { errors, record } = take({ node });
+  assert.deepEqual(errors, []);
+  const before = [made, heard.length];
+  const replay = showReplay(desk, record, { session: ANA });
+  assert.equal(replay.state, 'partial');
+  assert.match(shown(desk.children.at(-1)), new RegExp(TEXT));
+  assert.deepEqual([made, heard.length], before);
+  assert.equal(showReplay(desk, record, { session: ANA, components: ['water-meter'] }).state, 'full');
+  assert.equal(made, before[0] + 1);
+  leave(desk);
+});
+
 // Random orders of the same few calls, with a fixed seed. The expected result comes from docs/contracts/session.md, and
 // the model reads no state of the kit. Each content and each action has the name of the period of its session: the time
 // from a bind, a change or an end to the next one. Content from a time with no session belongs to the first session that

@@ -158,3 +158,39 @@ test('a producer record obeys the rules of the envelope', () => {
   }
   assert.match(made({ label: 'Loans' }, PERSON)[0], /^producer: /);
 });
+
+test('a source reference that is not valid gives an error and does not throw', () => {
+  for (const version of ['1.0.0', '9.0.0']) {
+    for (const source of [{ source: 'payments', columns: 1 }, { source: 'payments', columns: [1] }, { source: 'payments', view: 1, columns: ['paid'] }, { columns: ['paid'] }, {}]) {
+      const item = { ...TABLE, version, data: { ...TABLE.data, source } };
+      const errors = validateReplay(record({ contracts: { table: version }, content: { kind: 'arrange', region: 'answer', items: [item] } }));
+      assert.notDeepEqual(errors, [], JSON.stringify(source));
+    }
+  }
+});
+
+test('the check stops at a limit of the items, the text and the levels during the copy', () => {
+  const large = (value) => record({ content: { kind: 'fill', fill: { component: 'later-part', version: '1.0.0', data: { value } } }, contracts: { 'later-part': '1.0.0' }, sources: [] });
+  assert.deepEqual(validateReplay(large(Array(10000).fill('a'))), []);
+  const reads = { count: 0 };
+  const item = { get a() { reads.count += 1; return 'a'; } };
+  const keys = Object.fromEntries(Array.from({ length: 10001 }, (_, index) => [`k${index}`, 1]));
+  const many = Array(9000).fill(Array(9000).fill(item));
+  let deep = 'a';
+  for (let level = 0; level < 5000; level += 1) deep = [deep];
+  const value = large('a');
+  for (const [name, data] of Object.entries({ list: Array(10001).fill(''), keys, many, deep, text: ['a'.repeat(3e6), 'a'.repeat(3e6)] })) {
+    value.content.fill.data.value = data;
+    assert.match(validateReplay(value)[0], /^\(record\): more than /, name);
+  }
+  assert.ok(reads.count < 300000);
+});
+
+test('each stored row agrees with the stored filter, and an entry has one page at most', () => {
+  const change = (view, more = {}) => validateReplay(record({ sources: [{ ...SOURCE, view, ...more }] }));
+  assert.deepEqual(change({ filter: { column: 'amount', 'at-least': 20 } }), []);
+  assert.match(change({ filter: { column: 'amount', 'at-least': 21 } })[0], /^sources\[0\]\.rows\[0\]: /);
+  assert.match(change({ filter: [{ column: 'amount', 'at-least': 20 }, { column: 'id', equals: 'P-1' }] })[0], /^sources\[0\]\.rows\[1\]: /);
+  assert.deepEqual(change({ page: { size: 2, index: 3 } }, { total: 9 }), []);
+  assert.match(change({ page: { size: 1, index: 0 } })[0], /^sources\[0\]\.rows: more than one page/);
+});
