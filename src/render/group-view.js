@@ -58,6 +58,8 @@ function groupHeader(source, group, width, control) {
 export function sourceViewRows(source, result, { columns, width, row, expandCell }) {
   const active = source.bar.getRootNode().activeElement;
   const before = controlIds.get(active);
+  const group = source.bar.querySelector('[part="group"]');
+  const current = () => source.bar.contains(group);
   let nextFocus;
   const control = (id, attributes, press, ...content) => {
     const { part } = attributes;
@@ -65,7 +67,7 @@ export function sourceViewRows(source, result, { columns, width, row, expandCell
     controlIds.set(button, { part, id });
     if (before?.part === part && before.id === id) nextFocus = button;
     button.addEventListener('click', () => {
-      if (button.isConnected) press();
+      if (button.isConnected && current()) press();
     });
     return button;
   };
@@ -105,6 +107,6 @@ export function sourceViewRows(source, result, { columns, width, row, expandCell
     for (const _ of result.rows) append();
   }
   return { lines, restore: () => {
-    if (before) (nextFocus ?? source.bar.querySelector('[part="group"]'))?.focus();
+    if (before && current()) (nextFocus ?? group).focus();
   } };
 }

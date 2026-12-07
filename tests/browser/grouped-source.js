@@ -20,6 +20,23 @@ export async function groupedSourceChecks(session, sessionId, base, modes, { eva
       step(`${mode}: both bound components show the start view and refuse a keyless expansion`,
         ready && (await run('muKeylessRefusal && muGroupedFetches === 2')), ready);
       if (!ready) continue;
+      const firstDetails = await run(`(() => {
+        const button = grouped('table', 'expand');
+        const root = button.getRootNode();
+        const area = root.querySelector('[part="table"]');
+        const header = root.querySelector('thead th button').closest('th');
+        const before = header.style.minWidth;
+        header.style.minWidth = '375px';
+        const left = area.getBoundingClientRect().left + area.clientLeft;
+        const right = left + area.clientWidth;
+        const rect = button.getBoundingClientRect();
+        const result = { width: innerWidth, scrollLeft: area.scrollLeft, overflow: area.scrollWidth > area.clientWidth,
+          visible: rect.width > 0 && rect.left >= Math.max(0, left) && rect.right <= Math.min(innerWidth, right) };
+        header.style.minWidth = before;
+        return result;
+      })()`);
+      step(`${mode}: the first table Details button is visible at 375 pixels with no horizontal scroll`,
+        firstDetails.width === 375 && firstDetails.overflow && firstDetails.scrollLeft === 0 && firstDetails.visible, firstDetails);
       const names = await axErrors(session, sessionId, [['combobox', 'Group by'], ['row', 'open (2 rows)'],
         ['button', 'open (2 rows)'], ['button', 'Details for L-1']], PAGE);
       step(`${mode}: the select, group row and two disclosure buttons have accessible names`, names.every(({ ok }) => ok), names);

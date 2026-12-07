@@ -39,6 +39,7 @@ export class SourceView {
   #columns = null;
   #run = 0;
   #opening = false;
+  #checkingChange = false;
   #abort = null;
   #wait;
   #label;
@@ -114,16 +115,18 @@ export class SourceView {
       return;
     }
     const root = this.#host.isConnected ? sourceRoot(this.#host, value.source) : null;
+    const columns = root && sourceColumns(root, value.source);
     const same = this.#value !== null && JSON.stringify(this.#value) === JSON.stringify(value) && root === this.#root;
     // A new render with the same source keeps the view state of the person. The other fields of the new fill can
     // change, so the check of the component runs again before the element shows the open view or waits on the fetch.
-    if (same && root && (this.#view || this.#opening)) {
-      const own = this.#check(this.#columns ?? sourceColumns(root, value.source));
+    // A fill inside the read of a view change starts a new open. A new binding also starts a new open.
+    if (same && columns && columns.columns === this.#columns?.columns && (this.#opening || (this.#view && !this.#checkingChange))) {
+      const own = this.#check(columns);
       if (own.length) {
         this.#fail(own);
         return;
       }
-      if (this.#view) {
+      if (this.#view && this.#shows()) {
         if (this.#newControls !== this.#wantsNewControls()) this.#build();
         this.#paint();
       }
@@ -148,7 +151,6 @@ export class SourceView {
       this.#fail(errors.map(fillPath));
       return;
     }
-    const columns = sourceColumns(root, value.source);
     const own = this.#check(columns);
     if (own.length) {
       this.#fail(own);
@@ -160,6 +162,7 @@ export class SourceView {
     const session = sessionToken(this.#host);
     this.#status.textContent = 'Loading the rows.';
     this.#opening = true;
+    this.#columns = columns;
     this.#wait();
     // A new open or a close aborts this signal, so the fetch of the page can stop.
     this.#abort = new AbortController();
@@ -171,9 +174,8 @@ export class SourceView {
         this.open(this.#value);
         return;
       }
-      if (run !== this.#run) return;
+      if (run !== this.#run || !this.#shows()) return;
       this.#view = view;
-      this.#columns = columns;
       this.#build();
       this.#paint();
     }, (text) => {
@@ -208,19 +210,26 @@ export class SourceView {
     this.#run += 1;
     rowRoots.delete(this.#host);
     this.#opening = false;
-    this.#bar.replaceChildren();
     this.#selects = [];
     this.#sorter = null;
     this.#group = null;
     this.#newControls = false;
     this.#previous = null;
     this.#next = null;
+    this.#bar.replaceChildren();
     this.#status.textContent = '';
   }
 
   // Change the view state. Give the errors, or an empty list.
   change(view) {
     if (!this.#view) return ['data.source: the rows are not open'];
+    if (this.#checkingChange) return [];
+    this.#checkingChange = true;
+    try {
+      if (!this.#shows()) return [];
+    } finally {
+      this.#checkingChange = false;
+    }
     const errors = this.#view.change(view);
     if (!errors.length) this.#paint();
     return errors.map(fillPath);
@@ -245,7 +254,6 @@ export class SourceView {
   }
 
   #paint() {
-    if (!this.#shows()) return;
     const result = this.#view.result();
     const { index, count, total } = result.page;
     const first = total ? index * result.page.size + 1 : 0;
