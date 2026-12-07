@@ -1,12 +1,13 @@
 import FILL_SCHEMA from '../catalog/schema/fill.schema.json' with { type: 'json' };
 import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type: 'json' };
-import { deliverReceipt } from './actions/action.js';
+import { deliverReceipt, refuseAction } from './actions/action.js';
 import { BRAND, CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/validate.js';
 import { BOUND_CONTEXT, boundDiagnostics, contextOf, resolveBindings, valuesOf } from './render/bind.js';
 import { correctionText, errorTexts } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
+import { discardResult, onSessionChange, sessionAccepts, sessionGiven, sessionOfEvent, sessionSame, sessionShows, sessionStays, sessionToken } from './session.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -69,11 +70,20 @@ function mountFill(name, data, { actor = null, parent, slot, action, ...options 
 const handled = new WeakSet();
 
 export function onAction(root, handler) {
+  return connectActions(root, handler, () => true);
+}
+
+// takes(event) tells if the handler can have the action. If no handler takes it, the element shows that nothing was sent.
+function connectActions(root, handler, takes) {
   const listen = (event) => {
     const element = event.composedPath?.()?.[0] ?? event.target;
     const request = event.detail;
     if (typeof element?.receipt !== 'function' || typeof request?.id !== 'string'
       || typeof request.tool !== 'string' || handled.has(event)) return;
+    if (!takes(event)) {
+      queueMicrotask(() => { if (!handled.has(event)) refuseAction(element, request); });
+      return;
+    }
     handled.add(event);
 
     const { id, tool, arguments: args } = request;
@@ -85,14 +95,30 @@ export function onAction(root, handler) {
 
 // Connects the action elements below root to an offline queue (docs/contracts/offline-queue.md). Each action goes
 // through the queue, online and offline. The queue gives the pending detail and the receipt to the element.
-// Returns a function that removes the listeners.
+// Returns a function that removes the listeners. A session change or a sign-out (src/session.js) closes the queue
+// and removes the listeners, so the queue of the old principal sends nothing more. Its records stay in the store.
+// The queue has one principal, so it takes an action or a step only from an element of its own session.
 export function queueActions(root, queue) {
-  const stopActions = onAction(root, (tool, args, id, request, element) => queue.perform(request, element));
-  const stopSteps = queue.listen(root);
-  return () => {
+  const given = sessionGiven(root);
+  // A root can move with no kit element below it, so the queue asks before each send. If read does not agree, it only waits.
+  const stays = () => sessionSame(root, given) && (sessionShows(root) || null);
+  const takes = (event) => sessionSame(root, given) && sessionOfEvent(event) === sessionToken(root).binding;
+  const stopActions = connectActions(root, (tool, args, id, request, element) => queue.perform(request, element), takes);
+  const stopSteps = queue.listen(root, takes, stays);
+  let stopped = false;
+  let stopSession = null;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
     stopActions();
     stopSteps();
+    stopSession?.();
   };
+  stopSession = onSessionChange(root, () => {
+    stop();
+    queue.close();
+  });
+  return stop;
 }
 
 // With values, the check reads each bound value of the fill, as mount does with the same values and bound.
@@ -155,6 +181,8 @@ export function validateArrange(value, declaration) {
 const arranged = new WeakMap();
 // The newest surface over each root and over each region element. Only that surface can arrange a region.
 const newest = new WeakMap();
+// The default content of the page in each region element: the nodes that no arrange fill made.
+const defaults = new WeakMap();
 const BUSY = new Set(['pending', 'confirm']);
 
 // The reuse key of an arrange item: the item as a stable text, with the version of each fill as its version key.
@@ -256,16 +284,47 @@ export function surface(root, declaration) {
   const owner = {};
   // A later surface over the same root or over the same region element replaces this surface.
   newest.set(root, owner);
-  for (const place of places.values()) newest.set(place, owner);
+  // The bound values belong to the session of each region now.
+  const given = new Map([...places].map(([name, place]) => [name, sessionGiven(place)]));
+  for (const place of places.values()) {
+    newest.set(place, owner);
+    const known = defaults.has(place);
+    // With no arranged item in the region, its children now are the default content.
+    if (!known || ![...place.childNodes].some((node) => arranged.has(node))) {
+      defaults.set(place, [...place.childNodes].filter((node) => !arranged.has(node)));
+    }
+    if (known) continue;
+    // A session change or a sign-out puts the default content of the page back in each region that the session governs,
+    // also in a region of an earlier surface. A region can have a nearer session than root.
+    const clear = () => place.replaceChildren();
+    onSessionChange(place, () => {
+      const kept = defaults.get(place);
+      if (place.childNodes.length === kept.length && kept.every((node, index) => place.childNodes[index] === node)) return null;
+      clear();
+      return () => place.replaceChildren(...kept);
+    }, clear);
+  }
   return Object.freeze({
     regions: Object.freeze(bounds.regions.map(({ name }) => name)),
-    arrange(value) {
+    // With a session bound above the region, give the session value of the call that asked for the fill as
+    // options.session. A fill with a missing or a different value is refused, and the regions do not change.
+    arrange(value, options) {
+      const target = places.get(value?.arrange) ?? root;
+      const late = () => {
+        discardResult(target, null, 'arrange');
+        return ['(arrange): the fill does not belong to the current session'];
+      };
+      if (!sessionAccepts(target, options?.session)) return late();
+      const session = sessionToken(target);
       const errors = arrangeErrors(value, bounds, CONTRACTS);
       if (errors.length) return errors;
       const place = places.get(value.arrange);
       // A model response for an older surface can come late. It cannot use the bindings of that surface.
       if (newest.get(root) !== owner || newest.get(place) !== owner) {
         return ['(arrange): a newer surface replaces this surface, so it cannot arrange a region'];
+      }
+      if (bounds.values && !sessionSame(place, given.get(value.arrange))) {
+        return ['(arrange): the values of this surface belong to an earlier session, so call surface again'];
       }
       // Page code can move a region element. A region outside the root of this surface is not a region of it.
       if (!root.contains(place) || place.dataset.muRegion !== value.arrange) {
@@ -325,10 +384,12 @@ export function surface(root, declaration) {
       for (const node of [...place.childNodes]) if (!nodes.includes(node)) node.remove();
       let next = place.firstChild;
       for (const node of nodes) {
+        if (!sessionStays(place, session)) return late();
         if (node === next) next = next.nextSibling;
         else place.insertBefore(node, next);
       }
-      return [];
+      // The code of a page component can change the session during the mount or the connect.
+      return sessionStays(place, session) ? [] : late();
     },
   });
 }
@@ -448,3 +509,5 @@ export { createRunSteps } from './envelope/run-steps-events.js';
 export { receiptFromResponse, serviceHandler } from './actions/service.js';
 export { bindSource } from './render/source.js';
 export { bindFollowUp, validateFollowUp } from './actions/follow-up.js';
+// The session of a page part, and the discard of the late results of an old session (#314).
+export { bindSession } from './session.js';

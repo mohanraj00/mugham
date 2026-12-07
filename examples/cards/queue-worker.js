@@ -26,6 +26,7 @@ const SRC = [
   'render/source-view.js',
   'actions/follow-up.js',
   'render/follow-up-view.js',
+  'session.js',
 ];
 const CATALOG = [
   'accordion.json', 'action-button.json', 'action-queue.json', 'app-shell.json', 'approval-queue.json', 'avatar.json', 'badge.json', 'breadcrumbs.json', 'button.json', 'card-grid.json', 'card.json', 'chart-series.json',
@@ -40,5 +41,5 @@ const CATALOG = [
   'tabs.json', 'text-cell.json', 'text.json', 'time-field.json', 'toast.json', 'toggle-field.json', 'tooltip.json', 'upload.json',
 ];
 
-mughamOffline.serve(self, { version: 'queue-example-25', files: [...PAGE, ...EXAMPLES.map((name) => '../' + name),
+mughamOffline.serve(self, { version: 'queue-example-26', files: [...PAGE, ...EXAMPLES.map((name) => '../' + name),
   ...SRC.map((name) => '../../src/' + name), ...CATALOG.map((name) => '../../catalog/' + name)] });

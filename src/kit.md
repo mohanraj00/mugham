@@ -69,7 +69,7 @@ onAction(orderButton, seeds);
 
 ## `queueActions(root, queue)`
 
-Connect the action elements below `root` to an offline queue of `src/offline/queue.js`. Each action goes through the queue, online and offline. The helper is `onAction` with `queue.perform`, and `queue.listen(root)` for the cancel events and for the steps of `mu-action-queue`. The queue gives each element its pending detail. After the queue checks a transport receipt, it returns the receipt with the id from the original call of `perform`. Call the returned function to remove the listeners. [Offline queue](../docs/contracts/offline-queue.md) gives the rules.
+Connect the action elements below `root` to an offline queue of `src/offline/queue.js`. Each action goes through the queue, online and offline. The helper is `onAction` with `queue.perform`, and `queue.listen(root)` for the cancel events and for the steps of `mu-action-queue`. The queue gives each element its pending detail. After the queue checks a transport receipt, it returns the receipt with the id from the original call of `perform`. Call the returned function to remove the listeners. In a page that binds a session, connect the queue at the session root or below it. [Offline queue](../docs/contracts/offline-queue.md) gives the rules.
 
 ```js
 const queue = await openQueue({ principal: memberId, send: (request, { signal, principal }) => sendToApi(request, signal, principal) });
@@ -124,6 +124,10 @@ const errors = validateArrange({ arrange: 'sidebar', items: [] }, { regions: [{ 
 ## `bindSource(root, name, spec)`
 
 Binds a data source to a node of the page. The spec gives `columns`, an optional `key` column, and `rows` or an async `fetch`. A `table` or a `data-grid` below the node shows the source when its fill names it in `data.source`. The function gives `{ errors, source }`. If `errors` is empty, the source is bound. Each open calls `fetch({ signal })`. A new fill, a move or a removal of the element aborts the signal of the earlier open. A source has at most 4 fetch calls at the same time (`MAX_FETCHES` in `src/render/source.js`). A later open waits until an earlier call settles, and an open that aborts while it waits calls no fetch. An abort stops the open at once, but its call keeps its place until the fetch of the page settles. The fetch must settle when its signal aborts. A fetch that never settles holds its place, and later opens of the source wait. A second bind of the same name on the same node is refused. [docs/guides/adaptive.md](../docs/guides/adaptive.md#bind-a-data-source) gives the rules.
+
+## `bindSession(root, { value, read })`
+
+Binds an opaque session value on a node of the page, for example the id of the person, the tenant and the sign-in. The function gives `{ errors, session }`. Call `session.change(next)` when the person or the tenant changes, and `session.end()` at a sign-out. The kit then discards each late result of the old session below the node: stream events and snapshots of `mu-thread`, rows of a bound source, queue receipts, follow-ups of old rows and arrange fills. Each region of a surface shows its default content again. The kit sends `mu-session-discard` with the kind of each discarded result. With a session, give the session value to `thread.push(event, { session })` and to `surface(...).arrange(value, { session })`. The optional `read` function gives the session value of the origin for several tabs. [Session change](../docs/contracts/session.md) gives the rules.
 
 ## `validateFill(value, { values, bound } = {})`
 

@@ -8,6 +8,7 @@ import { copyArgs, copyValue, isEditType, isTextList, receiptOf, typedEditsError
 import { isOrderedPair, sameValue } from '../render/range.js';
 import { RICH_TEXT_SCHEMES, richTextValueErrors, sameRichTextValue } from '../render/rich-text.js';
 import { hasTimeZoneForm } from '../render/validate.js';
+import { actionStays, discardResult, sessionCurrent, sessionToken } from '../session.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 const MAX_MESSAGE = 200;
@@ -52,10 +53,25 @@ export function outcomeText(message, service = '', code = '') {
   return [lead, ...details].filter(Boolean).join(' ');
 }
 
+// The arguments of each action that a person tried again. All tries of an action have the same arguments object.
+const repeats = new WeakSet();
+// The request did not go out. After an earlier try, the outcome is unknown, so the action keeps its key and stays pending.
+export function refuseAction(element, { id, arguments: args }) {
+  return repeats.has(args) ? element.noReceipt?.(id) : element.receipt?.({ id, ok: false, message: 'The action was not sent.' });
+}
+
 // A failed call or an invalid or refused result leaves the outcome unknown.
 export async function deliverReceipt(element, request, send) {
+  // A receipt of an old session never shows, and the element gets no state from it (src/session.js).
+  const session = sessionToken(element);
+  if (!actionStays(request)) return refuseAction(element, request);
   try {
-    const receipt = receiptOf(await send(), request);
+    const result = await send();
+    if (!sessionCurrent(element, session)) {
+      discardResult(element, session, 'receipt');
+      return;
+    }
+    const receipt = receiptOf(result, request);
     const state = element.action?.state;
     if (typeof state === 'string' && state !== 'pending') return;
     if (receipt) {
@@ -65,6 +81,7 @@ export async function deliverReceipt(element, request, send) {
   } catch {
     // No receipt came back that the element could accept.
   }
+  if (!sessionCurrent(element, session)) return;
   element.noReceipt?.(request.id);
 }
 
@@ -328,12 +345,7 @@ export class ActionState {
   bind(binding) {
     if (binding === null) {
       this.#binding = null;
-      this.#clear();
-      this.#state = 'disabled';
-      this.#message = '';
-      this.#reference = '';
-      this.#service = '';
-      this.#code = '';
+      this.renew();
       return [];
     }
     const errors = bindingErrors(binding);
@@ -346,13 +358,18 @@ export class ActionState {
       typed: Object.freeze([...(binding.typed ?? [])]),
       editor: binding.editor ? Object.freeze({ type: binding.editor.type, id: binding.editor.id }) : null,
       confirm: binding.confirm ? Object.freeze({ message: binding.confirm.message, label: binding.confirm.label }) : null });
+    this.renew();
+    return [];
+  }
+
+  // Forget the request and the receipt, and keep the binding.
+  renew() {
     this.#clear();
-    this.#state = 'default';
+    this.#state = this.#binding ? 'default' : 'disabled';
     this.#message = '';
     this.#reference = '';
     this.#service = '';
     this.#code = '';
-    return [];
   }
 
   #clear() {
@@ -423,6 +440,7 @@ export class ActionState {
   retry() {
     if (this.#state !== 'pending' || this.#wait !== 'stalled') return null;
     this.#request = Object.freeze({ ...this.#request, id: crypto.randomUUID() });
+    repeats.add(this.#request.arguments);
     this.#ids.add(this.#request.id);
     this.#wait = 'sent';
     this.#tries += 1;

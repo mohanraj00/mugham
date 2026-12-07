@@ -44,6 +44,7 @@ export { MuRichText } from './rich-text.js';
 import { MuDataGrid } from './data-grid.js';
 export { MuDataGrid } from './data-grid.js';
 import { MuUpload } from './upload.js';
+import { PERSON, sendAction, watchConnect } from '../session.js';
 export { MuUpload } from './upload.js';
 
 const FIELD_NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
@@ -194,6 +195,13 @@ class ActionElement extends MuElement {
   #blocked = false;
   // The icon controls of the confirm step or the exits, while they show.
   #stepControls = null;
+
+  [PERSON]() {
+    this.#timer.clear();
+    this.#asking = null;
+    this.#compactStep(null);
+    this.#action.renew();
+  }
 
   // The state of the action can only be read. Only bind(), start() and receipt() change it.
   get action() {
@@ -365,7 +373,7 @@ class ActionElement extends MuElement {
     }
     started?.(request);
     this.#update();
-    this.dispatchEvent(new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
+    sendAction(this, new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
   }
 
   // A new try of a stalled action: the same key and a new id.
@@ -373,7 +381,7 @@ class ActionElement extends MuElement {
     const request = this.#action.retry();
     if (!request) return;
     this.#update();
-    this.dispatchEvent(new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
+    sendAction(this, new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
   }
 
   // A listener that owns the request, for example the offline queue, cancels the action itself or prevents the
@@ -641,6 +649,20 @@ export class MuApprovalQueue extends MuElement {
 
   #view = null;
   #rows = new Map();
+
+  // A decision in progress keeps a row that the page removed. After a session change, only the rows of the fill stay.
+  [PERSON]() {
+    for (const { actions } of this.#rows.values()) {
+      for (const action of Object.values(actions)) {
+        action[PERSON]();
+        action.fill = action.fill;
+      }
+    }
+    this.#view?.announcement.replaceChildren();
+    if (this.fill) return;
+    this.#rows.clear();
+    this.#view = null;
+  }
 
   // Bind only proposals that the application accepts. Each control uses a separate action binding.
   bind(id, decisions) {
@@ -2205,7 +2227,7 @@ export function define(registry = customElements) {
     ['mu-service-status', MuServiceStatus],
     ['mu-excerpt', MuExcerpt], ['mu-table', MuTable], ['mu-status', MuStatus], ['mu-source-status', MuSourceStatus], ['mu-action-queue', MuActionQueue], ['mu-image', MuImage], ['mu-chart', MuChart],
     ['mu-rich-text', MuRichText], ['mu-data-grid', MuDataGrid], ['mu-upload', MuUpload]]) {
-    if (!registry.get(name)) registry.define(name, element);
+    if (!registry.get(name)) registry.define(name, watchConnect(element));
   }
 }
 

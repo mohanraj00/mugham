@@ -12,6 +12,7 @@ import { checkFollowUp, followUpButton, markFollowUp, pressFollowUp, refText } f
 import { isDate } from '../render/validate.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { REFERENCE_CSS, showReference } from './receipt.js';
+import { PERSON, sendAction } from '../session.js';
 
 // The key of the follow-up column. A symbol is never equal to the key of a column of a fill.
 const FOLLOW_UP = Symbol('follow-up');
@@ -226,12 +227,24 @@ export class MuDataGrid extends MuElement {
     if (errors.length) throw new TypeError('action: ' + errors.join('; '));
     this.#policy = policy;
     // A new binding is a new target, so no change of the old target stays.
+    this.#forget();
+    this.#updatePending();
+    if (this.fill) this.fill = this.fill;
+  }
+
+  #forget() {
     this.#changes.clear();
     this.#confirmed.clear();
     this.#sent = null;
     this.#success = null;
-    this.#updatePending();
-    if (this.fill) this.fill = this.fill;
+  }
+
+  [PERSON]() {
+    this.#timer.clear();
+    this.#action.renew();
+    this.#editing = null;
+    this.#pending = null;
+    this.#forget();
   }
 
   get patience() {
@@ -844,6 +857,6 @@ export class MuDataGrid extends MuElement {
   #send(request) {
     this.#sync();
     this.#updatePending();
-    this.dispatchEvent(new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
+    sendAction(this, new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
   }
 }

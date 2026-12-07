@@ -528,6 +528,37 @@ This grid shows the button `Explain this loan` on each row:
 
 A component in a thread sends its event to the thread. A component outside a thread sends it to the page. The page binds the id on the root of its region too, and it forwards only the follow-ups of its own regions with `thread.followUp(event.detail)`. The thread makes the message again from its own binding. It refuses a wrong label or an unknown id, and it never takes a message text from the request. `examples/apps/loans-follow-up.html` shows a follow-up from a grid row, a card and a table row outside the thread.
 
+## Change the session
+
+The engine is `src/session.js` (mohanraj00/mugham#314). The kit exports `bindSession`. [Session change](../contracts/session.md) gives the full rules.
+
+A browser can be shared, and a page can switch the person or the tenant, or sign the person out. A result of the old session can then arrive late: an agent reply, a snapshot, an arrange fill, the rows of a bound source, a queue receipt or a follow-up of an old row. Bind a session on the root of the page, so that the kit discards each late result:
+
+    const { session } = bindSession(desk, { value: 'ana@north#1', read: () => localStorage.getItem('session') });
+
+The value is opaque. The kit does not read its parts. Make a new value for each sign-in.
+
+Do these steps:
+
+1. Give the session value of each call to the late result that it starts. For a stream that the page pushes, give `thread.push(event, { session: value })`. For an arrange fill of the model, give `desk.arrange(fill, { session: value })`. `thread.read(source)`, a bound source, an action receipt and a follow-up keep their session without help.
+2. On a switch, call `session.change(next)`. At a sign-out, call `session.end()`.
+3. Connect the queue of the new principal with `queueActions` again. The kit closed the queue of the old principal, and its records stay in the store.
+4. Bind each source with `rows` again, with the rows of the new session. The kit does not show the rows of the old session. A source with `fetch` needs no new bind. If a surface has `values`, call `surface` again with the values of the new person. The old surface refuses each fill after a change.
+5. Fill again each element that the page filled for the old person outside a region and outside the thread. The kit refuses its follow-ups and receipts, but it does not remove it.
+
+After the call, the thread is empty, each region shows its default content, and each table and data grid of a bound source shows `loading` and then the rows of the new session.
+
+For several tabs, keep the session record in a store that all tabs share, and give `read`. Take a lock for the switch, so that two tabs do not write the record at the same time:
+
+    await navigator.locks.request('session-switch', async () => {
+      localStorage.setItem('session', next);
+      session.change(next);
+    });
+
+In each other tab, listen for the `storage` event of the record, and call `session.change` or `session.end`. Until that event comes, `read` makes the kit discard the late results of the old session.
+
+Listen for `mu-session-discard` on the root to log the discards. The detail is `{ kind }`, with no data of the result. `examples/apps/session-change.html` shows each late result kind, a switch in another tab and a sign-out.
+
 ## A complete example
 
 A synthetic library desk page answers questions about loans. It uses the declaration of "Declare a surface policy".
