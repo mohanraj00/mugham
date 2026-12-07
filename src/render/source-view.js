@@ -173,7 +173,7 @@ export class SourceView {
       if (run !== this.#run) return;
       this.#opening = false;
       if (!sessionCurrent(this.#host, session)) {
-        discardResult(this.#host, session, 'rows');
+        if (!inReplay(this.#host)) discardResult(this.#host, session, 'rows');
         this.open(this.#value);
         return;
       }
@@ -233,7 +233,11 @@ export class SourceView {
     } finally {
       this.#checkingChange = false;
     }
-    const errors = this.#view.change(view);
+    // In a replay, a change has an effect only on the order and the page of the stored rows.
+    const { sort, page } = view;
+    const next = inReplay(this.#host) ? { ...this.view, sort, page } : view;
+    for (const key of ['sort', 'page']) if (next !== view && !next[key]) delete next[key];
+    const errors = this.#view.change(next);
     if (!errors.length) this.#paint();
     return errors.map(fillPath);
   }

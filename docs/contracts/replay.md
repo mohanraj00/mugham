@@ -142,7 +142,7 @@ The record obeys the actor rule of the [thread](../../src/thread/README.md). In 
 | A fill has an image | `partial`. The record does not have the image file, so the kit does not load it. The fill shows as text. |
 | The record does not have each bound value that a fill names | `partial`. The fill shows as text. |
 | `components` does not name a registered component of a fill | `partial`. The fill shows as text. |
-| The theme is not the theme of the page | `partial`. The components show in the theme of the page. |
+| The theme is not the theme of the page | `partial`. Each fill shows as text. |
 
 The kit never shows a value that is not in the record. A version is available if the version rule of a fill accepts it ([catalog](../../catalog/README.md)).
 
@@ -154,7 +154,13 @@ A session change or a sign-out removes each replay below its root. A move of a r
 
 ## What the application owns
 
-The application owns the store of the records, the access check of the person before a replay, and the retention of the records. A record has the data that the person saw. The kit does not sign a record. If the application must find a changed record, it keeps its own digest or signature.
+The application owns the store of the records, the access check of the person before a replay, and the retention of the records. A record has the data that the person saw.
+
+The kit does not sign a record. The check finds a record that does not agree with the rules, but it cannot find a changed record that agrees with them. The bound values, the author, the rows and the versions in a record are claims of the record. Thus the application must do these steps:
+
+1. Keep each record in a store that a model or another person cannot change.
+2. At the capture, make a digest or a signature of the JSON text of the record. Keep it apart from the record.
+3. Before a replay, compare the digest of the stored text. If it is different, do not call `showReplay`.
 
 ## Compatibility
 

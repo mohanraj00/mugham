@@ -120,9 +120,9 @@ test('an image is not in the record, so it shows as text', () => {
     { reasons: ['The record does not contain the image file.'], asText: new Set(['content.fill']) });
 });
 
-test('a theme that is not available gives a reason, and the components still show', () => {
+test('a theme that is not available gives a reason, and each component shows as text', () => {
   assert.deepEqual(missingParts(record({ theme: 'slate' }), { theme: 'default' }),
-    { reasons: ['The theme slate is not available.'], asText: new Set() });
+    { reasons: ['The theme slate is not available.'], asText: new Set(['content.items[0]']) });
   assert.deepEqual(missingParts(record({ theme: 'slate' }), { theme: 'slate' }).reasons, []);
 });
 

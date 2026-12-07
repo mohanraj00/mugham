@@ -269,6 +269,8 @@ function mountStored(box, entry, fill, bound, messageActor, fail) {
   if (entry) bindSource(box, entry.name, sourceSpec(entry));
   const element = document.createElement(tag);
   element.dataset.replay = '';
+  // The page can keep the element after the replay goes.
+  markReplay(element);
   box.prepend(element);
   if (messageActor && ['card', 'card-grid'].includes(fill.component)) element[CARD_MESSAGE_ACTOR] = messageActor;
   if (bound) element[BOUND_CONTEXT] = storedContext(bound);

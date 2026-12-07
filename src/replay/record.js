@@ -222,14 +222,15 @@ function asTextReason(record, at, fill) {
 export function missingParts(record, { theme = 'default', components = [] } = {}) {
   const reasons = new Set();
   const asText = new Set();
+  const other = theme === record.theme ? null : `The theme ${record.theme} is not available.`;
   for (const { at, fill } of fillsOf(record)) {
     const code = nested(fill).find(({ component }) => registeredTag(component) && !components.includes(component));
-    const reason = asTextReason(record, at, fill) ?? (code ? `The page does not permit the component ${code.component} in a replay.` : null);
+    const reason = asTextReason(record, at, fill) ?? (code ? `The page does not permit the component ${code.component} in a replay.` : other);
     if (!reason) continue;
     reasons.add(reason);
     asText.add(at);
   }
-  if (theme !== record.theme) reasons.add(`The theme ${record.theme} is not available.`);
+  if (other) reasons.add(other);
   return { reasons: [...reasons], asText };
 }
 

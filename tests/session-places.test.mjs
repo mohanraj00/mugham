@@ -3077,11 +3077,12 @@ test('a press and a kit event in a replay give false', async () => {
   const { desk } = open();
   bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', rows: ROWS });
   bindFollowUp(desk, 'ask', { label: 'Ask', template: 'Tell me about {title}.' });
-  const node = kit.mount('table', { ...SOURCES.table, follow_up: { followUp: 'ask', label: 'Ask' } }, { parent: desk });
+  const source = { source: 'loans', columns: ['title', 'state'], view: { group: { column: 'state' } } };
+  const node = kit.mount('table', { label: 'Loans', columns: ['Title', 'State'], source, follow_up: { followUp: 'ask', label: 'Ask' } }, { parent: desk });
   await ticks();
   const { errors, record } = take({ node });
   assert.deepEqual(errors, []);
-  showReplay(desk, record, { session: ANA });
+  const replay = showReplay(desk, record, { session: ANA });
   await ticks();
   const host = desk.children.at(-1);
   const buttons = deep(host).filter((each) => each.getAttribute?.('part') === 'follow-up');
@@ -3092,6 +3093,34 @@ test('a press and a kit event in a replay give false', async () => {
   inner.addEventListener('mu-open', () => heard.push('mu-open'));
   assert.equal(inner.dispatchEvent(new CustomEvent('mu-open', { bubbles: true, composed: true })), false);
   assert.deepEqual(heard, []);
+  // A script event on a control that is not active changes no row, and an element that the page keeps stays read-only.
+  const body = () => find(inner, (each) => each.tag === 'tbody');
+  const before = shown(body());
+  for (const [name, value] of [['filter', 'late'], ['group', '']]) {
+    const select = part(inner, name);
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    assert.equal(shown(body()), before, name);
+  }
+  for (const name of ['group-toggle', 'expand']) {
+    click(part(inner, name));
+    assert.equal(shown(body()), before, name);
+  }
+  replay.remove();
+  assert.equal(inner.dispatchEvent(new CustomEvent('mu-open', { bubbles: true, composed: true })), false);
+  assert.deepEqual(heard, []);
+  leave(desk);
+});
+test('a first bind before the stored rows show sends no discard of the replay', async () => {
+  const desk = plain();
+  const kinds = [];
+  desk.addEventListener('mu-session-discard', (event) => kinds.push(event.detail.kind));
+  const replay = showReplay(desk, PAST.table);
+  bindSession(desk, { value: ANA });
+  await ticks();
+  assert.equal(replay.state, 'full');
+  assert.match(shown(desk.children[0]), new RegExp(TEXT));
+  assert.deepEqual(kinds, []);
   leave(desk);
 });
 

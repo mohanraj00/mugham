@@ -241,13 +241,13 @@ const PLACES = `(async () => {
       await wait();
       is(name + ': later capture after ' + how, !JSON.stringify(take(each)).includes(TEXT));
     }
-    for (const how of ['change', 'end', ...(made.again ? ['fill'] : [])]) {
+    for (const how of ['change', 'end', 'move', ...(made.again ? ['fill'] : [])]) {
       for (const at of [1, 2]) {
         const place = desk();
         const each = make(place);
         await wait();
         let called = false;
-        Object.assign(place, { at, reads: 0, call: () => { called = true; if (how === 'fill') each.again(); else ends[how](place); } });
+        Object.assign(place, { at, reads: 0, call: () => { called = true; if (how === 'fill') each.again(); else ends[how](place, each.top ?? each.target); } });
         is(name + ': read ' + at + ' calls ' + how, JSON.stringify(take(each)).includes(TEXT) === !called);
       }
     }
@@ -266,14 +266,16 @@ const PLACES = `(async () => {
       end(place, box);
       is(name + ': the replay after ' + how, box.children.length === 0 && !rp.text(host.shadowRoot).includes(TEXT) && replay.state === 'late');
     }
-    for (const how of ['change', 'end']) {
+    for (const how of ['change', 'end', 'move']) {
       for (const at of [1, 2, 3]) {
         const place = desk();
+        const box = document.createElement('div');
+        place.node.append(box);
         let called = false;
-        Object.assign(place, { at, call: () => { called = true; ends[how](place); } });
-        const replay = showReplay(place.node, record, { session: 'ana#1' });
+        Object.assign(place, { at, call: () => { called = true; ends[how](place, box); } });
+        const replay = showReplay(box, record, { session: 'ana#1' });
         await wait();
-        is(name + ': a replay, read ' + at + ' calls ' + how, place.node.children.length === (called ? 0 : 1) && (replay.state === 'late') === called);
+        is(name + ': a replay, read ' + at + ' calls ' + how, box.children.length === (called ? 0 : 1) && (replay.state === 'late') === called);
       }
     }
     is(name + ': a parent off the page', showReplay(document.createElement('div'), record).state === 'refused');
