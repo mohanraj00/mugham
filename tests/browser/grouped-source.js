@@ -1,8 +1,44 @@
 // The native controls of a grouped source work in both renderers at phone width.
 import { waitFor } from './wait.js';
+import { MARKUP } from '../source-literals.mjs';
 
 const PAGE = 'tests/browser/grouped-source.html';
 const PARTS = ['group', 'group-toggle', 'expand'];
+
+async function mountLiteralViews(text) {
+  const { bindSource, createKit, fill } = await import('/src/kit.js');
+  const { mount } = createKit({ actor: { type: 'agent', id: 'reader' } });
+  const columns = ['id', 'title', 'shelf'].map((name) => ({ name, type: 'text' }));
+  const source = { source: 'loans', columns: ['title'], view: { group: { column: 'shelf', collapsed: [text] }, expand: { key: text } } };
+  const views = [];
+  for (const match of [false, true]) {
+    const root = document.createElement('div');
+    document.getElementById('stage').append(root);
+    const rows = [{ id: match ? text : 'L-1', title: match ? text : 'River maps', shelf: 'First shelf' },
+      { id: 'L-2', title: 'Seed guide', shelf: match ? text : 'Second shelf' }];
+    bindSource(root, 'loans', { columns, key: 'id', rows });
+    views.push(...[
+      mount('table', { label: 'Loan table', columns: ['Title'], source }, { parent: root }),
+      mount('data-grid', { label: 'Loan grid', columns: [fill('data-grid-column', { key: 'title', label: 'Title', type: 'text' })], source }, { parent: root }),
+    ].map((node) => ({ node, match })));
+  }
+  window.muLiteralViews = () => views.map(({ node, match }) => {
+    const root = node.shadowRoot;
+    const controls = [...root.querySelectorAll('[part="expand"]')];
+    const groups = [...root.querySelectorAll('[part="group-toggle"]')];
+    return {
+      tag: node.localName, match, state: node.dataset.state, rows: controls.length, groups: groups.length,
+      open: controls.filter((button) => button.getAttribute('aria-expanded') === 'true').map((button) => button.getAttribute('aria-label')),
+      closed: groups.filter((button) => button.getAttribute('aria-expanded') === 'false').map((button) => button.textContent),
+      detail: root.querySelector('.row-details dd')?.textContent ?? null,
+      hasText: root.textContent.includes(text), hasElement: Boolean(root.querySelector('mark, [data-view-literal]')),
+      hasOption: [...root.querySelectorAll('option')].some((option) => option.value.includes(text) || option.textContent.includes(text)),
+      attributes: [...root.querySelectorAll('*')].flatMap((item) => [...item.attributes])
+        .filter(({ value }) => value.includes(text)).map(({ name, value }) => [name, value]),
+    };
+  });
+  return true;
+}
 
 export async function groupedSourceChecks(session, sessionId, base, modes, { evaluate, open, key, axErrors }, problems) {
   const steps = [];
@@ -123,6 +159,21 @@ export async function groupedSourceChecks(session, sessionId, base, modes, { eva
         step(`${where}: the Group by select changes or removes the group without another fetch`, changed, changed);
       }
     }
+    await run(`(${mountLiteralViews})(${JSON.stringify(MARKUP)})`);
+    const literals = await waitFor(() => run('muLiteralViews()'), (views) => views.every(({ state }) => state !== 'loading'));
+    const absent = literals.filter(({ match }) => !match);
+    const present = literals.filter(({ match }) => match);
+    const groupLabel = `${MARKUP} (1 row)`;
+    const rowLabel = `Details for ${MARKUP}`;
+    const plain = (view) => view.state === 'default' && view.groups === 2 && !view.hasElement && !view.hasOption;
+    step('a missing literal key or group value shows no markup text, name or element', absent.length === 2
+      && absent.every((view) => plain(view) && view.rows === 2 && view.open.length === 0 && view.closed.length === 0
+        && view.detail === null && !view.hasText && view.attributes.length === 0), absent);
+    step('a matching literal key and group value show only row text and accessible names', present.length === 2
+      && present.every((view) => plain(view) && view.rows === 1 && view.open.join() === rowLabel && view.closed.join() === `▸${groupLabel}`
+        && view.detail === MARKUP && view.hasText && JSON.stringify(view.attributes) === JSON.stringify([
+          ['aria-label', rowLabel], ['aria-label', groupLabel], ['aria-label', groupLabel],
+        ])), present);
   } finally {
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
     await send('Emulation.clearDeviceMetricsOverride', {});

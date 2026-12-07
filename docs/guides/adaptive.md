@@ -323,7 +323,7 @@ The view operations have these shapes:
 | `page` | `{ size: 1 to 100, index: 0 to 10000 }` |
 | `expand` | `{ key }`, the key of one row. Only a source with a key column permits it. A text key has up to 10,000 UTF-16 code units. |
 
-A view only filters, orders, groups or pages the rows that the page resolved. A view value is data. The engine never evaluates it. It refuses an expression, a formula or a function name in a filter or an operation name. A row key and the values of collapsed groups are literal values of the bound source. A person changes the view with no model call and no new fetch.
+A view only filters, orders, groups or pages the rows that the page resolved. A view value is data. The engine never evaluates it. The fill check refuses text that looks like an expression, a formula or a function name in source names, column names, filter values, sort settings and operation names. The view compares the literal row key in `expand.key` and the literal values in `group.collapsed` only with the resolved rows. A person changes the view with no model call and no new fetch.
 
 This value names a shown column and a group column that the source does not have.
 

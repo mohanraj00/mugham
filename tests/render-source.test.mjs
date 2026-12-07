@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { getEventListeners } from 'node:events';
+import { EXPRESSIONS, MARKUP, viewFields } from './source-literals.mjs';
 import { validateFill } from '../src/kit.js';
 import { CATALOG } from '../src/render/catalog.js';
 import {
@@ -555,24 +556,40 @@ test('the code check of a long text is linear in the length of the text', () => 
   assert.ok(looksLikeCode(`${'a'.repeat(65536)}(`));
 });
 
-test('a fill with an expression, a formula or a function name in a source name, column, filter or operation name is refused', () => {
+test('a fill refuses expression text in names, filters and sort settings, and accepts it as a row key or a closed group value', async () => {
   const root = page();
-  const code = ['=SUM(A1:A9)', '+1+1', '@cmd', 'Math.max', 'row => row.due', '${title}', '{{ title }}',
-    'fetch(url)', 'eval', 'a && b', 'due >= today', 'function () {}', 'new Date (0)', 'javascript:go', '<script>'];
-  for (const text of code) {
+  const source = { source: 'loans', columns: ['title'] };
+  for (const text of [...EXPRESSIONS, MARKUP]) {
     assert.ok(looksLikeCode(text), text);
-    const fields = [
-      { source: text, columns: ['title'] },
-      { source: 'loans', columns: ['title', text] },
-      { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: text } } },
-      { source: 'loans', columns: ['title'], view: { sort: { column: text, order: 'ascending' } } },
-      { source: 'loans', columns: ['title'], view: { [text]: {} } },
-    ];
-    for (const value of fields) {
+    for (const value of viewFields(text)) {
       const errors = checkView(root, value, ALL);
       assert.equal(errors.length, 1, `${text}: ${errors}`);
       assert.match(errors[0], /looks like an expression, a formula or a function name/);
+      const issues = sourceShapeDiagnostics(value, ALL, 'data.source');
+      assert.deepEqual(issues.map(({ code }) => code), ['invalid-data']);
     }
+    // A row key and a closed group value are literal data. They only select rows or groups with the same value.
+    const expand = { expand: { key: text } };
+    const group = { group: { column: 'title', collapsed: [text] } };
+    for (const view of [expand, group]) {
+      const value = { ...source, view };
+      assert.deepEqual(sourceShapeDiagnostics(value, ALL, 'data.source'), []);
+      const result = applied(root, LOANS, value, ALL);
+      assert.equal(result.expanded, null);
+      assert.equal(result.rows.length, LOANS.length);
+      assert.ok(result.groups === null || result.groups.every(({ collapsed }) => !collapsed));
+    }
+
+    const rows = [{ ...LOANS[0], id: text }, { ...LOANS[1], title: text }];
+    const value = { ...source, view: { ...expand, ...group } };
+    const matching = page(rows);
+    const opened = await openView(matching, value, ALL);
+    assert.deepEqual(opened.result().keys, [text]);
+    assert.deepEqual(opened.result().expanded, { title: LOANS[0].title });
+    assert.deepEqual(opened.result().groups.map(({ value, collapsed }) => [value, collapsed]), [[LOANS[0].title, false], [text, true]]);
+    const saved = JSON.parse(JSON.stringify(opened.value()));
+    assert.deepEqual(saved, value);
+    assert.deepEqual((await openView(matching, saved, ALL)).result(), opened.result());
   }
   for (const text of ['overdue', 'Smith (Jr)', 'new arrivals', 'return desk', 'Q&A', 'A-1', '2026-12-01']) {
     assert.equal(looksLikeCode(text), false, text);

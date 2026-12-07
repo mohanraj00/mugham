@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
+import { EXPRESSIONS, MARKUP, viewFields } from './source-literals.mjs';
 
 // A small model of the page: a tree with shadow roots, connect callbacks and events that bubble. The browser check
 // tests/browser/session.mjs covers the real frames, the real focus events and the rich text editor.
@@ -2405,6 +2406,69 @@ const detailButton = (node, key) => parts(node, 'expand').find((button) => butto
 const details = (node) => deep(node).filter((each) => each.classList?.contains('row-details')).map((each) => each.textContent);
 const words = (node) => `${shown(node)} ${deep(node).flatMap((each) => [...each.attributes.values()]).join(' ')}`;
 const noEarlierRows = (node) => assert.doesNotMatch(words(node), /Old (first|second|detail|key)|open \(2 rows\)|late \(1 row\)/);
+
+for (const name of GROUPED) {
+  test(`${name}: a saved key and closed group value only show text of matching rows`, async () => {
+    const columns = ['id', 'title', 'shelf'].map((name) => ({ name, type: 'text' }));
+    for (const text of [...EXPRESSIONS, MARKUP]) {
+      const data = groupedData(name, { group: { column: 'shelf', collapsed: [text] }, expand: { key: text } });
+      for (const match of [false, true]) {
+        const desk = plain();
+        try {
+          const rows = [{ id: match ? text : 'L-1', title: match ? text : 'River maps', shelf: 'First shelf' },
+            { id: 'L-2', title: 'Seed guide', shelf: match ? text : 'Second shelf' }];
+          assert.deepEqual(bindSource(desk, 'loans', { columns, key: 'id', rows }).errors, []);
+          const node = kit.mount(name, data, { parent: desk });
+          await ticks();
+          const root = node.shadowRoot;
+          assert.equal(node.dataset.state, 'default', text);
+          assert.equal(root.querySelector('mark'), null);
+          assert.equal(root.querySelector('script'), null);
+          const attrs = deep(root).flatMap((each) => [...each.attributes]).filter(([, value]) => value.includes(text));
+          const groups = parts(root, 'group-toggle');
+          assert.equal(groups.length, 2);
+          assert.ok(!root.querySelectorAll('option').some((option) => option.textContent.includes(text) || option.value?.includes(text)));
+          if (!match) {
+            assert.equal(parts(root, 'expand').length, 2);
+            assert.ok(parts(root, 'expand').every((button) => button.getAttribute('aria-expanded') === 'false'));
+            assert.ok(groups.every((button) => button.getAttribute('aria-expanded') === 'true'));
+            assert.deepEqual(details(root), []);
+            assert.equal(root.textContent.includes(text), false, text);
+            assert.deepEqual(attrs, []);
+          } else {
+            const group = `${text} (1 row)`;
+            const closed = groups.find((button) => button.getAttribute('aria-expanded') === 'false');
+            assert.equal(closed?.textContent, `▸${group}`);
+            assert.equal(closed.getAttribute('aria-label'), group);
+            assert.equal(closed.closest('tr').getAttribute('aria-label'), group);
+            assert.equal(parts(root, 'expand').length, 1);
+            assert.equal(detailButton(root, text).getAttribute('aria-expanded'), 'true');
+            assert.match(detailButton(root, text).getAttribute('aria-controls'), /^row-details-\d+$/);
+            assert.ok(root.querySelectorAll('td').some((cell) => cell.textContent === text));
+            assert.equal(root.querySelector('.row-details dd')?.textContent, text);
+            assert.deepEqual(attrs, [['aria-label', `Details for ${text}`], ['aria-label', group], ['aria-label', group]]);
+
+            const matchingGroup = () => parts(root, 'group-toggle').find((button) => button.getAttribute('aria-label') === group);
+            click(detailButton(root, text));
+            assert.deepEqual(details(root), []);
+            click(detailButton(root, text));
+            assert.equal(root.querySelector('.row-details dd')?.textContent, text);
+            click(matchingGroup());
+            assert.equal(parts(root, 'expand').length, 2);
+            click(matchingGroup());
+            assert.equal(parts(root, 'expand').length, 1);
+          }
+          if (!match) for (const source of viewFields(text)) {
+            node.fill = kit.outer(name, { ...data, source });
+            assert.equal(node.dataset.state, 'refused', text);
+            assert.match(root.textContent, /looks like an expression, a formula or a function name/);
+          }
+        } finally { desk.remove(); }
+      }
+    }
+  });
+}
+
 const startView = (node) => {
   assert.equal(part(node, 'group').value, 'title');
   assert.equal(parts(node, 'group-toggle').length, 3);
