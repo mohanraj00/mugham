@@ -3138,6 +3138,23 @@ for (const label of ['Ask', 'Not the label']) {
     leave(at.desk);
   });
 }
+test('a follow-up of another session with a wrong label shows no notice', () => {
+  const at = talkWith({ nearer: BEN });
+  at.nested.dispatchEvent(new CustomEvent('mu-follow-up', { bubbles: true, composed: true,
+    detail: { followUp: 'ask', label: 'Not the label', row: { title: TEXT }, ref: { component: 'Loans', row: 'A-1' } } }));
+  assert.deepEqual([at.sends, at.discards, at.items()], [[], ['follow-up'], 0]);
+  leave(at.desk);
+});
+for (const how of ['a sign-out', 'a read that does not agree']) {
+  test(`thread.followUp gives an error after ${how}`, () => {
+    const record = { value: ANA };
+    const at = talkWith({ read: () => record.value });
+    if (how === 'a sign-out') at.session.end(); else record.value = BEN;
+    assert.throws(() => at.node.followUp({ followUp: 'ask', label: 'Ask', row: { title: TEXT }, ref: { component: 'Loans', row: 'A-1' } }), /the session is not current/);
+    assert.deepEqual([at.sends, at.items()], [[], 0]);
+    leave(at.desk);
+  });
+}
 test('a row value that changes the session gives no message', () => {
   const at = talkWith();
   const row = { get title() { at.session.change(BEN); return TEXT; } };

@@ -337,10 +337,10 @@ export function captureReplay(target, options = {}) {
     const { theme = 'default' } = given;
     const result = readReplay({ format: SCHEMA.properties.format.const, captured: new Date().toISOString(), kit: KIT_VERSION, theme, ...parts });
     // The checks call the read function of the page. It can change a session, or move, fill or replace an element, also with
-    // equal data. No page code runs after this compare.
+    // equal data. Each fill of each element has its own token. No page code runs after this compare.
     const now = collect(target, given);
-    const same = sessionOf(target) === place && now.elements.every(([, element], index) => element === elements[index]?.[1]
-      && element[GIVEN] === tokens[index] && sessionOf(element) === places[index] && sessionSame(element, tokens[index]))
+    const same = sessionOf(target) === place && now.elements.every(([, element], index) => element[GIVEN] === tokens[index]
+      && sessionOf(element) === places[index] && sessionSame(element, tokens[index]))
       && JSON.stringify(now.parts) === JSON.stringify(parts);
     if (!same) throw new TypeError('target: the content changed during the capture');
     return Object.freeze(result);
