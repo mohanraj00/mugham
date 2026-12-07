@@ -2,9 +2,9 @@
 // The page binds each source in code. A fill names a source, its shown columns and a view state.
 // The view state can only narrow the rows that the page resolved. It never contains code.
 
-import { discardResult, rowRoots, sessionCurrent, sessionGiven, sessionKeeps, sessionSame, sessionToken } from '../session.js';
+import { discardResult, sessionCurrent, sessionGiven, sessionKeeps, sessionSame, sessionToken, showRows } from '../session.js';
 import { countHint, diagnostic, errorTexts } from './diagnostics.js';
-import { STORED_GROUPS, groupRows, pageGroups, storedGroups } from './group.js';
+import { STORED_GROUPS, groupRows, groupValue, pageGroups, storedGroups } from './group.js';
 
 export const COLUMN_TYPES = Object.freeze(['text', 'number', 'date', 'boolean', 'enum']);
 export const VIEW_OPERATIONS = Object.freeze(['sort', 'filter', 'group', 'expand', 'page']);
@@ -487,7 +487,7 @@ export async function resolveSource(root, name, { signal, host = root } = {}) {
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
   if (source.rows) {
     if (!keepsRows(source, root, host)) throw new SourceError(`source ${source.name}: the bound rows belong to an earlier session`);
-    if (host) rowRoots.set(host, root);
+    if (host) showRows(host, root);
     return source.rows;
   }
   const session = sessionToken(host);
@@ -909,14 +909,18 @@ export function applyView(root, rows, value, operations) {
   }
 }
 
-// The first screen shows the columns of the value, the group column in each header, the key in each Details button and the
-// equals filter of an enum column in its select. The rows are in their order, so a sort by a hidden column is not necessary.
-function startPage(source, rows, { columns, view = {} }, operations) {
-  const needed = new Set([...columns, ...[view.group?.column, operations.includes('expand') ? source.key : null].filter(Boolean)]);
-  const filters = [view.filter ?? []].flat().filter((each) => needed.has(each.column) || (Object.hasOwn(each, 'equals') && source.choices.has(each.column)));
+// The first screen shows the columns of the value, the group column in each header, the key if keyed is true, and the
+// equals filter of an enum column in its select. No control shows another filter. The rows are in their order, so a sort by
+// a hidden column is not necessary.
+function startPage(source, rows, { columns, view = {} }, operations, keyed) {
+  const needed = new Set([...columns, ...[view.group?.column, keyed ? source.key : null].filter(Boolean)]);
+  const filters = [view.filter ?? []].flat().filter((each) => operations.includes('filter') && Object.hasOwn(each, 'equals') && source.choices.has(each.column));
   for (const { column } of filters) needed.add(column);
   const page = applyChecked(source, rows, { columns: [...needed], view });
-  const { sort, filter, expand, ...rest } = view;
+  const { sort, filter, expand, group, ...rest } = view;
+  const closed = new Set(page.groups?.filter((each) => each.collapsed).map((each) => each.value));
+  const collapsed = group?.collapsed?.filter((value) => closed.has(groupValue(value))) ?? [];
+  if (group) rest.group = { column: group.column, ...(collapsed.length ? { collapsed } : {}) };
   const start = { ...(sort && needed.has(sort.column) ? { sort } : {}), ...(filters.length ? { filter: filters } : {}), ...rest, ...(page.expanded ? { expand } : {}) };
   return { ...(needed.has(source.key) ? { key: source.key } : {}), columns: source.columns.filter(({ name }) => needed.has(name)), view: start,
     rows: page.rows, ...(page.groups ? { groups: page.groups.map(({ value, collapsed, count }) => ({ value, collapsed, count })) } : {}),
@@ -941,7 +945,7 @@ export async function openView(root, value, operations, { signal, host } = {}) {
     value: () => structuredClone(current),
     result: () => result,
     // The start page for a replay record (src/replay/record.js): the rows before a change of the person, with only what shows.
-    start: () => startPage(source, rows, start, declared),
+    start: (keyed) => startPage(source, rows, start, declared, keyed),
     // Give a list of error texts. If the list is empty, the new view state is in use.
     change(view) {
       const next = checkedCopy(root, { ...base, view }, declared);

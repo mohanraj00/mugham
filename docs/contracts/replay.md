@@ -52,10 +52,12 @@ Two components can show one source with different views. Thus an entry belongs t
 An entry has only what the first screen shows:
 
 - the shown columns and the group column;
-- the key column, if the component has Details buttons, because each button names its key;
-- the column of an `equals` filter on an enum column, because its select shows the value.
+- the key column, if the first screen shows the key: in a Details button, in the follow-up button of a table or in the row header of a data grid;
+- an `equals` filter on an enum column with its column, if the component has filter controls, because the select shows the value.
 
-The entry has no other filter or sort by a hidden column. The rows keep the order that the person saw. It has the key of an expanded row only if the first page showed that row. The fill in the record has the same start view. The detail of an expanded row shows only the shown columns. A closed group has its header in `groups`, and the record has none of its rows. A sort, a filter or a page change of the person does not change the entry.
+The entry has no other filter, because no control shows it. The entry has no sort by a hidden column. The rows keep the order that the person saw. In `view.group.collapsed`, the entry has only the closed groups with a header on the first page. It has the key of an expanded row only if the first page showed that row. The fill in the record has the same start view. The detail of an expanded row shows only the shown columns. A closed group has its header in `groups`, and the record has none of its rows. A sort, a filter or a page change of the person does not change the entry.
+
+One limit applies to a fill with a contract version before 1.2.0. If it has no group and its view opens a row that is not on the first page, its first screen has Details buttons and a Group by control. The entry does not have the key of that row, so the replay does not show these controls.
 
 ### The bound values
 

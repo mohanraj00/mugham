@@ -18,14 +18,31 @@ let switches = 0;
 // map holds no node alive, and refs holds only weak references.
 const resets = new WeakMap();
 const refs = new Set();
-const gone = new FinalizationRegistry((ref) => refs.delete(ref));
+const gone = new FinalizationRegistry((ref) => { refs.delete(ref); rowRefs.delete(ref); });
 // The session of the content of each owner. An owner keeps it off the page, so a change also clears an owner that the
 // kit or the page holds and puts back later.
 const last = new WeakMap();
 // The switch count of the last clear of each owner. What the page gave it before that count does not show again.
 const cleared = new WeakMap();
-// The root of the fixed rows that an owner shows. It can be above the session of the owner. Its clear clears the owner.
-export const rowRoots = new WeakMap();
+// The root of the fixed rows that an owner shows, as { root, ref }. It can be above the session of the owner. Its clear clears
+// the owner. rowRefs has only these owners, so a clear does not visit each owner of the page.
+const rowRoots = new WeakMap();
+const rowRefs = new Set();
+// Keep root as the root of the fixed rows that host shows. With no root, host shows no fixed rows.
+export function showRows(host, root = null) {
+  const old = rowRoots.get(host);
+  if (old?.root === (root ?? undefined)) return;
+  if (old) {
+    rowRoots.delete(host);
+    rowRefs.delete(old.ref);
+    gone.unregister(old.ref);
+  }
+  if (!root) return;
+  const ref = new WeakRef(host);
+  rowRoots.set(host, { root, ref });
+  rowRefs.add(ref);
+  gone.register(host, ref, ref);
+}
 
 // The later calls and the errors of a clear while it removes the content of the owners, or null. The browser can send
 // change, blur and focusout when a focused control goes. An element must not save or send the text of the old person then.
@@ -197,9 +214,9 @@ function clear(owners) {
       return null;
     }
   };
-  const nodes = [...refs].map((ref) => ref.deref()).filter((node) => rowRoots.has(node));
+  const nodes = [...rowRefs].map((ref) => ref.deref()).filter((node) => node && resets.has(node));
   const all = new Set(owners);
-  for (const root of all) for (const node of nodes) if (rowRoots.get(node) === root) all.add(node);
+  for (const root of all) for (const node of nodes) if (rowRoots.get(node)?.root === root) all.add(node);
   for (const node of all) {
     cleared.set(node, ++switches);
     for (const { reset, blank } of [...resets.get(node)]) {

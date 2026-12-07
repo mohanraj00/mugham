@@ -5,7 +5,7 @@
 import { el } from './dom.js';
 import { inReplay, keepStart } from '../replay/mark.js';
 import { SourceError, checkView, openView, sourceColumns, sourceRoot } from './source.js';
-import { discardResult, onSessionChange, rowRoots, sessionCurrent, sessionShows, sessionToken } from '../session.js';
+import { discardResult, onSessionChange, sessionCurrent, sessionShows, sessionToken, showRows } from '../session.js';
 
 // The page size that a component uses when it declares the operation page and the fill gives no page state.
 export const DEFAULT_PAGE_SIZE = 25;
@@ -59,9 +59,10 @@ export class SourceView {
   // fail(errors) refuses the fill. check(columns) gives the errors of the component for the declared columns.
   // label(name) gives the text of a column for a control. With sortSelect, the bar has a sort select, for a
   // component that has no sort control of its own. groupSelect(...options) makes the Group by select. wait() removes the shown rows and sets the loading state when a
-  // new fetch starts, so an element that moves under another root shows no row of the earlier root.
+  // new fetch starts, so an element that moves under another root shows no row of the earlier root. showsKey() is true if the
+  // element shows the key of each row, also with no Details button.
   constructor(host, operations, { show, fail, check = () => [], label = (name) => name, sortSelect = false, groupSelect = null,
-    wait = () => {} }) {
+    wait = () => {}, showsKey = () => false }) {
     this.#wait = wait;
     this.#label = label;
     this.#sortSelect = sortSelect;
@@ -72,7 +73,7 @@ export class SourceView {
     this.#fail = fail;
     this.#check = check;
     // The start page of the source for a replay record, or null before the rows come.
-    keepStart(host, () => this.#view?.start() ?? null);
+    keepStart(host, () => this.#view?.start(this.canExpand || showsKey()) ?? null);
     // A session change aborts the fetch, removes the rows and opens the source again (#314).
     onSessionChange(host, () => {
       if (this.#value === null) return null;
@@ -211,7 +212,7 @@ export class SourceView {
     this.#abort?.abort();
     this.#abort = null;
     this.#run += 1;
-    rowRoots.delete(this.#host);
+    showRows(this.#host);
     this.#opening = false;
     this.#selects = [];
     this.#sorter = null;

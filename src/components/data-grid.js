@@ -196,6 +196,7 @@ export class MuDataGrid extends MuElement {
     label: (name) => this.fill?.data.columns.find(({ data: column }) => column.key === name)?.data.label ?? name,
     sortSelect: true,
     groupSelect: (...options) => groupSelect(...options),
+    showsKey: () => true,
   });
   #rowsHost = null;
   #empty = null;

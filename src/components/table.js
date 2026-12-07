@@ -69,6 +69,7 @@ export class MuTable extends MuElement {
     label: (name) => this.#label(name),
     check: (declared) => this.#sourceErrors(declared),
     groupSelect: (...options) => groupSelect(...options),
+    showsKey: () => Boolean(this.fill.data.follow_up),
   });
   #paint = null;
   // The key column of the source and the template slots of the follow-up, after the source check.

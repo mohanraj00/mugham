@@ -3146,6 +3146,24 @@ test('a row value that changes the session gives no message', () => {
   leave(at.desk);
 });
 
+test('the clear of a moved card does not visit the other cards', () => {
+  const [first, second] = [open(ANA).desk, open(BEN).desk];
+  const box = new Page('div');
+  first.append(box);
+  const count = 1000;
+  const cards = new Set(Array.from({ length: count }, () => kit.mount('card', { title: 'Loan' }, { parent: box })));
+  const { deref } = WeakRef.prototype;
+  let visits = 0;
+  WeakRef.prototype.deref = function visit() { const node = deref.call(this); visits += cards.has(node); return node; };
+  try {
+    second.append(box);
+  } finally {
+    WeakRef.prototype.deref = deref;
+  }
+  assert.ok(visits <= 2 * count, `${visits} visits`);
+  for (const desk of [first, second]) leave(desk);
+});
+
 // The records of a past answer: with kit elements, with text only, and with a component that the kit does not have.
 async function stored() {
   const { desk } = open();
@@ -3452,6 +3470,63 @@ for (const name of ['table', 'data-grid', 'card-grid', 'chart']) {
     leave(desk);
   });
 }
+
+// The entry of a component on six rows, and its replay. The version is the one of the fill.
+const entryOf = async (name, { view, version, columns = ['title'], more = {} }) => {
+  const { desk } = open();
+  const all = [['A-1', 'open'], ['A-2', 'late'], ['A-3', 'open'], ['A-4', 'late'], ['A-5', 'open'], ['A-6', 'late']];
+  bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', rows: all.map(([id, state], index) => ({ id: `key-${id}`, title: `Title ${id}`, fee: index, state })) });
+  asked(desk);
+  const value = kit.outer(name, { ...SOURCES[name], ...more, columns: name === 'table' ? columns : SOURCES[name].columns, source: { ...SOURCES[name].source, columns, ...(view ? { view } : {}) } });
+  const node = kit.mount(name, SOURCES[name], { parent: desk });
+  node.fill = version ? { ...value, version } : value;
+  await ticks();
+  assert.notEqual(node.dataset.state, 'refused', shown(node));
+  const details = (root) => deep(root).filter((each) => each.getAttribute?.('part') === 'expand').length;
+  const { errors, record } = take({ node });
+  assert.deepEqual(errors, []);
+  const replay = showReplay(desk, record, { session: ANA });
+  await ticks();
+  assert.equal(replay.state, 'full');
+  const result = { entry: record.sources[0], text: JSON.stringify(record), details: details(node), again: details(desk.children.at(-1)) };
+  leave(desk);
+  return result;
+};
+for (const name of GROUPED) {
+  test(`a record of a ${name} has only the filters that a select shows`, async () => {
+    const filter = [{ column: 'title', contains: 'Title A' }, { column: 'state', equals: 'open' }];
+    const { entry, text } = await entryOf(name, { view: { filter } });
+    assert.deepEqual([entry.view.filter].flat(), [{ column: 'state', equals: 'open' }]);
+    assert.deepEqual([entry.rows.length, entry.total], [3, 3]);
+    assert.doesNotMatch(text, /"contains"/);
+    const alone = await entryOf(name, { view: { filter: filter[0] } });
+    assert.equal(alone.entry.view.filter, undefined);
+  });
+  test(`a record of a ${name} has only the closed groups with a header on the first page`, async () => {
+    const closed = ['Title A-1', 'Title A-5', 'Title A-6'];
+    const { entry, text } = await entryOf(name, { view: { group: { column: 'title', collapsed: closed }, page: { size: 2, index: 0 } } });
+    assert.deepEqual(entry.view.group.collapsed, ['Title A-1']);
+    assert.doesNotMatch(text, /Title A-[56]/);
+    const late = await entryOf(name, { view: { group: { column: 'title', collapsed: closed.slice(1) }, page: { size: 2, index: 0 } } });
+    assert.deepEqual(late.entry.view.group, { column: 'title' });
+  });
+}
+test('a record of a table has the hidden key only if the first screen names it', async () => {
+  const keeps = async (options) => {
+    const { entry, text, details, again } = await entryOf('table', options);
+    assert.equal(again, details);
+    assert.equal(/key-A/.test(text), entry.key === 'id');
+    return [entry.key ?? null, details > 0];
+  };
+  assert.deepEqual(await keeps({ version: '1.1.0' }), [null, false]);
+  assert.deepEqual(await keeps({ version: '1.1.0', columns: ['title', 'id'] }), ['id', false]);
+  assert.deepEqual(await keeps({ version: '1.1.0', more: { follow_up: { followUp: 'ask', label: 'Ask' } } }), ['id', false]);
+  assert.deepEqual(await keeps({}), ['id', true]);
+});
+test('a record of a data-grid has the key, because each row header shows it', async () => {
+  const { entry, details, again } = await entryOf('data-grid', { version: '1.1.0' });
+  assert.deepEqual([entry.key, details, again], ['id', 0, 0]);
+});
 
 test('a capture of a thread describes only a screen that shows', () => {
   const { desk } = open();
