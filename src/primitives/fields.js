@@ -5,6 +5,7 @@ import { MuElement } from './base.js';
 import { el, sheet } from '../render/dom.js';
 import { CATALOG } from '../render/catalog.js';
 import { isDate } from '../render/validate.js';
+import { PERSON } from '../session.js';
 
 let fieldCount = 0;
 
@@ -110,6 +111,11 @@ export class FieldElement extends MuElement {
   #shown = false;
   #group = null;
   #reason = null;
+
+  // With no control, the value is null. The next render makes a new control with the value of the fill.
+  [PERSON]() {
+    this.#targets = [];
+  }
 
   // The value of the fill. A typed edit compares the value with it.
   get initial() {

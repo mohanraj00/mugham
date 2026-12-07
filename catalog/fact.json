@@ -4,7 +4,7 @@
   "parts": [],
   "data": {
     "label": {"type": "text", "required": true, "size": "short"},
-    "value": {"type": "text", "required": true, "size": "summary"}
+    "value": {"type": "text", "required": true, "size": "summary", "bind": {"label": "label"}}
   },
   "tokens": ["color.text", "color.text-muted", "type.body", "type.caption"]
 }

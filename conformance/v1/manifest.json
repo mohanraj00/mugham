@@ -1,22 +1,23 @@
 {
   "files": {
     "arrange/arranges.json": "df726caba640924da1111becd7cf16877b4b722f11cfcd62eeeca791707a2872",
-    "catalog/contracts.json": "483705d4348924283eaaf068bf03bb49d74cbb1b5e90309285a5a25d42ad7400",
-    "catalog/fills.json": "6db5014b7040f6a044af01d1193b6c53de8022f761abb46546de89a8cd36ff1a",
-    "catalog/resolved.json": "9375089128d43d852e1bb91ae288bbe3052f5485f260daf3f4ffcfdb53a30907",
+    "arrange/bound-values.json": "f973f10669c21de8ff01990e550413f0e5621386d476bef95deee37c9d88cd7a",
+    "catalog/contracts.json": "19dd1ebda530b559c7fae396e5b3c050f7c083d0905c79ab048765292580dd3e",
+    "catalog/fills.json": "54279f24713b1d2f8d290007b4dbff4aec8994709031a4b85f1f235e18290aad",
+    "catalog/resolved.json": "f8a3ec8a6c5e69dc50a11b47c322a92b7bc447eb0869e1c5a3e63b11020baf47",
     "catalog/short.json": "2cef44d7477f6ba81a39bfb1fe8b80a01cc3daf3ea7e5b064ad609811a8daa91",
     "envelope/envelopes.json": "b418e96502fb6ae5aa105b57f467db9d764fd81d06148db7392694ca26c90857",
     "envelope/generate.py": "4e3307c0afaadfa1b333830d9c3bf65173ac0d4169057266ae882fd86bd5e505",
     "envelope/streams.json": "387871b05479859ef01cf13ad2287a02d5c1b5557727748e40789550d8982235",
     "queue/records.json": "b7d157b7cf1f66568bfee0048fe383fcb91d9cf2cbb78dd21cbbcef4568a5664",
-    "surface/error-codes.json": "d8e6eb9404a7fe105ea82f22af7c603b622129bb0d435a75be6c83b40f7f7a1e",
-    "surface/exports.json": "250af476a76a0f5f1f274d64f8799679a2b0390937b2ebd99fba17038ddce66a",
-    "surface/parts.json": "9a149bf894648276b6dd41ef10f18e95685c00d69c1f56c7743d244bc21ff576",
+    "surface/error-codes.json": "52c78fcd4c60926b0b71a54c0adfdfa2657c4967bb126c74bcf2d5705e914312",
+    "surface/exports.json": "81e9ab64f9686fca78a74ed90fb823307ec7988dac8ed04ba9200743efe1b784",
+    "surface/parts.json": "356e72bab9a32bc06b5096f05ba12a9a998504ce08fca86ef6b14aaf339722cd",
     "surface/refusal.json": "13e1608b5c0c440ba3ee5f93afb73a4d91cd87d9f23f41d764969591617d3bf8",
     "surface/tokens.json": "b38068a2edcbf2a8bdf46e811b63dda510763190e9a216a2a7c0f07a7ace28c7",
     "view/operations.json": "8ebbd11a9d3debda15758758197852083e8b3c1b68256ca2a8dd6225c0b30afb"
   },
   "format": 1,
-  "kit": "1.2.1",
+  "kit": "1.3.0",
   "set": 1
 }

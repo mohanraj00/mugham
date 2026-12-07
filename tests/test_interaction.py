@@ -136,10 +136,11 @@ class InteractionTest(unittest.TestCase):
         base = text(ROOT / 'src/primitives/base.js')
         fill_check = base.index('fillErrors(value, CONTRACTS)')
         other_checks = base.index(
-            'if (errors.length === 0) errors.push(...authorErrors(value, this.#actor), ...this.check(value.data));'
+            'if (errors.length === 0) errors.push(...authorErrors(value, this.#actor), ...this.check(shown.data));'
         )
         refusal = base.index('if (errors.length) {\n      this.refuse(errors);\n      return;\n    }')
         self.assertLess(fill_check, other_checks)
+        self.assertLess(base.index('boundDiagnostics(value, CONTRACTS, context)'), other_checks)
         self.assertLess(other_checks, refusal)
         self.assertLess(refusal, base.index('this.render('))
 

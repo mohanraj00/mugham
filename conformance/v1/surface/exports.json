@@ -6,6 +6,7 @@
  "functions": {
   "src/kit.js": [
    "bindFollowUp",
+   "bindSession",
    "bindSource",
    "checkFill",
    "correction",

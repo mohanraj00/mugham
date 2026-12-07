@@ -10,6 +10,8 @@ import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, EDGE, FLOATING_TOOLTIP_CSS, LIFT,
 import { ACTION_RESULT_CSS, REFERENCE_CSS, showReference } from './receipt.js';
 import { sameRichTextValue } from '../render/rich-text.js';
 import { fillErrors } from '../render/validate.js';
+import { openLocator, safeLocator } from '../render/locator.js';
+import { BOUND_CONTEXT, BOUND_VALUES, MODEL_TEXT_LABEL } from '../render/bind.js';
 import { CONTRACTS, registeredTag } from '../render/registry.js';
 import { MuTable } from './table.js';
 import { SourceView, cellText, cut } from '../render/source-view.js';
@@ -42,6 +44,7 @@ export { MuRichText } from './rich-text.js';
 import { MuDataGrid } from './data-grid.js';
 export { MuDataGrid } from './data-grid.js';
 import { MuUpload } from './upload.js';
+import { PERSON, sendAction, watchConnect } from '../session.js';
 export { MuUpload } from './upload.js';
 
 const FIELD_NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
@@ -169,25 +172,6 @@ function cardAuthorLine({ type, id, name }, messageActor) {
   return name ? ['Author: ', el('span', { class: 'author-name' }, name), ` (${identity})`] : [`Author: ${identity}`];
 }
 
-// The validator accepts only an https: locator with no user name. Check it again before the kit shows or opens it.
-// Give the parsed URL, or null if the locator does not parse or is not safe.
-function safeLocator(locator) {
-  let url;
-  try {
-    url = new URL(locator);
-  } catch {
-    return null;
-  }
-  return url.protocol === 'https:' && !url.username && !url.password ? url : null;
-}
-
-function openLocator(source, locator) {
-  const url = safeLocator(locator);
-  if (!url) return;
-  const event = new CustomEvent('mu-open', { bubbles: true, composed: true, cancelable: true, detail: { locator: url.href } });
-  if (source.dispatchEvent(event)) window.open(url.href, '_blank', 'noopener,noreferrer');
-}
-
 const STALE = 'Saved the values from before your last edit. Save again to send the edit.';
 // The text of each state. A pending action never shows as done.
 const STATUS = { default: '', disabled: '', confirm: '', pending: 'Pending', done: 'Done', error: 'Not done' };
@@ -211,6 +195,13 @@ class ActionElement extends MuElement {
   #blocked = false;
   // The icon controls of the confirm step or the exits, while they show.
   #stepControls = null;
+
+  [PERSON]() {
+    this.#timer.clear();
+    this.#asking = null;
+    this.#compactStep(null);
+    this.#action.renew();
+  }
 
   // The state of the action can only be read. Only bind(), start() and receipt() change it.
   get action() {
@@ -382,7 +373,7 @@ class ActionElement extends MuElement {
     }
     started?.(request);
     this.#update();
-    this.dispatchEvent(new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
+    sendAction(this, new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
   }
 
   // A new try of a stalled action: the same key and a new id.
@@ -390,7 +381,7 @@ class ActionElement extends MuElement {
     const request = this.#action.retry();
     if (!request) return;
     this.#update();
-    this.dispatchEvent(new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
+    sendAction(this, new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
   }
 
   // A listener that owns the request, for example the offline queue, cancels the action itself or prevents the
@@ -659,6 +650,20 @@ export class MuApprovalQueue extends MuElement {
   #view = null;
   #rows = new Map();
 
+  // A decision in progress keeps a row that the page removed. After a session change, only the rows of the fill stay.
+  [PERSON]() {
+    for (const { actions } of this.#rows.values()) {
+      for (const action of Object.values(actions)) {
+        action[PERSON]();
+        action.fill = action.fill;
+      }
+    }
+    this.#view?.announcement.replaceChildren();
+    if (this.fill) return;
+    this.#rows.clear();
+    this.#view = null;
+  }
+
   // Bind only proposals that the application accepts. Each control uses a separate action binding.
   bind(id, decisions) {
     const entry = this.#rows.get(id);
@@ -871,6 +876,11 @@ export class MuCard extends MuElement {
   static styles = [CARD_CSS, COLLAPSE_CSS, COMPACT_CONTROL_CSS, FLOATING_TOOLTIP_CSS, sheet(`
     .thread-card { background: var(--mu-color-surface-subtle); box-shadow: none; }
     [part="facts"] { align-items: baseline; }
+    [part="bound"] { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--mu-space-1); }
+    [part="bound"] [part="provenance"] { flex-basis: 100%; }
+    [part="unit"], [part="subject"], [part="model-mark"] { font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
+    [part="model-mark"] { border: 1px dashed var(--mu-color-border); border-radius: var(--mu-radius-2);
+      padding-inline: var(--mu-space-1); overflow-wrap: anywhere; }
     .author-name { color: var(--mu-color-text); }
     [part="follow-up"] { font: inherit; min-height: var(--mu-size-control); min-width: var(--mu-size-control); }
     [part="follow-up"][aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
@@ -1020,8 +1030,18 @@ export class MuCard extends MuElement {
     this.#body = null;
     this.#summary = null;
     const date = data.date ? el('p', { class: 'muted' }, `${data.date_label ?? 'Date'}: ${data.date}`) : null;
-    const facts = (data.facts ?? []).length ? el('dl', { part: 'facts' }, ...data.facts.flatMap((item) => [
-      el('dt', {}, item.data.label), el('dd', {}, item.data.value)])) : null;
+    // In a surface or a mount with bound values, the kit gives the binding of each bound field. A bound fact shows
+    // the full binding from the frozen copy of the page. Each other text of the fill is model text, with a caption.
+    const bound = this[BOUND_VALUES];
+    const marked = (text) => (bound ? [el('span', { part: 'model-mark' }, MODEL_TEXT_LABEL), ' ', text] : [text]);
+    const facts = (data.facts ?? []).length ? el('dl', { part: 'facts' }, ...data.facts.flatMap((item, index) => {
+      const binding = bound?.get(`data.facts[${index}].data.value`);
+      if (!binding) return [el('dt', {}, item.data.label), el('dd', {}, ...marked(item.data.value))];
+      return [el('dt', {}, binding.label), el('dd', { part: 'bound' }, el('span', {}, binding.value),
+        binding.unit ? el('span', { part: 'unit' }, binding.unit) : null,
+        binding.subject ? el('span', { part: 'subject' }, binding.subject) : null,
+        binding.citation ? provenance({ citation: binding.citation }) : null)];
+    })) : null;
     // The application puts action buttons in the actions slot. A fill cannot add one.
     const actions = el('div', { class: 'actions', part: 'actions' });
     const slot = document.createElement('slot');
@@ -1035,14 +1055,14 @@ export class MuCard extends MuElement {
     }
     actions.append(slot);
     const title = el('p', { class: 'title', part: 'title' }, data.title);
-    const status = data.status ? el('p', { class: 'muted', part: 'status', role: 'status' }, data.status) : null;
+    const status = data.status ? el('p', { class: 'muted', part: 'status', role: 'status' }, ...marked(data.status)) : null;
     const messageActor = this[CARD_MESSAGE_ACTOR];
     const attribution = provenance(this.fill.slots, cardAuthorLine(this.fill.slots.authorship, messageActor));
-    const content = [data.summary ? el('p', {}, data.summary) : null, date, facts];
+    const content = [data.summary ? el('p', {}, ...marked(data.summary)) : null, date, facts];
     let parts = [title, status, ...content, attribution, actions];
     if (data.collapsible) {
       this.#body = el('div', { class: 'card-body', part: 'body', id: 'card-body' }, ...content, actions);
-      this.#summary = data.collapsed_summary ? el('p', { part: 'collapsed-summary' }, data.collapsed_summary) : null;
+      this.#summary = data.collapsed_summary ? el('p', { part: 'collapsed-summary' }, ...marked(data.collapsed_summary)) : null;
       this.#toggle = el('button', { type: 'button', class: 'collapse-toggle', part: 'toggle', 'aria-controls': 'card-body' });
       this.#toggleLabel = el('span');
       const header = el('header', { class: 'card-header' }, title, this.#toggle);
@@ -1144,8 +1164,9 @@ export class MuCardGrid extends MuElement {
     return index < 0 ? name : data.labels[index];
   }
 
-  #card(item) {
+  #card(item, context) {
     const card = document.createElement('mu-card');
+    if (context) card[BOUND_CONTEXT] = context;
     card[CARD_MESSAGE_ACTOR] = this[CARD_MESSAGE_ACTOR];
     card.setAttribute('exportparts', 'title: card-title, status: card-status, toggle: card-toggle, tooltip: card-tooltip');
     card.actor = this.actor;
@@ -1194,8 +1215,10 @@ export class MuCardGrid extends MuElement {
     if (data.source) return this.#renderSource(data);
     if (data.cards.length === 0) return [el('p', { class: 'empty', part: 'empty' }, 'No cards. Change the request, or try again later.')];
     const list = el('ul', { 'aria-label': data.label, part: 'list' });
-    // A nested card takes the slots and the actor of the grid, so each card shows them.
-    for (const item of data.cards) list.append(this.#card(item));
+    // A nested card takes the slots and the actor of the grid, so each card shows them. With bound values, it also takes
+    // the context of the grid and the fill with the name of each binding. Thus it shows the full binding and the model
+    // text caption. A card of a source row has no context, because the page gives its texts.
+    for (const item of this.fill.data.cards) list.append(this.#card(item, this[BOUND_CONTEXT]));
     if (!data.collapse_controls) return [list];
     const controls = el('div', { class: 'collapse-controls', role: 'group', 'aria-label': `${data.label}: card controls` });
     const expand = el('button', { type: 'button', part: 'expand-all', 'aria-label': 'Expand all' });
@@ -2204,7 +2227,7 @@ export function define(registry = customElements) {
     ['mu-service-status', MuServiceStatus],
     ['mu-excerpt', MuExcerpt], ['mu-table', MuTable], ['mu-status', MuStatus], ['mu-source-status', MuSourceStatus], ['mu-action-queue', MuActionQueue], ['mu-image', MuImage], ['mu-chart', MuChart],
     ['mu-rich-text', MuRichText], ['mu-data-grid', MuDataGrid], ['mu-upload', MuUpload]]) {
-    if (!registry.get(name)) registry.define(name, element);
+    if (!registry.get(name)) registry.define(name, watchConnect(element));
   }
 }
 

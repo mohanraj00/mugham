@@ -353,6 +353,19 @@ def contract_errors(contract, filename=None, catalog=None, invalid=()):
             errors.append('data.%s.columns_of: the field %s must be optional' % (key, key))
         if field['items']['type'] != 'text':
             errors.append('data.%s.columns_of: the items of the field %s must be text' % (key, key))
+    # A field that takes a value that the page bound (catalog/schema/README.md, "Model text and bound values").
+    for path, field in fields_of(contract):
+        if field.get('model_text') is False and 'bind' not in field:
+            errors.append(path + '.model_text: a field with model_text false must declare bind')
+        if 'bind' not in field:
+            continue
+        if path.count('.') != 1:
+            errors.append(path + '.bind: only a top-level text field can take a bound value')
+            continue
+        name = field['bind']['label']
+        sibling = contract['data'].get(name)
+        if 'data.' + name == path or sibling is None or sibling['type'] != 'text' or 'bind' in sibling:
+            errors.append('%s.bind.label: the contract has no other text field %s with no bind' % (path, name))
     for index, group in enumerate(contract.get('exactly_one', [])):
         for item, name in enumerate(group):
             if name not in contract['data']:
@@ -421,6 +434,9 @@ def value_errors(value, field, path, catalog, depth):
     if kind == 'text':
         if not isinstance(value, str):
             return [path + ': must be a string']
+        # Only the kit puts a bound value in such a field. A fill has no bound values here.
+        if field.get('model_text') is False:
+            return [path + ': this field takes only a value that the page bound, as { "bind": "<name>" }']
         if len(value) > field['max_length']:
             return ['%s: more than %d characters' % (path, field['max_length'])]
         if len(value) < field.get('min_length', 0):

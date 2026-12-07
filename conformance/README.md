@@ -26,6 +26,7 @@ conformance/
       records.json     stored records of the offline queue, with the state that the queue shows
     arrange/
       arranges.json    arrange fills for one surface declaration, with the expected errors
+      bound-values.json arrange fills for a surface with bound values, with the expected errors
     view/
       operations.json  bound source views, with the expected rows, groups and errors
     surface/
@@ -107,7 +108,7 @@ The runner makes one request for each case. The `kind` of the request tells what
 | `envelope` | `envelope/envelopes.json` | `envelope`, optional `options` | `result` |
 | `stream` | `envelope/streams.json` | `events` | `result` |
 | `record` | `queue/records.json` | `record` | `state` |
-| `arrange` | `arrange/arranges.json` | `catalog`, `surface`, `arrange` | `errors` |
+| `arrange` | `arrange/arranges.json` and `arrange/bound-values.json` | `catalog`, `surface`, `arrange` | `errors` |
 
 - `fill`: validate `fill` against the contracts in `catalog`. `errors` is the list of the errors.
 - `contract`: validate `contract` as a contract in the full form. `catalog` holds the contracts that it can refer to.

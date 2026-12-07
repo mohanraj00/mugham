@@ -3,7 +3,8 @@
 // component finds the source above it on the page, and a person changes the view with the controls here. A change
 // never calls the model and never fetches again.
 import { el } from './dom.js';
-import { checkView, openView, sourceColumns, sourceRoot } from './source.js';
+import { SourceError, checkView, openView, sourceColumns, sourceRoot } from './source.js';
+import { discardResult, onSessionChange, rowRoots, sessionCurrent, sessionShows, sessionToken } from '../session.js';
 
 // The page size that a component uses when it declares the operation page and the fill gives no page state.
 export const DEFAULT_PAGE_SIZE = 25;
@@ -68,6 +69,12 @@ export class SourceView {
     this.#show = show;
     this.#fail = fail;
     this.#check = check;
+    // A session change aborts the fetch, removes the rows and opens the source again (#314).
+    onSessionChange(host, () => {
+      if (this.#value === null) return null;
+      this.#hold();
+      return () => this.open(this.#value);
+    }, () => host.shadowRoot.replaceChildren());
   }
 
   // The operations that the contract of the component declares.
@@ -147,15 +154,24 @@ export class SourceView {
       this.#fail(own);
       return;
     }
+    // With no session that can show, the page gets no fetch. The next change opens the source, also a change in the read.
+    if (!this.#shows()) return;
     const run = this.#run;
+    const session = sessionToken(this.#host);
     this.#status.textContent = 'Loading the rows.';
     this.#opening = true;
     this.#wait();
     // A new open or a close aborts this signal, so the fetch of the page can stop.
     this.#abort = new AbortController();
-    openView(root, start, this.#operations, { signal: this.#abort.signal }).then((view) => {
+    openView(root, start, this.#operations, { signal: this.#abort.signal, host: this.#host }).then((view) => {
       if (run !== this.#run) return;
       this.#opening = false;
+      if (!sessionCurrent(this.#host, session)) {
+        discardResult(this.#host, session, 'rows');
+        this.open(this.#value);
+        return;
+      }
+      if (run !== this.#run) return;
       this.#view = view;
       this.#columns = columns;
       this.#build();
@@ -163,7 +179,12 @@ export class SourceView {
     }, (text) => {
       if (run !== this.#run) return;
       this.#opening = false;
-      this.#fail([fillPath(String(text?.message ?? text))]);
+      if (!(text instanceof SourceError) && !sessionCurrent(this.#host, session)) {
+        // The session changed with no reset of this view, for example at the first bind. Open the source again.
+        this.open(this.#value);
+        return;
+      }
+      if (run === this.#run) this.#fail([fillPath(String(text?.message ?? text))]);
     });
   }
 
@@ -185,6 +206,7 @@ export class SourceView {
     this.#abort?.abort();
     this.#abort = null;
     this.#run += 1;
+    rowRoots.delete(this.#host);
     this.#opening = false;
     this.#bar.replaceChildren();
     this.#selects = [];
@@ -204,7 +226,26 @@ export class SourceView {
     return errors.map(fillPath);
   }
 
+  // Show no row and keep the source value. The next session change opens the source again.
+  #hold() {
+    this.#reset();
+    this.#view = null;
+    this.#columns = null;
+    this.#status.textContent = 'Loading the rows.';
+    this.#wait();
+  }
+
+  // True if the rows can show. The read of the page can clear this view or open it again. Then the caller also stops.
+  #shows() {
+    const run = this.#run;
+    const shows = sessionShows(this.#host);
+    if (run !== this.#run) return false;
+    if (!shows) this.#hold();
+    return shows;
+  }
+
   #paint() {
+    if (!this.#shows()) return;
     const result = this.#view.result();
     const { index, count, total } = result.page;
     const first = total ? index * result.page.size + 1 : 0;

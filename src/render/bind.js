@@ -1,0 +1,267 @@
+// Values that the page bound in code, and the fields that accept model text (catalog/schema/README.md, "Model text
+// and bound values"). A fill names a binding as { "bind": "<name>" }. The kit shows the full binding as one unit: the
+// value, the label, the unit, the subject and the citation. A fill cannot set one of them.
+// The functions never change their arguments.
+import { citationErrors } from './locator.js';
+import { diagnostic, textHint } from './diagnostics.js';
+import { BOUND_ONLY, MAX_DEPTH, append, fillDiagnostics, targets } from './validate.js';
+
+// The visible caption before model text, in a surface or a mount with bound values. The locale work replaces it.
+export const MODEL_TEXT_LABEL = 'Model text';
+// The context { values, bound } of an element with bound values. The kit sets it before the fill, and a fill cannot
+// set it. The element checks each fill against it, also a later one.
+export const BOUND_CONTEXT = Symbol('bound context');
+// The bound values in the current fill of an element with a context, as a map from the path of a field to its
+// binding. Without a context, it is not set.
+export const BOUND_VALUES = Symbol('bound values');
+
+export const MAX_VALUES = 100;
+export const MAX_MEANINGS = 20;
+const BINDING_NAME = /^[a-z][a-z0-9]*([_-][a-z0-9]+)*$/;
+const MEANING = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const MAX_NAME = 40;
+const KEYS = new Set(['value', 'label', 'unit', 'subject', 'citation', 'meaning']);
+// The limits of the text keys of a binding: [necessary, maximum number of characters].
+const TEXTS = { value: [true, 200], label: [true, 80], unit: [false, 16], subject: [false, 80] };
+
+const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const count = (text) => {
+  let total = 0;
+  for (const _ of text) total += 1;
+  return total;
+};
+const shown = (value) => {
+  const text = typeof value === 'string' ? value : String(value);
+  return count(text) > MAX_NAME ? [...text].slice(0, MAX_NAME).join('') + '...' : text;
+};
+const isName = (value, pattern) => typeof value === 'string' && value.length <= MAX_NAME && pattern.test(value);
+const limitProblem = (text, { min_length = 0, max_length = Infinity }) => {
+  const total = count(text);
+  return total < min_length || total > max_length;
+};
+const either = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list[list.length - 1]}` : list[0]);
+
+// A value of a field that names a binding: an object with the key bind.
+export const isBindValue = (value) => isObject(value) && own(value, 'bind');
+
+// The errors of one binding { value, label, unit, subject, citation, meaning }. path starts each error.
+export function bindingErrors(binding, path) {
+  if (!isObject(binding)) return [`${path}: must be an object`];
+  const errors = Object.keys(binding).filter((key) => !KEYS.has(key)).map((key) => `${path}.${shown(key)}: unknown key`);
+  for (const [key, [necessary, limit]] of Object.entries(TEXTS)) {
+    if (!own(binding, key)) {
+      if (necessary) errors.push(`${path}.${key}: a required field is missing`);
+      continue;
+    }
+    const text = binding[key];
+    if (typeof text !== 'string' || text.trim() === '' || count(text) > limit) {
+      errors.push(`${path}.${key}: must be text of 1 to ${limit} characters`);
+    }
+  }
+  if (!own(binding, 'meaning')) errors.push(`${path}.meaning: a required field is missing`);
+  else if (!isName(binding.meaning, MEANING)) errors.push(`${path}.meaning: must be a lowercase name of 1 to ${MAX_NAME} characters`);
+  if (own(binding, 'citation')) errors.push(...citationErrors(binding.citation, `${path}.citation`));
+  return errors;
+}
+
+// A frozen copy of the bound values of the page { <name>: binding }, or a TypeError. The copy comes first, so a
+// getter runs one time and a later change of the page object does not change a value.
+export function valuesOf(values, label) {
+  let copy;
+  try {
+    copy = structuredClone(values);
+  } catch {
+    throw new TypeError(`${label}: must be data`);
+  }
+  if (!isObject(copy) || Object.keys(copy).length > MAX_VALUES) {
+    throw new TypeError(`${label}: must be an object with ${MAX_VALUES} values at most`);
+  }
+  const errors = [];
+  const result = Object.create(null);
+  for (const [name, binding] of Object.entries(copy)) {
+    const path = `values.${shown(name)}`;
+    if (!isName(name, BINDING_NAME)) errors.push(`${path}: the name must be a lowercase name of 1 to ${MAX_NAME} characters`);
+    const found = bindingErrors(binding, path);
+    errors.push(...found);
+    if (!found.length) result[name] = Object.freeze({ ...binding, ...(own(binding, 'citation') ? { citation: Object.freeze(binding.citation) } : {}) });
+  }
+  if (errors.length) throw new TypeError(`${label}: ${errors.join('; ')}`);
+  return Object.freeze(result);
+}
+
+// A frozen copy of the bound fields of a region or a mount { "<component>.<field>": [meaning, ...] }, or a TypeError.
+// In such a field, a fill gives only a binding with one of the meanings.
+export function boundOf(bound, catalog, label) {
+  let copy;
+  try {
+    copy = structuredClone(bound);
+  } catch {
+    throw new TypeError(`${label}: must be data`);
+  }
+  if (!isObject(copy)) throw new TypeError(`${label}: must be an object`);
+  const errors = [];
+  const result = Object.create(null);
+  for (const [key, meanings] of Object.entries(copy)) {
+    const path = `${label}.${shown(key)}`;
+    const [name, field, more] = key.split('.');
+    const contract = own(catalog, name) ? catalog[name] : undefined;
+    if (more !== undefined || field === undefined || !contract) {
+      errors.push(`${path}: must name a component and its field, as <component>.<field>`);
+      continue;
+    }
+    if (!own(contract.data, field) || !own(contract.data[field], 'bind')) {
+      errors.push(`${path}: the field ${shown(field)} of ${name} does not take a bound value`);
+    }
+    if (!Array.isArray(meanings) || meanings.length < 1 || meanings.length > MAX_MEANINGS
+      || !meanings.every((meaning) => isName(meaning, MEANING)) || new Set(meanings).size !== meanings.length) {
+      errors.push(`${path}: must be a list of 1 to ${MAX_MEANINGS} different lowercase names`);
+      continue;
+    }
+    result[key] = Object.freeze(meanings);
+  }
+  if (errors.length) throw new TypeError(errors.join('; '));
+  return Object.freeze(result);
+}
+
+// The meanings that a field accepts: the list of the region or the mount, else the list of the contract, else null.
+const meaningsOf = (bound, name, key, field) => (own(bound, `${name}.${key}`) ? bound[`${name}.${key}`] : field.bind?.meanings ?? null);
+
+// Each value must fit each field that accepts its meaning. Else a fill that names the binding could never pass, and a
+// model could not correct it.
+function fitErrors({ values, bound }, catalog) {
+  const errors = [];
+  for (const [name, contract] of Object.entries(catalog)) {
+    for (const [key, field] of Object.entries(contract.data)) {
+      const meanings = field.bind ? meaningsOf(bound, name, key, field) : null;
+      if (!meanings) continue;
+      const pairs = [['value', key], ['label', field.bind.label]];
+      for (const [id, binding] of Object.entries(values)) {
+        if (!meanings.includes(binding.meaning)) continue;
+        for (const [part, target] of pairs) {
+          const { min_length, max_length } = contract.data[target];
+          if (limitProblem(binding[part], contract.data[target])) {
+            errors.push(`values.${id}.${part}: must fit ${name}.${target}. ${textHint(min_length, max_length)}`);
+          }
+        }
+      }
+    }
+  }
+  return errors;
+}
+
+// The context of a mount, a region or a check: a frozen { values, bound }, or null with no bound value. values and
+// bound come from the page. values can be a copy from valuesOf. An error causes a TypeError.
+export function contextOf(values, bound, catalog, label, boundLabel = `${label}: bound`) {
+  if (values === undefined && bound === undefined) return null;
+  if (values === undefined) throw new TypeError(`${boundLabel}: values is necessary with bound`);
+  const context = Object.freeze({
+    values: valuesOf(values, `${label}: values`),
+    bound: boundOf(bound === undefined ? {} : bound, catalog, boundLabel),
+  });
+  const errors = fitErrors(context, catalog);
+  if (errors.length) throw new TypeError(`${label}: ${errors.join('; ')}`);
+  return context;
+}
+
+// The correction text of a field that needs a different binding. It gives the names of the bindings of the page that
+// the field accepts, and never a value.
+function bindingHint(values, meanings) {
+  const names = Object.keys(values).filter((name) => meanings?.includes(values[name].meaning));
+  return names.length ? `Give { "bind": "<name>" } with the name ${either(names)}.` : 'No bound value fits this field. Do not use the field.';
+}
+
+// The check of the bindings in a fill, and the fill that the kit shows. context is { values, bound }. The walk follows
+// the contract of each fill, as the fill check does. A value that does not have the shape of its field stays as it
+// is, and the fill check gives its error.
+// Returns { errors, fill, bound }: fill has the value of each binding in its field and the label of the binding in
+// the label field, and bound maps the path of each bound field in the fill to its binding.
+export function resolveBindings(fill, catalog, { values = {}, bound = {} } = {}, path = '') {
+  const errors = [];
+  const placed = new Map();
+  const add = (...args) => append(errors, [diagnostic(...args)]);
+
+  const walkValue = (value, field, at, depth) => {
+    if (field?.type === 'component') {
+      const name = isObject(value) ? value.component : undefined;
+      if (typeof name !== 'string' || !own(catalog, name)) return value;
+      return (field.field ? catalog[name].field === true : targets(field).includes(name)) ? walkFill(value, at, depth + 1) : value;
+    }
+    if (field?.type === 'list' && Array.isArray(value) && value.length <= field.max_items) {
+      return value.map((each, index) => walkValue(each, field.items, `${at}[${index}]`, depth));
+    }
+    if (field?.type === 'record' && isObject(value)) return walkData(value, field.fields, at + '.', depth);
+    return value;
+  };
+
+  const walkData = (data, fields, prefix, depth) => {
+    const copy = { ...data };
+    for (const [key, field] of Object.entries(fields)) {
+      if (own(copy, key)) copy[key] = walkValue(copy[key], field, prefix + key, depth);
+    }
+    return copy;
+  };
+
+  const walkFill = (item, at, depth) => {
+    if (depth > MAX_DEPTH || !isObject(item) || !isObject(item.data) || typeof item.component !== 'string'
+      || !own(catalog, item.component)) return item;
+    const contract = catalog[item.component];
+    const prefix = at ? at + '.' : '';
+    const data = walkData(item.data, contract.data, prefix + 'data.', depth);
+    for (const [key, field] of Object.entries(contract.data)) {
+      if (field.type !== 'text' || !own(data, key)) continue;
+      const fieldPath = `${prefix}data.${key}`;
+      const value = data[key];
+      const meanings = meaningsOf(bound, item.component, key, field);
+      if (!isBindValue(value)) {
+        if (typeof value === 'string' && (field.model_text === false || own(bound, `${item.component}.${key}`))) {
+          add(fieldPath, 'model-text-not-allowed', BOUND_ONLY, { hint: bindingHint(values, meanings) });
+        }
+        continue;
+      }
+      if (!field.bind) {
+        add(fieldPath, 'type-mismatch', 'this field does not take a bound value', { hint: 'Give text.' });
+        continue;
+      }
+      const extra = Object.keys(value).filter((name) => name !== 'bind');
+      for (const name of extra) add(`${fieldPath}.${shown(name)}`, 'unknown-field', 'unknown key', { correctionPath: fieldPath });
+      const name = value.bind;
+      if (typeof name !== 'string') {
+        add(fieldPath + '.bind', 'type-mismatch', 'must be a string', { hint: bindingHint(values, meanings) });
+        continue;
+      }
+      if (!own(values, name)) {
+        add(fieldPath, 'unknown-binding', `no value has the binding name ${shown(name)}`, { hint: bindingHint(values, meanings) });
+        continue;
+      }
+      const binding = values[name];
+      if (!meanings) {
+        add(fieldPath, 'meaning-mismatch', 'the field accepts no bound meaning here', { hint: bindingHint(values, meanings) });
+      } else if (!meanings.includes(binding.meaning)) {
+        add(fieldPath, 'meaning-mismatch', `the field accepts ${either(meanings)} here, not ${binding.meaning}`,
+          { hint: bindingHint(values, meanings) });
+      }
+      const label = field.bind.label;
+      if (own(data, label) && data[label] !== binding.label) {
+        add(`${prefix}data.${label}`, 'label-mismatch', `must be the label of the binding ${name}, or absent`,
+          { hint: 'Remove the label. The kit shows the label of the bound value.' });
+      }
+      data[key] = binding.value;
+      data[label] = binding.label;
+      placed.set(fieldPath.slice(path ? path.length + 1 : 0), binding);
+    }
+    return { ...item, data };
+  };
+
+  const resolved = walkFill(fill, path, 0);
+  return errors.length ? { errors, fill, bound: new Map() } : { errors, fill: resolved, bound: placed };
+}
+
+// The full check of a fill with a context: first its bindings, then the fill that the kit shows, with the fill check.
+// Returns the value of resolveBindings with the errors of the two checks.
+export function boundDiagnostics(fill, catalog, context, path = '') {
+  const result = resolveBindings(fill, catalog, context, path);
+  if (result.errors.length) return result;
+  const placed = new Set([...result.bound.keys()].map((key) => (path ? `${path}.${key}` : key)));
+  return { ...result, errors: fillDiagnostics(result.fill, catalog, path, 0, placed) };
+}

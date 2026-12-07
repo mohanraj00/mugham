@@ -54,7 +54,7 @@ function kindOf(value) {
 
 function check(name) {
   const counts = {};
-  let declaration = null;
+  const declarations = [];
   let source = null;
   let binding = null;
   for (const { value, expected, line } of samples(name)) {
@@ -65,8 +65,10 @@ function check(name) {
       // An invalid declaration causes a TypeError. A valid one gives the errors of the empty fill.
       assert.doesNotThrow(() => validateArrange({ arrange: value.regions[0].name, items: [] }, value), where);
       assert.deepEqual(expected, [], where);
-      declaration = value;
+      declarations.push(value);
     } else if (kind === 'arrange') {
+      // The declaration with the region of the fill, or the first one for a region that no declaration has.
+      const declaration = declarations.find(({ regions }) => regions.some((region) => region.name === value.arrange)) ?? declarations[0];
       assert.ok(declaration, `${where}: a declaration must come before an arrange fill`);
       assert.deepEqual(validateArrange(value, declaration), expected, where);
     } else if (kind === 'source') {
@@ -102,7 +104,7 @@ test('each code block of the adaptive screens guide is accepted, or refused with
   assert.ok(text('adaptive.md').includes(OPERATIONS_TEXT));
   const counts = check('adaptive.md');
   assert.deepEqual(counts, {
-    declaration: 1, arrange: 5, source: 1, view: 2, fill: 5, 'follow-up binding': 1, 'follow-up': 2,
+    declaration: 2, arrange: 7, source: 1, view: 2, fill: 5, 'follow-up binding': 1, 'follow-up': 2,
   });
 });
 
@@ -115,5 +117,5 @@ test('a refused sample has a text block, and an accepted sample has none', () =>
     const refused = samples(name).filter((sample) => sample.expected.length);
     for (const sample of refused) assert.ok(sample.expected.every((line) => line.length > 0), `${name}:${sample.line}`);
   }
-  assert.equal(samples('adaptive.md').filter((sample) => sample.expected.length).length, 7);
+  assert.equal(samples('adaptive.md').filter((sample) => sample.expected.length).length, 8);
 });

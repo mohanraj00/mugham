@@ -188,6 +188,89 @@ items[1].action: the fill names the action renew-due two times
 - The fill removes a pending action or an open confirm step.
 - A new action item has the operation of an element that stays on the page.
 
+## Bind a checked value
+
+A model can write a figure as text, and the text can look like a value that the page checked. Thus the page binds each checked value in code, and a fill only names it. This part is experimental in release 1.3.
+
+The page gives the bound values in the key `values` of the declaration. Each key is a binding name: 1 to 40 lowercase letters and digits, with single `_` or `-` between groups. Each value is a binding:
+
+| Key | Value |
+|---|---|
+| `value` | The checked value as text, 1 to 200 characters. The page formats it. Necessary. |
+| `label` | The label of the value, 1 to 80 characters. Necessary. |
+| `meaning` | A lowercase name, for example `amount-due`. A field accepts only the meanings that the page declared for it. Necessary. |
+| `unit` | The unit, 1 to 16 characters, for example `EUR`. Optional. |
+| `subject` | The thing that the value is about, 1 to 80 characters, for example `loan L-1`. Optional. |
+| `citation` | The source of the value: `source` and `locator`, with the rules of the [citation slot](contracts.md#the-citation-slot). Optional. |
+
+A region can give the key `bound`: an object that maps `<component>.<field>` to a list of 1 to 20 meanings, for example `{ "fact.value": ["amount-due"] }`. In that region, the field takes only a binding with one of these meanings. A region with no `bound` works as in release 1.2. The kit keeps a frozen copy of the values and of each `bound` map, so a later change of the page object changes nothing. A binding that is not valid, or a citation that the card provenance refuses, causes a `TypeError`.
+
+The key `bound` needs `values`. Each value and its label must fit each field that accepts its meaning. For example, the label of a value for `fact.value` has 40 characters maximum, because `fact.label` has that limit. A value that does not fit causes a `TypeError`.
+
+This synthetic page binds two values of one loan. The region `balance` accepts only the amount due:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "regions": [
+    { "name": "balance", "allow": ["card"], "max": 1, "bound": { "fact.value": ["amount-due"] } }
+  ],
+  "values": {
+    "amount_due": { "value": "80.00", "label": "Amount due", "meaning": "amount-due", "unit": "EUR", "subject": "loan L-1",
+      "citation": { "source": "Synthetic fee schedule", "locator": "https://example.org/fees" } },
+    "fee_before_waiver": { "value": "120.00", "label": "Fee before waiver", "meaning": "fee-before-waiver", "unit": "EUR",
+      "subject": "loan L-1" }
+  },
+  "actor": { "type": "agent", "id": "desk-helper", "name": "Desk helper" }
+}
+```
+
+A fill names a binding with an object that has only the key `bind`:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "balance",
+  "items": [
+    { "component": "card", "version": "1.0.0", "data": { "title": "Loan L-1", "summary": "The waiver applies to this loan.",
+      "facts": [{ "component": "fact", "version": "1.0.0", "data": { "value": { "bind": "amount_due" } } }] } }
+  ]
+}
+```
+
+The kit refuses the other binding under the label of the first one:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "balance",
+  "items": [
+    { "component": "card", "version": "1.0.0", "data": { "title": "Loan L-1",
+      "facts": [{ "component": "fact", "version": "1.0.0", "data": { "label": "Amount due", "value": { "bind": "fee_before_waiver" } } }] } }
+  ]
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+items[0].data.facts[0].data.value: the field accepts amount-due here, not fee-before-waiver
+items[0].data.facts[0].data.label: must be the label of the binding fee_before_waiver, or absent
+```
+
+The kit shows the full binding as one unit, from its frozen copy: the label, the value, the unit, the subject and the source with its `Open source` button. A fill cannot set one of them. The fill can leave out the label of the fact. If it gives the label, the label must be equal to the label of the binding. In a card with bound values, the kit shows the caption `Model text` before each text that the model wrote: the summary, the status, the collapsed summary and each fact that is not bound. A bound value has no caption. Each card of a `card-grid` in the fill shows its bindings and captions in the same way. A card that the grid makes from a source row has no caption, because the page gives the row.
+
+The check refuses a fill if one of these is true:
+
+- A field that takes only a bound value has a literal, for example `"value": "80.00"`.
+- A fill names a binding that the page did not bind.
+- The meaning of the binding is not in the list of the field.
+- The label beside a binding is not the label of the binding.
+- The bind object has a key other than `bind`, or a field that takes no bound value has a bind object.
+
+Two bindings can have the same meaning, for example the amount due of two loans. The kit cannot know which loan a card names, so a model could put the value of one loan in a card about the other loan. Thus if two or more bindings have the same meaning, set `subject` on each. The kit always shows the subject next to the value.
+
+The page owns the correctness of each value, label, unit, subject, citation and meaning, and the access check before it binds a value. The kit only places a binding and refuses a misplaced one.
+
 ## Bind a data source
 
 A `table`, a `data-grid`, a `chart` or a `card-grid` can show the rows of a data source instead of the rows of its fill (mohanraj00/mugham#278). The page binds the source in code. The fill names the source, the shown columns and the start view. The person then sorts, filters and pages the rows with the controls of the component. A view change calls no model and fetches no rows again. The engine is `src/render/source.js`.
@@ -453,6 +536,37 @@ This grid shows the button `Explain this loan` on each row:
 ```
 
 A component in a thread sends its event to the thread. A component outside a thread sends it to the page. The page binds the id on the root of its region too, and it forwards only the follow-ups of its own regions with `thread.followUp(event.detail)`. The thread makes the message again from its own binding. It refuses a wrong label or an unknown id, and it never takes a message text from the request. `examples/apps/loans-follow-up.html` shows a follow-up from a grid row, a card and a table row outside the thread.
+
+## Change the session
+
+The engine is `src/session.js` (mohanraj00/mugham#314). The kit exports `bindSession`. [Session change](../contracts/session.md) gives the full rules.
+
+A browser can be shared, and a page can switch the person or the tenant, or sign the person out. A result of the old session can then arrive late: an agent reply, a snapshot, an arrange fill, the rows of a bound source, a queue receipt or a follow-up of an old row. Bind a session on the root of the page, so that the kit discards each late result:
+
+    const { session } = bindSession(desk, { value: 'ana@north#1', read: () => localStorage.getItem('session') });
+
+The value is opaque. The kit does not read its parts. Make a new value for each sign-in.
+
+Do these steps:
+
+1. Give the session value of each call to the late result that it starts. For a stream that the page pushes, give `thread.push(event, { session: value })`. For an arrange fill of the model, give `desk.arrange(fill, { session: value })`. `thread.read(source)`, a bound source, an action receipt and a follow-up keep their session without help.
+2. On a switch, call `session.change(next)`. At a sign-out, call `session.end()`.
+3. Connect the queue of the new principal with `queueActions` again. The kit closed the queue of the old principal, and its records stay in the store.
+4. Bind each source with `rows` again, with the rows of the new session. The kit does not show the rows of the old session. A source with `fetch` needs no new bind. If a surface has `values`, call `surface` again with the values of the new person. The old surface refuses each fill after a change.
+5. Fill again each element that the page filled for the old person outside a region and outside the thread. The kit refuses its follow-ups and receipts, but it does not remove it.
+
+After the call, the thread is empty, each region shows its default content, and each table and data grid of a bound source shows `loading` and then the rows of the new session.
+
+For several tabs, keep the session record in a store that all tabs share, and give `read`. Take a lock for the switch, so that two tabs do not write the record at the same time:
+
+    await navigator.locks.request('session-switch', async () => {
+      localStorage.setItem('session', next);
+      session.change(next);
+    });
+
+In each other tab, listen for the `storage` event of the record, and call `session.change` or `session.end`. Until that event comes, `read` makes the kit discard the late results of the old session.
+
+Listen for `mu-session-discard` on the root to log the discards. The detail is `{ kind }`, with no data of the result. `examples/apps/session-change.html` shows each late result kind, a switch in another tab and a sign-out.
 
 ## A complete example
 

@@ -5,6 +5,7 @@
 import { CATALOG } from './catalog.js';
 import { resolveContract } from './resolve.js';
 import { contractErrors } from './validate.js';
+import { watchConnect } from '../session.js';
 
 // The prefix of the element name of each registered component. No kit element has this prefix.
 export const TAG_PREFIX = 'mu-app-';
@@ -106,7 +107,7 @@ export function register(contract, element, elements = globalThis.customElements
   // the page, and an upgrade can set a fill. If the definition fails, the registry removes the contract.
   registered.set(name, { contract: freeze(value), tag });
   try {
-    elements.define(tag, element);
+    elements.define(tag, watchConnect(element));
   } catch (failure) {
     registered.delete(name);
     throw new TypeError(`register: the element of ${name} cannot be defined: ${failure.message}`);
