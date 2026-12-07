@@ -3,6 +3,7 @@
 // form value or in an event. Each row starts the work as ana, and the driver changes the session, then runs the late
 // work. With no change, the same row must show the text, so an empty page cannot pass. The data is synthetic.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
@@ -130,6 +131,8 @@ body = new Page('body');
 
 const { define } = await import('../src/thread/index.js');
 const { PERSON } = await import('../src/session.js');
+const { MuElement } = await import('../src/primitives/base.js');
+const { register } = await import('../src/render/registry.js');
 const { bindFollowUp, bindSession, bindSource, createKit, fill, onAction, queueActions, surface } = await import('../src/kit.js');
 const { memoryStore, openQueue } = await import('../src/offline/queue.js');
 const { pressFollowUp } = await import('../src/render/follow-up-view.js');
@@ -799,4 +802,60 @@ test('a removed owner leaves the registry', async () => {
     Set.prototype.delete = remove;
   }
   desk.remove();
+});
+
+test('in a page with no session, a connect reads no node above the element', async () => {
+  // A new copy of the module has no bound session.
+  const fresh = await import('../src/session.js?no-session');
+  let reads = 0;
+  let connects = 0;
+  const root = {};
+  const Part = class {
+    isConnected = true;
+    get parentNode() { reads += 1; return root; }
+    connectedCallback() { connects += 1; }
+  };
+  fresh.watchConnect(Part);
+  const node = new Part();
+  fresh.onSessionChange(node, () => null);
+  reads = 0;
+  node.connectedCallback();
+  assert.deepEqual([connects, reads], [1, 0]);
+  fresh.bindSession(root, { value: ANA });
+  reads = 0;
+  node.connectedCallback();
+  assert.equal(connects, 2);
+  assert.ok(reads > 0);
+});
+
+test('a second definition does not wrap a class again', () => {
+  const classes = [...new Set(elements.values())].filter((type) => type.prototype instanceof MuElement);
+  assert.ok(classes.length > 40);
+  const before = classes.map((type) => type.prototype.connectedCallback);
+  define({ get: () => undefined, define() {} });
+  assert.deepEqual(classes.map((type, index) => type.prototype.connectedCallback === before[index]), classes.map(() => true));
+});
+
+const { contract: SHAPE } = JSON.parse(readFileSync(new URL('../conformance/v1/catalog/contracts.json', import.meta.url), 'utf8')).cases[0];
+const contractOf = (name) => { const { loan, ...data } = SHAPE.data; return { ...structuredClone(SHAPE), name, data }; };
+
+test('a failed register and a new try wrap a class one time', () => {
+  class Tray extends MuElement { static component = 'tray-again'; connectedCallback() {} }
+  const tries = { get: () => undefined, define() { throw new Error('no definition'); } };
+  assert.throws(() => register(contractOf('tray-again'), Tray, tries), /cannot be defined/);
+  const first = Tray.prototype.connectedCallback;
+  assert.equal(register(contractOf('tray-again'), Tray), 'mu-app-tray-again');
+  assert.equal(Tray.prototype.connectedCallback, first);
+});
+
+test('register accepts a class with a prototype that cannot change', () => {
+  let connects = 0;
+  class Frozen extends MuElement { static component = 'tray-frozen'; connectedCallback() { connects += 1; } }
+  Object.freeze(Frozen.prototype);
+  assert.equal(register(contractOf('tray-frozen'), Frozen), 'mu-app-tray-frozen');
+  class Fixed extends MuElement { static component = 'tray-fixed'; }
+  Object.defineProperty(Fixed.prototype, 'connectedCallback', { value() { connects += 1; } });
+  assert.equal(register(contractOf('tray-fixed'), Fixed), 'mu-app-tray-fixed');
+  for (const tag of ['mu-app-tray-frozen', 'mu-app-tray-fixed']) body.append(document.createElement(tag));
+  assert.equal(connects, 2);
 });

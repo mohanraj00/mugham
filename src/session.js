@@ -114,18 +114,26 @@ function moved(node) {
   return before !== null && before !== now;
 }
 
+// The callbacks that watchConnect made. A class can come again, for example with a second registry.
+const watched = new WeakSet();
+
 // Give the class of a kit element or of a page component before its definition. After each connect, the owners at and
-// above the element compare their session: a region and a queue root are page nodes with no callback of their own.
+// above the element compare their session: a region and a queue root are page nodes with no callback of their own. In a
+// page that bound no session, the callback does nothing more. A class with a fixed callback stays as it is.
 export function watchConnect(type) {
   const { connectedCallback } = type.prototype;
-  type.prototype.connectedCallback = function connected() {
+  if (connectedCallback && watched.has(connectedCallback)) return type;
+  const value = function connected() {
     connectedCallback?.call(this);
+    if (switches === 0) return;
     const owners = [];
     for (let at = this.isConnected ? this : null; isObject(at); at = at.parentNode ?? at.host ?? null) {
       if (resets.has(at) && moved(at)) owners.push(at);
     }
     if (owners.length) clear(owners);
   };
+  watched.add(value);
+  Reflect.defineProperty(type.prototype, 'connectedCallback', { value, writable: true, configurable: true });
   return type;
 }
 

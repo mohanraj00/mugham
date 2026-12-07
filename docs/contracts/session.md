@@ -50,6 +50,7 @@ The kit or the page can hold an owner that is not on the page, for example the d
 
 - A change or a sign-out of that session also clears the owner. If an owner is off the page and the kit knows no session for it, each change of a session in the page clears it.
 - An owner that comes back below the same session keeps its content. If the page moves it to a place with another session or with no session, the kit clears it when it connects, as at a change. A source then opens again at the new place, and a queue closes.
+- A region and a queue root are page nodes, so a kit element or a registered component in them starts this compare when it connects. A registered component does not start it if its class has its own `connectedCallback` and a prototype that cannot change. If the page moves such a component, or a region that has only such components, to another session, the text of a person and the items of the region stay until the next change of one of the two sessions. Clear them before the move.
 - If the page binds a session below a root that already has a session, the kit clears the owners below the new root. The first session above an owner does not clear it.
 - A thread that is off the page needs the value of its last session for `push`. A region that is off the page needs it for `arrange`.
 - If `read` fails or gives a different value when a thread comes back, the thread loses its content.
