@@ -43,7 +43,7 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(sorted(manifest), ['files', 'format', 'kit', 'set'])
         self.assertEqual((manifest['format'], manifest['set']), (1, 1))
         self.assertEqual(sorted(manifest['files']),
-                         ['arrange/arranges.json', 'catalog/contracts.json', 'catalog/fills.json',
+                         ['arrange/arranges.json', 'arrange/bound-values.json', 'catalog/contracts.json', 'catalog/fills.json',
                           'catalog/resolved.json', 'catalog/short.json',
                           'envelope/envelopes.json', 'envelope/generate.py', 'envelope/streams.json',
                           'queue/records.json', 'surface/error-codes.json', 'surface/exports.json', 'surface/parts.json',
@@ -75,7 +75,7 @@ class ManifestTest(unittest.TestCase):
                 self.assertLessEqual(run.version(case['since']), run.version(manifest['kit']))
         for name in ('catalog/fills.json', 'catalog/contracts.json', 'catalog/short.json',
                      'envelope/envelopes.json', 'envelope/streams.json', 'queue/records.json',
-                     'arrange/arranges.json'):
+                     'arrange/arranges.json', 'arrange/bound-values.json'):
             for item in json.loads((SET / name).read_text(encoding='utf-8'))['cases']:
                 with self.subTest(file=name, case=item['name']):
                     self.assertEqual(list(item)[:2], ['name', 'since'])
@@ -287,7 +287,8 @@ class ErrorPathTest(unittest.TestCase):
     def test_each_fill_contract_short_and_arrange_error_has_one_stable_code(self):
         codes = json.loads((SET / 'surface/error-codes.json').read_text(encoding='utf-8'))['codes']
         self.assertEqual(sorted(set(codes)), codes)
-        for name in ('catalog/fills.json', 'catalog/contracts.json', 'catalog/short.json', 'arrange/arranges.json'):
+        for name in ('catalog/fills.json', 'catalog/contracts.json', 'catalog/short.json', 'arrange/arranges.json',
+                     'arrange/bound-values.json'):
             for case in json.loads((SET / name).read_text(encoding='utf-8'))['cases']:
                 with self.subTest(file=name, case=case['name']):
                     self.assertEqual(len(case['errors']), len(case['errorCodes']))

@@ -1,5 +1,7 @@
 // The base class of each primitive. It validates a fill against the contract before it renders.
 import { actorErrors, authorErrors, fillErrors } from '../render/validate.js';
+import { BOUND_CONTEXT, BOUND_VALUES, boundDiagnostics } from '../render/bind.js';
+import { errorTexts } from '../render/diagnostics.js';
 import { BRAND, CONTRACTS } from '../render/registry.js';
 import { BASE, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails } from '../render/dom.js';
 
@@ -64,17 +66,24 @@ export class MuElement extends HTMLElement {
     const name = this.constructor.component;
     // A fill of a different component is refused for that reason first.
     const other = value !== null && typeof value === 'object' && !Array.isArray(value) && value.component !== name;
-    const errors = other ? [`component: must be ${name}`] : fillErrors(value, CONTRACTS);
-    if (errors.length === 0) errors.push(...authorErrors(value, this.#actor), ...this.check(value.data));
+    // With bound values, the element checks and shows the fill with the value and the label of each binding. fill
+    // keeps the name of each binding, so the element can check it again.
+    const context = this[BOUND_CONTEXT];
+    const found = context && !other ? boundDiagnostics(value, CONTRACTS, context) : null;
+    const errors = other ? [`component: must be ${name}`] : found ? errorTexts(found.errors) : fillErrors(value, CONTRACTS);
+    const shown = found ? found.fill : value;
+    if (errors.length === 0) errors.push(...authorErrors(value, this.#actor), ...this.check(shown.data));
     if (errors.length) {
       this.refuse(errors);
       return;
     }
     this.#fill = structuredClone(value);
-    this.dataset.state = this.state(this.#fill.data);
+    const data = found ? structuredClone(shown.data) : this.#fill.data;
+    if (found) this[BOUND_VALUES] = found.bound;
+    this.dataset.state = this.state(data);
     // A render can give null for an optional part. Such a part shows nothing.
     // A render can give null instead of a list when it updates the existing DOM.
-    const parts = this.render(this.#fill.data);
+    const parts = this.render(data);
     if (parts !== null) this.shadowRoot.replaceChildren(...parts.filter((part) => part !== null && part !== undefined));
     this.rendered();
   }

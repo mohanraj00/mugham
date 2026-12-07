@@ -290,7 +290,7 @@ From release 1.0.0, the declared parts and the exported parts are stable. A mino
 | `mu-breadcrumbs` | `copy`\*, `copy-status`\*, `current`\*, `details`\*, `link`\*, `list`\*, `nav`\*, `next`\*, `reason`\*, `separator` |
 | `mu-button` | `button`, `copy`\*, `copy-status`\*, `details`\*, `next`\*, `reason`\* |
 | `mu-card-grid` | `card-status`\*, `card-title`, `card-toggle`\*, `card-tooltip`\*, `collapse-all`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `expand-all`\*, `filter`, `icon`\*, `list`, `next`\*, `page-next`, `page-previous`, `reason`\*, `sort`, `tooltip`\*, `view-controls`, `view-status`\* |
-| `mu-card` | `actions`, `authorship`\*, `body`\*, `card`, `citation`\*, `collapsed-summary`, `copy`\*, `copy-status`\*, `details`\*, `facts`, `follow-up`, `icon`\*, `locator`\*, `next`\*, `open`\*, `provenance`\*, `reason`\*, `status`\*, `title`, `toggle`\*, `tooltip`\* |
+| `mu-card` | `actions`, `authorship`\*, `body`\*, `bound`\*, `card`, `citation`\*, `collapsed-summary`, `copy`\*, `copy-status`\*, `details`\*, `facts`, `follow-up`, `icon`\*, `locator`\*, `model-mark`\*, `next`\*, `open`\*, `provenance`\*, `reason`\*, `status`\*, `subject`\*, `title`, `toggle`\*, `tooltip`\*, `unit`\* |
 | `mu-chart` | `authorship`\*, `bar`\*, `chart`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `filter`, `next`\*, `page-next`, `page-previous`, `point`\*, `reason`\*, `segment`\*, `sort`, `value`\*, `view-controls`, `view-status`\* |
 | `mu-choice-field` | `choices`\*, `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `label`\*, `next`\*, `problem`\*, `reason`\* |
 | `mu-citation` | `authorship`\*, `citation`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `locator`\*, `next`\*, `open`\*, `provenance`\*, `quote`, `reason`\* |

@@ -146,11 +146,12 @@ def load_cases(folder, manifest, kit=None):
     records = read_json(folder / 'queue/records.json')
     for index, item in enumerate(records['cases']):
         add('record', 'queue/records.json', index, item, {'record': item['record']}, {'state': item['state']})
-    arranges = read_json(folder / 'arrange/arranges.json')
-    for index, item in enumerate(arranges['cases']):
-        add('arrange', 'arrange/arranges.json', index, item,
-            {'catalog': arranges['catalog'], 'surface': arranges['surface'], 'arrange': item['arrange']},
-            {'errors': item['errors']})
+    for name in ('arrange/arranges.json', 'arrange/bound-values.json'):
+        arranges = read_json(folder / name)
+        for index, item in enumerate(arranges['cases']):
+            add('arrange', name, index, item,
+                {'catalog': arranges['catalog'], 'surface': arranges['surface'], 'arrange': item['arrange']},
+                {'errors': item['errors']})
     return cases
 
 

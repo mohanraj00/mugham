@@ -188,6 +188,89 @@ items[1].action: the fill names the action renew-due two times
 - The fill removes a pending action or an open confirm step.
 - A new action item has the operation of an element that stays on the page.
 
+## Bind a checked value
+
+A model can write a figure as text, and the text can look like a value that the page checked. Thus the page binds each checked value in code, and a fill only names it. This part is experimental in release 1.3.
+
+The page gives the bound values in the key `values` of the declaration. Each key is a binding name: 1 to 40 lowercase letters and digits, with single `_` or `-` between groups. Each value is a binding:
+
+| Key | Value |
+|---|---|
+| `value` | The checked value as text, 1 to 200 characters. The page formats it. Necessary. |
+| `label` | The label of the value, 1 to 80 characters. Necessary. |
+| `meaning` | A lowercase name, for example `amount-due`. A field accepts only the meanings that the page declared for it. Necessary. |
+| `unit` | The unit, 1 to 16 characters, for example `EUR`. Optional. |
+| `subject` | The thing that the value is about, 1 to 80 characters, for example `loan L-1`. Optional. |
+| `citation` | The source of the value: `source` and `locator`, with the rules of the [citation slot](contracts.md#the-citation-slot). Optional. |
+
+A region can give the key `bound`: an object that maps `<component>.<field>` to a list of 1 to 20 meanings, for example `{ "fact.value": ["amount-due"] }`. In that region, the field takes only a binding with one of these meanings. A region with no `bound` works as in release 1.2. The kit keeps a frozen copy of the values and of each `bound` map, so a later change of the page object changes nothing. A binding that is not valid, or a citation that the card provenance refuses, causes a `TypeError`.
+
+The key `bound` needs `values`. Each value and its label must fit each field that accepts its meaning. For example, the label of a value for `fact.value` has 40 characters maximum, because `fact.label` has that limit. A value that does not fit causes a `TypeError`.
+
+This synthetic page binds two values of one loan. The region `balance` accepts only the amount due:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "regions": [
+    { "name": "balance", "allow": ["card"], "max": 1, "bound": { "fact.value": ["amount-due"] } }
+  ],
+  "values": {
+    "amount_due": { "value": "80.00", "label": "Amount due", "meaning": "amount-due", "unit": "EUR", "subject": "loan L-1",
+      "citation": { "source": "Synthetic fee schedule", "locator": "https://example.org/fees" } },
+    "fee_before_waiver": { "value": "120.00", "label": "Fee before waiver", "meaning": "fee-before-waiver", "unit": "EUR",
+      "subject": "loan L-1" }
+  },
+  "actor": { "type": "agent", "id": "desk-helper", "name": "Desk helper" }
+}
+```
+
+A fill names a binding with an object that has only the key `bind`:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "balance",
+  "items": [
+    { "component": "card", "version": "1.0.0", "data": { "title": "Loan L-1", "summary": "The waiver applies to this loan.",
+      "facts": [{ "component": "fact", "version": "1.0.0", "data": { "value": { "bind": "amount_due" } } }] } }
+  ]
+}
+```
+
+The kit refuses the other binding under the label of the first one:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "balance",
+  "items": [
+    { "component": "card", "version": "1.0.0", "data": { "title": "Loan L-1",
+      "facts": [{ "component": "fact", "version": "1.0.0", "data": { "label": "Amount due", "value": { "bind": "fee_before_waiver" } } }] } }
+  ]
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+items[0].data.facts[0].data.value: the field accepts amount-due here, not fee-before-waiver
+items[0].data.facts[0].data.label: must be the label of the binding fee_before_waiver, or absent
+```
+
+The kit shows the full binding as one unit, from its frozen copy: the label, the value, the unit, the subject and the source with its `Open source` button. A fill cannot set one of them. The fill can leave out the label of the fact. If it gives the label, the label must be equal to the label of the binding. In a card with bound values, the kit shows the caption `Model text` before each text that the model wrote: the summary, the status, the collapsed summary and each fact that is not bound. A bound value has no caption. Each card of a `card-grid` in the fill shows its bindings and captions in the same way. A card that the grid makes from a source row has no caption, because the page gives the row.
+
+The check refuses a fill if one of these is true:
+
+- A field that takes only a bound value has a literal, for example `"value": "80.00"`.
+- A fill names a binding that the page did not bind.
+- The meaning of the binding is not in the list of the field.
+- The label beside a binding is not the label of the binding.
+- The bind object has a key other than `bind`, or a field that takes no bound value has a bind object.
+
+Two bindings can have the same meaning, for example the amount due of two loans. The kit cannot know which loan a card names, so a model could put the value of one loan in a card about the other loan. Thus if two or more bindings have the same meaning, set `subject` on each. The kit always shows the subject next to the value.
+
+The page owns the correctness of each value, label, unit, subject, citation and meaning, and the access check before it binds a value. The kit only places a binding and refuses a misplaced one.
+
 ## Bind a data source
 
 A `table`, a `data-grid`, a `chart` or a `card-grid` can show the rows of a data source instead of the rows of its fill (mohanraj00/mugham#278). The page binds the source in code. The fill names the source, the shown columns and the start view. The person then sorts, filters and pages the rows with the controls of the component. A view change calls no model and fetches no rows again. The engine is `src/render/source.js`.
