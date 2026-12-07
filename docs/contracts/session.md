@@ -126,6 +126,12 @@ The first bind of a session does not change the rows that the page bound before 
 
 With no session bound, `push` and `arrange` need no `session`, and each result shows as in release 1.2.0.
 
+### Bound values of a surface
+
+A surface keeps a frozen copy of its `values` from the time of the `surface` call. A change or a sign-out removes each arranged item with such a value, and the kit does not show the value again without a call of the page. But the surface still has the values of the old person. If the page calls `arrange` on that surface with the new session value, the item shows them.
+
+After each change, call `surface` again with the values of the new person, and use only the new surface. It replaces the old one, and `arrange` of the old surface then gives an error.
+
 ## Several tabs
 
 The kit itself does not lock across tabs. If the page gives `read`, the kit calls it before each show of a late result. If `read` gives a value that is not the current value, or if it throws, the kit shows no result.

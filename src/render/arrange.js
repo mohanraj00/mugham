@@ -1,7 +1,7 @@
 // The check of an arrange fill and of the surface declaration that bounds it (docs/contracts/tree.md, "Arrange").
 // It gives the same errors in a browser and in Node.js. The check never changes its arguments.
 import { BINDING_KEYS, bindingErrors } from '../actions/action.js';
-import { fillDiagnostics } from './validate.js';
+import { boundDiagnostics } from './bind.js';
 import { WIDTH_COLUMNS, fillRuleDiagnostics, groupDiagnostics } from './rules.js';
 import { countHint, diagnostic, errorTexts } from './diagnostics.js';
 
@@ -18,8 +18,8 @@ export const MAX_ITEMS = 20;
 export const MAX_ACTIONS = 40;
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const MAX_NAME = 40;
-const DECLARATION_KEYS = new Set(['regions', 'actions', 'actor']);
-const REGION_KEYS = new Set(['name', 'allow', 'max', 'width']);
+const DECLARATION_KEYS = new Set(['regions', 'actions', 'actor', 'values']);
+const REGION_KEYS = new Set(['name', 'allow', 'max', 'width', 'bound']);
 const ARRANGE_KEYS = new Set(['arrange', 'items']);
 
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
@@ -41,7 +41,8 @@ export function operationOf(tool, args) {
 const shown = (value) => (typeof value === 'string' ? value.slice(0, MAX_NAME) : String(value));
 const isCount = (value, limit) => Number.isInteger(value) && value >= 1 && value <= limit;
 
-// The errors of a surface declaration { regions, actions, actor }. catalog maps each component name to its contract.
+// The errors of a surface declaration { regions, actions, actor, values }. catalog maps each component name to its
+// contract. contextOf in bind.js checks values and the key bound of each region.
 // A page gets these errors as a TypeError from surface(), before a model can send an arrange fill.
 export function declarationErrors(declaration, catalog) {
   if (!isObject(declaration)) return ['(surface): must be an object'];
@@ -145,8 +146,9 @@ export function arrangeDiagnostics(value, declaration, catalog) {
     if (typeof name === 'string' && own(catalog, name) && !region.allow.includes(name)) {
       return errors.push(diagnostic(path + '.component', 'not-allowed-value', `the region ${region.name} does not permit ${name}`));
     }
-    const fill = withActor(rest, own(catalog, name) ? catalog[name] : undefined, declaration.actor);
-    const found = fillDiagnostics(fill, catalog, path);
+    const given = withActor(rest, own(catalog, name) ? catalog[name] : undefined, declaration.actor);
+    // The other checks read the fill that the kit shows, with the value and the label of each binding.
+    const { errors: found, fill } = boundDiagnostics(given, catalog, { values: declaration.values, bound: region.bound }, path);
     errors.push(...found);
     if (found.length) return;
     // The composition rules of docs/contracts/composition.md, in the item. The region is a group too: the check

@@ -1500,6 +1500,41 @@ test('an open of fixed rows with no host element gives the rows', async () => {
   desk.remove();
 });
 
+// A surface keeps a frozen copy of the values that the page bound, so the page makes a new surface for a new person.
+for (const end of ['change', 'sign-out']) {
+  test(`a bound value of the old person goes after a ${end}, and a new surface shows the value of the new person`, () => {
+    const { desk, record, session } = open();
+    const { box, region } = regionIn(desk);
+    const due = (value, subject) => ({ amount_due: { value, label: 'Amount due', unit: 'EUR', subject, meaning: 'amount-due',
+      citation: { source: 'Fee schedule', locator: 'https://example.org/fees#late' } } });
+    const make = (values) => surface(box, { regions: [{ name: 'answer', allow: ['card'], max: 1, bound: { 'fact.value': ['amount-due'] } }],
+      actor: AGENT, values });
+    const item = { arrange: 'answer', items: [fill('card', { title: 'Loan', facts: [fill('fact', { value: { bind: 'amount_due' } })] })] };
+    const parts = () => [shown(region), ...deep(region).flatMap((node) => [node.href, ...(node.attributes?.values() ?? [])])].join(' ');
+    const old = make(due('80.00', 'loan L-1'));
+    assert.deepEqual(old.arrange(item, { session: ANA }), []);
+    const words = ['80.00', 'Amount due', 'EUR', 'loan L-1', 'Fee schedule', 'example.org/fees'];
+    for (const word of words) assert.ok(parts().includes(word), word);
+    record.value = end === 'change' ? BEN : null;
+    if (end === 'change') session.change(BEN);
+    else session.end();
+    paint();
+    for (const word of words) assert.ok(!parts().includes(word), word);
+    assert.equal(shown(region).trim(), 'Default');
+    assert.equal(old.arrange(item, { session: ANA }).length, 1);
+    if (end === 'sign-out') { record.value = BEN; session.change(BEN); }
+    assert.equal(shown(region).trim(), 'Default');
+    // The documented limit: a call of the page on the old surface with the new session value shows the old value.
+    assert.deepEqual(old.arrange(item, { session: BEN }), []);
+    assert.ok(parts().includes('80.00'));
+    const on = make(due('15.00', 'loan L-2'));
+    assert.equal(old.arrange(item, { session: BEN }).length, 1);
+    assert.deepEqual(on.arrange(item, { session: BEN }), []);
+    assert.ok(parts().includes('15.00') && !parts().includes('80.00') && !parts().includes('loan L-1'));
+    desk.remove();
+  });
+}
+
 // Random orders of the same few calls, with a fixed seed. The expected result comes from docs/contracts/session.md, and
 // the model reads no state of the kit. Each content and each action has the name of the period of its session: the time
 // from a bind, a change or an end to the next one. After each step:

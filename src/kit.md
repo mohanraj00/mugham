@@ -28,6 +28,8 @@ const element = kit.mount('card', data, { parent: document.body });
 
 Create, fill and return an element. Set `options.parent` to append it. Set `options.slot` to put it in a named slot of its parent. You can give `version` and `slots` as for `fill`. Set `options.actor` to bind the actor and fill its declared authorship slot. Set `options.action` in application code to bind a tool before the element gets its fill. An invalid binding or an element without action support causes a `TypeError` before the helper appends the element. The element checks the fill and shows a refusal for invalid data. An unknown name or a contract with no defined element causes a `TypeError`.
 
+Set `options.values` to give the values that the page bound for the fill, and `options.bound` to name the fields that take only a bound value. They have the form of the keys `values` and `bound` of [`surface`](#surfaceroot--regions-actions-actor-values-). The element keeps a frozen copy and checks each later fill against it. An invalid value, or `bound` with no `values`, causes a `TypeError`. These two options are experimental.
+
 ```js
 const renew = mount('action-button', { label: 'Renew' }, {
   parent: card, slot: 'actions', action: { tool: 'loan.renew', label: 'Renew' },
@@ -90,9 +92,9 @@ Get a JSON Schema (Draft 2020-12) for the full fill. The schema includes the com
 const cardFillSchema = toolSchema('card');
 ```
 
-## `surface(root, { regions, actions, actor })`
+## `surface(root, { regions, actions, actor, values })`
 
-Declare the regions of a surface that a model arranges. A region is `{ name, allow, max, width }`: a lowercase name, the permitted component names, the maximum number of items, 1 to 20, and the optional declared width `narrow`, `medium` or `wide`. The element of each region is below `root` and has the attribute `data-mu-region` with the name of the region. Its children are the default content. A region element cannot hold another element with `data-mu-region`. `actions` maps each action id to an action binding. `actor` is the trusted actor of the model, for each authorship slot. An invalid declaration, or a region with no element or with more than one element, causes a `TypeError`.
+Declare the regions of a surface that a model arranges. A region is `{ name, allow, max, width, bound }`: a lowercase name, the permitted component names, the maximum number of items, 1 to 20, and the optional declared width `narrow`, `medium` or `wide`. The element of each region is below `root` and has the attribute `data-mu-region` with the name of the region. Its children are the default content. A region element cannot hold another element with `data-mu-region`. `actions` maps each action id to an action binding. `actor` is the trusted actor of the model, for each authorship slot. `values` maps each binding name to a value that the page checked: `{ value, label, meaning, unit, subject, citation }`. The optional `bound` of a region maps `<component>.<field>` to the meanings that the field accepts there, and the field then takes no model text. A fill names a value as `{ "bind": "<name>" }`. The keys `values` and `bound` are experimental. [The adaptive screens guide](../docs/guides/adaptive.md#bind-a-checked-value) gives their rules. An invalid declaration, or a region with no element or with more than one element, causes a `TypeError`.
 
 `surface.arrange(value)` checks the arrange fill `{ arrange, items }`. With no error, the region shows the items in their order, and the method gives an empty list. With an error, the region keeps its earlier content, and the method gives the errors. The method also refuses the fill if the element of an item refuses its data for a rule of its component, for example an `editable-form` title that is not the title of its binding. Only the newest `surface()` over a root, or over a region element, can arrange the region. A call to an older surface gives an error and changes nothing. The method also gives an error if the region element is not below `root` now. An element of an earlier fill keeps its node, and thus its state, if the new fill has the same item and the same surface made it. A version that differs only in its patch number gives the same item. The method refuses a fill that removes a pending action or an open confirm step at any depth of the region, also in the default content of the page. Only a control that the kit made counts, not a `data-state` attribute in page markup. A fill names each operation, the tool and the bound arguments of an action, on one item at most, also with two action ids. An item uses only a binding whose keys its component uses, so a form or upload binding cannot go on an `action-button`. Each item, and the items of the region as one group, must keep the [composition rules](../docs/contracts/composition.md). The method also refuses a new action item if an element below `root` that stays on the page has the same tool and bound arguments. Each permitted component must have model content (`ai_content: true`) or be `action-button`, whose texts come from its binding. [Tree contract](../docs/contracts/tree.md) gives the rules.
 
@@ -108,7 +110,7 @@ const errors = desk.arrange({ arrange: 'answer', items: [fill('card', { title: '
 
 ## `validateArrange(value, declaration)`
 
-Check an arrange fill against a surface declaration `{ regions, actions, actor }`, with no page. Get the same list of errors as `surface.arrange`. An invalid declaration causes a `TypeError`.
+Check an arrange fill against a surface declaration `{ regions, actions, actor, values }`, with no page. Get the same list of errors as `surface.arrange`. An invalid declaration causes a `TypeError`.
 
 ```js
 const errors = validateArrange({ arrange: 'sidebar', items: [] }, { regions: [{ name: 'answer', allow: ['card'], max: 2 }] });
@@ -127,18 +129,18 @@ Binds a data source to a node of the page. The spec gives `columns`, an optional
 
 Binds an opaque session value on a node of the page, for example the id of the person, the tenant and the sign-in. The function gives `{ errors, session }`. Call `session.change(next)` when the person or the tenant changes, and `session.end()` at a sign-out. The kit then discards each late result of the old session below the node: stream events and snapshots of `mu-thread`, rows of a bound source, queue receipts, follow-ups of old rows and arrange fills. Each region of a surface shows its default content again. The kit sends `mu-session-discard` with the kind of each discarded result. With a session, give the session value to `thread.push(event, { session })` and to `surface(...).arrange(value, { session })`. The optional `read` function gives the session value of the origin for several tabs. [Session change](../docs/contracts/session.md) gives the rules.
 
-## `validateFill(value)`
+## `validateFill(value, { values, bound } = {})`
 
-Check an outer fill against the registry. Get a list of readable errors with paths, or an empty list when the fill is valid.
+Check an outer fill against the registry. Get a list of readable errors with paths, or an empty list when the fill is valid. With `values` and `bound`, the check reads each bound value, as `mount` does with the same options. With no options, the check has no bound value, and it refuses a bind object. The two options are experimental.
 
 ```js
 const errors = validateFill(fill('button', {}));
 // ['data.label: a required field is missing']
 ```
 
-## `checkFill(value)`
+## `checkFill(value, { values, bound } = {})`
 
-Check an outer fill against the registry. Get one object `{ path, code, message }` for each error that `validateFill` gives, in the same order. An empty list means the fill is valid. Use `code` to count or handle errors and `message` for display. The [validation contract](../docs/contracts/composition.md#validation-error-codes) lists the stable codes.
+Check an outer fill against the registry. Get one object `{ path, code, message }` for each error that `validateFill` gives, in the same order. The options are the options of `validateFill`. An empty list means the fill is valid. Use `code` to count or handle errors and `message` for display. The [validation contract](../docs/contracts/composition.md#validation-error-codes) lists the stable codes.
 
 ```js
 const errors = checkFill(fill('button', {}));
@@ -147,7 +149,7 @@ const errors = checkFill(fill('button', {}));
 
 ## `correction(errors, { maxErrors } = {})`
 
-Pass the error objects from `checkFill` to get one line per error, in order. Each line gives a path, a code and the applicable contract limit or rule. The helper uses the containing path for an undeclared key. It omits values and undeclared keys from the fill. Pass the original error objects so the helper can use their contract details. A copied or deserialized object has no correction line.
+Pass the error objects from `checkFill` to get one line per error, in order. Each line gives a path, a code and the applicable contract limit or rule. The helper uses the containing path for an undeclared key. It omits values and undeclared keys from the fill. For a field that needs a different bound value, the line gives the names of the bindings that the field accepts, and never their values. Pass the original error objects so the helper can use their contract details. A copied or deserialized object has no correction line.
 
 `maxErrors` is a nonnegative integer and defaults to 10. An invalid limit causes a `RangeError`. An empty list or a limit of zero gives an empty string.
 
@@ -156,9 +158,9 @@ const text = correction(checkFill(fill('button', {})), { maxErrors: 1 });
 // 'data.label (missing-required): Give text of 1 to 40 characters.'
 ```
 
-## `validateComposition(value, { width })`
+## `validateComposition(value, { width, values, bound })`
 
-Check an outer fill and the [composition rules](../docs/contracts/composition.md). `width` is optional: the declared width `narrow`, `medium` or `wide` of the part of the page that shows the fill. With a fill error, get the fill errors. Else get the rule errors, or an empty list. Each rule error ends with `(rule <code>)`. A different `width` causes a `TypeError`. `validateFill` does not check the rules, because a new rule that refuses a valid fill needs a major release.
+Check an outer fill and the [composition rules](../docs/contracts/composition.md). `width` is optional: the declared width `narrow`, `medium` or `wide` of the part of the page that shows the fill. With a fill error, get the fill errors. Else get the rule errors, or an empty list. `values` and `bound` are the options of `validateFill`. Each rule error ends with `(rule <code>)`. A different `width` causes a `TypeError`. `validateFill` does not check the rules, because a new rule that refuses a valid fill needs a major release.
 
 ```js
 const actor = { type: 'agent', id: 'desk-helper' };

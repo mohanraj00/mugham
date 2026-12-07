@@ -17,6 +17,48 @@ function readRegion() {
   };
 }
 
+// The bound value in the balance region of the example, with the size of the page and of the text.
+function readBalance() {
+  const card = document.querySelector('[data-mu-region="balance"] mu-card');
+  if (!card) return { card: false, status: document.getElementById('result').textContent };
+  const shadow = card.shadowRoot;
+  const bound = shadow.querySelector('[part="bound"]');
+  const open = bound?.querySelector('[part="open"]');
+  const box = open?.getBoundingClientRect();
+  const parts = [...shadow.querySelectorAll('[part="bound"], [part="unit"], [part="subject"], [part="model-mark"], [part="locator"], [part="open"]')];
+  return {
+    card: true, status: document.getElementById('result').textContent,
+    label: shadow.querySelector('dt')?.textContent, value: bound?.firstElementChild.textContent,
+    unit: bound?.querySelector('[part="unit"]')?.textContent, subject: bound?.querySelector('[part="subject"]')?.textContent,
+    marks: [...shadow.querySelectorAll('[part="model-mark"]')].map((node) => node.parentElement.textContent),
+    open: box && { x: box.x + box.width / 2, y: box.y + box.height / 2, hit: shadow.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === open,
+      hover: open.matches(':hover'), focus: shadow.activeElement === open && open.matches(':focus-visible'), outline: getComputedStyle(open).outlineStyle },
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    inside: parts.every((node) => { const { left, right, height } = node.getBoundingClientRect(); return left >= 0 && right <= innerWidth && height > 0; }),
+  };
+}
+
+// The surface keeps its copy of the bound values. A change of the page object after surface() changes no render.
+async function frozenValues() {
+  const { fill, surface } = await import(new URL('../../src/kit.js', location.href).href);
+  const root = document.createElement('div');
+  root.innerHTML = '<section aria-label="Frozen values" data-mu-region="frozen"></section>';
+  document.body.append(root);
+  const values = { due: { value: '80.00', label: 'Amount due', meaning: 'amount-due', unit: 'EUR', subject: 'loan L-1',
+    citation: { source: 'Synthetic fee schedule', locator: 'https://example.org/fees' } } };
+  const bound = { 'fact.value': ['amount-due'] };
+  const place = surface(root, { regions: [{ name: 'frozen', allow: ['card'], max: 1, bound }], values,
+    actor: { type: 'agent', id: 'desk-helper' } });
+  values.due.citation.source = 'Changed source';
+  Object.assign(values.due, { value: '0.00', label: 'Paid', unit: 'USD', subject: 'loan L-9', meaning: 'paid' });
+  bound['fact.value'].push('paid');
+  const errors = place.arrange({ arrange: 'frozen', items: [fill('card', { title: 'Loan L-1', facts: [fill('fact', { value: { bind: 'due' } })] })] });
+  const shadow = root.querySelector('mu-card')?.shadowRoot;
+  const text = [...(shadow?.querySelectorAll('dt, [part="bound"] > span, [part="bound"] [part="citation"]') ?? [])].map((node) => node.textContent);
+  root.remove();
+  return { errors, text };
+}
+
 // An item that passes the arrange check, but its element refuses it: the title of the form is not the title of
 // the binding. The region keeps its content, with no change on the page and no refusal event.
 async function lateRefusal() {
@@ -460,6 +502,37 @@ export async function arrangeExampleChecks(session, sessionId, base, { evaluate,
   steps.push({ page: ARRANGE_PAGE, step: 'the renew question gives one card in place of the earlier items',
     ok: JSON.stringify(renew.items) === '["mu-card"]' && renew.status === 'The answer shows 1 item.',
     detail: JSON.stringify(renew) });
+
+  const balance = () => page(`(${readBalance})()`);
+  await ask('Send an amount that the model wrote');
+  const written = await waitFor(balance, (value) => value.status.startsWith('The answer was refused') && value.status.includes('facts[0]'));
+  steps.push({ page: ARRANGE_PAGE, step: 'a figure that the model wrote is refused in a region with a bound field',
+    ok: !written.card && written.status.includes('items[0].data.facts[0].data.value: this field takes only a value that the page bound'),
+    detail: JSON.stringify(written) });
+  await ask('What do I owe on loan L-1?');
+  const owed = await waitFor(balance, (value) => value.card);
+  steps.push({ page: ARRANGE_PAGE, step: 'a bound value shows its label, value, unit and subject, and the model note has the caption',
+    ok: owed.label === 'Amount due' && owed.value === '80.00' && owed.unit === 'EUR' && owed.subject === 'loan L-1'
+      && JSON.stringify(owed.marks) === JSON.stringify(['Model text The waiver applies to this loan.']), detail: JSON.stringify(owed) });
+  const openSource = `document.querySelector('[data-mu-region="balance"] mu-card').shadowRoot.querySelector('[part="bound"] [part="open"]')`;
+  for (const width of [1000, 375]) {
+    await session.send('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: false }, sessionId);
+    await page(`${openSource}.scrollIntoView({ block: 'center' })`);
+    const at = await balance();
+    await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.open.x, y: at.open.y }, sessionId);
+    const hovered = await waitFor(balance, (value) => value.open.hover);
+    await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 }, sessionId);
+    await page(`${openSource}.focus({ focusVisible: true })`);
+    const focused = await balance();
+    steps.push({ page: ARRANGE_PAGE, step: `the bound value and its Open source button fit on hover and on focus at ${width} px`,
+      ok: [at, hovered, focused].every((value) => value.inside && !value.overflow) && hovered.open.hover && hovered.open.hit
+        && focused.open.focus && focused.open.outline !== 'none', detail: JSON.stringify({ at, hovered, focused }) });
+  }
+  await session.send('Emulation.clearDeviceMetricsOverride', {}, sessionId);
+  const frozen = await page(`(${frozenValues})()`);
+  steps.push({ page: ARRANGE_PAGE, step: 'a change of the page object after surface() changes no bound value',
+    ok: frozen.errors.length === 0 && JSON.stringify(frozen.text) === JSON.stringify(['Amount due', '80.00', 'EUR', 'loan L-1',
+      'Source: Synthetic fee schedule']), detail: JSON.stringify(frozen) });
 
   const late = await page(`(${lateRefusal})()`);
   steps.push({ page: ARRANGE_PAGE, step: 'an item that its element refuses after the check leaves the region with no change',

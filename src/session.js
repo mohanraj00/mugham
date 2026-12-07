@@ -64,10 +64,10 @@ export function sessionOf(node) {
 // The session token of each request at its start.
 const starts = new WeakMap();
 
-// Send the request of a person from element as an event of type.
-export function sendAction(element, type, request) {
-  starts.set(request, sessionToken(element));
-  element.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail: request }));
+// Send the event with the request of a person from element.
+export function sendAction(element, event) {
+  starts.set(event.detail, sessionToken(element));
+  element.dispatchEvent(event);
 }
 
 // False if the session of a request changed or ended after its start. A listener can do that during the event.

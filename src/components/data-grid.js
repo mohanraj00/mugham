@@ -857,6 +857,6 @@ export class MuDataGrid extends MuElement {
   #send(request) {
     this.#sync();
     this.#updatePending();
-    sendAction(this, 'mu-action', request);
+    sendAction(this, new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
   }
 }

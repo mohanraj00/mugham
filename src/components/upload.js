@@ -356,7 +356,7 @@ export class MuUpload extends MuElement {
       if (entry.action.noReceipt(request.id)) this.#refresh();
     });
     const detail = Object.freeze({ ...request, file: entry.file });
-    sendAction(this, 'mu-upload', detail);
+    sendAction(this, new CustomEvent('mu-upload', { bubbles: true, composed: true, detail }));
   }
 
   // Shows the state of each file, the summary and the reasons as text. A row keeps its nodes, so the focus stays.

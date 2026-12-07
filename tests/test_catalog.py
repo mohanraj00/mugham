@@ -132,6 +132,32 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(self.errors(changed(LOAN, ('slots', 'authorship', 'required'), False)), expected)
         self.assertEqual(self.errors(changed(changed(LOAN, ('slots',), KeyError), ('ai_content',), False)), [])
 
+    def test_rule_10_and_11_model_text_and_bind(self):
+        amount = {'type': 'text', 'label': 'Amount', 'required': False, 'max_length': 40,
+                  'bind': {'label': 'title', 'meanings': ['amount-due']}}
+        bound = changed(LOAN, ('data', 'amount'), amount)
+        self.assertEqual(self.errors(bound), [])
+        self.assertEqual(self.errors(changed(bound, ('data', 'amount', 'model_text'), False)), [])
+        self.assertEqual(self.errors(changed(bound, ('data', 'amount', 'model_text'), True)), [])
+        self.assertEqual(self.errors(changed(bound, ('data', 'amount', 'bind', 'meanings'), KeyError)), [])
+        no_bind = changed(changed(bound, ('data', 'amount', 'bind'), KeyError), ('data', 'amount', 'model_text'), False)
+        self.assertEqual(self.errors(no_bind), ['data.amount.model_text: a field with model_text false must declare bind'])
+        for label in ['amount', 'due', 'other']:
+            with self.subTest(label=label):
+                self.assertEqual(self.errors(changed(bound, ('data', 'amount', 'bind', 'label'), label)),
+                                 [f'data.amount.bind.label: the contract has no other text field {label} with no bind'])
+        two = changed(bound, ('data', 'title', 'bind'), {'label': 'amount'})
+        self.assertEqual(self.errors(two), [
+            'data.title.bind.label: the contract has no other text field amount with no bind',
+            'data.amount.bind.label: the contract has no other text field title with no bind'])
+        nested = changed(LOAN, ('data', 'facts', 'items', 'bind'), {'label': 'title'})
+        self.assertEqual(self.errors(nested), ['data.facts.items.bind: only a top-level text field can take a bound value'])
+        self.assertEqual(self.errors(changed(bound, ('data', 'amount', 'bind', 'meanings'), ['Amount due'])),
+                         ['data.amount.bind.meanings[0]: does not agree with the pattern ^[a-z][a-z0-9]*(-[a-z0-9]+)*$'])
+        self.assertEqual(self.errors(changed(bound, ('data', 'amount', 'bind', 'label'), KeyError)),
+                         ['data.amount.bind: missing key label'])
+        self.assertTrue(self.errors(changed(LOAN, ('data', 'due', 'bind'), {'label': 'title'})))
+
     def test_the_slots_of_a_contract(self):
         self.assertEqual(self.errors(changed(LOAN, ('slots',), {})), ['slots: fewer than 1 keys'])
         self.assertEqual(self.errors(changed(LOAN, ('slots', 'stamp'), {'required': True})), ['slots: unknown key stamp'])
