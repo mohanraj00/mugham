@@ -2136,6 +2136,33 @@ for (const [record, stale] of Object.entries(RECORDS)) {
     assert.deepEqual([keys.length, new Set(keys).size], [2, 1]);
     leave(desk);
   });
+  test(`an open that waits for a fetch place calls no fetch with a shared record of ${record}, and the next change opens it`, async () => {
+    const { desk, at } = recordDesk(record);
+    const gates = [];
+    const calls = [];
+    bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => {
+      calls.push(at.session.value);
+      const { wait, open: give } = gate();
+      gates.push(give);
+      await wait;
+      return [{ ...ROWS[0], title: `Row of ${calls.at(-1)}` }];
+    } });
+    const tables = Array.from({ length: 6 }, () => kit.mount('table', SOURCES.table, { parent: desk }));
+    const deliver = async () => { for (let turn = 0; turn < 3; turn += 1) { for (const give of gates.splice(0)) give(); await ticks(); } };
+    await ticks();
+    // A source has 4 fetch places, so 2 tables wait.
+    assert.equal(calls.length, 4);
+    at.stale = true;
+    await deliver();
+    assert.equal(calls.length, 4);
+    for (const table of tables) assert.ok(shown(table).includes('Loading the rows.'), shown(table));
+    at.stale = false;
+    at.session.change(BEN);
+    await deliver();
+    assert.deepEqual(calls.slice(4), Array(6).fill(BEN));
+    for (const table of tables) assert.ok(shown(table).includes(`Row of ${BEN}`), shown(table));
+    desk.remove();
+  });
   test(`a queue asks again after the store write, with a shared record of ${record}`, async () => {
     const { desk, at } = recordDesk(record);
     const { go, sends, store } = await offline(desk);

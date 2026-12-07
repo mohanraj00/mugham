@@ -488,7 +488,7 @@ export async function resolveSource(root, name, { signal, host = root } = {}) {
     held = false;
     givePlace(source);
   };
-  if (own.aborted) {
+  if (own.aborted || (wait && !sessionCurrent(host, session))) {
     free();
     throw cancelled();
   }

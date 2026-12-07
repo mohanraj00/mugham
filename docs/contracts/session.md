@@ -104,7 +104,7 @@ A sign-out closes each connected queue. If the page connects a queue after the s
 
 ### A source after a change
 
-If rows come late, or if a session is bound during the fetch, the element shows `loading` and not a refusal. It opens its source again when the session has a current value, at the latest at the next `change`. After a sign-out, the kit does not call the page fetch, also for a new element, until the next `change`. A sort, a filter or a new page of open rows also compares the session with `read`, and shows no row if they do not agree.
+If rows come late, or if a session is bound during the fetch, the element shows `loading` and not a refusal. It opens its source again when the session has a current value, at the latest at the next `change`. After a sign-out, the kit does not call the page fetch, also for a new element, until the next `change`. If an open waits for a free fetch place of its source, the kit compares the session with `read` again before it calls the page fetch. A sort, a filter or a new page of open rows also compares the session with `read`, and shows no row if they do not agree.
 
 ## Late results
 
