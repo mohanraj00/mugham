@@ -817,6 +817,8 @@ export class ActionQueue {
         continue;
       }
       if (!this.#ready()) return;
+      // The read of the page can cancel the action. The next turn of the loop then finds the action to send.
+      if (this.#leaving.has(record.key)) continue;
       const before = record.state;
       record.tries += 1;
       record.state = 'sent';

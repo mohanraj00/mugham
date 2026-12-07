@@ -57,6 +57,7 @@ export function pressFollowUp(button, event) {
     discardResult(press.host, press.session, 'follow-up');
     return false;
   }
+  if (!button.isConnected) return false; // The read of the page cleared the row.
   const row = press.row();
   if (!followUpReady(press.slots(), row)) return false;
   sendFollowUp(press.host, press.reference, row, press.ref);

@@ -143,11 +143,8 @@ export class SourceView {
       return;
     }
     // With no session that can show, the page gets no fetch. The next change opens the source, also a change in the read.
+    if (!this.#shows()) return;
     const run = this.#run;
-    if (!sessionShows(this.#host)) {
-      if (run === this.#run) this.#hold();
-      return;
-    }
     const session = sessionToken(this.#host);
     this.#status.textContent = 'Loading the rows.';
     this.#opening = true;
@@ -162,6 +159,7 @@ export class SourceView {
         this.open(this.#value);
         return;
       }
+      if (run !== this.#run) return;
       this.#view = view;
       this.#columns = columns;
       this.#build();
@@ -174,7 +172,7 @@ export class SourceView {
         this.open(this.#value);
         return;
       }
-      this.#fail([fillPath(String(text?.message ?? text))]);
+      if (run === this.#run) this.#fail([fillPath(String(text?.message ?? text))]);
     });
   }
 
@@ -223,11 +221,17 @@ export class SourceView {
     this.#wait();
   }
 
+  // True if the rows can show. The read of the page can clear this view or open it again. Then the caller also stops.
+  #shows() {
+    const run = this.#run;
+    const shows = sessionShows(this.#host);
+    if (run !== this.#run) return false;
+    if (!shows) this.#hold();
+    return shows;
+  }
+
   #paint() {
-    if (!sessionShows(this.#host)) {
-      if (this.#view) this.#hold();
-      return;
-    }
+    if (!this.#shows()) return;
     const result = this.#view.result();
     const { index, count, total } = result.page;
     const first = total ? index * result.page.size + 1 : 0;
