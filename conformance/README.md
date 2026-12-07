@@ -27,6 +27,8 @@ conformance/
     arrange/
       arranges.json    arrange fills for one surface declaration, with the expected errors
       bound-values.json arrange fills for a surface with bound values, with the expected errors
+    view/
+      operations.json  bound source views, with the expected rows, groups and errors
     surface/
       parts.json       each element, each declared part with its guardrail value, and the exported parts
       tokens.json      the token names and the values of the page attributes
@@ -37,7 +39,8 @@ conformance/
 
 Each major version of the contract has one folder. A major release starts a new folder, for example `v2/`. The old folder stays in the tree for one major release.
 
-The data of each case is synthetic.
+The data of each case is synthetic. The source view cases in `v1/view/operations.json` cover the bound data and its
+view operations. The checkout runs them through `tests/render-source.test.mjs`.
 
 ## Run the set against a pinned release
 

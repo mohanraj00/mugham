@@ -98,8 +98,10 @@ async function tableChecks() {
   check('table: a fill with rows and a source is refused', refused(both, 'data: give exactly one of the fields rows and source'), refusals.get(both));
   const neither = mount('table', { label: 'Loans', columns: ['Title'] });
   check('table: a fill with no rows and no source is refused', refused(neither, 'data: give exactly one of the fields rows and source'), refusals.get(neither));
-  const group = mount('table', { ...TABLE, source: { ...SOURCE, view: { group: { column: 'status' } } } });
-  check('table: a view operation that the contract does not declare is refused', refused(group, 'does not declare the operation group'), refusals.get(group));
+  const group = mount('table', { ...TABLE, source: { ...SOURCE, view: { group: { column: 'shelf' } } } });
+  check('table: an unknown group column is refused', refused(group, 'data.source.view.group.column: the source loans has no column "shelf"'), refusals.get(group));
+  check('table: an earlier fill without the new operations keeps its controls',
+    !table.shadowRoot.querySelector('[part="group"], [part="expand"], [part="group-toggle"]'));
   const formula = mount('table', { ...TABLE, source: { ...SOURCE, view: { filter: { column: 'title', equals: '=SUM(A1:A9)' } } } });
   check('table: a formula in a view value is refused', refused(formula, 'looks like an expression'), refusals.get(formula));
   const count = mount('table', { ...TABLE, columns: ['Title'] });

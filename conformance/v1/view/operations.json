@@ -1,0 +1,83 @@
+{
+  "source": {
+    "key": "id",
+    "columns": [
+      {"name": "id", "type": "text"},
+      {"name": "title", "type": "text"},
+      {"name": "status", "type": "text"},
+      {"name": "rank", "type": "number"},
+      {"name": "note", "type": "text"}
+    ],
+    "rows": [
+      {"id": "L-1", "title": "River maps", "status": "open", "rank": 3, "note": "East shelf"},
+      {"id": "L-2", "title": "Seed guide", "status": "late", "rank": 2, "note": "West shelf"},
+      {"id": "L-3", "title": "Night birds", "status": "open", "rank": 1, "note": "East shelf"},
+      {"id": "L-4", "title": "Clay pots", "status": null, "rank": 4, "note": "West shelf"},
+      {"id": "L-5", "title": "Old trains", "status": "", "rank": 5, "note": "West shelf"},
+      {"id": "L-6", "title": "Cloud guide", "status": "late", "rank": 0, "note": "East shelf"}
+    ]
+  },
+  "cases": [
+    {
+      "name": "the start view groups and opens a visible row",
+      "view": {"group": {"column": "status"}, "expand": {"key": "L-1"}, "page": {"size": 1, "index": 0}},
+      "groups": [["open", 2, false, ["River maps"]]],
+      "keys": ["L-1"],
+      "page": {"index": 0, "size": 1, "count": 6, "total": 6},
+      "expanded": {"title": "River maps", "status": "open"}
+    },
+    {
+      "name": "the first sorted and filtered row sets group order, and equal group values stay together",
+      "view": {"group": {"column": "status"}, "sort": {"column": "rank", "order": "ascending"},
+        "filter": {"column": "rank", "at-least": 1}},
+      "groups": [["open", 2, false, ["Night birds", "River maps"]], ["late", 1, false, ["Seed guide"]],
+        [null, 2, false, ["Clay pots", "Old trains"]]],
+      "keys": ["L-3", "L-1", "L-2", "L-4", "L-5"],
+      "page": {"index": 0, "size": 5, "count": 1, "total": 5},
+      "expanded": null
+    },
+    {
+      "name": "a group header repeats and a detail on another page stays closed",
+      "view": {"group": {"column": "status"}, "expand": {"key": "L-1"}, "page": {"size": 1, "index": 1}},
+      "groups": [["open", 2, false, ["Night birds"]]],
+      "keys": ["L-3"],
+      "page": {"index": 1, "size": 1, "count": 6, "total": 6},
+      "expanded": null
+    },
+    {
+      "name": "collapsed groups do not count toward the page and a trailing header stays on the last page",
+      "view": {"group": {"column": "status", "collapsed": ["open", null]}, "expand": {"key": "L-1"},
+        "page": {"size": 2, "index": 4}},
+      "groups": [["open", 2, true, []], ["late", 2, false, ["Seed guide", "Cloud guide"]], [null, 2, true, []]],
+      "keys": ["L-2", "L-6"],
+      "page": {"index": 0, "size": 2, "count": 1, "total": 2},
+      "expanded": null
+    }
+  ],
+  "refusals": [
+    {"name": "a group needs a column", "view": {"group": {}}, "code": "missing-required", "path": "data.source.view.group.column"},
+    {"name": "a group only takes declared fields", "view": {"group": {"column": "status", "order": "ascending"}},
+      "code": "unknown-field", "path": "data.source.view.group"},
+    {"name": "a group column must be a name", "view": {"group": {"column": 2}}, "code": "invalid-format", "path": "data.source.view.group.column"},
+    {"name": "the collapse state is a list", "view": {"group": {"column": "status", "collapsed": "open"}},
+      "code": "type-mismatch", "path": "data.source.view.group.collapsed"},
+    {"name": "the collapse state has typed values", "view": {"group": {"column": "status", "collapsed": [{}]}},
+      "code": "type-mismatch", "path": "data.source.view.group.collapsed[0]"},
+    {"name": "the collapse state has unique values", "view": {"group": {"column": "status", "collapsed": [null, ""]}},
+      "code": "duplicate-value", "path": "data.source.view.group.collapsed[1]"},
+    {"name": "an expanded row needs a key", "view": {"expand": {}}, "code": "missing-required", "path": "data.source.view.expand.key"},
+    {"name": "an expanded row only takes a key", "view": {"expand": {"key": "L-1", "column": "title"}},
+      "code": "unknown-field", "path": "data.source.view.expand"},
+    {"name": "an expanded row key is data", "view": {"expand": {"key": {}}}, "code": "type-mismatch", "path": "data.source.view.expand.key"}
+  ],
+  "boundRefusals": [
+    {"name": "an unknown group column is refused", "view": {"group": {"column": "shelf"}},
+      "error": "value.view.group.column: the source loans has no column \"shelf\""},
+    {"name": "a collapse value has the group column type", "view": {"group": {"column": "status", "collapsed": [1]}},
+      "error": "value.view.group.collapsed[0]: must be text of 10000 characters at most, as the column type is text"},
+    {"name": "a row key has the type of the source key", "view": {"expand": {"key": 1}},
+      "error": "value.view.expand.key: must be text of 10000 characters at most, as the column type is text"},
+    {"name": "an expanded row needs a keyed source", "keyless": true, "view": {"expand": {"key": "L-1"}},
+      "error": "value.view.expand: the source loans declares no key column, so a row cannot expand"}
+  ]
+}

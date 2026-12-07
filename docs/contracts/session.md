@@ -107,6 +107,8 @@ A sign-out closes each connected queue. If the page connects a queue after the s
 
 If rows come late, or if a session is bound during the fetch, the element shows `loading` and not a refusal. It opens its source again when the session has a current value, at the latest at the next `change`. After a sign-out, the kit does not call the page fetch, also for a new element, until the next `change`. If an open waits for a free fetch place of its source, the kit compares the session with `read` again before it calls the page fetch. A sort, a filter or a new page of open rows also compares the session with `read`, and shows no row if they do not agree.
 
+A change to a group or to the open row uses the same compare. After a session clear, the next view starts from the fill, and the kit does not restore focus to a control of the cleared rows.
+
 ## Late results
 
 Each asynchronous result keeps the session of the call that started it. Before the kit shows, keeps or caches the result, it compares that session with the current session. If a bind, a change or an end came after the start, the kit discards the result and shows nothing. A missing value counts as a different value. After a sign-out, no result shows.
@@ -168,8 +170,7 @@ A browser can show a page again from its back and forward cache, with the conten
 
 ## Events
 
-The kit sends one `mu-session-discard` event for each discarded result. The event goes to the root of the session, or to the root of the start session if the node left the page. It bubbles and it is composed. Its detail is `{ kind }`, and `kind` is `stream`, `snapshot`, `rows`, `receipt`, `follow-up` or `arrange`. The event has no data of the result. Content that a change clears before it shows, for example a partial message or an event that waits for the next frame, sends no discard event.
-6. Each [replay](replay.md) leaves the page.
+The kit sends one `mu-session-discard` event for each discarded result. The event goes to the root of the session, or to the root of the start session if the node left the page. It bubbles and it is composed. Its detail is `{ kind }`, and `kind` is `stream`, `snapshot`, `rows`, `receipt`, `follow-up`, `arrange` or `replay`. The event has no data of the result. Content that a change clears before it shows, for example a partial message or an event that waits for the next frame, sends no discard event.
 
 ## Compatibility
 

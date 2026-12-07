@@ -40,13 +40,17 @@ export class SourceView {
   #columns = null;
   #run = 0;
   #opening = false;
+  #checkingChange = false;
   #abort = null;
   #wait;
   #label;
   #bar = el('div', { class: 'view-controls', part: 'view-controls' });
   #selects = [];
   #sorter = null;
+  #group = null;
+  #newControls = false;
   #sortSelect;
+  #groupSelect;
   #previous = null;
   #next = null;
   #status = el('p', { class: 'muted', role: 'status', 'aria-live': 'polite', part: 'view-status' });
@@ -54,12 +58,14 @@ export class SourceView {
   // host is the element. operations is the list that its contract declares. show(result) paints the rows, and
   // fail(errors) refuses the fill. check(columns) gives the errors of the component for the declared columns.
   // label(name) gives the text of a column for a control. With sortSelect, the bar has a sort select, for a
-  // component that has no sort control of its own. wait() removes the shown rows and sets the loading state when a
+  // component that has no sort control of its own. groupSelect(...options) makes the Group by select. wait() removes the shown rows and sets the loading state when a
   // new fetch starts, so an element that moves under another root shows no row of the earlier root.
-  constructor(host, operations, { show, fail, check = () => [], label = (name) => name, sortSelect = false, wait = () => {} }) {
+  constructor(host, operations, { show, fail, check = () => [], label = (name) => name, sortSelect = false, groupSelect = null,
+    wait = () => {} }) {
     this.#wait = wait;
     this.#label = label;
     this.#sortSelect = sortSelect;
+    this.#groupSelect = groupSelect;
     this.#host = host;
     this.#operations = Object.freeze([...operations]);
     this.#show = show;
@@ -82,6 +88,10 @@ export class SourceView {
 
   get status() {
     return this.#status;
+  }
+
+  get canExpand() {
+    return this.#newControls && Boolean(this.columns?.key) && this.#operations.includes('expand');
   }
 
   // The control bar. Put it in the shadow root of the component, before the rows.
@@ -108,16 +118,21 @@ export class SourceView {
       return;
     }
     const root = this.#host.isConnected ? sourceRoot(this.#host, value.source) : null;
+    const columns = root && sourceColumns(root, value.source);
     const same = this.#value !== null && JSON.stringify(this.#value) === JSON.stringify(value) && root === this.#root;
     // A new render with the same source keeps the view state of the person. The other fields of the new fill can
     // change, so the check of the component runs again before the element shows the open view or waits on the fetch.
-    if (same && root && (this.#view || this.#opening)) {
-      const own = this.#check(this.#columns ?? sourceColumns(root, value.source));
+    // A fill inside the read of a view change starts a new open. A new binding also starts a new open.
+    if (same && columns && columns.columns === this.#columns?.columns && (this.#opening || (this.#view && !this.#checkingChange))) {
+      const own = this.#check(columns);
       if (own.length) {
         this.#fail(own);
         return;
       }
-      if (this.#view) this.#paint();
+      if (this.#view && this.#shows()) {
+        if (this.#newControls !== this.#wantsNewControls()) this.#build();
+        this.#paint();
+      }
       return;
     }
     if (same && !this.#host.isConnected) return;
@@ -139,7 +154,6 @@ export class SourceView {
       this.#fail(errors.map(fillPath));
       return;
     }
-    const columns = sourceColumns(root, value.source);
     const own = this.#check(columns);
     if (own.length) {
       this.#fail(own);
@@ -151,6 +165,7 @@ export class SourceView {
     const session = sessionToken(this.#host);
     this.#status.textContent = 'Loading the rows.';
     this.#opening = true;
+    this.#columns = columns;
     this.#wait();
     // A new open or a close aborts this signal, so the fetch of the page can stop.
     this.#abort = new AbortController();
@@ -162,9 +177,8 @@ export class SourceView {
         this.open(this.#value);
         return;
       }
-      if (run !== this.#run) return;
+      if (run !== this.#run || !this.#shows()) return;
       this.#view = view;
-      this.#columns = columns;
       this.#build();
       this.#paint();
     }, (text) => {
@@ -199,17 +213,26 @@ export class SourceView {
     this.#run += 1;
     rowRoots.delete(this.#host);
     this.#opening = false;
-    this.#bar.replaceChildren();
     this.#selects = [];
     this.#sorter = null;
+    this.#group = null;
+    this.#newControls = false;
     this.#previous = null;
     this.#next = null;
+    this.#bar.replaceChildren();
     this.#status.textContent = '';
   }
 
   // Change the view state. Give the errors, or an empty list.
   change(view) {
     if (!this.#view) return ['data.source: the rows are not open'];
+    if (this.#checkingChange) return [];
+    this.#checkingChange = true;
+    try {
+      if (!this.#shows()) return [];
+    } finally {
+      this.#checkingChange = false;
+    }
     const errors = this.#view.change(view);
     if (!errors.length) this.#paint();
     return errors.map(fillPath);
@@ -234,12 +257,11 @@ export class SourceView {
   }
 
   #paint() {
-    if (!this.#shows()) return;
     const result = this.#view.result();
     const { index, count, total } = result.page;
     const first = total ? index * result.page.size + 1 : 0;
     const last = Math.min(total, (index + 1) * result.page.size);
-    this.#status.textContent = total ? `Rows ${first} to ${last} of ${total}. Page ${index + 1} of ${count}.` : 'No rows agree with the view.';
+    this.#status.textContent = total ? `Rows ${first} to ${last} of ${total}. Page ${index + 1} of ${count}.` : result.groups?.length ? 'No rows are open.' : 'No rows agree with the view.';
     this.#update(result);
     this.#show(result);
   }
@@ -250,6 +272,13 @@ export class SourceView {
     return { ...value, view: { ...(value.view ?? {}), page: { size: DEFAULT_PAGE_SIZE, index: 0 } } };
   }
 
+  // An earlier fill with no group or expand keeps the controls of its version.
+  #wantsNewControls() {
+    if (!this.#groupSelect || !this.#operations.includes('group')) return false;
+    const start = this.#value.view;
+    return Number(this.#host.fill.version.split('.')[1]) >= 2 || Boolean(start?.group || start?.expand);
+  }
+
   // The control bar: one select for each enum column of the source if the component declares filter, and
   // Previous and Next if it declares page. The bar stays the same node while the view is open, so a control
   // keeps the focus after a change. A select sets an equals filter on its column, or no filter. A filter of the
@@ -258,6 +287,8 @@ export class SourceView {
     this.#bar.replaceChildren();
     this.#selects = [];
     this.#sorter = null;
+    this.#group = null;
+    this.#newControls = this.#wantsNewControls();
     if (this.#sortSelect && this.#operations.includes('sort')) {
       const options = this.#value.columns.flatMap((name) => ['ascending', 'descending'].map((order) =>
         option(JSON.stringify([name, order]), `${this.#label(name)}, ${order}`)));
@@ -283,6 +314,19 @@ export class SourceView {
         this.#selects.push({ name: column.name, select });
         this.#bar.append(el('label', { class: 'view-control' }, `${this.#label(column.name)}: `, select));
       }
+    }
+    if (this.#newControls) {
+      const options = this.#columns.columns.map(({ name }) => option(name, this.#label(name)));
+      const select = this.#groupSelect(option(ALL, 'No group'), ...options);
+      select.addEventListener('change', () => {
+        if (!this.#view || this.#group !== select) return;
+        const { group, ...rest } = this.view;
+        if (select.value === group?.column) return;
+        if (rest.page) rest.page = { ...rest.page, index: 0 };
+        this.change(select.value === ALL ? rest : { ...rest, group: { column: select.value } });
+      });
+      this.#group = select;
+      this.#bar.append(el('label', { class: 'view-control' }, 'Group by ', select));
     }
     if (this.#operations.includes('page')) {
       const move = (step) => {
@@ -321,6 +365,7 @@ export class SourceView {
     for (const { name, select } of this.#selects) {
       select.value = current.find((filter) => filter.column === name && Object.hasOwn(filter, 'equals'))?.equals ?? ALL;
     }
+    if (this.#group) this.#group.value = this.view.group?.column ?? ALL;
     if (this.#previous) {
       this.#previous.setAttribute('aria-disabled', String(result.page.index === 0));
       this.#next.setAttribute('aria-disabled', String(result.page.index >= result.page.count - 1));
