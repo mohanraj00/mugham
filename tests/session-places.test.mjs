@@ -2943,6 +2943,31 @@ for (const how of ['change', 'sign-out', 'a move to another session', 'a fill'])
     }
   });
 }
+test('a capture of a region gives nothing if a read removes its item', () => {
+  const desk = plain();
+  let call = null;
+  bindSession(desk, { value: ANA, read: () => { call?.(); return ANA; } });
+  const target = TARGETS.region(desk, ANA);
+  assert.deepEqual(take(target).errors, []);
+  call = () => { call = null; target.node.children[0].remove(); };
+  assert.equal(take(target).record, null);
+  assert.equal(call, null);
+  leave(desk);
+});
+test('a press sends no follow-up if the read moves the element to another session', () => {
+  const desk = plain();
+  const other = open(BEN).desk;
+  const asks = asked([desk, other]);
+  let call = null;
+  bindSession(desk, { value: ANA, read: () => { call?.(); return ANA; } });
+  const node = kit.mount('card', ASKED.card, { parent: desk });
+  assert.equal(pressed(node), true);
+  call = () => { call = null; other.append(node); };
+  assert.equal(pressed(node), false);
+  assert.deepEqual([call, asks], [null, [TEXT]]);
+  leave(desk);
+  leave(other);
+});
 
 // A fill, its follow-ups and its captures have one owner: the first session that governs the element.
 const ASKED = {
@@ -3117,16 +3142,18 @@ for (const name of ['card', 'thread']) {
     assert.ok(calls > 0);
   });
 }
-for (const how of ['a move to another session', 'a first bind', 'a removal']) {
+for (const how of ['a move to another session', 'a first bind', 'a removal', 'a change']) {
   test(`a replay shows nothing if the read of its record calls ${how}`, () => {
     const desk = plain();
     const other = open(BEN).desk;
     const box = new Page('div');
     desk.append(box);
-    if (how !== 'a first bind') bindSession(desk, { value: ANA });
+    const { session } = how === 'a first bind' ? {} : bindSession(desk, { value: ANA });
+    box.append = () => assert.fail('the replay comes on the page');
     const value = { ...PAST.card, toJSON() {
       if (how === 'a first bind') bindSession(desk, { value: ANA });
       else if (how === 'a removal') box.remove();
+      else if (how === 'a change') session.change(BEN);
       else other.append(box);
       return PAST.card;
     } };
@@ -3136,6 +3163,14 @@ for (const how of ['a move to another session', 'a first bind', 'a removal']) {
     leave(other);
   });
 }
+test('a replay shows nothing if the last read does not agree', () => {
+  const desk = plain();
+  let reads = 0;
+  bindSession(desk, { value: ANA, read: () => ((reads += 1) === 1 ? ANA : BEN) });
+  assert.equal(showReplay(desk, PAST.card, { session: ANA }).state, 'late');
+  assert.equal(desk.children.length, 0);
+  leave(desk);
+});
 
 test('a press and a kit event in a replay give false', async () => {
   const { desk } = open();
@@ -3360,6 +3395,12 @@ test('a registered component of the page shows as text, and the page can permit 
   assert.equal(showReplay(desk, record, { session: ANA, components: ['water-meter'] }).state, 'full');
   assert.equal(made, before[0] + 1);
   leave(desk);
+  // The code of a permitted component can bind the first session when it connects.
+  const place = plain();
+  place.addEventListener('meter-refresh', () => bindSession(place, { value: ANA }), { once: true });
+  assert.equal(showReplay(place, record, { components: ['water-meter'] }).state, 'late');
+  assert.equal(place.children.length, 0);
+  leave(place);
 });
 
 // Random orders of the same few calls, with a fixed seed. The expected result comes from docs/contracts/session.md, and

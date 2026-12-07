@@ -178,7 +178,7 @@ export function showReplay(parent, value, { theme = 'default', session, componen
   const token = sessionToken(parent);
   const place = sessionOf(parent);
   const here = () => parent.isConnected && sessionOf(parent) === place && (place?.changed ?? 0) <= token.at;
-  if (!sessionAccepts(parent, session) || !here()) return late();
+  if (!sessionAccepts(parent, session)) return late();
   const { errors, record } = readReplay(value);
   if (!customElements.get(TAG)) customElements.define(TAG, watchConnect(class extends HTMLElement {}));
   const host = el(TAG, { role: 'group', 'aria-label': 'Replay' });

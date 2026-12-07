@@ -263,8 +263,13 @@ const PLACES = `(async () => {
       await wait();
       const [host] = box.children;
       is(name + ': the replay shows ' + replay.state, replay.state === 'full' && rp.text(host.shadowRoot).includes(TEXT));
+      const kept = host.shadowRoot.querySelector('[data-replay]');
       end(place, box);
       is(name + ': the replay after ' + how, box.children.length === 0 && !rp.text(host.shadowRoot).includes(TEXT) && replay.state === 'late');
+      // A component can refuse its rows after the replay is gone.
+      if (kept) kept.dataset.state = 'refused';
+      await wait();
+      is(name + ': the state stays late after ' + how, replay.state === 'late');
     }
     for (const how of ['change', 'end', 'move']) {
       for (const at of [1, 2, 3]) {

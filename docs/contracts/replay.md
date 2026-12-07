@@ -101,7 +101,7 @@ A record has only content of the present session. With a session bound above the
 
 1. Each fill must belong to the present session. A fill from before the first bind or the first connect belongs to the first session that governs its element. After a change, a sign-out or a move to a different session, the function gives an error until the page fills the element again.
 2. The function calls the `read` of the session. If `read` does not agree with the session, the function gives an error.
-3. If `read` changes the session, ends it, moves the target or fills an element again, the function gives an error. The function copies the options before it reads the target.
+3. If `read` changes the session, ends it, moves the target or changes its content, the function gives an error. The function copies the options before it reads the target.
 4. During the clear of a session, the function gives an error.
 
 With an error, `record` is `null`.

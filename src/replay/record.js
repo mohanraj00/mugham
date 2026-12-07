@@ -9,7 +9,7 @@ import { STORED_GROUPS, groupValue } from '../render/group.js';
 import { BRAND, CONTRACTS, registeredTag } from '../render/registry.js';
 import { VIEW_OPERATIONS, bindSource, checkView, matches, sourceShapeErrors } from '../render/source.js';
 import { authorErrors, fillErrors, schemaErrors, versionProblem } from '../render/validate.js';
-import { GIVEN, sessionClearing, sessionHolds, sessionOf, sessionSame, sessionShows, sessionToken } from '../session.js';
+import { GIVEN, sessionClearing, sessionHolds, sessionSame, sessionShows } from '../session.js';
 import { KIT_VERSION } from '../version.js';
 import { PART_NODES, inReplay, startOf } from './mark.js';
 
@@ -320,8 +320,6 @@ export function captureReplay(target, options = {}) {
     if (inReplay(target)) throw new TypeError('target: is in a replay');
     // During a clear, an owner can still have the content of the old session.
     if (sessionClearing()) throw new TypeError('target: the session changes now');
-    const { at: count } = sessionToken(null);
-    const place = sessionOf(target);
     const { elements, parts } = collect(target, given);
     const tokens = elements.map(([, element]) => element[GIVEN]);
     if (!sessionShows(target)) throw new TypeError('target: the session is not current');
@@ -333,8 +331,7 @@ export function captureReplay(target, options = {}) {
     // The checks call the read function of the page. It can change a session, move the target or fill an element. No page
     // code runs after this compare.
     const now = collect(target, given);
-    const same = sessionToken(null).at === count && sessionOf(target) === place && now.elements.length === elements.length
-      && now.elements.every(([, element], index) => element === elements[index][1] && element[GIVEN] === tokens[index] && sessionSame(element, tokens[index]))
+    const same = now.elements.every(([, element], index) => sessionSame(element, tokens[index]))
       && JSON.stringify(now.parts) === JSON.stringify(parts);
     if (!same) throw new TypeError('target: the content changed during the capture');
     return Object.freeze(result);
