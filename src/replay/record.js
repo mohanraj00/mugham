@@ -296,7 +296,8 @@ function collect(target, { versions = {}, fixed = [], producer, messageId }) {
   for (const element of read.elements.values()) {
     for (const { component } of nested(element.fill)) contracts[component] = CONTRACTS[component].version;
   }
-  const made = producer ?? read.producer;
+  // A message has its own producer record, or none.
+  const made = read.content.kind === 'message' ? read.producer : producer;
   return { elements: [...read.elements], parts: { contracts, ...(made === undefined ? {} : { producer: made }), content: read.content, sources,
     ...(values.length ? { values } : {}), fixed: regions } };
 }
@@ -323,6 +324,7 @@ export function captureReplay(target, options = {}) {
     const place = sessionOf(target);
     const { elements, parts } = collect(target, given);
     const tokens = elements.map(([, element]) => element[GIVEN]);
+    const places = elements.map(([, element]) => sessionOf(element));
     const belong = (check) => elements.forEach(([at, element], index) => {
       if (!check(element, tokens[index])) throw new TypeError(`${at}: the fill does not belong to the current session`);
     });
@@ -332,10 +334,11 @@ export function captureReplay(target, options = {}) {
     belong(sessionHolds);
     const { theme = 'default' } = given;
     const result = readReplay({ format: SCHEMA.properties.format.const, captured: new Date().toISOString(), kit: KIT_VERSION, theme, ...parts });
-    // The checks call the read function of the page. It can change a session, move the target or fill an element. No page
-    // code runs after this compare.
+    // The checks call the read function of the page. It can change a session, or move, fill or replace an element, also with
+    // equal data. No page code runs after this compare.
     const now = collect(target, given);
-    const same = sessionOf(target) === place && now.elements.every(([, element], index) => sessionSame(element, tokens[index]))
+    const same = sessionOf(target) === place && now.elements.every(([, element], index) => element === elements[index]?.[1]
+      && element[GIVEN] === tokens[index] && sessionOf(element) === places[index] && sessionSame(element, tokens[index]))
       && JSON.stringify(now.parts) === JSON.stringify(parts);
     if (!same) throw new TypeError('target: the content changed during the capture');
     return Object.freeze(result);

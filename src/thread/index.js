@@ -157,6 +157,7 @@ export class MuThread extends HTMLElement {
   // The number of the last scheduled update.
   #token = 0;
   // The number of the session changes that the thread saw. A read of an earlier number stops (#314).
+  #painting = 0;
   #generation = 0;
   #state = 'idle';
   #list = el('ol', { 'aria-label': 'Thread', part: 'list' });
@@ -288,9 +289,11 @@ export class MuThread extends HTMLElement {
     this.#scheduled = false;
     if (!sessionShows(this)) return;
     const session = sessionToken(this);
+    this.#painting += 1;
     try {
       this.#render();
     } finally {
+      this.#painting -= 1;
       sessionStays(this, session);
     }
   }
@@ -512,10 +515,10 @@ export class MuThread extends HTMLElement {
   }
 
   // The part nodes of one message, for the capture of a replay record (src/replay/record.js). Null if the screen does not
-  // show this message yet, or if a pending action or an open confirm step holds an old part.
+  // show this message yet, if the thread paints now, or if a pending action or an open confirm step holds an old part.
   [PART_NODES](message) {
     const entry = this.#items.get(message.messageId);
-    return entry?.json === stable(message) ? [...(entry.nodes ?? [])] : null;
+    return !this.#painting && entry?.json === stable(message) ? [...(entry.nodes ?? [])] : null;
   }
 
   #busy(node) {

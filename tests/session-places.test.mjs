@@ -3528,6 +3528,107 @@ test('a record of a data-grid has the key, because each row header shows it', as
   assert.deepEqual([entry.key, details, again], ['id', 0, 0]);
 });
 
+test('a record of a message has the producer of the message, and the option is for a fill and a region', () => {
+  const { desk } = open();
+  const node = thread(desk);
+  for (const producer of [null, { label: 'Loans' }]) {
+    const event = snapshot('card', { title: TEXT });
+    if (producer) event.metadata.mugham = { ...event.metadata.mugham, producer };
+    node.push(event, { session: ANA });
+    paint();
+    const { errors, record } = take({ node, options: { messageId: event.messageId, producer: { label: 'Other' } } });
+    assert.deepEqual([errors, record.producer ?? null], [[], producer]);
+  }
+  const card = kit.mount('card', { title: TEXT }, { parent: desk });
+  assert.deepEqual(take({ node: card, options: { producer: { label: 'Other' } } }).record.producer, { label: 'Other' });
+  leave(desk);
+});
+
+// A read of the capture changes an element and keeps its data equal.
+const SWAPS = {
+  'a move of a fixed card to another session': ({ other, fixed }) => other.append(fixed),
+  'a different card in the region with the same data': ({ region, card }) => { card.remove(); kit.mount('card', { title: 'Loan' }, { parent: region }); },
+  'a new fill with the same data': ({ card }) => { card.fill = kit.outer('card', { title: 'Loan' }); },
+};
+for (const [name, swap] of Object.entries(SWAPS)) {
+  test(`a capture gives an error if a read makes ${name}`, () => {
+    let calls = 0;
+    for (let number = 1; number <= 12; number += 1) {
+      const [desk, free] = [plain(), plain()];
+      const other = open(BEN).desk;
+      const hook = { at: 0, reads: 0 };
+      bindSession(desk, { value: ANA, read: () => { if ((hook.reads += 1) === hook.at) hook.call(); return ANA; } });
+      const region = new Page('div');
+      region.dataset.muRegion = 'answer';
+      desk.append(region);
+      const card = kit.mount('card', { title: 'Loan' }, { parent: region });
+      const fixed = kit.mount('card', { title: 'Help' }, { parent: free });
+      let called = false;
+      Object.assign(hook, { at: number, reads: 0, call: () => { called = true; swap({ other, region, card, fixed }); } });
+      const { record } = captureReplay(region, { fixed: [{ name: 'help', elements: [fixed] }] });
+      assert.equal(record === null, called, `read ${number}`);
+      calls += called;
+      for (const each of [desk, free, other]) leave(each);
+    }
+    assert.ok(calls > 0);
+  });
+}
+
+test('a capture gives an error while the thread paints', () => {
+  const { desk } = open();
+  const node = thread(desk);
+  const results = [];
+  let messageId = null;
+  node.bind = () => { if (messageId) results.push(take({ node, options: { messageId } })); return RENEW; };
+  const first = snapshot('action-button', { label: 'Renew' });
+  const give = (label) => {
+    const event = structuredClone(first);
+    event.metadata.mugham.producer = { label };
+    node.push(event, { session: ANA });
+    paint();
+  };
+  give('First');
+  messageId = first.messageId;
+  give('Second');
+  assert.ok(results.length > 0);
+  for (const { errors, record } of results) assert.deepEqual([record, errors.length], [null, 1]);
+  assert.deepEqual(take({ node, options: { messageId } }).record.producer, { label: 'Second' });
+  leave(desk);
+});
+
+for (const how of ['removes the replay', 'moves the replay', 'moves the parent in the same session', 'removes the parent']) {
+  test(`a replay shows only in its parent if a read ${how}`, () => {
+    const { record } = take({ node: kit.mount('card', { title: 'Loan' }, { parent: plain() }) });
+    let calls = 0;
+    for (let number = 1; number <= 8; number += 1) {
+      const desk = plain();
+      const [parent, next] = [new Page('section'), new Page('section')];
+      desk.append(parent, next);
+      const hook = { at: 0, reads: 0 };
+      bindSession(desk, { value: ANA, read: () => { if ((hook.reads += 1) === hook.at) hook.call(); return ANA; } });
+      const discards = [];
+      desk.addEventListener('mu-session-discard', (event) => discards.push(event.detail.kind));
+      let called = false;
+      Object.assign(hook, { at: number, reads: 0, call: () => {
+        const host = parent.childNodes[0];
+        if (how.endsWith('the replay') && !host) return;
+        called = true;
+        if (how === 'removes the replay') host.remove();
+        else if (how === 'moves the replay') next.append(host);
+        else if (how === 'removes the parent') parent.remove();
+        else next.append(parent);
+      } });
+      const { state } = showReplay(parent, record, { session: ANA });
+      const shows = !called || how === 'moves the parent in the same session';
+      assert.deepEqual([state, discards, parent.childNodes.length, next.childNodes.length], shows
+        ? ['full', [], 1, called ? 1 : 0] : ['late', ['replay'], 0, 0], `read ${number}`);
+      calls += called;
+      leave(desk);
+    }
+    assert.ok(calls > 0);
+  });
+}
+
 test('a capture of a thread describes only a screen that shows', () => {
   const { desk } = open();
   const node = thread(desk);

@@ -170,7 +170,7 @@ export function showReplay(parent, value, { theme = 'default', session, componen
   const nothing = (error, state) => Object.freeze({ errors: Object.freeze([error]), state, remove() {} });
   if (!parent?.isConnected) return nothing('parent: must be on the page', 'refused');
   const late = () => {
-    discardResult(parent, null, 'replay');
+    discardResult(parent, token, 'replay');
     return nothing('(replay): the record does not belong to the current session', 'late');
   };
   // Page code can run in each read, in the copy of the record and in the paint. Each of them can move the parent, or bind,
@@ -248,7 +248,8 @@ export function showReplay(parent, value, { theme = 'default', session, componen
     stopMarks = deactivate(root);
   }
   if (here()) parent.append(host);
-  if (!host.isConnected || !sessionStays(host, token) || !here()) {
+  // The last read can also take the host out of the parent.
+  if (!host.isConnected || !sessionStays(host, token) || !here() || host.parentNode !== parent) {
     remove();
     return late();
   }

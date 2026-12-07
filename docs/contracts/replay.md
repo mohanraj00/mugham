@@ -77,14 +77,14 @@ The target is one of these:
 
 - a kit element;
 - a region element of a surface, with the attribute `data-mu-region`;
-- a `mu-thread`, with the option `messageId`. The message must be final, and the thread must show it. If a change of the message waits for a paint, or if a pending action or an open confirm step holds an old part, the function gives an error.
+- a `mu-thread`, with the option `messageId`. The message must be final, and the thread must show it. If a change of the message waits for a paint, if the thread paints now, or if a pending action or an open confirm step holds an old part, the function gives an error.
 
 | Option | Value |
 |---|---|
 | `versions` | The version of each shown source, by name. It is necessary for each source in the record. |
 | `theme` | The name of the theme of the page. The default is `default`. |
 | `fixed` | The fixed regions: a list of `{ name, elements }`. |
-| `producer` | The producer record. A message gives its own producer record. |
+| `producer` | The producer record of a fill or a region. For a message, the record has the producer record of the message, or none, and the kit ignores this option. |
 | `messageId` | The message of a thread. |
 
 Call the function after the first page of each source is open. Before that, the function gives an error. An element with child elements also gives an error, because the page owns the child elements and a fill does not have them.
@@ -103,7 +103,7 @@ A record has only content of the present session. With a session bound above the
 
 1. Each fill must belong to the present session. A fill from before the first bind or the first connect belongs to the first session that governs its element. After a change, a sign-out or a move to a different session, the function gives an error until the page fills the element again.
 2. The function calls the `read` of the session. If `read` does not agree with the session, the function gives an error.
-3. If `read` changes the session, ends it, moves the target or changes its content, the function gives an error. The function copies the options before it reads the target.
+3. If `read` changes the session, ends it or changes the content, the function gives an error. The same rule applies if `read` moves an element to a different session, replaces it or fills it again, also with equal data. The function copies the options before it reads the target.
 4. During the clear of a session, the function gives an error.
 
 With an error, `record` is `null`.
@@ -152,7 +152,7 @@ The kit never shows a value that is not in the record. A version is available if
 
 The render obeys the rules of the [session change](session.md). With a session bound above `parent`, give the session value of the call that asked for the record as `session`. For a missing or a different value, the kit shows nothing, gives the state `late` and sends one `mu-session-discard` event with the kind `replay`.
 
-A session change or a sign-out removes each replay below its root. A move of a replay to a different session also removes it. The replay is then empty, also if the page keeps the element and adds it again. `state` becomes `late`. If page code binds, changes or ends the session or moves `parent` while `showReplay` runs, nothing shows.
+A session change or a sign-out removes each replay below its root. A move of a replay to a different session also removes it. The replay is then empty, also if the page keeps the element and adds it again. `state` becomes `late`. Page code can run while `showReplay` runs. If it binds, changes or ends the session, nothing shows. The same rule applies if it moves `parent` to a different session, takes `parent` off the page or takes the replay out of `parent`. A move of `parent` in the same session has no effect.
 
 ## What the application owns
 
