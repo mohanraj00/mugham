@@ -156,8 +156,9 @@ export class MuThread extends HTMLElement {
   #followUps = 0;
   // The number of the last scheduled update.
   #token = 0;
-  // The number of the session changes that the thread saw. A read of an earlier number stops (#314).
+  // Above 0 while the thread paints. A capture then gives an error.
   #painting = 0;
+  // The number of the session changes that the thread saw. A read of an earlier number stops (#314).
   #generation = 0;
   #state = 'idle';
   #list = el('ol', { 'aria-label': 'Thread', part: 'list' });
