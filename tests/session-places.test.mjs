@@ -2954,6 +2954,38 @@ test('a capture of a region gives nothing if a read removes its item', () => {
   assert.equal(call, null);
   leave(desk);
 });
+for (const what of ['target', 'fixed region']) {
+  test(`off the page, a read that moves the ${what} to another session gives no old content`, () => {
+    const desk = new Page('div');
+    const inner = new Page('div');
+    desk.append(inner);
+    let call = null;
+    bindSession(desk, { value: ANA, read: () => { call?.(); return ANA; } });
+    bindSession(inner, { value: BEN });
+    const cards = ['Plain', TEXT].map((title) => { const node = kit.mount('card', { title }); desk.append(node); return node; });
+    const [node, side] = what === 'target' ? cards.toReversed() : cards;
+    call = () => { call = null; inner.append(cards[1]); };
+    assert.equal(take({ node, options: { fixed: [{ name: 'side', elements: [side] }] } }).record, null);
+    assert.equal(call, null);
+  });
+}
+test('off the page, a read that moves a thread with only text to another session gives no old content', () => {
+  const { desk } = open();
+  const inner = new Page('div');
+  desk.append(inner);
+  bindSession(inner, { value: BEN });
+  const top = new Page('div');
+  let call = null;
+  bindSession(top, { value: ANA, read: () => { call?.(); return ANA; } });
+  body.append(top);
+  const target = TARGETS.thread(top, ANA);
+  top.append(desk);
+  top.remove();
+  assert.deepEqual(take(target).errors, []);
+  call = () => { call = null; inner.append(target.node); };
+  assert.equal(take(target).record, null);
+  assert.equal(call, null);
+});
 test('a press sends no follow-up if the read moves the element to another session', () => {
   const desk = plain();
   const other = open(BEN).desk;

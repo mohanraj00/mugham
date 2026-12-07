@@ -9,7 +9,7 @@ import { STORED_GROUPS, groupValue } from '../render/group.js';
 import { BRAND, CONTRACTS, registeredTag } from '../render/registry.js';
 import { VIEW_OPERATIONS, bindSource, checkView, matches, sourceShapeErrors } from '../render/source.js';
 import { authorErrors, fillErrors, schemaErrors, versionProblem } from '../render/validate.js';
-import { GIVEN, sessionClearing, sessionHolds, sessionSame, sessionShows } from '../session.js';
+import { GIVEN, sessionClearing, sessionHolds, sessionOf, sessionSame, sessionShows } from '../session.js';
 import { KIT_VERSION } from '../version.js';
 import { PART_NODES, inReplay, startOf } from './mark.js';
 
@@ -320,18 +320,22 @@ export function captureReplay(target, options = {}) {
     if (inReplay(target)) throw new TypeError('target: is in a replay');
     // During a clear, an owner can still have the content of the old session.
     if (sessionClearing()) throw new TypeError('target: the session changes now');
+    const place = sessionOf(target);
     const { elements, parts } = collect(target, given);
     const tokens = elements.map(([, element]) => element[GIVEN]);
-    if (!sessionShows(target)) throw new TypeError('target: the session is not current');
-    elements.forEach(([at, element], index) => {
-      if (!sessionHolds(element, tokens[index])) throw new TypeError(`${at}: the fill does not belong to the current session`);
+    const belong = (check) => elements.forEach(([at, element], index) => {
+      if (!check(element, tokens[index])) throw new TypeError(`${at}: the fill does not belong to the current session`);
     });
+    // The first check also records the session of each fill before a read can move its element.
+    belong(sessionSame);
+    if (!sessionShows(target)) throw new TypeError('target: the session is not current');
+    belong(sessionHolds);
     const { theme = 'default' } = given;
     const result = readReplay({ format: SCHEMA.properties.format.const, captured: new Date().toISOString(), kit: KIT_VERSION, theme, ...parts });
     // The checks call the read function of the page. It can change a session, move the target or fill an element. No page
     // code runs after this compare.
     const now = collect(target, given);
-    const same = now.elements.every(([, element], index) => sessionSame(element, tokens[index]))
+    const same = sessionOf(target) === place && now.elements.every(([, element], index) => sessionSame(element, tokens[index]))
       && JSON.stringify(now.parts) === JSON.stringify(parts);
     if (!same) throw new TypeError('target: the content changed during the capture');
     return Object.freeze(result);
