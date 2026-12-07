@@ -358,7 +358,7 @@ function bind(root, name, spec) {
   if (typeof name !== 'string' || !NAME.test(name)) throw new SourceError('name: must be a lowercase name of 1 to 64 characters');
   // After a session change, the page can bind the rows of the new session in place of the rows of the old session.
   const earlier = sources.get(name);
-  if (earlier && !(earlier.rows && !keepsRows(earlier, root, root))) {
+  if (earlier && !(earlier.rows && !sessionSame(root, earlier.given))) {
     throw new SourceError(`name: the source ${name} is already bound on this root`);
   }
   if (!isPlain(spec)) throw new SourceError('spec: must be an object');

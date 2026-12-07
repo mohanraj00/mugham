@@ -1,6 +1,6 @@
 import FILL_SCHEMA from '../catalog/schema/fill.schema.json' with { type: 'json' };
 import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type: 'json' };
-import { deliverReceipt } from './actions/action.js';
+import { deliverReceipt, refuseAction } from './actions/action.js';
 import { BRAND, CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/validate.js';
 import { BOUND_CONTEXT, boundDiagnostics, contextOf, resolveBindings, valuesOf } from './render/bind.js';
@@ -81,7 +81,7 @@ function connectActions(root, handler, takes) {
     if (typeof element?.receipt !== 'function' || typeof request?.id !== 'string'
       || typeof request.tool !== 'string' || handled.has(event)) return;
     if (!takes(event)) {
-      queueMicrotask(() => { if (!handled.has(event)) element.receipt({ id: request.id, ok: false, message: 'The action was not sent.' }); });
+      queueMicrotask(() => { if (!handled.has(event)) refuseAction(element, request); });
       return;
     }
     handled.add(event);
@@ -102,7 +102,7 @@ export function queueActions(root, queue) {
   const given = sessionGiven(root);
   // A root can move with no kit element below it, so the queue asks before each send. If read does not agree, it only waits.
   const stays = () => sessionSame(root, given) && (sessionShows(root) || null);
-  const takes = (event) => stays() && sessionOfEvent(event) === sessionToken(root).binding;
+  const takes = (event) => sessionSame(root, given) && sessionOfEvent(event) === sessionToken(root).binding;
   const stopActions = connectActions(root, (tool, args, id, request, element) => queue.perform(request, element), takes);
   const stopSteps = queue.listen(root, takes, stays);
   let stopped = false;

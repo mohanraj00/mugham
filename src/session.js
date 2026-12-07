@@ -174,7 +174,7 @@ function switchTo(binding, next) {
   clear([...refs].map((ref) => ref.deref()).filter((node) => node && ends(binding, node)));
 }
 
-// Clear each owner of the list and each owner that shows fixed rows of one of them. Only then call the functions that
+// Clear each owner of the list and, at each level, each owner that shows fixed rows of one of them. Only then call the functions that
 // the resets gave, because they show page content and call page code. An owner that throws does not stop the others. It
 // shows no content, and the browser reports its error. A change in a reset adds its calls to the clear that runs.
 function clear(owners) {
@@ -190,8 +190,10 @@ function clear(owners) {
       return null;
     }
   };
-  const shows = [...refs].map((ref) => ref.deref()).filter((node) => owners.includes(rowRoots.get(node)));
-  for (const node of new Set([...owners, ...shows])) {
+  const nodes = [...refs].map((ref) => ref.deref());
+  const all = new Set(owners);
+  for (const root of all) for (const node of nodes) if (rowRoots.get(node) === root) all.add(node);
+  for (const node of all) {
     cleared.set(node, ++switches);
     for (const { reset, blank } of [...resets.get(node)]) {
       const after = run(reset, blank);
@@ -231,11 +233,12 @@ export function sessionToken(node) {
   return Object.freeze({ binding, value: binding?.value ?? null, at: switches });
 }
 
-// True if the page reads the same session value in each tab. A read that throws gives false.
+// True if the page reads the same session value in each tab. A read that throws or that changes the session gives false.
 function originAgrees(binding) {
   if (!binding.read) return true;
+  const { value, at } = binding;
   try {
-    return binding.read() === binding.value;
+    return binding.read() === value && binding.at === at;
   } catch {
     return false;
   }

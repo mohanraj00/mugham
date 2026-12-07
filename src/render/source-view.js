@@ -142,12 +142,12 @@ export class SourceView {
       this.#fail(own);
       return;
     }
-    // With no session that can show, the page gets no fetch. The next change opens the source.
+    // With no session that can show, the page gets no fetch. The next change opens the source, also a change in the read.
+    const run = this.#run;
     if (!sessionShows(this.#host)) {
-      this.#hold();
+      if (run === this.#run) this.#hold();
       return;
     }
-    const run = this.#run;
     const session = sessionToken(this.#host);
     this.#status.textContent = 'Loading the rows.';
     this.#opening = true;
@@ -225,7 +225,7 @@ export class SourceView {
 
   #paint() {
     if (!sessionShows(this.#host)) {
-      this.#hold();
+      if (this.#view) this.#hold();
       return;
     }
     const result = this.#view.result();

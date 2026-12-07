@@ -816,6 +816,7 @@ export class ActionQueue {
         await this.#expire(record);
         continue;
       }
+      if (!this.#ready()) return;
       const before = record.state;
       record.tries += 1;
       record.state = 'sent';
@@ -843,8 +844,6 @@ export class ActionQueue {
         record.tries -= 1;
         record.state = before;
         await this.#keep(record);
-        // During a flush, the first action shows as sent, so show the state after it.
-        this.#running.then(() => this.#changed());
         return;
       }
       if (!receipt) {
@@ -892,6 +891,15 @@ export class ActionQueue {
     return this.#settle(record, refusal(record.tries ? TOO_OLD_AFTER_TRY : TOO_OLD));
   }
 
+  // True if the queue can send now. If not, show the state after the flush, because the first action shows as sent in it.
+  #ready() {
+    const stays = [...this.#stays].map((ask) => ask());
+    if (stays.includes(false)) this.close();
+    const ready = !this.#closed && !stays.includes(null);
+    if (!ready) this.#running.then(() => this.#changed());
+    return ready;
+  }
+
   // One try. The result is a receipt, null if no valid receipt came back in the time limit, or UNSENT if the
   // queue closed before the request left the device. The send function gets the queue time of the action, so
   // that the service can refuse an action that is too old for it.
@@ -900,9 +908,7 @@ export class ActionQueue {
     let timer;
     // The queue reads its closed state in the same task as the call of the send function. After a close, the
     // credentials of the send function can be the credentials of a different person.
-    const stays = [...this.#stays].map((ask) => ask());
-    if (stays.includes(false)) this.close();
-    if (this.#closed || stays.includes(null)) return UNSENT;
+    if (!this.#ready()) return UNSENT;
     let answer;
     try {
       answer = Promise.resolve(this.#send(request, { signal: control.signal, principal: this.#principal, queued }));

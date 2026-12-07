@@ -53,11 +53,18 @@ export function outcomeText(message, service = '', code = '') {
   return [lead, ...details].filter(Boolean).join(' ');
 }
 
+// The arguments of each action that a person tried again. All tries of an action have the same arguments object.
+const repeats = new WeakSet();
+// The request did not go out. After an earlier try, the outcome is unknown, so the action keeps its key and stays pending.
+export function refuseAction(element, { id, arguments: args }) {
+  return repeats.has(args) ? element.noReceipt?.(id) : element.receipt?.({ id, ok: false, message: 'The action was not sent.' });
+}
+
 // A failed call or an invalid or refused result leaves the outcome unknown.
 export async function deliverReceipt(element, request, send) {
   // A receipt of an old session never shows, and the element gets no state from it (src/session.js).
   const session = sessionToken(element);
-  if (!actionStays(request)) return void element.receipt?.({ id: request.id, ok: false, message: 'The action was not sent.' });
+  if (!actionStays(request)) return refuseAction(element, request);
   try {
     const result = await send();
     if (!sessionCurrent(element, session)) {
@@ -433,6 +440,7 @@ export class ActionState {
   retry() {
     if (this.#state !== 'pending' || this.#wait !== 'stalled') return null;
     this.#request = Object.freeze({ ...this.#request, id: crypto.randomUUID() });
+    repeats.add(this.#request.arguments);
     this.#ids.add(this.#request.id);
     this.#wait = 'sent';
     this.#tries += 1;
