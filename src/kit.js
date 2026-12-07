@@ -6,7 +6,7 @@ import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/v
 import { correctionText } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
-import { discardResult, onSessionChange, sessionAccepts } from './session.js';
+import { discardResult, onSessionChange, sessionAccepts, sessionOf } from './session.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -62,11 +62,23 @@ export function mount(name, data, { actor = null, parent, slot, action, ...optio
 const handled = new WeakSet();
 
 export function onAction(root, handler) {
+  return connectActions(root, handler, () => true);
+}
+
+// takes(element) tells if the handler can have the actions of element. If no handler takes the action, nothing was
+// sent, and the element shows that.
+function connectActions(root, handler, takes) {
   const listen = (event) => {
     const element = event.composedPath?.()?.[0] ?? event.target;
     const request = event.detail;
     if (typeof element?.receipt !== 'function' || typeof request?.id !== 'string'
       || typeof request.tool !== 'string' || handled.has(event)) return;
+    if (!takes(element)) {
+      queueMicrotask(() => {
+        if (!handled.has(event)) element.receipt({ id: request.id, ok: false, message: 'The action was not sent.' });
+      });
+      return;
+    }
     handled.add(event);
 
     const { id, tool, arguments: args } = request;
@@ -80,9 +92,15 @@ export function onAction(root, handler) {
 // through the queue, online and offline. The queue gives the pending detail and the receipt to the element.
 // Returns a function that removes the listeners. A session change or a sign-out (src/session.js) closes the queue
 // and removes the listeners, so the queue of the old principal sends nothing more. Its records stay in the store.
+// The queue has one principal, so it takes an action or a step only from an element of its own session.
 export function queueActions(root, queue) {
-  const stopActions = onAction(root, (tool, args, id, request, element) => queue.perform(request, element));
-  const stopSteps = queue.listen(root);
+  let own = sessionOf(root);
+  const takes = (element) => {
+    own ??= sessionOf(root);
+    return sessionOf(element) === own;
+  };
+  const stopActions = connectActions(root, (tool, args, id, request, element) => queue.perform(request, element), takes);
+  const stopSteps = queue.listen(root, takes);
   let stopped = false;
   let stopSession = null;
   const stop = () => {

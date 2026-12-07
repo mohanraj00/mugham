@@ -42,7 +42,7 @@ export { MuRichText } from './rich-text.js';
 import { MuDataGrid } from './data-grid.js';
 export { MuDataGrid } from './data-grid.js';
 import { MuUpload } from './upload.js';
-import { PERSON } from '../session.js';
+import { PERSON, watchConnect } from '../session.js';
 export { MuUpload } from './upload.js';
 
 const FIELD_NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
@@ -2226,7 +2226,7 @@ export function define(registry = customElements) {
     ['mu-service-status', MuServiceStatus],
     ['mu-excerpt', MuExcerpt], ['mu-table', MuTable], ['mu-status', MuStatus], ['mu-source-status', MuSourceStatus], ['mu-action-queue', MuActionQueue], ['mu-image', MuImage], ['mu-chart', MuChart],
     ['mu-rich-text', MuRichText], ['mu-data-grid', MuDataGrid], ['mu-upload', MuUpload]]) {
-    if (!registry.get(name)) registry.define(name, element);
+    if (!registry.get(name)) registry.define(name, watchConnect(element));
   }
 }
 

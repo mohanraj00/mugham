@@ -496,10 +496,11 @@ export class ActionQueue {
   }
 
   // Connects the cancel events of the action elements and the steps of mu-action-queue below root to the queue.
-  // Returns a function that removes the listeners.
-  listen(root) {
+  // takes(element) tells if the queue can have the events of element. Returns a function that removes the listeners.
+  listen(root, takes = () => true) {
     const cancel = (event) => {
       const key = event.detail?.key;
+      if (!takes(event.composedPath?.()[0] ?? event.target)) return;
       if (!this.#waiters.has(key) && !this.#find(key)) return;
       // The queue has the action, so the element must not cancel it by itself. The queue cancels the element
       // after the store removed the record.
@@ -507,6 +508,7 @@ export class ActionQueue {
       this.cancel(key);
     };
     const step = (event) => {
+      if (!takes(event.composedPath?.()[0] ?? event.target)) return;
       const { key, step: name } = event.detail ?? {};
       if (name === 'retry') this.retry(key);
       else if (name === 'cancel') this.cancel(key);

@@ -8,6 +8,7 @@ import { MuMultiChoiceField } from './multi-choice-field.js';
 import { MuRangeField } from './range-field.js';
 import { MuRichTextField } from './rich-text-field.js';
 import { MuSelectField } from './select-field.js';
+import { watchConnect } from '../session.js';
 
 export { FieldElement, MuChoiceField, MuDateField, MuField, MuLongTextField, MuMultiChoiceField, MuNumberField, MuRangeField, MuRichTextField, MuSelectField, MuToggleField };
 export { MuDateRangeField, MuDateTimeField, MuTimeField };
@@ -164,6 +165,6 @@ export class MuGrid extends LayoutElement {
 export function define(registry = customElements) {
   for (const [name, element] of [['mu-text', MuText], ['mu-button', MuButton], ...Object.values(FIELDS),
     ['mu-stack', MuStack], ['mu-grid', MuGrid]]) {
-    if (!registry.get(name)) registry.define(name, element);
+    if (!registry.get(name)) registry.define(name, watchConnect(element));
   }
 }

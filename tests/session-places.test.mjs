@@ -463,25 +463,184 @@ for (const [name, start] of Object.entries(PLACES)) {
   }
 }
 
-for (const name of ['thread', 'table']) {
-  test(`a ${name} that moves to another session shows no text of the first session`, async () => {
-    const [top, first, second] = [new Page('div'), new Page('div'), new Page('div')];
+// Remove the page of a test and stop its receipt timers.
+const leave = (top) => { for (const node of deep(top)) if ('patience' in node) node.action = null; top.remove(); };
+
+// Two bound sessions below one root, and a source on that root. No session changes: the page moves or binds only.
+const MOVES = {
+  thread: (first) => { const node = thread(first); say(node); return node; },
+  ...Object.fromEntries(Object.entries(SOURCES).map(([name, data]) => [name, (first) => kit.mount(name, data, { parent: first })])),
+  'region': (first) => {
+    const region = new Page('section');
+    region.dataset.muRegion = 'answer';
+    first.append(region);
+    assert.deepEqual(arrange(work(first), TEXT), []);
+    return region;
+  },
+  'typed text': (first) => { const node = kit.mount('field', note.data, { parent: first }); control(node).value = TEXT; return node; },
+  'typed text in a box': (first) => { const box = new Page('div'); first.append(box); MOVES['typed text'](box); return box; },
+  'cell change': (first) => { const node = grid(first); key(cell(node), 'Enter'); type(control(node), TEXT); key(control(node), 'Enter'); return node; },
+  files: (first) => {
+    const node = kit.mount('upload', { label: 'Files' }, { parent: first,
+      action: { tool: 'file.add', label: 'Files', accept: ['.txt'], max_size: 1000, max_files: 2 } });
+    control(node).files = [{ name: `${TEXT}.txt`, size: 3, type: 'text/plain' }];
+    control(node).dispatchEvent(new Event('change', { bubbles: true }));
+    return node;
+  },
+  receipt: (first) => {
+    const node = kit.mount('action-button', { label: 'Renew' }, { parent: first, action: RENEW });
+    node.addEventListener('mu-action', ({ detail }) => node.receipt({ id: detail.id, ok: true, message: TEXT }));
+    click(find(node, (each) => each.tag === 'button'));
+    return node;
+  },
+};
+const HOW = {
+  'a move to another session': (node, { second }) => second.append(node),
+  'a move out of each session': (node, { top }) => top.append(node),
+  'a bind of a nearer session': (node, { near }) => bindSession(near, { value: BEN }),
+  'a move in the same session': (node, { first }) => first.append(node),
+};
+for (const [name, start] of Object.entries(MOVES)) {
+  for (const [way, move] of Object.entries(HOW)) {
+    const same = way.endsWith('same session');
+    test(`moved ${name}: after ${way}, the text of the first session ${same ? 'stays' : 'goes'}`, async () => {
+      const [top, first, second, near] = ['div', 'div', 'div', 'div'].map((tag) => new Page(tag));
+      top.append(first, second);
+      first.append(near);
+      body.append(top);
+      bindSession(first, { value: ANA });
+      bindSession(second, { value: BEN });
+      loans(top);
+      const node = start(near);
+      await settle();
+      assert.ok(shown(node).includes(TEXT));
+      sent = [];
+      move(node, { top, first, second, near });
+      assert.equal(shown(node).includes(TEXT), same);
+      await settle();
+      assert.equal(shown(node).includes(TEXT), same);
+      assert.ok(!sent.join(' ').includes(TEXT));
+      leave(top);
+    });
+  }
+}
+
+for (const [name, start] of Object.entries(MOVES)) {
+  test(`moved ${name}: with no session, the text stays`, async () => {
+    const [top, first, second] = ['div', 'div', 'div'].map((tag) => new Page(tag));
     top.append(first, second);
     body.append(top);
-    bindSession(first, { value: ANA });
-    bindSession(second, { value: BEN });
-    loans(top);
-    const node = name === 'thread' ? thread(first) : kit.mount(name, SOURCES[name], { parent: first });
-    if (name === 'thread') say(node);
+    bindSource(top, 'loans', { columns: COLUMNS, key: 'id', rows: ROWS });
+    const node = start(first);
+    await settle();
+    second.append(node);
     await settle();
     assert.ok(shown(node).includes(TEXT));
-    second.append(node);
-    assert.ok(!shown(node).includes(TEXT));
+    leave(top);
+  });
+}
+
+// A queue that the page connected above a nearer session has another principal than the person of that session.
+async function queueAt(root, principal) {
+  const keys = [];
+  const store = memoryStore();
+  const queue = await openQueue({ store, principal, events: new EventTarget(), online: () => true,
+    send: async (request) => { keys.push(request.key); return { id: request.id, key: request.key, ok: true, message: `Sent by ${principal}` }; } });
+  queueActions(root, queue);
+  return { keys, queue };
+}
+for (const [name, end, inner] of [['queue-outer', 'change', false], ['queue-outer', 'sign-out', false], ['queue-inner-new', 'change', true],
+  ['queue-outer', 'no change', false]]) {
+  test(`${name}: after ${end}, the queue above the session ${inner ? 'leaves the action to the new queue' : 'takes no action'}`, async () => {
+    const [top, desk] = [new Page('div'), new Page('div')];
+    top.append(desk);
+    body.append(top);
+    const outer = await queueAt(top, 'ana');
+    const { session } = bindSession(desk, { value: ANA });
+    const node = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: RENEW });
+    if (end === 'change') session.change(BEN);
+    if (end === 'sign-out') session.end();
+    const own = inner ? await queueAt(desk, 'ben') : null;
+    click(find(node, (each) => each.tag === 'button'));
     await settle();
-    assert.ok(!shown(node).includes(TEXT));
+    await settle();
+    assert.equal(outer.keys.length, 0);
+    assert.deepEqual([...outer.queue.entries], []);
+    assert.equal(node.action.state, inner ? 'done' : 'error');
+    if (inner) assert.equal(own.keys.length, 1);
+    else assert.ok(shown(node).includes('The action was not sent.'), shown(node));
+    session.change('row end');
     top.remove();
   });
 }
+
+test('queue steps: a queue takes a step only from an element of its own session', async () => {
+  const [top, desk] = [new Page('div'), new Page('div')];
+  top.append(desk);
+  body.append(top);
+  const { queue } = await queueAt(top, 'ana');
+  const steps = [];
+  queue.retry = (value) => steps.push(value);
+  bindSession(desk, { value: BEN });
+  const step = (node) => node.dispatchEvent(new CustomEvent('mu-queue-step', { bubbles: true, detail: { key: 'k1', step: 'retry' } }));
+  step(desk);
+  assert.deepEqual(steps, []);
+  step(top);
+  assert.deepEqual(steps, ['k1']);
+  top.remove();
+});
+
+test('queue-outer: a page handler above the queue takes the action, and the element shows no error', async () => {
+  const [page, top, desk] = ['div', 'div', 'div'].map((tag) => new Page(tag));
+  page.append(top);
+  top.append(desk);
+  body.append(page);
+  const { keys } = await queueAt(top, 'ana');
+  bindSession(desk, { value: BEN });
+  onAction(page, async () => ({ ok: true, message: 'Sent by the page' }));
+  const node = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: RENEW });
+  click(find(node, (each) => each.tag === 'button'));
+  await settle();
+  assert.equal(keys.length, 0);
+  assert.equal(node.action.state, 'done');
+  page.remove();
+});
+
+test('a moved queue root with no kit element takes no step of the other session', async () => {
+  const [top, first, second, root] = ['div', 'div', 'div', 'div'].map((tag) => new Page(tag));
+  top.append(first, second);
+  first.append(root);
+  body.append(top);
+  bindSession(first, { value: ANA });
+  bindSession(second, { value: BEN });
+  const { queue } = await queueAt(root, 'ana');
+  const steps = [];
+  queue.retry = (value) => steps.push(value);
+  const step = () => root.dispatchEvent(new CustomEvent('mu-queue-step', { bubbles: true, detail: { key: 'k1', step: 'retry' } }));
+  step();
+  second.append(root);
+  step();
+  assert.deepEqual(steps, ['k1']);
+  top.remove();
+});
+
+test('a queue root that moves to another session takes no action there', async () => {
+  const [top, first, second, root] = ['div', 'div', 'div', 'div'].map((tag) => new Page(tag));
+  top.append(first, second);
+  first.append(root);
+  body.append(top);
+  bindSession(first, { value: ANA });
+  const { session } = bindSession(second, { value: BEN });
+  const { keys } = await queueAt(root, 'ana');
+  second.append(root);
+  const node = kit.mount('action-button', { label: 'Renew' }, { parent: root, action: RENEW });
+  click(find(node, (each) => each.tag === 'button'));
+  await settle();
+  assert.equal(keys.length, 0);
+  assert.notEqual(node.action.state, 'done');
+  session.change('row end');
+  top.remove();
+});
 
 const open = (value = ANA) => {
   const desk = new Page('div');

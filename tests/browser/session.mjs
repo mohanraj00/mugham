@@ -158,10 +158,23 @@ const PLACES = `(async () => {
   record = 'ben#1';
   await wait();
   const frame = ss.text(thread.shadowRoot).includes(OLD);
+  // The page moves a field and a region with an item to another session, and no session changes.
+  record = 'ana#1';
+  const other = document.createElement('div');
+  document.body.append(other);
+  bindSession(other, { value: 'ben#2' });
+  const type = () => { ss.all('input', field.shadowRoot)[0].focus(); document.execCommand('insertText', false, OLD); };
+  type();
+  covered.arrange({ arrange: 'places', items: [fill('card', { title: OLD })] }, { session: 'ana#1' });
+  desk.prepend(field);
+  const held = [field.value.includes(OLD), ss.text(region).includes(OLD)];
+  other.append(field, region);
+  const moved = [String(field.value).includes(OLD), ss.text(region).includes(OLD)];
+  other.remove();
   desk.remove();
   // The check adds these two components. The page does not show them, so its docs panel has no part for them.
   for (const name of ['field', 'rich-text-field']) window.muSeen?.delete(name);
-  return { shown, cover, typed, after, out, again, frame };
+  return { shown, cover, typed, after, out, again, frame, held, moved };
 })()`;
 
 const CONTROLS = ['Ask about my loans', 'Deliver the late results', 'Switch to ben of tenant south', 'Switch in another tab', 'Sign out'];
@@ -326,9 +339,9 @@ async function main() {
 
       watch.beat(`${view}: default content and typed text`);
       const places = await run(PLACES);
-      step(view, 'default content, typed text, an open cell and a frame show and send no text of the old person, and the table opens again',
+      step(view, 'default content, typed text, an open cell and a frame show and send no text of the old person, also after a move, and the table opens again',
         JSON.stringify(places) === JSON.stringify({ shown: true, cover: 0, typed: [true, true, true],
-          after: { now: false, later: false, sent: false, rows: true }, out: false, again: true, frame: false }), places);
+          after: { now: false, later: false, sent: false, rows: true }, out: false, again: true, frame: false, held: [true, true], moved: [false, false] }), places);
     }
     await session.send('Emulation.clearDeviceMetricsOverride', {}, sessionId);
     report.steps.push(...await coverSteps(session, sessionId));

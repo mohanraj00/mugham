@@ -35,7 +35,7 @@ On a change or a sign-out, the kit clears each owner of the session, in the same
 
 1. Each bound source view aborts its open fetch, removes its shown rows and shows `loading`. Then it opens its source again, so the page fetch gives the rows of the new session. See "Bound rows" for a source with `rows`.
 2. Each `mu-thread` removes each message, each partial message, each notice, each pending action and each open confirm step. Each running `read` stops at its next event.
-3. Each queue that `queueActions` connected closes and removes its listeners. It sends nothing more. Its records stay in the store for their principal. Connect the queue of the new principal with `queueActions` again.
+3. Each queue that `queueActions` connected closes and removes its listeners. It sends nothing more. Its records stay in the store for their principal. Connect the queue of the new principal with `queueActions` again. See "A queue and its session".
 4. Each region of each `surface` shows its default page content again. The nearest session of the region governs it, also when the root of the surface is above the root of the session.
 
 5. Each field, form, data grid, upload, action button and approval queue removes what the person gave: typed text, changes that are not sent, an open cell editor, chosen files, an open confirm step, a pending state and a receipt. Then it shows the fill of the page again. The action binding of the page stays. No edit or action event goes out for the removed text.
@@ -49,11 +49,16 @@ The kit first clears all owners. Only then does it show page content again, call
 The kit or the page can hold an owner that is not on the page, for example the default content of a region while the region shows other items. An owner keeps the session of its content when it leaves the page:
 
 - A change or a sign-out of that session also clears the owner. If an owner is off the page and the kit knows no session for it, each change of a session in the page clears it.
-- A thread or an element with a bound source that comes back below the same session keeps its content. If it moves to a place with another session or with no session, it loses its content. A source then opens again at the new place.
+- An owner that comes back below the same session keeps its content. If the page moves it to a place with another session or with no session, the kit clears it when it connects, as at a change. A source then opens again at the new place, and a queue closes.
+- If the page binds a session below a root that already has a session, the kit clears the owners below the new root. The first session above an owner does not clear it.
 - A thread that is off the page needs the value of its last session for `push`. A region that is off the page needs it for `arrange`.
 - If `read` fails or gives a different value when a thread comes back, the thread loses its content.
 
 The kit keeps only weak references to the owners, so a removed element does not stay in memory.
+
+### A queue and its session
+
+A queue has one principal. `queueActions(root, queue)` takes an action, a cancel and a queue step only from an element with the same nearest session as `root`. It stores and sends nothing for an element of a nearer session, also before a change of that session. Connect the queue of a session at its root or below it. If no queue and no `onAction` handler takes the action, the element shows the error `The action was not sent.`
 
 ### A source after a change
 
@@ -113,10 +118,10 @@ A page that never binds a session works as in release 1.2.0.
 
 In a page that binds a session, these are the differences for an element that the page moves or keeps:
 
-1. A thread or a source element that moves out of its session, or to another one, loses its content. In the same session, it keeps it.
+1. A thread, a source element, a region or an element with typed text, files or a receipt that moves out of its session, or to another one, loses that content. In the same session, it keeps it.
 2. A thread or a region off the page needs the value of its last session.
 3. Page content with typed text, files or a receipt returns to its page fill at a change.
 
 ## What the application owns
 
-The application owns sign-in, the session record, the store of each person and tenant, and its own encryption. The kit only discards and refuses late results in its own elements. The page owns the data of its fills. A node that the page filled and does not fill again stays on the page with that fill. The kit refuses its follow-ups and its receipts after a change, but the page must remove or fill again its own content. Typed text in an element that the page moves from one session root to another moves with it: fill the element again. A listener of `queue.watch` is page code, so remove the listener of the old queue at a change.
+The application owns sign-in, the session record, the store of each person and tenant, and its own encryption. The kit only discards and refuses late results in its own elements. The page owns the data of its fills. A node that the page filled and does not fill again stays on the page with that fill. The kit refuses its follow-ups and its receipts after a change, but the page must remove or fill again its own content. A listener of `queue.watch` is page code, so remove the listener of the old queue at a change.

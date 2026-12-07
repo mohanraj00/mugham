@@ -78,10 +78,8 @@ export function bindSession(root, options) {
   if (read !== undefined && typeof read !== 'function') return fail('read: must be a function');
   const binding = { root, value, read: read ?? null, at: ++switches, changed: 0 };
   sessions.set(root, binding);
-  for (const ref of refs) {
-    const node = ref.deref();
-    if (node && sessionOf(node) === binding) last.set(node, binding);
-  }
+  // Content of a session above root is not content of the new session.
+  clear([...refs].map((ref) => ref.deref()).filter((node) => node && sessionOf(node) === binding && moved(node)));
   const session = Object.freeze({
     get value() {
       return binding.value;
@@ -107,12 +105,41 @@ function ends(binding, node) {
   return now === binding || before === binding || (!now && !before && node.isConnected === false);
 }
 
-// Set the new value, then clear each owner of this binding. Only after all owners are clear, call the functions that the
-// resets gave, because they show page content and call page code. An owner that throws does not stop the others. It
-// shows no content, and the browser reports its error.
+// Record the session that governs an owner now. True if its content is of another session.
+function moved(node) {
+  const before = last.get(node) ?? null;
+  const now = sessionOf(node);
+  if (now) last.set(node, now);
+  else last.delete(node);
+  return before !== null && before !== now;
+}
+
+// Give the class of a kit element or of a page component before its definition. After each connect, the owners at and
+// above the element compare their session: a region and a queue root are page nodes with no callback of their own.
+export function watchConnect(type) {
+  const { connectedCallback } = type.prototype;
+  type.prototype.connectedCallback = function connected() {
+    connectedCallback?.call(this);
+    const owners = [];
+    for (let at = this.isConnected ? this : null; isObject(at); at = at.parentNode ?? at.host ?? null) {
+      if (resets.has(at) && moved(at)) owners.push(at);
+    }
+    if (owners.length) clear(owners);
+  };
+  return type;
+}
+
 function switchTo(binding, next) {
   binding.value = next;
   binding.at = binding.changed = ++switches;
+  clear([...refs].map((ref) => ref.deref()).filter((node) => node && ends(binding, node)));
+}
+
+// Clear each owner of the list. Only after all owners are clear, call the functions that the
+// resets gave, because they show page content and call page code. An owner that throws does not stop the others. It
+// shows no content, and the browser reports its error.
+function clear(owners) {
+  const outer = clearing;
   const later = [];
   const errors = [];
   const run = (call, blank) => {
@@ -124,7 +151,6 @@ function switchTo(binding, next) {
       return null;
     }
   };
-  const owners = [...refs].map((ref) => ref.deref()).filter((node) => node && ends(binding, node));
   clearing = true;
   for (const node of owners) {
     for (const { reset, blank } of [...resets.get(node)]) {
@@ -132,7 +158,7 @@ function switchTo(binding, next) {
       if (typeof after === 'function') later.push([after, blank]);
     }
   }
-  clearing = false;
+  clearing = outer;
   for (const [after, blank] of later) run(after, blank);
   for (const error of errors) globalThis.reportError?.(error);
 }
@@ -197,11 +223,8 @@ export function sessionShows(node) {
 // Call it when an owner connects. at is the switch count of its content, or Infinity with no content. True if the
 // content cannot show at the new place: it is from another session, or the kit cannot confirm the session.
 export function sessionLeft(node, at) {
-  const before = last.get(node) ?? null;
-  const now = sessionOf(node);
-  if (now) last.set(node, now);
-  else last.delete(node);
-  return at !== Infinity && ((before !== null && before !== now) || !sessionKeeps(node, at));
+  const other = moved(node);
+  return at !== Infinity && (other || !sessionKeeps(node, at));
 }
 
 // True if the page can show a result with the session value value at node. With no session at node, each result
