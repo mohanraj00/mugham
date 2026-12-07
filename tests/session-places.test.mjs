@@ -136,6 +136,7 @@ const { MuElement } = await import('../src/primitives/base.js');
 const { register } = await import('../src/render/registry.js');
 const { CATALOG } = await import('../src/render/catalog.js');
 const { bindFollowUp, bindSession, bindSource, createKit, fill, onAction, queueActions, surface } = await import('../src/kit.js');
+const { deliverReceipt } = await import('../src/actions/action.js');
 const { memoryStore, openQueue } = await import('../src/offline/queue.js');
 const { pressFollowUp } = await import('../src/render/follow-up-view.js');
 define();
@@ -1560,6 +1561,41 @@ test('a region that moves to another session refuses the bound values of its sur
   b.desk.remove();
 });
 
+test('bound values and fixed rows stay refused after a move to another session and back', async () => {
+  for (const away of [true, false]) {
+    const a = open();
+    const b = open(BEN);
+    const { box, region } = regionIn(a.desk);
+    const on = valueSurface(box, due('80.00', 'loan L-1'));
+    bindSource(box, 'loans', { columns: COLUMNS, key: 'id', rows: ROWS });
+    const table = kit.mount('table', SOURCES.table, { parent: box });
+    await settle();
+    // With an item in the region, the kit compares the session at each connect.
+    assert.deepEqual(on.arrange(DUE_ITEM, { session: ANA }), []);
+    if (away) b.desk.append(box);
+    a.desk.append(box);
+    await settle();
+    assert.deepEqual(on.arrange(DUE_ITEM, { session: ANA }), away ? OLD_VALUES : []);
+    assert.equal(shown(region).includes('80.00'), !away);
+    assert.equal(shown(table).includes(TEXT), !away);
+    a.desk.remove();
+    b.desk.remove();
+  }
+});
+
+test('an empty region that left its session shows the next fill with the last value at a place with no session', () => {
+  const { desk } = open();
+  const { box, region } = regionIn(desk);
+  const on = work(box);
+  assert.deepEqual(arrange(on, 'First'), []);
+  region.replaceChildren();
+  body.append(box);
+  assert.deepEqual(arrange(on, 'Second'), []);
+  assert.ok(shown(region).includes('Second') && !shown(region).includes('First'));
+  box.remove();
+  desk.remove();
+});
+
 test('the first bind after the surface call keeps its bound values, and the next change ends them', () => {
   const desk = new Page('div');
   body.append(desk);
@@ -1585,14 +1621,344 @@ test('a surface with no bound values arranges its region after a change', () => 
   desk.remove();
 });
 
+// What the page gave before the first bind belongs to the first session that governs it.
+const ticks = async () => { for (let turn = 0; turn < 4; turn += 1) { await new Promise((done) => setImmediate(done)); paint(); } };
+const plain = () => { const desk = new Page('div'); body.append(desk); return desk; };
+for (const used of [true, false]) {
+  test(`values from before the first bind do not move to another session, ${used ? 'with' : 'without'} an earlier fill`, () => {
+    const a = plain();
+    const b = open(BEN);
+    const { box, region } = regionIn(a);
+    const on = valueSurface(box, due('80.00', 'loan L-1'));
+    bindSession(a, { value: ANA });
+    if (used) assert.deepEqual(on.arrange(DUE_ITEM, { session: ANA }), []);
+    b.desk.append(box);
+    assert.equal(shown(region).trim(), 'Default');
+    assert.deepEqual(on.arrange(DUE_ITEM, { session: BEN }), OLD_VALUES);
+    assert.equal(shown(region).trim(), 'Default');
+    assert.deepEqual(valueSurface(box, due('15.00', 'loan L-2')).arrange(DUE_ITEM, { session: BEN }), []);
+    assert.ok(shown(region).includes('15.00'));
+    a.remove();
+    b.desk.remove();
+  });
+}
+
+const FIXED_TABLE = { ...SOURCES.table, source: { source: 'fixed', columns: ['title'] } };
+const rowsOn = (root, title = 'Loan of Ana') => bindSource(root, 'fixed', { columns: COLUMNS, key: 'id', rows: [{ ...ROWS[0], title }] }).errors;
+test('rows from before the first bind do not move with their root to another session', async () => {
+  const a = plain();
+  const b = open(BEN);
+  const box = new Page('div');
+  a.append(box);
+  assert.deepEqual(rowsOn(box), []);
+  bindSession(a, { value: ANA });
+  const table = kit.mount('table', FIXED_TABLE, { parent: box });
+  await ticks();
+  assert.ok(shown(table).includes('Loan of Ana'));
+  b.desk.append(box);
+  await ticks();
+  assert.ok(!shown(table).includes('Loan of Ana'));
+  // The page binds the rows of the new person on the same root.
+  assert.deepEqual(rowsOn(box, 'Loan of Ben'), []);
+  table.fill = kit.outer('table', FIXED_TABLE);
+  await ticks();
+  assert.ok(shown(table).includes('Loan of Ben'));
+  a.remove();
+  b.desk.remove();
+});
+
+for (const order of ['outer session first', 'nearer session first', 'nearer session first, open table']) {
+  for (const how of ['end', 'change', 'move']) {
+    test(`rows from before the bind of the outer session go at its ${how}: ${order}`, async () => {
+      const a = plain();
+      const b = open(BEN);
+      const shelf = new Page('div');
+      const inner = new Page('div');
+      shelf.append(inner);
+      a.append(shelf);
+      assert.deepEqual(rowsOn(shelf), []);
+      let session;
+      let table;
+      const steps = [() => { ({ session } = bindSession(a, { value: ANA })); }, () => bindSession(inner, { value: 'cem@west#1' })];
+      if (order !== 'outer session first') steps.reverse();
+      steps[0]();
+      if (order.endsWith('open table')) { table = kit.mount('table', FIXED_TABLE, { parent: inner }); await ticks(); }
+      steps[1]();
+      table ??= kit.mount('table', FIXED_TABLE, { parent: inner });
+      await ticks();
+      assert.ok(shown(table).includes('Loan of Ana'));
+      if (how === 'end') session.end();
+      else if (how === 'change') session.change('dia#1');
+      else b.desk.append(shelf);
+      assert.ok(!shown(table).includes('Loan of Ana'));
+      await ticks();
+      assert.ok(!shown(table).includes('Loan of Ana'));
+      a.remove();
+      b.desk.remove();
+    });
+  }
+}
+
+test('rows on a root above both sessions show after a move of the table', async () => {
+  const top = plain();
+  const [x, y] = [new Page('div'), new Page('div')];
+  top.append(x, y);
+  assert.deepEqual(rowsOn(top), []);
+  bindSession(x, { value: ANA });
+  bindSession(y, { value: BEN });
+  const table = kit.mount('table', FIXED_TABLE, { parent: x });
+  await ticks();
+  y.append(table);
+  await ticks();
+  assert.ok(shown(table).includes('Loan of Ana'));
+  top.remove();
+});
+
+const offline = async (root) => {
+  const network = Object.assign(new EventTarget(), { online: false });
+  const sends = [];
+  const store = memoryStore();
+  const queue = await openQueue({ store, principal: 'ana', events: network, online: () => network.online,
+    send: async (request) => { sends.push(request.key); return { id: request.id, key: request.key, ok: true, message: 'Done' }; } });
+  queueActions(root, queue);
+  const go = async (on) => { network.online = on; network.dispatchEvent(new Event(on ? 'online' : 'offline')); await ticks(); };
+  return { go, sends, store };
+};
+for (const place of ['the same session', 'another session', 'no session']) {
+  test(`an empty queue root from before the first bind sends its kept action after a move to ${place} only in its session`, async () => {
+    const a = plain();
+    const b = open(BEN);
+    const root = new Page('div');
+    a.append(root);
+    const { go, sends } = await offline(root);
+    const node = kit.mount('action-button', { label: 'Renew' }, { parent: root, action: RENEW });
+    click(button(node));
+    await ticks();
+    node.action = null;
+    node.remove();
+    bindSession(a, { value: ANA });
+    if (place === 'another session') b.desk.append(root);
+    if (place === 'no session') body.append(root);
+    await go(true);
+    assert.equal(sends.length, place === 'the same session' ? 1 : 0);
+    for (const each of [a, b.desk, root]) each.remove();
+  });
+}
+
+test('a queue that the page connects after a sign-out takes and sends nothing, and the next change closes it', async () => {
+  const { desk, record, session } = open();
+  record.value = null;
+  session.end();
+  const { go, sends, store } = await offline(desk);
+  await go(true);
+  const press = async () => {
+    const node = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: RENEW });
+    click(button(node));
+    await ticks();
+    return shown(node);
+  };
+  assert.ok((await press()).includes('The action was not sent.'));
+  record.value = BEN;
+  session.change(BEN);
+  await press();
+  assert.deepEqual([sends, await store.all()], [[], []]);
+  leave(desk);
+});
+
+test('a change ends the fixed rows of a root that is off the page with no known session', async () => {
+  for (const change of [true, false]) {
+    const { desk, record, session } = open();
+    const root = new Page('div');
+    assert.deepEqual(rowsOn(root), []);
+    if (change) { record.value = BEN; session.change(BEN); }
+    body.append(root);
+    const table = kit.mount('table', FIXED_TABLE, { parent: root });
+    await ticks();
+    assert.equal(shown(table).includes('Loan of Ana'), !change);
+    root.remove();
+    desk.remove();
+  }
+});
+
+test('fixed rows of a root above the session do not show in a session that changed after the bind', async () => {
+  for (const change of [true, false]) {
+    const top = plain();
+    const below = new Page('div');
+    top.append(below);
+    const { session } = bindSession(below, { value: ANA });
+    assert.deepEqual(rowsOn(top), []);
+    if (change) session.change(BEN);
+    const table = kit.mount('table', FIXED_TABLE, { parent: below });
+    await ticks();
+    assert.equal(shown(table).includes('Loan of Ana'), !change);
+    top.remove();
+  }
+});
+
+test('values from a place with no session do not show in a session that changed after the surface call', () => {
+  for (const change of [true, false]) {
+    const { desk, record, session } = open();
+    const { box, region } = regionIn(body);
+    const on = valueSurface(box, due('80.00', 'loan L-1'));
+    if (change) { record.value = BEN; session.change(BEN); }
+    desk.append(box);
+    assert.deepEqual(on.arrange(DUE_ITEM, { session: record.value }), change ? OLD_VALUES : []);
+    assert.equal(shown(region).includes('80.00'), !change);
+    desk.remove();
+  }
+});
+
+test('a queue on an empty root that left its session takes and sends the actions of its new place', async () => {
+  const { desk } = open();
+  const root = new Page('div');
+  desk.append(root);
+  const old = await offline(root);
+  body.append(root);
+  const on = await offline(root);
+  const node = kit.mount('action-button', { label: 'Renew' }, { parent: root, action: RENEW });
+  click(button(node));
+  await ticks();
+  await old.go(true);
+  await on.go(true);
+  assert.deepEqual([old.sends.length, on.sends.length], [0, 1]);
+  root.remove();
+  desk.remove();
+});
+
+// Another tab changed the shared record, and this tab has no change yet.
+const RECORDS = { 'another value': true, 'a read that throws': true, 'the same value': false, 'no session': false };
+const recordDesk = (record) => {
+  const desk = plain();
+  const at = { stale: false, reads: 0 };
+  if (record !== 'no session') {
+    ({ session: at.session } = bindSession(desk, { value: ANA, read: () => {
+      at.reads += 1;
+      if (at.stale && record === 'a read that throws') throw new Error('no store');
+      return at.stale && record === 'another value' ? BEN : at.session.value;
+    } }));
+  }
+  return { desk, at };
+};
+const ACTION_PLACES = {
+  onAction: (desk, taken) => {
+    onAction(desk, (tool, args, id) => { taken.push(tool); return { id, ok: true, message: 'Done' }; });
+    const node = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: RENEW });
+    return { node, press: () => click(button(node)) };
+  },
+  'thread.perform': (desk, taken) => {
+    const node = thread(desk);
+    node.bind = () => RENEW;
+    node.perform = ({ id, tool }) => { taken.push(tool); return { id, ok: true, message: 'Done' }; };
+    node.push(snapshot('action-button', { label: 'Renew' }), { session: ANA });
+    paint();
+    return { node, press: () => click(button(node)) };
+  },
+  'an upload with deliverReceipt': (desk, taken) => {
+    const node = kit.mount('upload', { label: 'Files' }, { parent: desk,
+      action: { tool: 'file.add', label: 'Files', accept: ['.txt'], max_size: 1000, max_files: 2 } });
+    node.addEventListener('mu-upload', ({ detail }) => deliverReceipt(node, detail, () => {
+      taken.push(detail.tool);
+      return { id: detail.id, ok: true, message: 'Done' };
+    }));
+    const input = control(node);
+    input.files = [{ name: 'note.txt', size: 3, type: 'text/plain' }];
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    return { node, press: () => click(part(node, 'send') ?? button(node)) };
+  },
+};
+for (const [record, stale] of Object.entries(RECORDS)) {
+  for (const [name, make] of Object.entries(ACTION_PLACES)) {
+    test(`${name} ${stale ? 'gets no action' : 'gets the action'} with a shared record of ${record}`, async () => {
+      const { desk, at } = recordDesk(record);
+      const taken = [];
+      const { node, press } = make(desk, taken);
+      at.stale = true;
+      press();
+      await ticks();
+      assert.equal(taken.length, stale ? 0 : 1);
+      assert.equal(shown(node).includes('The action was not sent.'), stale);
+      leave(desk);
+    });
+  }
+  for (const when of ['before the press', 'after the press']) {
+    test(`a queue ${stale ? 'sends nothing' : 'sends'} with a shared record of ${record} ${when}`, async () => {
+      const { desk, at } = recordDesk(record);
+      const { go, sends, store } = await offline(desk);
+      const node = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: RENEW });
+      at.stale = when === 'before the press';
+      click(button(node));
+      await ticks();
+      at.stale = true;
+      await go(true);
+      assert.equal(sends.length, stale ? 0 : 1);
+      // The queue keeps the action that it took for its principal, and it keeps no action that it refused.
+      assert.equal((await store.all()).length, stale && when === 'after the press' ? 1 : 0);
+      assert.equal(node.dataset.state, !stale ? 'done' : when === 'after the press' ? 'pending' : 'error');
+      leave(desk);
+    });
+  }
+  if (!stale) continue;
+  test(`a thread keeps its messages and shows no update with a shared record of ${record}, until it agrees`, () => {
+    const { desk, at } = recordDesk(record);
+    const node = thread(desk);
+    const push = (text) => { for (const event of message(text)) node.push(event, { session: ANA }); };
+    push('First text');
+    paint();
+    // The thread accepts the second message, and the record changes before the frame.
+    push('Second text');
+    at.stale = true;
+    paint();
+    assert.ok(shown(node).includes('First text') && !shown(node).includes('Second text'), shown(node));
+    at.stale = false;
+    push('Third text');
+    paint();
+    for (const text of ['First text', 'Second text', 'Third text']) assert.ok(shown(node).includes(text), text);
+    desk.remove();
+  });
+  for (const then of ['agrees again', 'this tab changes', 'this tab signs out']) {
+    test(`a queue waits with a shared record of ${record}, and then ${then}`, async () => {
+      const { desk, at } = recordDesk(record);
+      const { go, sends, store } = await offline(desk);
+      const node = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: RENEW });
+      click(button(node));
+      await ticks();
+      const [kept] = await store.all();
+      at.stale = true;
+      at.reads = 0;
+      await go(true);
+      // One pass asks and stops. The action did not go out, so the try does not count, and the element does not show a send.
+      const reads = at.reads;
+      assert.ok(reads > 0);
+      await ticks();
+      assert.equal(at.reads, reads);
+      assert.deepEqual(await store.all(), [kept]);
+      assert.ok(shown(node).includes('Waiting for a connection.'), shown(node));
+      at.stale = false;
+      if (then === 'this tab changes') at.session.change(BEN);
+      if (then === 'this tab signs out') at.session.end();
+      const sent = then === 'agrees again' ? [kept.key] : [];
+      for (let turn = 0; turn < 2; turn += 1) {
+        await go(false);
+        await go(true);
+        assert.deepEqual(sends, sent);
+      }
+      assert.deepEqual(await store.all(), sent.length ? [] : [kept]);
+      if (sent.length) assert.equal(node.dataset.state, 'done');
+      leave(desk);
+    });
+  }
+}
+
 // Random orders of the same few calls, with a fixed seed. The expected result comes from docs/contracts/session.md, and
 // the model reads no state of the kit. Each content and each action has the name of the period of its session: the time
-// from a bind, a change or an end to the next one. After each step:
+// from a bind, a change or an end to the next one. Content from a time with no session belongs to the first session that
+// governs its owner on the page. A session can have a shared record, and the record can be of another tab. After each step:
 // - an element on the page shows only content of the present period of its nearest session, or content of no session.
 //   Fixed rows can also have the present period of an outer session;
 // - a queue sends an action only in the period of the action. A root on the page must be below that session. A root off
-//   the page can send while the session of the action has the same period;
-// - after a sign-out, the kit calls no fetch.
+//   the page can send while the session of the action has the same period. An onAction handler has the same rule;
+// - after a sign-out, the kit calls no fetch;
+// - while the shared record does not agree, no new message and no new item shows, and no fetch or action goes out.
 // Content that the kit must show is also checked, so a kit that shows nothing does not pass.
 const SEED = Number(process.env.MUGHAM_SEED ?? 314);
 const SEQUENCES = Number(process.env.MUGHAM_SEQUENCES ?? 1500);
@@ -1616,58 +1982,97 @@ async function sequence(seed, seen) {
   sent = [];
   const top = new Page('div');
   body.append(top);
-  // free never has a session. inner is below first, so it can get a nearer session.
+  // free never has a session. inner is below first, so it can get a nearer session. nook is in shelf, which the page
+  // moves with its fixed rows.
   const [free, first, second, inner] = ['free', 'first', 'second', 'inner'].map((name) => Object.assign(new Page('div'), { name }));
   first.append(inner);
   top.append(free, first, second);
   const places = [free, first, second, inner];
-  // The model of the sessions: { session, value, period } of each bound place.
+  const [shelf, nook] = ['shelf', 'nook'].map((name) => Object.assign(new Page('div'), { name }));
+  shelf.append(nook);
+  first.append(shelf);
+  // The model of the sessions: { session, value, period, stale } of each bound place.
   const bound = new Map();
   const above = (node) => { const all = []; for (let at = node; at; at = at.parentNode) if (bound.has(at)) all.push(bound.get(at)); return all; };
   const owners = {};
   const before = new Map();
   // The period of new content of node: the nearest session, or the last one of an owner off the page.
-  const period = (node) => (above(node)[0] ?? (node.isConnected ? null : before.get(node)))?.period ?? 'none';
+  const governs = (node) => above(node)[0] ?? (node.isConnected ? null : before.get(node));
+  const period = (node) => governs(node)?.period ?? 'none';
+  // The name of new content of node. Content of no session gets a name of its own, and later the period of the first session.
+  const made = new Map();
+  const label = (node, name = period(node)) => {
+    if (name !== 'none') return name;
+    made.set(`n${made.size}`, { node, period: 'none' });
+    return `n${made.size - 1}`;
+  };
+  const of = (name) => made.get(name)?.period ?? name;
+  const NEVER = 'stale';
 
   for (const place of places) {
     bindSource(place, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => {
       const now = above(place)[0];
       if (now && now.value === null) faults.push(`a fetch at ${place.name} after a sign-out`);
-      const title = `Row of-${period(place)}`;
+      if (now?.stale) faults.push(`a fetch at ${place.name} with a stale record`);
+      const title = `Row of-${label(owners.rows, period(place))}`;
       if (next() < 0.5) { const { wait, open: give } = gate(); gates.push(give); await wait; }
       return [{ ...ROWS[0], title }];
     } });
   }
   owners.talk = thread(first);
   owners.field = kit.mount('field', note.data, { parent: second });
-  owners.rows = kit.mount('table', SOURCES.table, { parent: pick(places) });
-  owners.fixed = kit.mount('table', { ...SOURCES.table, source: { source: 'fixed', columns: ['title'] } }, { parent: free });
+  owners.rows = kit.mount('table', SOURCES.table);
+  pick(places).append(owners.rows);
+  const FIXED = { ...SOURCES.table, source: { source: 'fixed', columns: ['title'] } };
+  owners.fixed = kit.mount('table', FIXED, { parent: free });
+  const kept = kit.mount('table', FIXED, { parent: nook });
+  owners.shelf = shelf;
+  let filled = false;
   const { box, region } = regionIn(first);
   owners.box = box;
   const talk = thread(region);
   let on = work(box);
+  // The name of the bound values of the surface, or null. sure is false if the kit can refuse them: after a
+  // change with the region off the page or in no session, for example.
+  let given = null;
+  let sure = true;
+  owners.press = new Page('div');
+  first.append(owners.press);
+  onAction(owners.press, (tool, { loan }, id) => {
+    const now = governs(owners.press);
+    if (now?.stale) faults.push(`the handler got an action of ${loan} with a stale record`);
+    if (![now?.period ?? 'none', 'none'].includes(of(loan))) faults.push(`the handler got an action of ${loan}`);
+    seen.calls += 1;
+    return { id, ok: true, message: `Receipt of-${loan}` };
+  });
   owners.queue = new Page('div');
   first.append(owners.queue);
   const network = Object.assign(new EventTarget(), { online: false });
   let queueOf = null;
+  // The action that the queue must send at the next connection: no session and no place changed after the queue opened.
+  let steady = false;
+  let waits = null;
   const homes = new Map();
 
   const values = () => [...bound.values()].map((each) => each.value).filter(Boolean);
   const old = ['old#0'];
   const ops = {
     bind() {
-      const place = pick([first, second, inner].filter((each) => !bound.has(each)));
+      const place = pick([first, second, inner, nook].filter((each) => !bound.has(each)));
       if (!place) return null;
       const name = `p${periods += 1}`;
-      const each = { value: name, period: name };
+      const each = { name: place.name, value: name, period: name, stale: false, shared: next() < 0.5 };
       bound.set(place, each);
-      ({ session: each.session } = bindSession(place, { value: name }));
+      ({ session: each.session } = bindSession(place, { value: name,
+        ...(each.shared ? { read: () => { if (each.stale === 'throws') throw new Error('no store'); return each.stale ? 'other#1' : each.value; } } : {}) }));
       return place.name;
     },
     change() {
       if (!bound.size) return null;
       const [place, each] = pick([...bound]);
       if (each.value) old.push(each.value);
+      if (!region.isConnected || of(given) === 'none') sure = false;
+      each.stale = false;
       each.value = each.period = `p${periods += 1}`;
       each.session.change(each.value);
       return place.name;
@@ -1677,10 +2082,21 @@ async function sequence(seed, seen) {
       const [place, each] = pick([...bound]);
       if (each.value === null) return null;
       old.push(each.value);
+      if (!region.isConnected || of(given) === 'none') sure = false;
+      each.stale = false;
       each.value = null;
       each.period = `p${periods += 1}`;
       each.session.end();
       return place.name;
+    },
+    // Another tab changes the shared record, or the read of the record fails. It can also agree again.
+    record() {
+      const all = [...bound].filter(([, each]) => each.shared);
+      if (!all.length) return null;
+      const [place, each] = pick(all);
+      each.stale = each.stale ? false : pick(['other', 'throws']);
+      if (each.stale) sure = false;
+      return `${place.name} ${each.stale || 'agrees'}`;
     },
     move() {
       const [name, node] = pick(Object.entries(owners));
@@ -1707,10 +2123,10 @@ async function sequence(seed, seen) {
       const node = pick([owners.talk, owners.talk, talk]);
       const value = next() < 0.8 ? period(node) : pick([...old, ...values()]);
       // With no session, the content has no period. A value that the page gives does not count then.
-      const name = period(node) === 'none' ? 'none' : value;
+      const name = governs(node)?.stale ? NEVER : label(node, period(node) === 'none' ? 'none' : value);
       for (const event of message(`Text of-${name}`)) node.push(event, { session: value });
       const now = above(node)[0];
-      if (node.isConnected && (!now || now.value === value)) {
+      if (node.isConnected && (!now || (now.value === value && !now.stale))) {
         paint();
         if (!named(node).includes(name)) faults.push(`the thread does not show its message of ${name}`);
         else seen.messages += 1;
@@ -1719,7 +2135,7 @@ async function sequence(seed, seen) {
     },
     read() {
       const node = pick([owners.talk, talk]);
-      const name = period(node);
+      const name = label(node);
       const { wait, open: give } = gate();
       gates.push(give);
       node.read((async function* source() { await wait; yield* message(`Stream of-${name}`); })());
@@ -1727,25 +2143,41 @@ async function sequence(seed, seen) {
     },
     arrange() {
       const value = next() < 0.8 ? period(region) : pick([...old, ...values()]);
-      const name = period(region) === 'none' ? 'none' : value;
-      const errors = on.arrange({ arrange: 'answer', items: [fill('card', { title: `Card of-${name}` })] }, { session: value });
+      const name = governs(region)?.stale ? NEVER : label(region, period(region) === 'none' ? 'none' : value);
+      const facts = given === null ? {} : { facts: [fill('fact', { value: { bind: 'amount_due' } })] };
+      const errors = on.arrange({ arrange: 'answer', items: [fill('card', { title: `Card of-${name}`, ...facts })] }, { session: value });
       const now = above(region)[0];
-      if (region.isConnected && (!now || now.value === value)) {
-        if (errors.length) faults.push(`arrange refused a fill of ${name}: ${errors[0]}`);
-        else seen.items += 1;
+      if (region.isConnected && (!now || (now.value === value && !now.stale))) {
+        const can = given === null || (sure && of(given) === (now?.period ?? 'none'));
+        if (errors.length && can) faults.push(`arrange refused a fill of ${name}: ${errors[0]}`);
+        if (!errors.length) seen[given === null ? 'items' : 'values'] += 1;
       }
       return `${value} ${errors.length ? 'refused' : 'done'}`;
     },
-    surface() { on = work(box); return ''; },
+    surface() {
+      given = next() < 0.6 ? label(region) : null;
+      sure = true;
+      on = given === null ? work(box) : valueSurface(box, due('80.00', `loan of-${given}`));
+      return given === null ? '' : `values ${given}`;
+    },
     fixed() {
-      const place = pick([first, second]);
-      const { errors } = bindSource(place, 'fixed', { columns: COLUMNS, key: 'id', rows: [{ ...ROWS[0], title: `Fixed of-${period(place)}` }] });
-      owners.fixed.fill = kit.outer('table', { ...SOURCES.table, source: { source: 'fixed', columns: ['title'] } });
-      return `${place.name} ${errors.length ? 'refused' : 'done'}`;
+      const place = pick([first, second, shelf]);
+      if (place === shelf) filled = true;
+      const name = label(place);
+      const { errors } = bindSource(place, 'fixed', { columns: COLUMNS, key: 'id', rows: [{ ...ROWS[0], title: `Fixed of-${name}` }] });
+      for (const node of [owners.fixed, kept]) node.fill = kit.outer('table', FIXED);
+      return `${place.name} ${name} ${errors.length ? 'refused' : 'done'}`;
+    },
+    press() {
+      if (!owners.press.isConnected) return null;
+      const name = label(owners.press);
+      for (const node of [...owners.press.childNodes]) { node.action = null; node.remove(); }
+      click(button(kit.mount('action-button', { label: 'Renew' }, { parent: owners.press, action: { ...RENEW, arguments: { loan: name } } })));
+      return name;
     },
     type() {
       if (!owners.field.isConnected) return null;
-      type(control(owners.field), `Typed of-${period(owners.field)}`);
+      type(control(owners.field), `Typed of-${label(owners.field)}`);
       return period(owners.field);
     },
     async act() {
@@ -1754,19 +2186,25 @@ async function sequence(seed, seen) {
       const name = period(root);
       if (queueOf !== name) {
         queueOf = name;
+        steady = true;
         const queue = await openQueue({ store: memoryStore(), principal: name, events: network, online: () => network.online,
           send: async (request) => {
-            const of = request.arguments.loan;
+            const { loan } = request.arguments;
             const now = above(root)[0];
             const can = now || root.isConnected ? [now?.period] : [...bound.values()].map((each) => each.period);
-            if (of !== 'none' && !can.includes(of)) faults.push(`the queue sent the action of ${of} in ${now?.period ?? 'no session'}`);
+            if (of(loan) !== 'none' && !can.includes(of(loan))) faults.push(`the queue sent the action of ${loan} in ${now?.period ?? 'no session'}`);
+            if ([...bound.values()].some((each) => each.stale && each.period === of(loan))) faults.push(`the queue sent the action of ${loan} with a stale record`);
+            if (loan === waits) waits = null;
             seen.sends += 1;
-            return { id: request.id, key: request.key, ok: true, message: `Receipt of-${of}` };
+            return { id: request.id, key: request.key, ok: true, message: `Receipt of-${loan}` };
           } });
         queueActions(root, queue);
       }
       for (const node of [...root.childNodes]) { node.action = null; node.remove(); }
-      const node = kit.mount('action-button', { label: 'Renew' }, { parent: root, action: { ...RENEW, arguments: { loan: name } } });
+      const loan = label(root, name);
+      const node = kit.mount('action-button', { label: 'Renew' }, { parent: root, action: { ...RENEW, arguments: { loan } } });
+      const now = above(root)[0];
+      if (steady && !now?.stale && now?.value !== null) waits = loan;
       click(button(node));
       await tick();
       if (next() < 0.5) { node.action = null; node.remove(); }
@@ -1780,22 +2218,32 @@ async function sequence(seed, seen) {
     deliver() { for (const give of gates.splice(0)) give(); return ''; },
   };
   const check = () => {
-    for (const [name, node] of Object.entries({ ...owners, talk2: talk })) {
+    // The kit sees a queue root with no kit element in it only at the bind of its session.
+    const seen = (node) => node.isConnected && (node !== owners.queue || node.childNodes.length || steps.at(-1) === `bind ${above(node)[0]?.name}`);
+    for (const each of made.values()) if (each.period === 'none' && seen(each.node)) each.period = period(each.node);
+    // A move of the region to another session ends the values, also if the region comes back.
+    if (given !== null && region.isConnected && of(given) !== period(region)) sure = false;
+    for (const [name, node] of Object.entries({ ...owners, talk2: talk, kept })) {
+      // The shelf is a page node, so the kit knows its session only after the page bound rows on it.
+      if (node === shelf) { if (node.isConnected && filled) before.set(node, above(node)[0] ?? null); continue; }
       if (!node.isConnected) continue;
       const all = above(node);
       before.set(node, all[0] ?? null);
       if (node === box) before.set(region, all[0] ?? null);
-      const can = ['none', ...(name === 'fixed' ? all : all.slice(0, 1)).map((each) => each.period)];
-      const wrong = named(node).find((each) => !can.includes(each));
+      const can = ['none', ...(node === owners.fixed || node === kept ? all : all.slice(0, 1)).map((each) => each.period)];
+      const wrong = named(node).find((each) => !can.includes(of(each)));
       if (wrong) faults.push(`${name} shows content of ${wrong}, and the session is ${all[0]?.period ?? 'none'}`);
     }
   };
   // These calls make or move content, so they come more often.
   const names = [...Object.keys(ops), 'push', 'push', 'arrange', 'move', 'move', 'detach', 'attach', 'act'];
+  // Half of the pages give values or rows before the first bind.
+  const start = [...(next() < 0.5 ? [pick(['surface', 'fixed'])] : []), 'bind', 'bind'];
   for (let step = 0; step < STEPS && !faults.length; step += 1) {
-    const name = step < 2 ? 'bind' : pick(names);
+    const name = start[step] ?? pick(names);
     const words = await ops[name]();
     if (words === null) continue;
+    if (['bind', 'change', 'end', 'move', 'detach', 'attach'].includes(name)) { steady = false; waits = null; }
     steps.push(`${name} ${words}`.trim());
     check();
     if (next() < 0.5) { await tick(); steps.push('frames'); check(); }
@@ -1804,10 +2252,12 @@ async function sequence(seed, seen) {
     for (const node of [first, second, ...Object.values(owners)]) if (!node.parentNode) homes.get(node).append(node);
     check();
     ops.deliver();
-    if (!network.online) ops.network();
+    if (network.online) ops.network();
+    ops.network();
     for (let turn = 0; turn < 3; turn += 1) await tick();
     steps.push('attach all, deliver, online, frames');
     check();
+    if (waits !== null && !governs(owners.queue)?.stale) faults.push(`the queue did not send the action of ${waits}`);
   }
   for (const { session } of bound.values()) session.end();
   leave(top);
@@ -1815,7 +2265,7 @@ async function sequence(seed, seen) {
 }
 
 test(`${SEQUENCES} random sequences from the seed ${SEED} show and send nothing of an old session`, async () => {
-  const seen = { messages: 0, items: 0, sends: 0 };
+  const seen = { messages: 0, items: 0, values: 0, calls: 0, sends: 0 };
   const found = [];
   // Each change reads each owner that is not collected, so collect the pages of the earlier sequences.
   setFlagsFromString('--expose-gc');
@@ -1824,7 +2274,7 @@ test(`${SEQUENCES} random sequences from the seed ${SEED} show and send nothing 
     const fault = await sequence(SEED * 100000 + index, seen);
     if (fault) found.push(fault);
     // A weak reference holds its node until the end of the task that read it.
-    if (index % 50 === 49) { await tick(); collect(); await tick(); }
+    if (index % 20 === 19) { await tick(); collect(); await tick(); }
   }
   assert.equal(found.length, 0, `${found.length} sequences fail. The shortest one:\n${found.sort((a, b) => a.split('\n').length - b.split('\n').length)[0]}`);
   for (const [name, total] of Object.entries(seen)) assert.ok(total > SEQUENCES / 20, `only ${total} ${name}`);

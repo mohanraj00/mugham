@@ -2,7 +2,7 @@
 // The page binds each source in code. A fill names a source, its shown columns and a view state.
 // The view state can only narrow the rows that the page resolved. It never contains code.
 
-import { discardResult, sessionCurrent, sessionKeeps, sessionOf, sessionToken, sessionUses } from '../session.js';
+import { discardResult, rowRoots, sessionCurrent, sessionGiven, sessionKeeps, sessionSame, sessionToken } from '../session.js';
 import { countHint, diagnostic, errorTexts } from './diagnostics.js';
 
 export const COLUMN_TYPES = Object.freeze(['text', 'number', 'date', 'boolean', 'enum']);
@@ -351,8 +351,7 @@ export function bindSource(root, name, spec) {
 }
 
 // True if fixed rows can show at host. Rows that the page bound in a session do not move with root to another session.
-const keepsRows = (source, root, host) => (!source.binding
-  || ((sessionOf(root) ?? source.binding) === source.binding && source.binding.changed <= source.at)) && sessionKeeps(host, source.at);
+const keepsRows = (source, root, host) => sessionSame(root, source.given) && sessionKeeps(host, source.given.at);
 
 function bind(root, name, spec) {
   const sources = sourcesOf(root);
@@ -391,7 +390,7 @@ function bind(root, name, spec) {
   };
   if (hasRows) {
     source.rows = checkedRows(source, fields.rows);
-    ({ binding: source.binding, at: source.at } = sessionToken(root));
+    source.given = sessionGiven(root);
   } else {
     source.fetch = fetch;
   }
@@ -468,7 +467,7 @@ export async function resolveSource(root, name, { signal, host = root } = {}) {
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
   if (source.rows) {
     if (!keepsRows(source, root, host)) throw new SourceError(`source ${source.name}: the bound rows belong to an earlier session`);
-    sessionUses(host, source.binding);
+    if (host) rowRoots.set(host, root);
     return source.rows;
   }
   const session = sessionToken(host);

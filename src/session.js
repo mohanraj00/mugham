@@ -22,13 +22,10 @@ const gone = new FinalizationRegistry((ref) => refs.delete(ref));
 // The session of the content of each owner. An owner keeps it off the page, so a change also clears an owner that the
 // kit or the page holds and puts back later.
 const last = new WeakMap();
-
-// The session of the fixed rows that an owner shows. It can be above the session of the owner. Its change clears the owner.
-const uses = new WeakMap();
-export function sessionUses(node, binding) {
-  if (binding && resets.has(node)) uses.set(node, binding);
-  else uses.delete(node);
-}
+// The switch count of the last clear of each owner. What the page gave it before that count does not show again.
+const cleared = new WeakMap();
+// The root of the fixed rows that an owner shows. It can be above the session of the owner. Its clear clears the owner.
+export const rowRoots = new WeakMap();
 
 // The later calls and the errors of a clear while it removes the content of the owners, or null. The browser can send
 // change, blur and focusout when a focused control goes. An element must not save or send the text of the old person then.
@@ -70,10 +67,10 @@ export function sendAction(element, event) {
   element.dispatchEvent(event);
 }
 
-// False if the session of a request changed or ended after its start. A listener can do that during the event.
+// False if the session of a request changed or ended after its start, for example in a listener, or does not agree with read.
 export function actionStays(request) {
   const { binding, at } = starts.get(request) ?? {};
-  return !binding || binding.changed <= at;
+  return !binding || (binding.changed <= at && originAgrees(binding));
 }
 
 // The nearest binding at the start of an event. A listener can move the element before the event comes to the root.
@@ -90,10 +87,9 @@ function governs(node) {
   return now ?? last.get(node) ?? null;
 }
 
-// Call it before an owner takes new content of the session above it. Content of another session goes first. Gives true
-// if it cleared the owner.
+// Remove content of another session before an owner takes content of the session above it. True if it cleared the owner.
 function adopt(node) {
-  if (!resets.has(node) || !sessionOf(node) || !moved(node)) return false;
+  if (!resets.has(node) || (node.isConnected === false && !sessionOf(node)) || !moved(node)) return false;
   clear([node]);
   return true;
 }
@@ -134,12 +130,11 @@ export function bindSession(root, options) {
   return Object.freeze({ errors: Object.freeze([]), session });
 }
 
-// True if a change of binding ends the content of node: the binding is above node now, it is the last session of node,
-// or node shows its fixed rows. An owner off the page with no known session can have content of any session, so each change ends it.
+// True if a change of binding ends the content of node: the binding is above node now, or it is the last session of
+// node. An owner off the page with no known session can have content of any session, so each change ends it.
 function ends(binding, node) {
   const now = sessionOf(node);
-  const before = last.get(node) ?? null;
-  return now === binding || before === binding || uses.get(node) === binding || (!now && !before && node.isConnected === false);
+  return now === binding || last.get(node) === binding || (!now && !last.has(node) && node.isConnected === false);
 }
 
 // Record the session that governs an owner now. True if its content is of another session.
@@ -155,9 +150,8 @@ function moved(node) {
 const watched = new WeakSet();
 
 // Give the class of a kit element or of a page component before its definition. At each connect, the owners at and above
-// the element compare their session before the callback of the class runs: a region and a queue root are page nodes with
-// no callback of their own. In a page that bound no session, the compare does nothing. A class with a fixed callback
-// stays as it is.
+// the element compare their session before the callback of the class runs, because a page node has no callback. In a
+// page that bound no session, the compare does nothing. A class with a fixed callback stays as it is.
 export function watchConnect(type) {
   const { connectedCallback } = type.prototype;
   if (connectedCallback && watched.has(connectedCallback)) return type;
@@ -180,8 +174,8 @@ function switchTo(binding, next) {
   clear([...refs].map((ref) => ref.deref()).filter((node) => node && ends(binding, node)));
 }
 
-// Clear each owner of the list. Only after all owners are clear, call the functions that the
-// resets gave, because they show page content and call page code. An owner that throws does not stop the others. It
+// Clear each owner of the list and each owner that shows fixed rows of one of them. Only then call the functions that
+// the resets gave, because they show page content and call page code. An owner that throws does not stop the others. It
 // shows no content, and the browser reports its error. A change in a reset adds its calls to the clear that runs.
 function clear(owners) {
   const outer = work;
@@ -196,7 +190,9 @@ function clear(owners) {
       return null;
     }
   };
-  for (const node of owners) {
+  const shows = [...refs].map((ref) => ref.deref()).filter((node) => owners.includes(rowRoots.get(node)));
+  for (const node of new Set([...owners, ...shows])) {
+    cleared.set(node, ++switches);
     for (const { reset, blank } of [...resets.get(node)]) {
       const after = run(reset, blank);
       if (typeof after === 'function') later.push([after, blank]);
@@ -211,17 +207,22 @@ function clear(owners) {
 // Make node an owner. reset clears its content when its session changes or ends. It can give a function that shows the
 // page content again. blank removes all content if one of the two throws. Gives a function that removes the reset.
 export function onSessionChange(node, reset, blank = null) {
-  let own = resets.get(node);
-  if (!own) {
-    resets.set(node, own = new Set());
+  sessionGiven(node);
+  const entry = { reset, blank };
+  resets.get(node).add(entry);
+  return () => resets.get(node).delete(entry);
+}
+
+// The session token of values, rows or a queue that the page gives to node now. Node becomes an owner.
+export function sessionGiven(node) {
+  if (!resets.has(node)) {
+    resets.set(node, new Set());
     const ref = new WeakRef(node);
     refs.add(ref);
     gone.register(node, ref);
   }
   adopt(node);
-  const entry = { reset, blank };
-  own.add(entry);
-  return () => own.delete(entry);
+  return sessionToken(node);
 }
 
 // The session of a result at its start. Keep it with the call that starts the result.
@@ -257,17 +258,17 @@ export function sessionKeeps(node, at) {
   return sessionShows(node) && (governs(node)?.changed ?? 0) <= at;
 }
 
-// True if node can paint content of its session now. Call it immediately before each paint that does not come in the
-// same task as the check of the result: a frame, a timer, a promise step or a view change of a person.
+// True if node can paint content of its session now. Call it before each paint in a later task than the check of the result.
 export function sessionShows(node) {
   const now = governs(node);
   return !now || (now.value !== null && originAgrees(now));
 }
 
-// True if node still has the session of token, with no change or end after it. The first bind of a session is no change.
+// True if the owner node still has the session of token, with no change, end or clear after it. The first bind of a
+// session is no change. A page node can be at a new place with no compare yet, so its last session also counts.
 export function sessionSame(node, token) {
-  const now = governs(node);
-  return (!token.binding || token.binding === now) && (now?.changed ?? 0) <= token.at;
+  const own = governs(node) && last.get(node);
+  return own === (sessionOf(node) ?? (node.isConnected === false ? own : null)) && Math.max(own?.changed ?? 0, cleared.get(node) ?? 0) <= token.at;
 }
 
 // Call it after an owner shows content, if page code can run during the paint. If the session of token ended, is not the

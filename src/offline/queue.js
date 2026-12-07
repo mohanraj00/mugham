@@ -39,7 +39,7 @@ const NOT_REMOVED = 'The device cannot remove the action. Try again.';
 const TOO_OLD = 'The action waited too long. The device did not send it.';
 const TOO_OLD_AFTER_TRY = 'The action waited too long. The device does not send it again.';
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-// The result of a try that did not leave the device, because the queue closed first.
+// The result of a try that did not leave the device, because the queue closed first or its session does not agree now.
 const UNSENT = Symbol('unsent');
 
 const isPlain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -497,7 +497,7 @@ export class ActionQueue {
   }
 
   // Connects the cancel events of the action elements and the steps of mu-action-queue below root to the queue.
-  // takes(event) tells if the queue can have the event. If stays() gives false before a send, the queue closes.
+  // takes(event) tells if the queue can have the event. Before a send, stays() gives true, false to close or null to wait.
   // Returns a function that removes the listeners.
   listen(root, takes = () => true, stays = () => true) {
     this.#stays.add(stays);
@@ -838,12 +838,13 @@ export class ActionQueue {
         arguments: copyArgs(record.arguments), ...(edits ? { edits: Object.freeze(edits) } : {}) });
       const receipt = edits === null || !validArguments(record.arguments) ? null : await this.#try(request, record.queued);
       if (receipt === UNSENT) {
-        // The queue closed before the request left the device, for example at a sign-out. The record stays for
+        // The queue closed or waits, so the request did not leave the device. The record stays for
         // its principal as it was before this try.
         record.tries -= 1;
         record.state = before;
         await this.#keep(record);
-        this.#changed();
+        // During a flush, the first action shows as sent, so show the state after it.
+        this.#running.then(() => this.#changed());
         return;
       }
       if (!receipt) {
@@ -899,8 +900,9 @@ export class ActionQueue {
     let timer;
     // The queue reads its closed state in the same task as the call of the send function. After a close, the
     // credentials of the send function can be the credentials of a different person.
-    if (![...this.#stays].every((stays) => stays())) this.close();
-    if (this.#closed) return UNSENT;
+    const stays = [...this.#stays].map((ask) => ask());
+    if (stays.includes(false)) this.close();
+    if (this.#closed || stays.includes(null)) return UNSENT;
     let answer;
     try {
       answer = Promise.resolve(this.#send(request, { signal: control.signal, principal: this.#principal, queued }));

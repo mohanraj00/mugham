@@ -7,8 +7,7 @@ import { followUpBinding, followUpMessage, validateFollowUp } from '../actions/f
 import { CARD_MESSAGE_ACTOR, define as defineComponents } from '../components/index.js';
 import { BASE, EDGE, LIFT, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails, sheet } from '../render/dom.js';
 import { registeredTag } from '../render/registry.js';
-import { actionStays, discardResult, onSessionChange, sessionAccepts, sessionCurrent, sessionShows, sessionStays, sessionToken,
-  watchConnect } from '../session.js';
+import { discardResult, onSessionChange, sessionAccepts, sessionCurrent, sessionShows, sessionStays, sessionToken, watchConnect } from '../session.js';
 import { ReadMore, READ_MORE_CSS, READ_MORE_LABELS, clampErrors } from '../primitives/read-more.js';
 
 // The element of each catalog contract that a part can show. A registered contract has its own element
@@ -672,7 +671,6 @@ export class MuThread extends HTMLElement {
     const request = event.detail;
     if (typeof this.perform !== 'function' || !this.#owners.has(element)) return;
     event.stopPropagation();
-    if (!actionStays(request)) return;
     const message = structuredClone(this.#owners.get(element));
     // The element is the third argument, so an offline queue can give it the detail of the pending state.
     return deliverReceipt(element, request, () => this.perform(request, message, element));

@@ -12,7 +12,7 @@ On an ordinary page that binds a session, the kit gives these guarantees for its
 
 1. After a change, a sign-out or a move to another session, the kit shows no content that it holds for the old person. This includes messages, rows, region items, typed text, files and receipts.
 2. A result that arrives late does not show. A bind, a change, an end or a move to another session makes a running read and a running fetch late. A message that `push` accepted before the first bind is not late, so it stays, as bound rows do.
-3. A queue sends no action after its session ends, or while its root is on the page at a place with another session or with no session. No queue, `onAction` handler or thread of the new session takes an action that a person started in the old session.
+3. A queue sends no action after its session ends, or while its root is on the page at a place with another session or with no session. No queue, `onAction` handler or thread of the new session takes an action that a person started in the old session. If the page gives `read`, no action goes out while `read` gives another value or throws.
 4. After a sign-out, the kit calls no page fetch until the next change.
 
 The kit does not control the code of the page. The page code is trusted:
@@ -78,9 +78,10 @@ The kit or the page can hold an owner that is not on the page, for example the d
 - A change or a sign-out of that session also clears the owner.
 - An owner can have content that came outside each session. If the owner is on the page during a change of another session, it keeps that content, also when the page then moves it below that session. The content is not content of the person of that session.
 - If such an owner is off the page during a change, the kit cannot know the session of its content. Thus each change of a session in the page clears it.
+- What the page gives to an owner before the first bind belongs to the first session that governs the owner on the page. This applies to its content, to the `values` of a surface, to a source with `rows` and to a queue. After a move to another session, it does not show or go out.
 - An owner that comes back below the same session keeps its content. If the page moves it to a place with another session or with no session, the kit clears it when it connects, as at a change. A source then opens again at the new place, and a queue closes.
 - A region and a queue root are page nodes, so a kit element or a registered component in them starts this compare when it connects. A registered component does not start it if its class has its own `connectedCallback` and a prototype that cannot change. If the page moves such a component, or a region that has only such components, to another session, the text of a person and the items of the region stay until the next change of one of the two sessions. Clear them before the move.
-- If the page itself removes the arranged items of a region and then moves the empty region to another session, no element starts the compare. The region stays empty and does not show its default content until the next change or the next connect of a kit element in it. It shows no content of the old session.
+- If the page itself removes the arranged items of a region and then moves the empty region to another session, no element starts the compare. The region stays empty and does not show its default content until the next change or the next connect of a kit element in it. It shows no content of the old session. If the empty region is then at a place with no session, the next `arrange` with the last session value first clears the region and then shows the fill, as in each region with no session.
 - If the page binds a session below a root that already has a session, the kit clears the owners below the new root. The first session above an owner does not clear it.
 - A thread that is off the page needs the value of its last session for `push`. A region that is off the page needs it for `arrange`.
 - An owner can be below a session root that is itself off the page. Then that session governs `push` and `arrange`. Before the owner takes the first accepted result of that session, the kit removes its content of an earlier session. A refused result changes nothing.
@@ -93,7 +94,11 @@ The kit keeps only weak references to the owners, so a removed element does not 
 
 A queue has one principal. `queueActions(root, queue)` takes an action, a cancel and a queue step only from an element with the same nearest session as `root`. The place and the session of the element at the start of the event count, also if a listener moves the element or changes the session. It stores and sends nothing for an element of a nearer session, also before a change of that session. Connect the queue of a session at its root or below it. If a queue refuses an action for this reason, and no other queue and no `onAction` handler takes it, the element shows the error `The action was not sent.` With no queue and no handler above the element, the action stays pending, as in release 1.2.0.
 
-Before each send, the queue compares the session of `root` again. If `root` is on the page at a place with another session or with no session, the queue closes and does not send. A queue whose root is off the page continues in its last session until that session changes or ends. Its records stay in the store for their principal.
+Before each send, the queue compares the session of `root` again. If `root` left its session and is on the page at a place with another session or with no session, the queue closes and does not send. A queue whose root is off the page continues in its last session until that session changes or ends. Its records stay in the store for their principal.
+
+If the session is the same, but `read` gives another value or throws, the queue waits. It sends nothing in this pass and stays open. The action keeps its key, the try does not count, and the element shows that the action waits. The next flush tries again: the `online` event, a new action or a retry of a person. If another person signed in, `change` in this tab closes the queue. An action that a person starts while `read` does not agree goes to no queue and no handler, and the element shows `The action was not sent.`
+
+After a sign-out, a queue takes and sends nothing. This applies also to a queue that the page connects after the sign-out. The next change closes that queue, so connect the queue of the new principal after the change.
 
 ### A source after a change
 
@@ -122,7 +127,9 @@ A source with `rows` has no fetch, so its rows belong to the session at the time
 - Bind the source with `fetch`, so that each open gives the rows of the current session.
 - After the change or the move, call `bindSource` again with the same name on the same root and the rows of the new session, then fill the element again. The second bind is permitted only if the first rows cannot show at that root now.
 
-The first bind of a session does not change the rows that the page bound before it.
+The first bind of a session does not change the rows that the page bound before it. From then on, they are rows of that session: its change, its end or a move of the root to another session ends them, also in an open element below a nearer session.
+
+If the root of the rows is off the page with no known session, each change of a session ends its rows, as for each other owner.
 
 With no session bound, `push` and `arrange` need no `session`, and each result shows as in release 1.2.0.
 
@@ -130,7 +137,9 @@ With no session bound, `push` and `arrange` need no `session`, and each result s
 
 A surface keeps a frozen copy of its `values` from the time of the `surface` call. For each region, these values belong to the session of the region at that time. After a change, a sign-out or a move of the region to another session, the surface does not show them again in that region. `arrange` then changes nothing and gives the error `(arrange): the values of this surface belong to an earlier session, so call surface again`, also with the new session value. Call `surface` again with the values of the new person.
 
-The first bind of a session does not change the values that the page gave before it. A surface with no `values` works after a change.
+The first bind of a session does not change the values that the page gave before it. From then on, they are values of that session, and a move of the region to another session ends them. If the region has no kit element or registered component during a move away and back, the kit does not see the move, and the values stay values of their session. Values from a place with no session do not show in a session that changed after the `surface` call. A surface with no `values` works after a change.
+
+If `read` fails or does not agree immediately after an `arrange`, the kit clears the region, and its values also end. Call `surface` again.
 
 The action bindings and the actor of a surface stay after a change, because they are page code. If they belong to a person, the page must also make a new surface for the new person.
 
@@ -145,7 +154,9 @@ These are the steps for a page that has several tabs:
 3. For a switch, take a lock with the Web Locks API, for example `navigator.locks.request('session-switch', ...)`. In the lock, write the record, then call `session.change(next)` or `session.end()`.
 4. In each other tab, listen for the `storage` event of the record. Call `session.change(next)` or `session.end()` with the new value.
 
-Between step 3 and step 4, `read` makes each tab discard the late results of the old session.
+Between step 3 and step 4, `read` makes each tab discard the late results of the old session. It also stops each action in the tab: `onAction`, `thread.perform`, `deliverReceipt` and the queue call no send function. After a sign-out, `read` must give `null`. If it gives another value, an action on the sign-out page, for example a sign-in button, does not go out.
+
+The kit calls `read` immediately before it calls the handler or the send function. Another tab can change the record after that, so the service must also check the session of each request.
 
 ### Back and forward cache
 

@@ -8,7 +8,7 @@ import { copyArgs, copyValue, isEditType, isTextList, receiptOf, typedEditsError
 import { isOrderedPair, sameValue } from '../render/range.js';
 import { RICH_TEXT_SCHEMES, richTextValueErrors, sameRichTextValue } from '../render/rich-text.js';
 import { hasTimeZoneForm } from '../render/validate.js';
-import { discardResult, sessionCurrent, sessionToken } from '../session.js';
+import { actionStays, discardResult, sessionCurrent, sessionToken } from '../session.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 const MAX_MESSAGE = 200;
@@ -57,6 +57,7 @@ export function outcomeText(message, service = '', code = '') {
 export async function deliverReceipt(element, request, send) {
   // A receipt of an old session never shows, and the element gets no state from it (src/session.js).
   const session = sessionToken(element);
+  if (!actionStays(request)) return void element.receipt?.({ id: request.id, ok: false, message: 'The action was not sent.' });
   try {
     const result = await send();
     if (!sessionCurrent(element, session)) {

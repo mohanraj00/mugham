@@ -7,7 +7,7 @@ import { BOUND_CONTEXT, boundDiagnostics, contextOf, resolveBindings, valuesOf }
 import { correctionText, errorTexts } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
-import { actionStays, discardResult, onSessionChange, sessionAccepts, sessionOf, sessionOfEvent, sessionSame, sessionStays, sessionToken } from './session.js';
+import { discardResult, onSessionChange, sessionAccepts, sessionGiven, sessionOfEvent, sessionSame, sessionShows, sessionStays, sessionToken } from './session.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -73,18 +73,15 @@ export function onAction(root, handler) {
   return connectActions(root, handler, () => true);
 }
 
-// takes(event) tells if the handler can have the action. If no handler takes the action, nothing was
-// sent, and the element shows that.
+// takes(event) tells if the handler can have the action. If no handler takes it, the element shows that nothing was sent.
 function connectActions(root, handler, takes) {
   const listen = (event) => {
     const element = event.composedPath?.()?.[0] ?? event.target;
     const request = event.detail;
     if (typeof element?.receipt !== 'function' || typeof request?.id !== 'string'
       || typeof request.tool !== 'string' || handled.has(event)) return;
-    if (!actionStays(request) || !takes(event)) {
-      queueMicrotask(() => {
-        if (!handled.has(event)) element.receipt({ id: request.id, ok: false, message: 'The action was not sent.' });
-      });
+    if (!takes(event)) {
+      queueMicrotask(() => { if (!handled.has(event)) element.receipt({ id: request.id, ok: false, message: 'The action was not sent.' }); });
       return;
     }
     handled.add(event);
@@ -102,13 +99,10 @@ function connectActions(root, handler, takes) {
 // and removes the listeners, so the queue of the old principal sends nothing more. Its records stay in the store.
 // The queue has one principal, so it takes an action or a step only from an element of its own session.
 export function queueActions(root, queue) {
-  let own = sessionOf(root);
-  // A root can move to another session with no kit element below it, so the queue also asks before each send.
-  const stays = () => {
-    own ??= sessionOf(root);
-    return (sessionOf(root) ?? (root.isConnected === false ? own : null)) === own;
-  };
-  const takes = (event) => stays() && sessionOfEvent(event) === own;
+  const given = sessionGiven(root);
+  // A root can move with no kit element below it, so the queue asks before each send. If read does not agree, it only waits.
+  const stays = () => sessionSame(root, given) && (sessionShows(root) || null);
+  const takes = (event) => stays() && sessionOfEvent(event) === sessionToken(root).binding;
   const stopActions = connectActions(root, (tool, args, id, request, element) => queue.perform(request, element), takes);
   const stopSteps = queue.listen(root, takes, stays);
   let stopped = false;
@@ -291,7 +285,7 @@ export function surface(root, declaration) {
   // A later surface over the same root or over the same region element replaces this surface.
   newest.set(root, owner);
   // The bound values belong to the session of each region now.
-  const given = new Map([...places].map(([name, place]) => [name, sessionToken(place)]));
+  const given = new Map([...places].map(([name, place]) => [name, sessionGiven(place)]));
   for (const place of places.values()) {
     newest.set(place, owner);
     const known = defaults.has(place);
