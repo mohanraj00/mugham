@@ -8,7 +8,7 @@ import { ActionState, BINDING_KEYS, bindingErrors } from '../actions/action.js';
 import { el, sheet } from '../render/dom.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { ACTION_RESULT_CSS, REFERENCE_CSS, showReference } from './receipt.js';
-import { PERSON } from '../session.js';
+import { PERSON, sendAction } from '../session.js';
 
 const KEYS = new Set(BINDING_KEYS.upload);
 // The values of a file that each request sends. A bound argument cannot have one of these names.
@@ -356,7 +356,7 @@ export class MuUpload extends MuElement {
       if (entry.action.noReceipt(request.id)) this.#refresh();
     });
     const detail = Object.freeze({ ...request, file: entry.file });
-    this.dispatchEvent(new CustomEvent('mu-upload', { bubbles: true, composed: true, detail }));
+    sendAction(this, 'mu-upload', detail);
   }
 
   // Shows the state of each file, the summary and the reasons as text. A row keeps its nodes, so the focus stays.

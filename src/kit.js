@@ -6,7 +6,7 @@ import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/v
 import { correctionText } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
-import { discardResult, onSessionChange, sessionAccepts, sessionOf, sessionOfEvent, sessionStays, sessionToken } from './session.js';
+import { actionStays, discardResult, onSessionChange, sessionAccepts, sessionOf, sessionOfEvent, sessionStays, sessionToken } from './session.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -73,7 +73,7 @@ function connectActions(root, handler, takes) {
     const request = event.detail;
     if (typeof element?.receipt !== 'function' || typeof request?.id !== 'string'
       || typeof request.tool !== 'string' || handled.has(event)) return;
-    if (!takes(event)) {
+    if (!actionStays(request) || !takes(event)) {
       queueMicrotask(() => {
         if (!handled.has(event)) element.receipt({ id: request.id, ok: false, message: 'The action was not sent.' });
       });
@@ -98,7 +98,7 @@ export function queueActions(root, queue) {
   // A root can move to another session with no kit element below it, so the queue also asks before each send.
   const stays = () => {
     own ??= sessionOf(root);
-    return (sessionOf(root) ?? own) === own;
+    return (sessionOf(root) ?? (root.isConnected === false ? own : null)) === own;
   };
   const takes = (event) => stays() && sessionOfEvent(event) === own;
   const stopActions = connectActions(root, (tool, args, id, request, element) => queue.perform(request, element), takes);
@@ -272,13 +272,17 @@ export function surface(root, declaration) {
   newest.set(root, owner);
   for (const place of places.values()) {
     newest.set(place, owner);
-    if (defaults.has(place)) continue;
-    const kept = [...place.childNodes].filter((node) => !arranged.has(node));
-    defaults.set(place, kept);
+    const known = defaults.has(place);
+    // With no arranged item in the region, its children now are the default content.
+    if (!known || ![...place.childNodes].some((node) => arranged.has(node))) {
+      defaults.set(place, [...place.childNodes].filter((node) => !arranged.has(node)));
+    }
+    if (known) continue;
     // A session change or a sign-out puts the default content of the page back in each region that the session governs,
     // also in a region of an earlier surface. A region can have a nearer session than root.
     const clear = () => place.replaceChildren();
     onSessionChange(place, () => {
+      const kept = defaults.get(place);
       if (place.childNodes.length === kept.length && kept.every((node, index) => place.childNodes[index] === node)) return null;
       clear();
       return () => place.replaceChildren(...kept);
@@ -358,6 +362,7 @@ export function surface(root, declaration) {
       for (const node of [...place.childNodes]) if (!nodes.includes(node)) node.remove();
       let next = place.firstChild;
       for (const node of nodes) {
+        if (!sessionStays(place, session)) return late();
         if (node === next) next = next.nextSibling;
         else place.insertBefore(node, next);
       }

@@ -54,17 +54,41 @@ export function sessionOf(node) {
   return null;
 }
 
+// The session token of each request at its start.
+const starts = new WeakMap();
+
+// Send the request of a person from element as an event of type.
+export function sendAction(element, type, request) {
+  starts.set(request, sessionToken(element));
+  element.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail: request }));
+}
+
+// False if the session of a request changed or ended after its start. A listener can do that during the event.
+export function actionStays(request) {
+  const { binding, at } = starts.get(request) ?? {};
+  return !binding || binding.changed <= at;
+}
+
 // The nearest binding at the start of an event. A listener can move the element before the event comes to the root.
 export function sessionOfEvent(event) {
   const path = event.composedPath?.() ?? [];
   return path.length ? sessions.get(path.find((node) => sessions.has(node))) ?? null : sessionOf(event.target);
 }
 
-// The binding that governs node: the nearest one, or the last one of an owner that has none above it now.
+// The binding that governs node: the nearest one, or the last one of an owner that has none above it now. A check does
+// not give the content of one session to another session. Only adopt and the compare at a connect or a bind do that.
 function governs(node) {
   const now = sessionOf(node);
-  if (now && resets.has(node)) last.set(node, now);
+  if (now && resets.has(node) && !last.has(node)) last.set(node, now);
   return now ?? last.get(node) ?? null;
+}
+
+// Call it before an owner takes new content of the session above it. Content of another session goes first. Gives true
+// if it cleared the owner.
+function adopt(node) {
+  if (!resets.has(node) || !sessionOf(node) || !moved(node)) return false;
+  clear([node]);
+  return true;
 }
 
 // Bind a session on root. options is { value, read }. read is an optional function that gives the current session
@@ -187,9 +211,9 @@ export function onSessionChange(node, reset, blank = null) {
     refs.add(ref);
     gone.register(node, ref);
   }
+  adopt(node);
   const entry = { reset, blank };
   own.add(entry);
-  governs(node);
   return () => own.delete(entry);
 }
 
@@ -233,11 +257,11 @@ export function sessionShows(node) {
   return !now || (now.value !== null && originAgrees(now));
 }
 
-// Call it after an owner shows content, if page code can run during the paint. If the session of token ended or is not
-// the session of node now, the owner is clear again, and the result is false.
+// Call it after an owner shows content, if page code can run during the paint. If the session of token ended, is not the
+// session of node now or does not agree with read, the owner is clear again, and the result is false.
 export function sessionStays(node, token) {
   const now = governs(node);
-  if ((!token.binding || token.binding === now) && (now?.changed ?? 0) <= token.at) return true;
+  if ((!token.binding || token.binding === now) && (now?.changed ?? 0) <= token.at && sessionShows(node)) return true;
   clear([node]);
   return false;
 }
@@ -247,13 +271,15 @@ export function sessionStays(node, token) {
 export function sessionAccepts(node, value) {
   const now = governs(node);
   if (!now) return true;
-  return !work && typeof value === 'string' && now.value !== null && value === now.value && originAgrees(now);
+  if (work || typeof value !== 'string' || value !== now.value || !originAgrees(now)) return false;
+  // The clear can call page code, so compare again after it.
+  return !adopt(node) || sessionAccepts(node, value);
 }
 
 // Send one mu-session-discard event with the kind of the discarded result and no data of it. The event goes to
 // the session root of node, or to the session root of the start when node left the page.
 export function discardResult(node, token, kind) {
-  const target = sessionOf(node)?.root ?? token?.binding?.root ?? node;
+  const target = (sessionOf(node) ?? token?.binding ?? last.get(node))?.root ?? node;
   if (typeof target?.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
   target.dispatchEvent(new CustomEvent('mu-session-discard', { bubbles: true, composed: true, detail: { kind } }));
 }

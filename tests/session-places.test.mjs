@@ -41,6 +41,7 @@ class Page extends EventTarget {
   insertBefore(child, before) {
     const node = child instanceof Page ? child : document.createTextNode(String(child));
     node.remove();
+    if (before && before.parentNode !== this) throw new Error('NotFoundError: the reference node is not a child');
     this.childNodes.splice(before ? this.childNodes.indexOf(before) : this.childNodes.length, 0, node);
     node.parentNode = this;
     if (this.isConnected) node.call('connectedCallback');
@@ -1207,4 +1208,235 @@ test('a fill that an element off the page got for its last session sends no foll
     node.remove();
   }
   top.remove();
+});
+
+// The rows below come from the second review of the fix.
+const regionIn = (parent, words = 'Default') => {
+  const box = new Page('div');
+  const region = new Page('section');
+  region.dataset.muRegion = 'answer';
+  region.append(words);
+  box.append(region);
+  parent.append(box);
+  return { box, region };
+};
+
+test('a switch in the dispatch of an action gives the action to no queue, handler or thread of the new session', async () => {
+  for (const change of [true, false]) {
+    const { desk, record, session } = open();
+    const { queue, keys } = await queueAt(new Page('div'), 'ben');
+    const taken = [];
+    let stop = () => {};
+    const node = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: RENEW });
+    desk.addEventListener('mu-action', () => {
+      if (change) { record.value = BEN; session.change(BEN); }
+      stop = queueActions(desk, queue);
+    }, true);
+    click(button(node));
+    await settle();
+    assert.equal(keys.length, change ? 0 : 1);
+    stop();
+    leave(desk);
+
+    const next = open();
+    onAction(next.desk, (tool) => { taken.push(tool); return { ok: true }; });
+    next.desk.addEventListener('mu-action', () => { if (change) { next.record.value = BEN; next.session.change(BEN); } }, true);
+    click(button(kit.mount('action-button', { label: 'Renew' }, { parent: next.desk, action: RENEW })));
+    const talk = thread(next.desk);
+    if (change) { next.record.value = ANA; next.session.change(ANA); }
+    talk.bind = () => RENEW;
+    talk.perform = (request) => { taken.push(request.tool); return { ok: true }; };
+    talk.push(snapshot('action-button', { label: 'Renew' }), { session: ANA });
+    paint();
+    click(button(talk));
+    await settle();
+    assert.equal(taken.length, change ? 0 : 2);
+    leave(next.desk);
+  }
+});
+
+test('a queue root that moves out of each session sends no kept action', async () => {
+  for (const place of ['no session', 'off the page']) {
+    const { top, first } = pair();
+    const root = new Page('div');
+    first.append(root);
+    const network = Object.assign(new EventTarget(), { online: false });
+    const keys = [];
+    const queue = await openQueue({ store: memoryStore(), principal: 'ana', events: network, online: () => network.online,
+      send: async (request) => { keys.push(request.key); return { id: request.id, key: request.key, ok: true }; } });
+    queueActions(root, queue);
+    const node = kit.mount('action-button', { label: 'Renew' }, { parent: root, action: RENEW });
+    click(button(node));
+    await settle();
+    node.remove();
+    if (place === 'no session') top.append(root);
+    else root.remove();
+    network.online = true;
+    network.dispatchEvent(new Event('online'));
+    await settle();
+    await settle();
+    assert.equal(keys.length, place === 'no session' ? 0 : 1);
+    node.action = null;
+    top.remove();
+  }
+});
+
+test('a check below a root off the page does not give the earlier content to the new session', () => {
+  const { top, first, second } = pair();
+  const node = thread(first);
+  say(node);
+  paint();
+  const { box, region } = regionIn(first);
+  const on = work(box);
+  assert.deepEqual(arrange(on, TEXT), []);
+  second.remove();
+  second.append(node, box);
+  for (const event of message('Text of ben')) node.push(event, { session: BEN });
+  paint();
+  assert.ok(shown(node).includes('Text of ben') && !shown(node).includes(TEXT));
+  assert.equal(arrange(on, 'Again').length, 1);
+  top.append(second);
+  paint();
+  assert.ok(!shown(top).includes(TEXT));
+  assert.equal(shown(region).trim(), 'Default');
+  top.remove();
+});
+
+test('a refused result off the page changes nothing, and the content is there again in its session', () => {
+  const { top, first, second } = pair();
+  const node = thread(first);
+  say(node);
+  paint();
+  const { box } = regionIn(first);
+  const on = work(box);
+  assert.deepEqual(arrange(on, TEXT), []);
+  second.remove();
+  second.append(node, box);
+  for (const event of message('Late')) node.push(event, { session: ANA });
+  assert.equal(arrange(on, 'Late').length, 1);
+  first.append(node, box);
+  paint();
+  assert.ok(shown(node).includes(TEXT) && shown(box).includes(TEXT) && !shown(top).includes('Late'));
+  top.remove();
+});
+
+test('a plain region or queue root that moved takes the content of its new session', async () => {
+  const { top, first, second } = pair();
+  const { box, region } = regionIn(first);
+  const on = work(box);
+  second.append(box);
+  assert.deepEqual(on.arrange({ arrange: 'answer', items: [fill('card', { title: 'Card of ben' })] }, { session: BEN }), []);
+  assert.ok(shown(region).includes('Card of ben'));
+  const root = new Page('div');
+  first.append(root);
+  const old = await queueAt(root, 'ana');
+  second.append(root);
+  const { keys } = await queueAt(root, 'ben');
+  click(button(kit.mount('action-button', { label: 'Renew' }, { parent: root, action: RENEW })));
+  await settle();
+  assert.deepEqual([old.keys.length, keys.length], [0, 1]);
+  leave(top);
+});
+
+test('a nearer session does not show the fixed rows of an outer session that ended', async () => {
+  for (const ended of [true, false]) {
+    const { desk, record, session } = open();
+    const inner = new Page('div');
+    desk.append(inner);
+    bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', rows: ROWS });
+    bindSession(inner, { value: BEN });
+    if (ended) { record.value = null; session.end(); }
+    const node = kit.mount('table', SOURCES.table, { parent: inner });
+    await settle();
+    assert.equal(shown(node).includes(TEXT), !ended);
+    desk.remove();
+  }
+});
+
+test('a change of the shared record in a paint leaves no content of the old session', () => {
+  const { desk, record } = open();
+  const node = thread(desk);
+  node.bind = () => { record.value = BEN; return RENEW; };
+  node.push(snapshot('action-button', { label: 'Renew' }), { session: ANA });
+  say(node);
+  paint();
+  assert.equal(record.value, BEN);
+  assert.ok(!shown(node).includes(TEXT));
+  record.value = ANA;
+  const { box, region } = regionIn(desk);
+  const on = surface(box, { regions: [{ name: 'answer', allow: ['tray-calls'], max: 1 }], actor: AGENT });
+  onConnect = () => { onConnect = () => {}; record.value = BEN; };
+  assert.equal(on.arrange({ arrange: 'answer', items: [fill('tray-calls', { label: 'Tray B2', seedlings: 18 })] }, { session: ANA }).length, 1);
+  assert.equal(shown(region).trim(), 'Default');
+  desk.remove();
+});
+
+test('a second surface keeps the default content that the page gave last', () => {
+  const { desk, record, session } = open();
+  const { box, region } = regionIn(desk, 'First default');
+  assert.deepEqual(arrange(work(box), 'Cover'), []);
+  work(box);
+  record.value = BEN;
+  session.change(BEN);
+  assert.equal(shown(region).trim(), 'First default');
+  region.replaceChildren('Second default');
+  const on = work(box);
+  assert.deepEqual(on.arrange({ arrange: 'answer', items: [fill('card', { title: TEXT })] }, { session: BEN }), []);
+  record.value = ANA;
+  session.change(ANA);
+  assert.equal(shown(region).trim(), 'Second default');
+  desk.remove();
+});
+
+test('a session change between two inserts of arrange gives the session error', () => {
+  const { desk, record, session } = open();
+  const { box, region } = regionIn(desk);
+  const on = surface(box, { regions: [{ name: 'answer', allow: ['tray-calls', 'card'], max: 3 }], actor: AGENT });
+  const card = fill('card', { title: TEXT });
+  const tray = (label) => fill('tray-calls', { label, seedlings: 18 });
+  assert.deepEqual(on.arrange({ arrange: 'answer', items: [card] }, { session: ANA }), []);
+  onConnect = () => { onConnect = () => {}; record.value = BEN; session.change(BEN); };
+  assert.deepEqual(on.arrange({ arrange: 'answer', items: [tray('One'), tray('Two'), card] }, { session: ANA }),
+    ['(arrange): the fill does not belong to the current session']);
+  assert.equal(shown(region).trim(), 'Default');
+  desk.remove();
+});
+
+// The contract says that the clear after a paint also stops a read that the page started in the callback of that paint.
+test('the end of an old read does not set the state after a session change in its last paint', async () => {
+  const { desk, record, session } = open();
+  const node = thread(desk);
+  let next;
+  node.bind = () => {
+    record.value = BEN;
+    session.change(BEN);
+    next = node.read(message('Text of ben'));
+    return RENEW;
+  };
+  await node.read((async function* source() { yield snapshot('action-button', { label: 'Renew' }); })());
+  assert.equal(node.state, 'idle');
+  await next;
+  assert.equal(node.state, 'idle');
+  await node.read(message('Text of ben'));
+  assert.equal(node.state, 'ended');
+  assert.ok(shown(node).includes('Text of ben'));
+  desk.remove();
+});
+
+test('a refused push or arrange off the page sends its discard event to the root of the last session', () => {
+  const { desk, record, session } = open();
+  const node = thread(desk);
+  say(node);
+  const { box } = regionIn(desk);
+  const on = work(box);
+  node.remove();
+  box.remove();
+  record.value = BEN;
+  session.change(BEN);
+  const kinds = [];
+  desk.addEventListener('mu-session-discard', ({ detail }) => kinds.push(detail.kind));
+  node.push([...message()][0], { session: ANA });
+  assert.equal(arrange(on, TEXT).length, 1);
+  assert.deepEqual(kinds, ['stream', 'arrange']);
+  desk.remove();
 });

@@ -351,8 +351,8 @@ export function bindSource(root, name, spec) {
 }
 
 // True if fixed rows can show at host. Rows that the page bound in a session do not move with root to another session.
-const keepsRows = (source, root, host) => (!source.binding || (sessionOf(root) ?? source.binding) === source.binding)
-  && sessionKeeps(host, source.at);
+const keepsRows = (source, root, host) => (!source.binding
+  || ((sessionOf(root) ?? source.binding) === source.binding && source.binding.changed <= source.at)) && sessionKeeps(host, source.at);
 
 function bind(root, name, spec) {
   const sources = sourcesOf(root);

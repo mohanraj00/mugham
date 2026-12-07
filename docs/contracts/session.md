@@ -11,8 +11,8 @@ This contract is new in release 1.3.0. It is experimental until the [compatibili
 On an ordinary page that binds a session, the kit gives these guarantees for its own elements:
 
 1. After a change, a sign-out or a move to another session, the kit shows no content that it holds for the old person. This includes messages, rows, region items, typed text, files and receipts.
-2. A result that arrives late does not show. This is also true if the first bind, a move or a detached thread comes between the start and the paint.
-3. A queue sends no action after its session ends or after its root moves to another session.
+2. A result that arrives late does not show. A bind, a change, an end or a move to another session makes a running read and a running fetch late. A message that `push` accepted before the first bind is not late, so it stays, as bound rows do.
+3. A queue sends no action after its session ends, or while its root is on the page at a place with another session or with no session. No queue, `onAction` handler or thread of the new session takes an action that a person started in the old session.
 4. After a sign-out, the kit calls no page fetch until the next change.
 
 The kit does not control the code of the page. The page code is trusted:
@@ -53,12 +53,12 @@ On a change or a sign-out, the kit clears each owner of the session, in the same
 1. Each bound source view aborts its open fetch, removes its shown rows and shows `loading`. After a change, it opens its source again, so the page fetch gives the rows of the new session. After a sign-out, it stays in `loading`, and the next change opens the source. See "Bound rows" for a source with `rows`.
 2. Each `mu-thread` removes each message, each partial message, each notice, each pending action and each open confirm step. Each running `read` stops at its next event.
 3. Each queue that `queueActions` connected closes and removes its listeners. It sends nothing more. Its records stay in the store for their principal. Connect the queue of the new principal with `queueActions` again. See "A queue and its session".
-4. Each region of each `surface` shows its default page content again. The nearest session of the region governs it, also when the root of the surface is above the root of the session.
+4. Each region of each `surface` shows its default page content again. The nearest session of the region governs it, also when the root of the surface is above the root of the session. A later `surface` over a region with no arranged item takes the children of that time as the default content.
 5. Each field, form, data grid, upload, action button and approval queue removes what the person gave: typed text, changes that are not sent, an open cell editor, chosen files, an open confirm step, a pending state and a receipt. Then it shows the fill of the page again. The action binding of the page stays. No edit or action event goes out for the removed text.
 
 A thread removes also the final messages of the old session. They are data of the old person.
 
-The kit first clears all owners. Only then does it show page content again, call the page fetch of a source or report an error. If one owner fails, the kit still clears the others. The failed owner shows no content, and the browser reports the error. An element with typed text, files or an action stays empty until its reset is complete. A new fill or a new actor starts that reset again.
+The kit first clears all owners. Only then does it show page content again, open the sources of these owners again or report an error. See "A change in a callback" for an element that page code moves during the clear. If one owner fails, the kit still clears the others. The failed owner shows no content, and the browser reports the error. An element with typed text, files or an action stays empty until its reset is complete. A new fill or a new actor starts that reset again.
 
 ### A change in a callback
 
@@ -66,7 +66,9 @@ Page code can call `change` or `end` in a function that the kit calls, for examp
 
 - `session.value` has the new value immediately after the call.
 - After a thread or a region shows new content, the kit compares the session again. If the session changed, the kit clears that thread or region in the same task. `arrange` gives its session error, and `thread.followUp` throws its `TypeError`.
+- The compare after new content also calls `read`. If the shared record changed during the callback, the kit clears the thread or the region, also before this tab calls `change`.
 - While the kit clears the owners, `push` and `arrange` are refused, also with the new value.
+- An abort listener of a fetch runs while the kit clears the owners. If it moves a source element to another session, that element opens its source immediately. Then the page fetch runs before all owners are clear, and page code can still read typed text of the old person. The clear removes that text in the same task. Do not move elements in an abort listener.
 - This clear also removes content of the new session that the page gave to the same thread or region in the callback. Give the new content after the callback ends.
 
 ### Content that is not on the page
@@ -81,15 +83,17 @@ The kit or the page can hold an owner that is not on the page, for example the d
 - If the page itself removes the arranged items of a region and then moves the empty region to another session, no element starts the compare. The region stays empty and does not show its default content until the next change or the next connect of a kit element in it. It shows no content of the old session.
 - If the page binds a session below a root that already has a session, the kit clears the owners below the new root. The first session above an owner does not clear it.
 - A thread that is off the page needs the value of its last session for `push`. A region that is off the page needs it for `arrange`.
-- If `read` fails or gives a different value when a thread comes back, the thread loses its content. If `read` fails at an update of a thread that stays on the page, the thread does not show the update. It keeps its messages, because the session did not change, and shows them at the next update when `read` agrees.
+- An owner can be below a session root that is itself off the page. Then that session governs `push` and `arrange`. Before the owner takes the first accepted result of that session, the kit removes its content of an earlier session. A refused result changes nothing.
+- Other content that comes in that state, for example from `thread.read`, can be lost. The kit compares the session when the root connects. If the owner still has the record of an earlier session, the kit clears all its content and stops the read. Start the read after the root is on the page.
+- If `read` fails or gives a different value when a thread comes back, the thread loses its content. If `read` fails or does not agree before an update of a thread that stays on the page, the thread does not show the update. It keeps its messages, because the session did not change, and shows them at the next update when `read` agrees. If `read` agrees before the update but not after it, the thread loses its content.
 
 The kit keeps only weak references to the owners, so a removed element does not stay in memory.
 
 ### A queue and its session
 
-A queue has one principal. `queueActions(root, queue)` takes an action, a cancel and a queue step only from an element with the same nearest session as `root`. The place of the element at the start of the event counts, also if a listener moves the element. It stores and sends nothing for an element of a nearer session, also before a change of that session. Connect the queue of a session at its root or below it. If a queue refuses an action for this reason, and no other queue and no `onAction` handler takes it, the element shows the error `The action was not sent.` With no queue and no handler above the element, the action stays pending, as in release 1.2.0.
+A queue has one principal. `queueActions(root, queue)` takes an action, a cancel and a queue step only from an element with the same nearest session as `root`. The place and the session of the element at the start of the event count, also if a listener moves the element or changes the session. It stores and sends nothing for an element of a nearer session, also before a change of that session. Connect the queue of a session at its root or below it. If a queue refuses an action for this reason, and no other queue and no `onAction` handler takes it, the element shows the error `The action was not sent.` With no queue and no handler above the element, the action stays pending, as in release 1.2.0.
 
-Before each send, the queue compares the session of `root` again. If the page moved `root` to another session, the queue closes and does not send. Its records stay in the store for their principal.
+Before each send, the queue compares the session of `root` again. If `root` is on the page at a place with another session or with no session, the queue closes and does not send. A queue whose root is off the page continues in its last session until that session changes or ends. Its records stay in the store for their principal.
 
 ### A source after a change
 
@@ -113,7 +117,7 @@ The nearest session of the element that shows the rows governs a source, also wh
 
 ### Bound rows
 
-A source with `rows` has no fetch, so its rows belong to the session at the time of the bind. After a change or a sign-out, the kit does not show them. The same applies if the page moves the root of the source to another session. After a sign-out, an element that names the source shows `loading`. After a change or a move, it shows a refusal. Do one of these:
+A source with `rows` has no fetch, so its rows belong to the session at the time of the bind. After a change or a sign-out, the kit does not show them. The same applies if the page moves the root of the source to another session, and to an element below a nearer session: the rows end with the session in which the page bound them. After a sign-out, an element that names the source shows `loading`. After a change or a move, it shows a refusal. Do one of these:
 
 - Bind the source with `fetch`, so that each open gives the rows of the current session.
 - After the change or the move, call `bindSource` again with the same name on the same root and the rows of the new session, then fill the element again. The second bind is permitted only if the first rows cannot show at that root now.

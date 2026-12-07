@@ -42,7 +42,7 @@ export { MuRichText } from './rich-text.js';
 import { MuDataGrid } from './data-grid.js';
 export { MuDataGrid } from './data-grid.js';
 import { MuUpload } from './upload.js';
-import { PERSON, watchConnect } from '../session.js';
+import { PERSON, sendAction, watchConnect } from '../session.js';
 export { MuUpload } from './upload.js';
 
 const FIELD_NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
@@ -390,7 +390,7 @@ class ActionElement extends MuElement {
     }
     started?.(request);
     this.#update();
-    this.dispatchEvent(new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
+    sendAction(this, 'mu-action', request);
   }
 
   // A new try of a stalled action: the same key and a new id.
@@ -398,7 +398,7 @@ class ActionElement extends MuElement {
     const request = this.#action.retry();
     if (!request) return;
     this.#update();
-    this.dispatchEvent(new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
+    sendAction(this, 'mu-action', request);
   }
 
   // A listener that owns the request, for example the offline queue, cancels the action itself or prevents the

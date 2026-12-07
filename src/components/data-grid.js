@@ -12,7 +12,7 @@ import { checkFollowUp, followUpButton, markFollowUp, pressFollowUp, refText } f
 import { isDate } from '../render/validate.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { REFERENCE_CSS, showReference } from './receipt.js';
-import { PERSON } from '../session.js';
+import { PERSON, sendAction } from '../session.js';
 
 // The key of the follow-up column. A symbol is never equal to the key of a column of a fill.
 const FOLLOW_UP = Symbol('follow-up');
@@ -857,6 +857,6 @@ export class MuDataGrid extends MuElement {
   #send(request) {
     this.#sync();
     this.#updatePending();
-    this.dispatchEvent(new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
+    sendAction(this, 'mu-action', request);
   }
 }
