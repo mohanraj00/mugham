@@ -1440,3 +1440,248 @@ test('a refused push or arrange off the page sends its discard event to the root
   assert.deepEqual(kinds, ['stream', 'arrange']);
   desk.remove();
 });
+
+// Random orders of the same few calls, with a fixed seed. The expected result comes from docs/contracts/session.md, and
+// the model reads no state of the kit. Each content and each action has the name of the period of its session: the time
+// from a bind, a change or an end to the next one. After each step:
+// - an element on the page shows only content of the present period of its nearest session, or content of no session.
+//   Fixed rows can also have the present period of an outer session;
+// - a queue sends an action only in the period of the action. A root on the page must be below that session. A root off
+//   the page can send while the session of the action has the same period;
+// - after a sign-out, the kit calls no fetch.
+// Content that the kit must show is also checked, so a kit that shows nothing does not pass.
+const SEED = 314;
+const SEQUENCES = Number(process.env.MUGHAM_SEQUENCES ?? 1500);
+const STEPS = 20;
+const random = (seed) => () => {
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const tick = async () => { await new Promise((done) => setImmediate(done)); paint(); await new Promise((done) => setImmediate(done)); };
+const named = (node) => [...shown(node).matchAll(/\bof-(\w+)/g)].map((match) => match[1]);
+
+async function sequence(seed, seen) {
+  const next = random(seed);
+  const pick = (list) => list[Math.floor(next() * list.length)];
+  const steps = [];
+  const faults = [];
+  const gates = [];
+  let periods = 0;
+  sent = [];
+  const top = new Page('div');
+  body.append(top);
+  // free never has a session. inner is below first, so it can get a nearer session.
+  const [free, first, second, inner] = ['free', 'first', 'second', 'inner'].map((name) => Object.assign(new Page('div'), { name }));
+  first.append(inner);
+  top.append(free, first, second);
+  const places = [free, first, second, inner];
+  // The model of the sessions: { session, value, period } of each bound place.
+  const bound = new Map();
+  const above = (node) => { const all = []; for (let at = node; at; at = at.parentNode) if (bound.has(at)) all.push(bound.get(at)); return all; };
+  const owners = {};
+  const before = new Map();
+  // The period of new content of node: the nearest session, or the last one of an owner off the page.
+  const period = (node) => (above(node)[0] ?? (node.isConnected ? null : before.get(node)))?.period ?? 'none';
+
+  for (const place of places) {
+    bindSource(place, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => {
+      const now = above(place)[0];
+      if (now && now.value === null) faults.push(`a fetch at ${place.name} after a sign-out`);
+      const title = `Row of-${period(place)}`;
+      if (next() < 0.5) { const { wait, open: give } = gate(); gates.push(give); await wait; }
+      return [{ ...ROWS[0], title }];
+    } });
+  }
+  owners.talk = thread(first);
+  owners.field = kit.mount('field', note.data, { parent: second });
+  owners.rows = kit.mount('table', SOURCES.table, { parent: pick(places) });
+  owners.fixed = kit.mount('table', { ...SOURCES.table, source: { source: 'fixed', columns: ['title'] } }, { parent: free });
+  const { box, region } = regionIn(first);
+  owners.box = box;
+  const talk = thread(region);
+  let on = work(box);
+  owners.queue = new Page('div');
+  first.append(owners.queue);
+  const network = Object.assign(new EventTarget(), { online: false });
+  let queueOf = null;
+  const homes = new Map();
+
+  const values = () => [...bound.values()].map((each) => each.value).filter(Boolean);
+  const old = ['old#0'];
+  const ops = {
+    bind() {
+      const place = pick([first, second, inner].filter((each) => !bound.has(each)));
+      if (!place) return null;
+      const name = `p${periods += 1}`;
+      const each = { value: name, period: name };
+      bound.set(place, each);
+      ({ session: each.session } = bindSession(place, { value: name }));
+      return place.name;
+    },
+    change() {
+      if (!bound.size) return null;
+      const [place, each] = pick([...bound]);
+      if (each.value) old.push(each.value);
+      each.value = each.period = `p${periods += 1}`;
+      each.session.change(each.value);
+      return place.name;
+    },
+    end() {
+      if (!bound.size) return null;
+      const [place, each] = pick([...bound]);
+      if (each.value === null) return null;
+      old.push(each.value);
+      each.value = null;
+      each.period = `p${periods += 1}`;
+      each.session.end();
+      return place.name;
+    },
+    move() {
+      const [name, node] = pick(Object.entries(owners));
+      // A place off the page is a rare place, so it comes first.
+      const place = places.find((each) => !each.isConnected && next() < 0.5) ?? pick(places);
+      place.append(node);
+      return `${name} to ${place.name}`;
+    },
+    detach() {
+      const [name, node] = pick([...Object.entries(owners), ['first', first], ['second', second], ['second', second]]);
+      if (!node.parentNode) return null;
+      homes.set(node, node.parentNode);
+      node.remove();
+      return name;
+    },
+    attach() {
+      const away = [...Object.values(owners), first, second].filter((node) => !node.parentNode);
+      if (!away.length) return null;
+      const node = pick(away);
+      homes.get(node).append(node);
+      return node.name ?? Object.keys(owners).find((name) => owners[name] === node);
+    },
+    push() {
+      const node = pick([owners.talk, owners.talk, talk]);
+      const value = next() < 0.8 ? period(node) : pick([...old, ...values()]);
+      // With no session, the content has no period. A value that the page gives does not count then.
+      const name = period(node) === 'none' ? 'none' : value;
+      for (const event of message(`Text of-${name}`)) node.push(event, { session: value });
+      const now = above(node)[0];
+      if (node.isConnected && (!now || now.value === value)) {
+        paint();
+        if (!named(node).includes(name)) faults.push(`the thread does not show its message of ${name}`);
+        else seen.messages += 1;
+      }
+      return `${node === talk ? 'default thread' : 'talk'} ${value}`;
+    },
+    read() {
+      const node = pick([owners.talk, talk]);
+      const name = period(node);
+      const { wait, open: give } = gate();
+      gates.push(give);
+      node.read((async function* source() { await wait; yield* message(`Stream of-${name}`); })());
+      return `${node === talk ? 'default thread' : 'talk'} ${name}`;
+    },
+    arrange() {
+      const value = next() < 0.8 ? period(region) : pick([...old, ...values()]);
+      const name = period(region) === 'none' ? 'none' : value;
+      const errors = on.arrange({ arrange: 'answer', items: [fill('card', { title: `Card of-${name}` })] }, { session: value });
+      const now = above(region)[0];
+      if (region.isConnected && (!now || now.value === value)) {
+        if (errors.length) faults.push(`arrange refused a fill of ${name}: ${errors[0]}`);
+        else seen.items += 1;
+      }
+      return `${value} ${errors.length ? 'refused' : 'done'}`;
+    },
+    surface() { on = work(box); return ''; },
+    fixed() {
+      const place = pick([first, second]);
+      const { errors } = bindSource(place, 'fixed', { columns: COLUMNS, key: 'id', rows: [{ ...ROWS[0], title: `Fixed of-${period(place)}` }] });
+      owners.fixed.fill = kit.outer('table', { ...SOURCES.table, source: { source: 'fixed', columns: ['title'] } });
+      return `${place.name} ${errors.length ? 'refused' : 'done'}`;
+    },
+    type() {
+      if (!owners.field.isConnected) return null;
+      type(control(owners.field), `Typed of-${period(owners.field)}`);
+      return period(owners.field);
+    },
+    async act() {
+      const root = owners.queue;
+      if (!root.isConnected) return null;
+      const name = period(root);
+      if (queueOf !== name) {
+        queueOf = name;
+        const queue = await openQueue({ store: memoryStore(), principal: name, events: network, online: () => network.online,
+          send: async (request) => {
+            const of = request.arguments.loan;
+            const now = above(root)[0];
+            const can = now || root.isConnected ? [now?.period] : [...bound.values()].map((each) => each.period);
+            if (of !== 'none' && !can.includes(of)) faults.push(`the queue sent the action of ${of} in ${now?.period ?? 'no session'}`);
+            seen.sends += 1;
+            return { id: request.id, key: request.key, ok: true, message: `Receipt of-${of}` };
+          } });
+        queueActions(root, queue);
+      }
+      for (const node of [...root.childNodes]) { node.action = null; node.remove(); }
+      const node = kit.mount('action-button', { label: 'Renew' }, { parent: root, action: { ...RENEW, arguments: { loan: name } } });
+      click(button(node));
+      await tick();
+      if (next() < 0.5) { node.action = null; node.remove(); }
+      return name;
+    },
+    network() {
+      network.online = !network.online;
+      network.dispatchEvent(new Event(network.online ? 'online' : 'offline'));
+      return network.online ? 'online' : 'offline';
+    },
+    deliver() { for (const give of gates.splice(0)) give(); return ''; },
+  };
+  const check = () => {
+    for (const [name, node] of Object.entries({ ...owners, talk2: talk })) {
+      if (!node.isConnected) continue;
+      const all = above(node);
+      before.set(node, all[0] ?? null);
+      if (node === box) before.set(region, all[0] ?? null);
+      const can = ['none', ...(name === 'fixed' ? all : all.slice(0, 1)).map((each) => each.period)];
+      const wrong = named(node).find((each) => !can.includes(each));
+      if (wrong) faults.push(`${name} shows content of ${wrong}, and the session is ${all[0]?.period ?? 'none'}`);
+    }
+  };
+  // These calls make or move content, so they come more often.
+  const names = [...Object.keys(ops), 'push', 'push', 'arrange', 'move', 'move', 'detach', 'attach', 'act'];
+  for (let step = 0; step < STEPS && !faults.length; step += 1) {
+    const name = step < 2 ? 'bind' : pick(names);
+    const words = await ops[name]();
+    if (words === null) continue;
+    steps.push(`${name} ${words}`.trim());
+    check();
+    if (next() < 0.5) { await tick(); steps.push('frames'); check(); }
+  }
+  if (!faults.length) {
+    for (const node of [first, second, ...Object.values(owners)]) if (!node.parentNode) homes.get(node).append(node);
+    check();
+    ops.deliver();
+    if (!network.online) ops.network();
+    for (let turn = 0; turn < 3; turn += 1) await tick();
+    steps.push('attach all, deliver, online, frames');
+    check();
+  }
+  for (const { session } of bound.values()) session.end();
+  leave(top);
+  return faults.length ? `seed ${seed}: ${faults[0]}\n  ${steps.join('\n  ')}` : null;
+}
+
+test(`${SEQUENCES} random sequences from the seed ${SEED} show and send nothing of an old session`, async () => {
+  const seen = { messages: 0, items: 0, sends: 0 };
+  const found = [];
+  // Each change reads each owner that is not collected, so collect the pages of the earlier sequences.
+  setFlagsFromString('--expose-gc');
+  const collect = runInNewContext('gc');
+  for (let index = 0; index < SEQUENCES; index += 1) {
+    const fault = await sequence(SEED * 100000 + index, seen);
+    if (fault) found.push(fault);
+    // A weak reference holds its node until the end of the task that read it.
+    if (index % 50 === 49) { await tick(); collect(); await tick(); }
+  }
+  assert.equal(found.length, 0, `${found.length} sequences fail. The shortest one:\n${found.sort((a, b) => a.split('\n').length - b.split('\n').length)[0]}`);
+  for (const [name, total] of Object.entries(seen)) assert.ok(total > SEQUENCES / 20, `only ${total} ${name}`);
+});
