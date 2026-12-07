@@ -7,7 +7,7 @@ import { BOUND_CONTEXT, boundDiagnostics, contextOf, resolveBindings, valuesOf }
 import { correctionText, errorTexts } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
-import { actionStays, discardResult, onSessionChange, sessionAccepts, sessionOf, sessionOfEvent, sessionStays, sessionToken } from './session.js';
+import { actionStays, discardResult, onSessionChange, sessionAccepts, sessionOf, sessionOfEvent, sessionSame, sessionStays, sessionToken } from './session.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -290,6 +290,8 @@ export function surface(root, declaration) {
   const owner = {};
   // A later surface over the same root or over the same region element replaces this surface.
   newest.set(root, owner);
+  // The bound values belong to the session of each region now.
+  const given = new Map([...places].map(([name, place]) => [name, sessionToken(place)]));
   for (const place of places.values()) {
     newest.set(place, owner);
     const known = defaults.has(place);
@@ -326,6 +328,9 @@ export function surface(root, declaration) {
       // A model response for an older surface can come late. It cannot use the bindings of that surface.
       if (newest.get(root) !== owner || newest.get(place) !== owner) {
         return ['(arrange): a newer surface replaces this surface, so it cannot arrange a region'];
+      }
+      if (bounds.values && !sessionSame(place, given.get(value.arrange))) {
+        return ['(arrange): the values of this surface belong to an earlier session, so call surface again'];
       }
       // Page code can move a region element. A region outside the root of this surface is not a region of it.
       if (!root.contains(place) || place.dataset.muRegion !== value.arrange) {

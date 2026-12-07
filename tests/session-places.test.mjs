@@ -1500,16 +1500,20 @@ test('an open of fixed rows with no host element gives the rows', async () => {
   desk.remove();
 });
 
-// A surface keeps a frozen copy of the values that the page bound, so the page makes a new surface for a new person.
+// A surface keeps a frozen copy of the values that the page bound. They belong to the session of the region at the
+// surface call, so the page makes a new surface for a new person.
+const OLD_VALUES = ['(arrange): the values of this surface belong to an earlier session, so call surface again'];
+const due = (value, subject) => ({ amount_due: { value, label: 'Amount due', unit: 'EUR', subject, meaning: 'amount-due',
+  citation: { source: 'Fee schedule', locator: 'https://example.org/fees#late' } } });
+const valueSurface = (box, values) => surface(box, { regions: [{ name: 'answer', allow: ['card'], max: 1,
+  ...(values ? { bound: { 'fact.value': ['amount-due'] } } : {}) }], actor: AGENT, ...(values ? { values } : {}) });
+const DUE_ITEM = { arrange: 'answer', items: [fill('card', { title: 'Loan', facts: [fill('fact', { value: { bind: 'amount_due' } })] })] };
 for (const end of ['change', 'sign-out']) {
   test(`a bound value of the old person goes after a ${end}, and a new surface shows the value of the new person`, () => {
     const { desk, record, session } = open();
     const { box, region } = regionIn(desk);
-    const due = (value, subject) => ({ amount_due: { value, label: 'Amount due', unit: 'EUR', subject, meaning: 'amount-due',
-      citation: { source: 'Fee schedule', locator: 'https://example.org/fees#late' } } });
-    const make = (values) => surface(box, { regions: [{ name: 'answer', allow: ['card'], max: 1, bound: { 'fact.value': ['amount-due'] } }],
-      actor: AGENT, values });
-    const item = { arrange: 'answer', items: [fill('card', { title: 'Loan', facts: [fill('fact', { value: { bind: 'amount_due' } })] })] };
+    const make = (values) => valueSurface(box, values);
+    const item = DUE_ITEM;
     const parts = () => [shown(region), ...deep(region).flatMap((node) => [node.href, ...(node.attributes?.values() ?? [])])].join(' ');
     const old = make(due('80.00', 'loan L-1'));
     assert.deepEqual(old.arrange(item, { session: ANA }), []);
@@ -1524,9 +1528,9 @@ for (const end of ['change', 'sign-out']) {
     assert.equal(old.arrange(item, { session: ANA }).length, 1);
     if (end === 'sign-out') { record.value = BEN; session.change(BEN); }
     assert.equal(shown(region).trim(), 'Default');
-    // The documented limit: a call of the page on the old surface with the new session value shows the old value.
-    assert.deepEqual(old.arrange(item, { session: BEN }), []);
-    assert.ok(parts().includes('80.00'));
+    // A call of the page on the old surface with the new session value.
+    assert.deepEqual(old.arrange(item, { session: BEN }), OLD_VALUES);
+    assert.equal(shown(region).trim(), 'Default');
     const on = make(due('15.00', 'loan L-2'));
     assert.equal(old.arrange(item, { session: BEN }).length, 1);
     assert.deepEqual(on.arrange(item, { session: BEN }), []);
@@ -1534,6 +1538,52 @@ for (const end of ['change', 'sign-out']) {
     desk.remove();
   });
 }
+
+test('a region that moves to another session refuses the bound values of its surface', () => {
+  const a = open();
+  const b = open(BEN);
+  const { box, region } = regionIn(a.desk);
+  const old = valueSurface(box, due('80.00', 'loan L-1'));
+  // Control: a move in the same session keeps the values.
+  const inner = new Page('div');
+  a.desk.append(inner);
+  inner.append(box);
+  assert.deepEqual(old.arrange(DUE_ITEM, { session: ANA }), []);
+  assert.ok(shown(region).includes('80.00'));
+  b.desk.append(box);
+  assert.equal(shown(region).trim(), 'Default');
+  assert.deepEqual(old.arrange(DUE_ITEM, { session: BEN }), OLD_VALUES);
+  assert.equal(shown(region).trim(), 'Default');
+  assert.deepEqual(valueSurface(box, due('15.00', 'loan L-2')).arrange(DUE_ITEM, { session: BEN }), []);
+  assert.ok(shown(region).includes('15.00'));
+  a.desk.remove();
+  b.desk.remove();
+});
+
+test('the first bind after the surface call keeps its bound values, and the next change ends them', () => {
+  const desk = new Page('div');
+  body.append(desk);
+  const { box, region } = regionIn(desk);
+  const on = valueSurface(box, due('80.00', 'loan L-1'));
+  const { session } = bindSession(desk, { value: ANA });
+  assert.deepEqual(on.arrange(DUE_ITEM, { session: ANA }), []);
+  assert.ok(shown(region).includes('80.00'));
+  session.change(BEN);
+  assert.deepEqual(on.arrange(DUE_ITEM, { session: BEN }), OLD_VALUES);
+  assert.equal(shown(region).trim(), 'Default');
+  desk.remove();
+});
+
+test('a surface with no bound values arranges its region after a change', () => {
+  const { desk, record, session } = open();
+  const { box, region } = regionIn(desk);
+  const on = valueSurface(box);
+  record.value = BEN;
+  session.change(BEN);
+  assert.deepEqual(on.arrange({ arrange: 'answer', items: [fill('card', { title: 'Loan of Ben' })] }, { session: BEN }), []);
+  assert.ok(shown(region).includes('Loan of Ben'));
+  desk.remove();
+});
 
 // Random orders of the same few calls, with a fixed seed. The expected result comes from docs/contracts/session.md, and
 // the model reads no state of the kit. Each content and each action has the name of the period of its session: the time

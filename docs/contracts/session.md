@@ -128,9 +128,11 @@ With no session bound, `push` and `arrange` need no `session`, and each result s
 
 ### Bound values of a surface
 
-A surface keeps a frozen copy of its `values` from the time of the `surface` call. A change or a sign-out removes each arranged item with such a value, and the kit does not show the value again without a call of the page. But the surface still has the values of the old person. If the page calls `arrange` on that surface with the new session value, the item shows them.
+A surface keeps a frozen copy of its `values` from the time of the `surface` call. For each region, these values belong to the session of the region at that time. After a change, a sign-out or a move of the region to another session, the surface does not show them again in that region. `arrange` then changes nothing and gives the error `(arrange): the values of this surface belong to an earlier session, so call surface again`, also with the new session value. Call `surface` again with the values of the new person.
 
-After each change, call `surface` again with the values of the new person, and use only the new surface. It replaces the old one, and `arrange` of the old surface then gives an error.
+The first bind of a session does not change the values that the page gave before it. A surface with no `values` works after a change.
+
+The action bindings and the actor of a surface stay after a change, because they are page code. If they belong to a person, the page must also make a new surface for the new person.
 
 ## Several tabs
 

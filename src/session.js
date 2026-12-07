@@ -264,11 +264,16 @@ export function sessionShows(node) {
   return !now || (now.value !== null && originAgrees(now));
 }
 
+// True if node still has the session of token, with no change or end after it. The first bind of a session is no change.
+export function sessionSame(node, token) {
+  const now = governs(node);
+  return (!token.binding || token.binding === now) && (now?.changed ?? 0) <= token.at;
+}
+
 // Call it after an owner shows content, if page code can run during the paint. If the session of token ended, is not the
 // session of node now or does not agree with read, the owner is clear again, and the result is false.
 export function sessionStays(node, token) {
-  const now = governs(node);
-  if ((!token.binding || token.binding === now) && (now?.changed ?? 0) <= token.at && sessionShows(node)) return true;
+  if (sessionSame(node, token) && sessionShows(node)) return true;
   clear([node]);
   return false;
 }
