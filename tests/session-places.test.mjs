@@ -3058,6 +3058,94 @@ for (const name of Object.keys(ASKED)) for (const [order, make] of Object.entrie
   }
 }
 
+// A thread takes only a follow-up of its own session. nested is a page node in the thread, with a nearer session or with none.
+const talkWith = ({ value = ANA, nearer = null, read = undefined } = {}) => {
+  const desk = plain();
+  const node = thread(desk);
+  const { session } = value === null ? {} : bindSession(desk, { value, ...(read ? { read } : {}) });
+  const nested = new Page('div');
+  node.shadowRoot.append(nested);
+  if (nearer) bindSession(nested, { value: nearer });
+  for (const root of nearer ? [node, nested] : [node]) bindFollowUp(root, 'ask', { label: 'Ask', template: 'Tell me about {title}.' });
+  const card = kit.mount('card', ASKED.card, { parent: nested });
+  const sends = [];
+  const discards = [];
+  desk.addEventListener('mu-follow-up-message', (event) => sends.push(event.detail.values));
+  desk.addEventListener('mu-session-discard', (event) => discards.push(event.detail.kind));
+  // A component of the page sends the event with no press of the kit.
+  const pageEvent = () => nested.dispatchEvent(new CustomEvent('mu-follow-up', { bubbles: true, composed: true,
+    detail: { followUp: 'ask', label: 'Ask', row: { title: TEXT }, ref: { component: 'Loans', row: 'A-1' } } }));
+  const items = () => deep(node).filter((each) => each.tag === 'li').length;
+  return { desk, node, nested, session, card, sends, discards, pageEvent, items };
+};
+const SENDS = { 'a press on a card': ({ card }) => pressed(card), 'an event of a page component': ({ pageEvent }) => pageEvent() };
+for (const [way, send] of Object.entries(SENDS)) {
+  for (const value of [ANA, null]) {
+    test(`${way} in a thread ${value ? 'of the same session' : 'with no session'} gives one message`, () => {
+      const at = talkWith({ value });
+      send(at);
+      assert.deepEqual([at.sends.length, at.discards, at.items()], [1, [], 1]);
+      leave(at.desk);
+    });
+    test(`${way} below a nearer session gives no message in a thread ${value ? 'of another session' : 'with no session'}`, () => {
+      const at = talkWith({ value, nearer: BEN });
+      send(at);
+      assert.deepEqual([at.sends, at.discards, at.items()], [[], ['follow-up'], 0]);
+      leave(at.desk);
+    });
+  }
+  for (const how of ['change', 'end', 'move']) {
+    test(`${way} gives no message if a read calls ${how}`, () => {
+      let calls = 0;
+      for (let number = 1; number <= 6; number += 1) {
+        const other = open(BEN).desk;
+        const hook = { at: 0, reads: 0 };
+        const at = talkWith({ read: () => { if ((hook.reads += 1) === hook.at) hook.call(); return at?.session?.value ?? ANA; } });
+        let called = false;
+        Object.assign(hook, { at: number, reads: 0, call: () => {
+          called = true;
+          if (how === 'change') at.session.change(BEN); else if (how === 'end') at.session.end(); else other.append(at.node);
+        } });
+        send(at);
+        assert.deepEqual([at.sends.length, at.items()], called ? [0, 0] : [1, 1], `read ${number}`);
+        calls += called;
+        leave(at.desk);
+        leave(other);
+      }
+      assert.ok(calls > 0);
+    });
+  }
+}
+for (const how of ['change', 'end', 'first bind']) {
+  test(`a press gives no message if a listener calls ${how} before the thread gets the event`, () => {
+    const at = talkWith({ value: how === 'first bind' ? null : ANA });
+    at.nested.addEventListener('mu-follow-up', () => {
+      if (how === 'change') at.session.change(BEN); else if (how === 'end') at.session.end(); else bindSession(at.desk, { value: ANA });
+    });
+    pressed(at.card);
+    assert.deepEqual([at.sends, at.discards, at.items()], [[], ['follow-up'], 0]);
+    leave(at.desk);
+  });
+}
+for (const label of ['Ask', 'Not the label']) {
+  test(`a follow-up with the label ${label} shows nothing if a field of its request changes the session`, () => {
+    const at = talkWith();
+    const ref = { component: 'Loans', row: 'A-1' };
+    // The log of the test page reads each enumerable field, so this field is not enumerable.
+    const detail = Object.defineProperty({ followUp: 'ask', label, row: { title: TEXT } }, 'ref', { get: () => { at.session.change(BEN); return ref; } });
+    at.nested.dispatchEvent(new CustomEvent('mu-follow-up', { bubbles: true, composed: true, detail }));
+    assert.deepEqual([at.sends, at.discards, at.items()], [[], ['follow-up'], 0]);
+    leave(at.desk);
+  });
+}
+test('a row value that changes the session gives no message', () => {
+  const at = talkWith();
+  const row = { get title() { at.session.change(BEN); return TEXT; } };
+  assert.throws(() => at.node.followUp({ followUp: 'ask', label: 'Ask', row, ref: { component: 'Loans', row: 'A-1' } }));
+  assert.deepEqual([at.sends, at.items()], [[], 0]);
+  leave(at.desk);
+});
+
 // The records of a past answer: with kit elements, with text only, and with a component that the kit does not have.
 async function stored() {
   const { desk } = open();

@@ -119,12 +119,14 @@ Each asynchronous result keeps the session of the call that started it. Before t
 | Stream event or snapshot from the page | `thread.push(event, { session })` | An event with a missing or a different `session`. |
 | Source rows | The open of a bound source | The rows of a fetch that settles after the change. |
 | Receipt | The action of a person | The receipt. The element gets no receipt and no state. |
-| Follow-up message | The press on a follow-up in a thread | The message. `thread.followUp` throws a `TypeError` if the session is not current. |
+| Follow-up message | The press on a follow-up in a thread | The message, if the nearest session of the element is not the session of the thread, or if that session changed after the press. `thread.followUp` throws a `TypeError` if the session of the thread is not current. |
 | Follow-up | The fill that showed the row | The press. The kit sends no `mu-follow-up` event. |
 | Replay | `showReplay(parent, record, { session })` | A record with a missing or a different `session`. The call gives the state `late` and shows nothing. |
 | Arrange fill | `surface(...).arrange(value, { session })` | A fill with a missing or a different `session`. The call gives the error `(arrange): the fill does not belong to the current session`. |
 
 The nearest session of the element that shows the rows governs a source, also when the page bound the source above the root of the session. The nearest session of the region governs an arrange fill.
+
+A `mu-follow-up` event of a page component has no press of the kit. The thread then uses the nearest session of the node that sent the event. If the thread refuses a follow-up for its session, it shows no notice and sends one `follow-up` discard. With no session in the page, the thread takes each follow-up, as in release 1.2.0. `thread.followUp(request)` is a call of the page, so it uses the session of the thread at the call.
 
 ### Bound rows
 

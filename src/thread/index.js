@@ -8,7 +8,7 @@ import { CARD_MESSAGE_ACTOR, define as defineComponents } from '../components/in
 import { BASE, EDGE, LIFT, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails, sheet } from '../render/dom.js';
 import { registeredTag } from '../render/registry.js';
 import { PART_NODES } from '../replay/mark.js';
-import { discardResult, onSessionChange, sessionAccepts, sessionCurrent, sessionShows, sessionStays, sessionToken, watchConnect } from '../session.js';
+import { discardResult, followUpToken, onSessionChange, sessionAccepts, sessionCurrent, sessionSame, sessionShows, sessionStays, sessionToken, watchConnect } from '../session.js';
 import { ReadMore, READ_MORE_CSS, READ_MORE_LABELS, clampErrors } from '../primitives/read-more.js';
 
 // The element of each catalog contract that a part can show. A registered contract has its own element
@@ -624,19 +624,26 @@ export class MuThread extends HTMLElement {
   // sends one mu-follow-up-message event with { message, ref, template, values, parts }. Returns the message. A
   // request that is not valid causes a TypeError, and the thread shows nothing and sends no event.
   followUp(request) {
+    const message = this.#ask(request, sessionToken(this));
+    if (!message) throw new TypeError('followUp: the session is not current');
+    return message;
+  }
+
+  // Show the follow-up of the session of token and send its message. Null if that session is not the session of the thread now.
+  #ask(request, token) {
     if (request === null || typeof request !== 'object') throw new TypeError('followUp: the request must be an object');
     // Read each field one time. A getter cannot give a different value to a later step.
     const { followUp: id, label, row, ref } = request;
     const errors = validateFollowUp(this, { followUp: id, label });
     if (errors.length) throw new TypeError('followUp: ' + errors[0]);
     if (this.#followUps >= MAX_FOLLOW_UPS) throw new TypeError(`followUp: the thread shows ${MAX_FOLLOW_UPS} follow-ups`);
-    if (!sessionShows(this)) throw new TypeError('followUp: the session is not current');
+    if (!sessionCurrent(this, token)) return null;
     const message = followUpMessage(followUpBinding(this, id), row, ref);
     this.#followUps += 1;
     // Each message that the page gave before the follow-up shows before it.
-    const generation = this.#generation;
     if (this.#scheduled) this.#flush();
-    if (generation !== this.#generation) throw new TypeError('followUp: the session is not current');
+    // The read of the page, a getter of the row or the flush can change the session or move the thread.
+    if (!sessionSame(this, token)) return null;
     // The actor is always the person. Each template part is a text node. Each value part is a text node in a
     // marked element with a name that says that the value comes from the row, not from the person. No part is markup.
     const body = message.parts.map((part) => (part.kind === 'value'
@@ -653,16 +660,23 @@ export class MuThread extends HTMLElement {
     return message;
   }
 
-  // A follow-up from a component. A refused follow-up shows a system notice, and no message goes to the page.
+  // A follow-up from a component. A refused follow-up shows a system notice, and no message goes to the page. A follow-up
+  // of another session, or of a session that changed after the press, shows nothing.
   #onFollowUp(event) {
     event.stopPropagation();
-    if (!sessionShows(this)) {
-      discardResult(this, null, 'follow-up');
+    const token = followUpToken(event);
+    const discard = () => discardResult(this, token, 'follow-up');
+    if (!sessionCurrent(this, token)) {
+      discard();
       return;
     }
     try {
-      this.followUp(event.detail);
+      if (!this.#ask(event.detail, token)) discard();
     } catch (error) {
+      if (!sessionSame(this, token)) {
+        discard();
+        return;
+      }
       if (this.#followUps >= MAX_FOLLOW_UPS) return;
       this.#followUps += 1;
       const words = 'The thread refused the follow-up: ' + String(error?.message ?? error);

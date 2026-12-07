@@ -59,10 +59,10 @@ export function sessionOf(node) {
   return null;
 }
 
-// The session token of each request at its start.
+// The session token of each request or follow-up at its start.
 const starts = new WeakMap();
 
-// Send the event with the request of a person from element.
+// Send the event with the request or the follow-up of a person from element.
 export function sendAction(element, event) {
   starts.set(event.detail, sessionToken(element));
   element.dispatchEvent(event);
@@ -78,6 +78,12 @@ export function actionStays(request) {
 export function sessionOfEvent(event) {
   const path = event.composedPath?.() ?? [];
   return path.length ? sessions.get(path.find((node) => sessions.has(node))) ?? null : sessionOf(event.target);
+}
+
+// The session token of a follow-up event: of its press, or of the place where a component of the page sent it.
+export function followUpToken(event) {
+  const binding = sessionOfEvent(event);
+  return starts.get(event.detail) ?? Object.freeze({ binding, value: binding?.value ?? null, at: switches });
 }
 
 // The binding that governs node: the nearest one, or the last one of an owner that has none above it now. A check does

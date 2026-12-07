@@ -6,7 +6,7 @@
 import { followUpBinding, refText, validateFollowUp } from '../actions/follow-up.js';
 import { el } from './dom.js';
 import { inReplay } from '../replay/mark.js';
-import { GIVEN, discardResult, sessionCurrent, sessionHolds, sessionToken } from '../session.js';
+import { GIVEN, discardResult, sendAction, sessionCurrent, sessionHolds, sessionToken } from '../session.js';
 
 // The engine cuts a reference text to its own limit.
 export { refText };
@@ -38,9 +38,9 @@ export function checkFollowUp(host, reference, columns) {
     .map((slot) => `data.follow_up: the template slot ${slot} is not a column of the rows`), slots };
 }
 
-// Send the follow-up of one row from the host element.
+// Send the follow-up of one row from the host element. The session of the press stays with the event.
 export function sendFollowUp(host, reference, row, ref) {
-  host.dispatchEvent(new CustomEvent('mu-follow-up', { bubbles: true, composed: true,
+  sendAction(host, new CustomEvent('mu-follow-up', { bubbles: true, composed: true,
     detail: { followUp: reference.followUp, label: reference.label, row: { ...row }, ref: { ...ref } } }));
 }
 
