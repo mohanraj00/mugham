@@ -46,7 +46,7 @@ Copy the third page and script to `04-loan-desk.html` and `04-loan-desk.js`. Cha
       <p id="message-status" role="status"></p>
 ```
 
-In the [full script](../../examples/book/04-loan-desk.js), keep `define()`, import `readEnvelope` and use the corrected fill from chapter 3 as `answer`. Replace the code that switches between fills with a message. The `envelope` and `agui` values identify the format the reader expects. The component part also gives `format: 2`, the fill format used inside the envelope. The card contract version stays in the fill. The [envelope contract](../contracts/envelope.md#the-envelope) gives each field.
+In the [full script](../../examples/book/04-loan-desk.js), keep `define()`, import `readEnvelope` and use the corrected fill from chapter 3 as `answer`. Replace the code that switches between fills with a message. The `envelope` key gives the version of the envelope. The `agui` key gives the version of the event format that it maps. Chapter 5 uses that format to build a thread. The component part gives `format: 2`, the fill format inside the envelope. The card contract version stays in the fill. The [envelope contract](../contracts/envelope.md#the-envelope) gives each field.
 
 <!-- source: examples/book/04-loan-desk.js -->
 ```js
@@ -102,4 +102,4 @@ An error in the card can have a smaller effect. If you use the refused fill from
 
 An envelope keeps the identity and the content of a message together. The kit checks the form of that identity and can compare it with the actor from the application. The application must know who supplied the message.
 
-Chapter 5 will show how a thread puts messages from people and agents in one conversation.
+[Chapter 5](05-a-thread-for-the-loan-desk.md) shows how a thread puts messages from people and agents in one conversation.

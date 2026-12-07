@@ -1,5 +1,7 @@
 # Chapter 9. A button with a binding
 
+Start this example from the single answer page in [chapter 4](04-actors-and-envelopes.md). The answer in [chapter 8](08-the-producer-record.md) is in a thread, and this step puts a button beside the standalone card so you can see what page code binds.
+
 The loan desk answers a question about the return date of *Tide tables*. Now a person wants to renew the loan. The answer card can say that a renewal is possible. The page also needs to let the person request one. This adds a different job for the page. A wrong date in a card can mislead the reader. A wrong request can change the record of a loan.
 
 Suppose the answer gives a button with the words `View return date`. A person expects that button to show information. If the same answer also specifies the operation of the button, it can ask the button to renew the loan. A person can then change the loan when they only wanted to read it. The developer needs to know which operations the page can request and what the person sees before each request.
@@ -33,7 +35,7 @@ The page binds the tool, loan ID and label. The kit checks the button fill and m
 
 ## Add Renew to the loan desk
 
-Start with the loan desk from chapter 4. Make `09-loan-desk.html` and change the script path to `09-loan-desk.js`. In the [full page](../../examples/book/09-loan-desk.html), add this element below the answer. It is the place for the renewal button.
+Copy the single answer page to `09-loan-desk.html` and change the script path to `09-loan-desk.js`. In the [full page](../../examples/book/09-loan-desk.html), add this element below the answer. It is the place for the renewal button.
 
 <!-- source: examples/book/09-loan-desk.html -->
 ```html

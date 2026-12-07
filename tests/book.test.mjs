@@ -10,7 +10,7 @@ const ROOT = new URL('../', import.meta.url);
 const BOOK = new URL('docs/book/', ROOT);
 const EXAMPLE = new URL('examples/book/', ROOT);
 const GLOSSARY = new URL('glossary.md', BOOK);
-const CHAPTERS = ['01', '02', '03', '04', '09', '10', '11', '12', '19', '20', '21'];
+const CHAPTERS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '19', '20', '21'];
 const BLOCK = /(?:^<!-- (?:source: (\S+)|(diagram)) -->\n)?^```([^\n]*)\n([\s\S]*?)^```[ \t]*$/gm;
 const LINK = /\]\([ \t]*(?:<([^>\n]+)>|([^\s)]+))|^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(?:<([^>\n]+)>|(\S+))/gm;
 const read = (url) => readFileSync(url, 'utf8');
@@ -41,6 +41,7 @@ test('each book code sample is an exact part of a checked source', () => {
     ...CHAPTERS.flatMap((number) => ['html', 'js'].map((type) => [`${number}-loan-desk.${type}`, [type]])),
     ['01-unsafe-example.txt', ['js', 'html']], ['01-errors.txt', ['text']],
     ['03-refused.json', ['json']], ['03-corrected.json', ['json']], ['03-correction.txt', ['text']],
+    ['05-events.js', ['js']], ['05-refusal.txt', ['text']], ['06-events.js', ['js']], ['07-cited-card.js', ['js']], ['08-refusal.txt', ['text']],
     ['09-refusals.json', ['json']], ['09-refusals.txt', ['text']], ['10-receipts.js', ['js']],
     ['19-loan-desk.css', ['css']],
   ].map(([file, types]) => [`examples/book/${file}`, types]));
@@ -119,12 +120,28 @@ class TestNode extends EventTarget {
     this.children.push(...children);
   }
   replaceChildren(...children) {
+    for (const child of this.children) if (child instanceof TestNode) child.parent = null;
     this.children = [];
     this.append(...children);
   }
-  setAttribute(name, value) { this.attributes.set(name, value); }
+  remove() {
+    if (!this.parent) return;
+    this.parent.children.splice(this.parent.children.indexOf(this), 1);
+    this.parent = null;
+  }
+  replaceWith(node) {
+    const parent = this.parent;
+    parent.children.splice(parent.children.indexOf(this), 1, node);
+    this.parent = null;
+    node.parent = parent;
+  }
+  setAttribute(name, value) {
+    this.attributes.set(name, value);
+    if (name === 'data-state') this.dataset.state = value;
+  }
   removeAttribute(name) { this.attributes.delete(name); }
   get id() { return this.attributes.get('id'); }
+  get classList() { return { contains: (name) => this.attributes.get('class')?.split(' ').includes(name) ?? false }; }
   get firstElementChild() { return this.children.find((child) => child instanceof TestNode); }
   get textContent() { return this.children.map((child) => child.textContent ?? child).join(''); }
   set textContent(textContent) { this.replaceChildren({ textContent }); }
@@ -142,13 +159,21 @@ class TestNode extends EventTarget {
     return selector === 'input:checked' ? inputs.filter((input) => input.checked) : inputs;
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+
+  dispatchEvent(event) {
+    const allowed = super.dispatchEvent(event);
+    const parent = this.parent ?? (event.composed ? this.host : null);
+    if (event.bubbles && !event.cancelBubble && parent) return parent.dispatchEvent(event) && allowed;
+    return allowed;
+  }
 }
 
 async function loadPage(t, number) {
   const page = new URL(`${number}-loan-desk.html`, EXAMPLE);
   const html = read(page);
   assert.match(html, /<h1>Loan desk<\/h1>/);
-  assert.match(html, /<section id="answer" aria-labelledby="question">\s*<h2 id="question">When must I return Tide tables\?<\/h2>/);
+  const heading = Number(number) >= 5 && Number(number) <= 8 ? 'Loan conversation' : 'When must I return Tide tables?';
+  assert.equal(html.match(/<section id="answer" aria-labelledby="question">\s*<h2 id="question">([^<]+)<\/h2>/)?.[1], heading);
   const resources = [...html.matchAll(/\b(?:src|href)="([^"]+)"/g)].map(([, url]) => new URL(url, page));
   for (const url of resources) assert.ok(existsSync(url), label(url));
   const script = [...html.matchAll(/<script type="module" src="([^"]+)"><\/script>/g)]
@@ -158,11 +183,14 @@ async function loadPage(t, number) {
   const elements = new Map();
   const nodes = new Map();
   const root = new TestNode('html');
+  const opened = [];
   const dom = {
     Node: TestNode,
     HTMLElement: TestElement,
     CSSStyleSheet: class { replaceSync() {} },
     MutationObserver: class { disconnect() {} },
+    requestAnimationFrame: (callback) => setImmediate(callback),
+    window: { open: (...args) => opened.push(args) },
     customElements: {
       get: (name) => elements.get(name),
       define: (name, element) => elements.set(name, element),
@@ -203,14 +231,18 @@ async function loadPage(t, number) {
   });
   try {
     const module = await import(script.href);
-    return { module, elements, root, node: dom.document.getElementById };
+    return { module, elements, opened, root, node: dom.document.getElementById };
   } finally {
     hook.deregister();
   }
 }
 
 class TestElement extends TestNode {
-  attachShadow() { return this.shadowRoot = new TestNode(); }
+  attachShadow() {
+    this.shadowRoot = new TestNode();
+    this.shadowRoot.host = this;
+    return this.shadowRoot;
+  }
 }
 
 function refusal(card) {
@@ -354,6 +386,98 @@ function requestsFrom(element) {
   element.addEventListener('mu-action', (event) => requests.push(event.detail));
   return requests;
 }
+
+test('chapter 5 shows the person and agent in order and refuses a message with no actor', async (t) => {
+  const { node } = await loadPage(t, '05');
+  const thread = node('loan-thread');
+  assert.equal(thread.state, 'ended');
+  const list = part(thread.shadowRoot, 'list');
+  assert.deepEqual(list.children.map((item) => item.firstElementChild.attributes.get('aria-label')), [
+    'Message from Loan reader, Person', 'Message from Loan helper, Agent',
+  ]);
+  assert.match(list.children[0].textContent, /When must I return Tide tables\?/);
+  const card = findNode(list.children[1], (item) => item.constructor?.component === 'card');
+  assert.match(card.shadowRoot.textContent, /Due: 2026-05-06/);
+
+  await thread.read([{ type: 'TEXT_MESSAGE_START', messageId: 'missing-actor' }]);
+  const refused = list.children.at(-1);
+  assert.equal(refused.dataset.state, 'refused');
+  assert.equal(refused.firstElementChild.attributes.get('aria-label'), 'Refused message');
+  assert.equal(part(refused, 'reason').textContent, sample('05-refusal.txt').trimEnd());
+});
+
+test('chapter 6 leaves text partial when the source ends and marks it final after the end event', async (t) => {
+  const { node } = await loadPage(t, '06');
+  const thread = node('loan-thread');
+  const list = part(thread.shadowRoot, 'list');
+  const item = list.children[1];
+  assert.equal(thread.state, 'ended');
+  assert.equal(thread.messages[1].state, 'partial');
+  assert.equal(part(item, 'state').textContent, 'Partial');
+  assert.equal(thread.messages[1].parts[0].text, 'Tide tables is due ');
+
+  click(node('finish-answer'));
+  await settle();
+  assert.equal(thread.state, 'ended');
+  assert.equal(thread.messages[1].state, 'final');
+  assert.equal(list.children[1], item);
+  assert.equal(part(item, 'state'), null);
+  assert.match(item.textContent, /Tide tables is due on 6 May 2026\./);
+  assert.equal(thread.messages[2].parts[0].fill.component, 'card');
+});
+
+test('chapter 7 shows the author and local citation and refuses a non-HTTPS locator', async (t) => {
+  const { node, opened } = await loadPage(t, '07');
+  const thread = node('loan-thread');
+  const item = part(thread.shadowRoot, 'list').children.at(-1);
+  const card = findNode(item, (entry) => entry.constructor?.component === 'card');
+  const locator = 'https://example.invalid/loan-register#L-1';
+  assert.equal(part(card.shadowRoot, 'authorship').firstElementChild.textContent, 'Author: same as the message');
+  assert.equal(part(card.shadowRoot, 'citation').textContent, 'Source: Loan register, record L-1');
+  assert.equal(part(card.shadowRoot, 'locator').textContent, locator);
+  assert.equal(node('loan-source').textContent, '');
+  click(part(card.shadowRoot, 'open'));
+  assert.equal(node('loan-source').textContent, 'Fixture record L-1: Tide tables is due on 6 May 2026.');
+  assert.deepEqual(opened, []);
+
+  const { citedAnswer } = await import('../examples/book/07-cited-card.js');
+  const bad = structuredClone(citedAnswer);
+  bad.content.fill.slots.citation.locator = locator.replace('https:', 'http:');
+  await thread.read([bad]);
+  assert.equal(thread.messages.at(-1).state, 'final');
+  assert.equal(thread.messages.at(-1).parts[0].type, 'refusal');
+  assert.equal(findNode(item, (entry) => entry.constructor?.component === 'card'), null);
+  assert.equal(part(item, 'reason').textContent, 'This content did not show because it did not match the rules of the application.');
+  const schema = JSON.parse(read(new URL('catalog/schema/fill.schema.json', ROOT)));
+  const pattern = schema.properties.slots.properties.citation.properties.locator.pattern;
+  assert.equal(part(item, 'details').children[1].textContent, `card: slots.citation.locator: does not agree with the pattern ${pattern}`);
+});
+
+test('chapter 8 shows two producer records for one agent and refuses a record on a person', async (t) => {
+  const { node } = await loadPage(t, '08');
+  const thread = node('loan-thread');
+  const list = part(thread.shadowRoot, 'list');
+  assert.equal(thread.state, 'ended');
+  const [reader, text, card] = list.children;
+  assert.equal(part(reader, 'producer'), null);
+  for (const [item, label] of [[text, 'text'], [card, 'card']]) {
+    const article = item.firstElementChild;
+    const record = part(article, 'producer');
+    assert.equal(article.attributes.get('aria-label'), 'Message from Loan helper, Agent');
+    assert.equal(article.children.at(-1), record);
+    assert.equal(record.textContent, `Producer: Desk ${label} fixture, Sample ${label} model 1, Loan register 2026-05-01`);
+  }
+
+  const { question } = await import('../examples/book/05-events.js');
+  const bad = structuredClone(question[0]);
+  bad.messageId = 'wrong-producer';
+  bad.metadata.mugham.producer = thread.messages[1].producer;
+  await thread.read([bad]);
+  const refused = list.children.at(-1);
+  assert.equal(refused.dataset.state, 'refused');
+  assert.equal(part(refused, 'reason').textContent, sample('08-refusal.txt').trimEnd());
+  assert.equal(part(refused, 'producer'), null);
+});
 
 test('chapter 9 refuses a tool in the fill and a label that disagrees with the binding', async (t) => {
   const { node } = await loadPage(t, '09');

@@ -1,4 +1,4 @@
-// The Foundations, Actions and Look and access pages. Run with the guide browser helpers.
+// The Foundations, Conversations, Actions and Look and access pages. Run with the guide browser helpers.
 import { readFileSync } from 'node:fs';
 import { waitFor } from './wait.js';
 
@@ -49,6 +49,116 @@ async function tryOtherActor() {
   const result = { hidden: article.hidden, status: document.getElementById('message-status').textContent };
   showMessage({ ...envelope, actor });
   return result;
+}
+
+function readConversation() {
+  const thread = document.getElementById('loan-thread');
+  if (thread?.state !== 'ended') return null;
+  const list = thread.shadowRoot.querySelector('[part="list"]');
+  return {
+    heading: document.getElementById('question').textContent,
+    items: [...list.children].map((item) => {
+      const card = item.querySelector('mu-card')?.shadowRoot;
+      return {
+        name: item.querySelector('article').getAttribute('aria-label'),
+        state: item.dataset.state,
+        partial: item.querySelector('[part="state"]')?.textContent,
+        text: item.querySelector('.text')?.textContent,
+        card: card?.textContent,
+        source: card?.querySelector('[part="citation"]')?.textContent,
+        producer: item.querySelector('[part="producer"]')?.textContent,
+      };
+    }),
+  };
+}
+
+async function refuseConversationItem(number) {
+  const thread = document.getElementById('loan-thread');
+  let event;
+  if (number === '05') {
+    event = { type: 'TEXT_MESSAGE_START', messageId: 'missing-actor' };
+  } else if (number === '07') {
+    const { citedAnswer } = await import('/examples/book/07-cited-card.js');
+    event = structuredClone(citedAnswer);
+    const citation = event.content.fill.slots.citation;
+    citation.locator = citation.locator.replace('https:', 'http:');
+  } else {
+    const { question } = await import('/examples/book/05-events.js');
+    event = structuredClone(question[0]);
+    event.messageId = 'wrong-producer';
+    event.metadata.mugham.producer = thread.messages[1].producer;
+  }
+  await thread.read([event]);
+  const item = thread.shadowRoot.querySelector('[part="list"]').lastElementChild;
+  return {
+    name: item.querySelector('article').getAttribute('aria-label'),
+    state: item.dataset.state,
+    reason: item.querySelector('[part="reason"]')?.textContent,
+    detail: item.querySelector('details > div')?.textContent,
+    hasCard: Boolean(item.querySelector('mu-card')),
+    hasProducer: Boolean(item.querySelector('[part="producer"]')),
+  };
+}
+
+function openLocalRecord() {
+  const thread = document.getElementById('loan-thread');
+  const source = document.getElementById('loan-source');
+  const button = thread.shadowRoot.querySelector('mu-card').shadowRoot.querySelector('[part="open"]');
+  const before = source.textContent;
+  let opens = 0;
+  const originalOpen = window.open;
+  try {
+    window.open = () => { opens += 1; };
+    button.click();
+    return { before, after: source.textContent, opens };
+  } finally {
+    window.open = originalOpen;
+  }
+}
+
+async function checkConversation(number, evaluatePage, sleep, step) {
+  const read = () => evaluatePage(`(${readConversation})()`);
+  const wait = () => waitFor(read, Boolean, { retries: 100, pause: () => sleep(50) });
+  const view = await wait();
+  step('the question from the person precedes the answer from the agent', view?.heading === 'Loan conversation'
+    && view.items[0]?.name === 'Message from Loan reader, Person' && view.items[1]?.name === 'Message from Loan helper, Agent', view);
+  if (!view) return;
+
+  if (number === '06') {
+    const initial = view.items[1];
+    step('a source can end with the explanation still marked Partial', initial?.state === 'partial'
+      && initial.partial === 'Partial' && initial.text === 'Tide tables is due ', initial);
+    await evaluatePage(`document.getElementById('finish-answer').click()`);
+    const finished = await wait();
+    step('the end event finishes the text and the card follows it', finished?.items[1]?.state === 'final'
+      && !finished.items[1].partial && finished.items[1].text === 'Tide tables is due on 6 May 2026.'
+      && finished.items[2]?.card?.includes('Due: 2026-05-06'), finished);
+    return;
+  }
+
+  if (number === '07') {
+    const record = await evaluatePage(`(${openLocalRecord})()`);
+    step('the cited card opens its local record', view.items.at(-1)?.source === 'Source: Loan register, record L-1'
+      && record.before === '' && record.after === 'Fixture record L-1: Tide tables is due on 6 May 2026.' && record.opens === 0, record);
+  }
+  if (number === '08') {
+    const [question, explanation, card] = view.items;
+    step('one helper has separate text and card producer records', !question?.producer
+      && explanation?.producer === 'Producer: Desk text fixture, Sample text model 1, Loan register 2026-05-01'
+      && card?.name === 'Message from Loan helper, Agent'
+      && card.producer === 'Producer: Desk card fixture, Sample card model 1, Loan register 2026-05-01', view);
+  }
+
+  const refusal = await evaluatePage(`(${refuseConversationItem})(${JSON.stringify(number)})`);
+  if (number === '07') {
+    step('a non-HTTPS locator refuses the card and keeps the agent message final', refusal.name === 'Message from Loan helper, Agent'
+      && refusal.state === 'final' && !refusal.hasCard
+      && refusal.reason === 'This content did not show because it did not match the rules of the application.'
+      && refusal.detail.startsWith('card: slots.citation.locator: does not agree with the pattern'), refusal);
+  } else {
+    step('the thread shows the expected whole-message refusal', refusal.name === 'Refused message' && refusal.state === 'refused'
+      && !refusal.hasProducer && refusal.reason === fixture(`${number}-refusal.txt`), refusal);
+  }
 }
 
 async function tryRenewal(number, badFills) {
@@ -193,10 +303,15 @@ export async function bookChecks(session, sessionId, base, { evaluate, open, sle
   const steps = [];
   const evaluatePage = (expression) => evaluate(session, sessionId, expression);
   const read = () => evaluatePage(`(${readDesk})()`);
-  for (const number of ['01', '02', '03', '04', '09', '10', '11', '12', '19', '20', '21']) {
+  for (const number of ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '19', '20', '21']) {
     const page = `examples/book/${number}-loan-desk.html`;
     const step = (name, ok, detail) => steps.push({ page, step: name, ok: Boolean(ok), detail: JSON.stringify(detail) });
     await open(session, sessionId, `${base}/${page}`);
+    if (Number(number) >= 5 && Number(number) <= 8) {
+      await checkConversation(number, evaluatePage, sleep, step);
+      steps.push(...await pageRules(session, sessionId, page));
+      continue;
+    }
     const desk = await waitFor(read, Boolean, { retries: 100, pause: () => sleep(50) });
     step('the page shows its question and a card', desk?.question === 'When must I return Tide tables?', desk);
     if (!desk) continue;

@@ -52,6 +52,10 @@ A [component](#component) that shows a title and can show a summary and other de
 
 The set of [component contracts](#contract) that the kit supplies.
 
+## Citation
+
+The name of a source and a [locator](#locator) that lets a person find it. The loan desk card cites record `L-1` in the loan register.
+
 ## Color mode
 
 The choice of the light or dark values of a [theme](#theme). The page can make that choice or follow the browser preference.
@@ -124,6 +128,10 @@ A stable name for a kind of error that the kit finds. For example, `missing-requ
 
 The location of the problem in the input. For example, `data.title` points to the title inside a fill's `data` object.
 
+## Event
+
+One input item that the thread's reader processes. For example, an event can start a message or give the reader another piece of text for it.
+
 ## Field
 
 A named item in the data of a [fill](#fill), such as `title`.
@@ -131,6 +139,10 @@ A named item in the data of a [fill](#fill), such as `title`.
 ## Fill
 
 Data for one component. A fill gives the component name, the [contract version](#contract-version) and the field values. It can also give [slots](#slot). For example, the loan card fill gives `Tide tables` as the title and `2026-05-06` as the date.
+
+## Final message
+
+A completed message. The reader marks a text message final when it accepts the message's end event. A complete [snapshot](#snapshot) can also give a final message.
 
 ## Fixture
 
@@ -152,6 +164,10 @@ A value that identifies one action across its attempts. For example, if a renewa
 
 A [typed edit](#typed-edit) in which a person chooses a different value when the earlier value was acceptable.
 
+## Locator
+
+The address of a source or a place within it. The sample citation uses a fragment that ends in `#L-1` to point to one loan record.
+
 ## Message part
 
 One item in an [envelope](#envelope), such as text or a component fill.
@@ -168,9 +184,25 @@ A [typed edit](#typed-edit) in which a person replaces a value from a rule, serv
 
 The application code and HTML that choose what the browser shows, where it shows it and what the person can do.
 
+## Partial message
+
+A text message whose start the reader accepted and whose end it has yet to accept. The thread marks it Partial, even if the source stops with more words missing.
+
 ## Pending
 
 The state of an action that waits for a [receipt](#receipt). If the reply is missing, the kit can offer Retry while the action stays Pending.
+
+## Producer
+
+The part of the application that makes an answer. For example, the desk uses one fixture for the explanation and another for the card.
+
+## Producer record
+
+Information the application gives about the [producer](#producer) of one agent message. It names the producer and can give the model and the version of the content it used.
+
+## Provenance
+
+Information about who wrote content and where it came from. The loan desk shows the author and a [citation](#citation) on the card.
 
 ## Receipt
 
@@ -212,9 +244,17 @@ A program that supplies data or applies changes through its [API](#api).
 
 A named place in a fill for information about its content. For example, the `authorship` slot credits Loan helper for the loan card.
 
+## Snapshot
+
+An event that supplies a whole component fill for a message. For example, one snapshot gives the full return-date card.
+
 ## State
 
 A value that tells which condition a message, component or action is in. For example, the loan desk gives a complete message the state `final`.
+
+## Stream
+
+Events that a source supplies in order. The reader can use them as they arrive to build and update messages.
 
 ## Theme
 
@@ -223,6 +263,10 @@ A set of [token](#token) values that gives the page a particular look.
 ## Theme pack
 
 A style sheet that sets the kit's color, corner and shadow tokens.
+
+## Thread
+
+The list of messages in a conversation. It shows each valid message with its writer and keeps the messages in the order they first appear.
 
 ## Token
 

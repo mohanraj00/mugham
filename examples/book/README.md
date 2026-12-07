@@ -7,9 +7,18 @@ The [book](../../docs/book/README.md) builds a library loan desk with synthetic 
 1. [Show the answer card](../../docs/book/01-the-page-keeps-control.md). Put a fixed question on the page and show the answer in a card. The [page](01-loan-desk.html) loads the [script](01-loan-desk.js) for this step.
 2. [Read the card contract](../../docs/book/02-the-catalog-and-its-contracts.md). The [page](02-loan-desk.html) and [script](02-loan-desk.js) give the answer a date field with the label `Due`.
 3. [Check a fill](../../docs/book/03-fills-and-refusals.md). The [page](03-loan-desk.html) and [script](03-loan-desk.js) show a refusal and a correction message, then show the corrected answer.
-4. [Give the answer a message](../../docs/book/04-actors-and-envelopes.md). The [page](04-loan-desk.html) and [script](04-loan-desk.js) show the actor and answer from a checked envelope. Part 2 will put messages in a thread.
+4. [Give the answer a message](../../docs/book/04-actors-and-envelopes.md). The [page](04-loan-desk.html) and [script](04-loan-desk.js) show the actor and answer from a checked envelope.
+
+## Part 2. Conversations
+
+5. [Show the question and answer in a thread](../../docs/book/05-a-thread-for-the-loan-desk.md). The [page](05-loan-desk.html) and [script](05-loan-desk.js) read [local events](05-events.js) for a person's question and the helper's card. The [refusal fixture](05-refusal.txt) gives the result for a missing actor.
+6. [Finish a partial answer](../../docs/book/06-partial-and-final-messages.md). The [page](06-loan-desk.html) and [script](06-loan-desk.js) split the [reply events](06-events.js) so that the person can see the partial text before they finish it.
+7. [Give the card a source](../../docs/book/07-provenance-and-citations.md). The [page](07-loan-desk.html) and [script](07-loan-desk.js) use a [cited card](07-cited-card.js) and show a local record when the person selects Open source.
+8. [Name two producers](../../docs/book/08-the-producer-record.md). The [page](08-loan-desk.html) and [script](08-loan-desk.js) give the helper's text and card their own producer records. The [refusal fixture](08-refusal.txt) gives the result of a record on a person's message.
 
 ## Part 3. Actions
+
+Chapter 9 starts from the single answer page of chapter 4 so the page can bind and send the renewal beside that card.
 
 9. [Bind a renewal](../../docs/book/09-a-button-with-a-binding.md). The [page](09-loan-desk.html) and [script](09-loan-desk.js) send the bound tool and loan ID to a [local service fixture](09-renewal-service.js). The [test fills](09-refusals.json) give a tool or the wrong label. The [refusal text](09-refusals.txt) records the expected details.
 10. [Lose a reply and retry](../../docs/book/10-receipts-and-retry.md). The [page](10-loan-desk.html) and [script](10-loan-desk.js) use a [handler](10-receipts.js) that keeps the first receipt under the key and returns it on Retry.

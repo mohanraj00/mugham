@@ -19,7 +19,7 @@ The [catalog](glossary.md#catalog) gives you the list of components. To answer o
 | `date` | Optional date in `YYYY-MM-DD` form. | Give `2026-05-06`. |
 | `date_label` | Optional text. | Give `Due` so the person knows what the date means. |
 
-The card contract uses the named size `title` for the title field. The [catalog defaults](../../catalog/schema/defaults.json) give that size a limit of 120 characters. A field with no `required` setting uses the default for fields, which is `false`. The kit applies these defaults before it checks the values. Read the defaults with the short contract when a rule is not written out in the file.
+The card contract uses the named size `title` for the title field. The [catalog defaults](../../catalog/schema/defaults.json) give that size a limit of 120 characters. A field with no `required` setting uses the default for fields, which is `false`. The kit applies these defaults before it checks the values. Read the defaults with the contract when a rule is not written out in the file.
 
 The contract also lists what the component exposes to the person. The [accessibility](glossary.md#accessibility) section names the card's [role](glossary.md#role) as `article` and takes its accessible name from `title`. The role tells the browser what kind of element the card is. The `states` list includes ways the card can show different views, such as when it is collapsed. The `tokens` list names design values, such as the space around the title. [Chapter 19](19-tokens-and-scales.md) explains tokens. For a date change, you need the rules in `data`.
 

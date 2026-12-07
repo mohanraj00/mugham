@@ -13,10 +13,10 @@ The book keeps the seven parts in the issue order. First you learn how the page 
 
 ## Part 2. Conversations
 
-5. A thread for the loan desk (not written yet). Learn how the thread shows messages from people and agents in order.
-6. Partial and final messages (not written yet). Learn how a stream updates an open message and when the thread marks the message as final.
-7. Provenance and citations (not written yet). Learn how to show who wrote an answer and where a person can check its source.
-8. The producer record (not written yet). Learn how the thread can show which producer made an answer and which model and content it used.
+5. [A thread for the loan desk](05-a-thread-for-the-loan-desk.md). Learn how the thread shows messages from people and agents in order.
+6. [Partial and final messages](06-partial-and-final-messages.md). Learn how a stream updates an open message and when the thread marks the message as final.
+7. [Provenance and citations](07-provenance-and-citations.md). Learn how to show who wrote an answer and where a person can check its source.
+8. [The producer record](08-the-producer-record.md). Learn how the thread can show which producer made an answer and which model and content it used.
 
 ## Part 3. Actions
 
