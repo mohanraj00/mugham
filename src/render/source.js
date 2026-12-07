@@ -2,7 +2,7 @@
 // The page binds each source in code. A fill names a source, its shown columns and a view state.
 // The view state can only narrow the rows that the page resolved. It never contains code.
 
-import { discardResult, sessionCurrent, sessionKeeps, sessionToken } from '../session.js';
+import { discardResult, rowRoots, sessionCurrent, sessionGiven, sessionKeeps, sessionSame, sessionToken } from '../session.js';
 import { countHint, diagnostic, errorTexts } from './diagnostics.js';
 
 export const COLUMN_TYPES = Object.freeze(['text', 'number', 'date', 'boolean', 'enum']);
@@ -164,7 +164,7 @@ const NOT_DATA = 'must be plain data: text, a finite number, true, false, null, 
 const EMPTY_PLACE = 'a list cannot have an empty place';
 
 // An error that the kit writes. Only the text of this error goes into an error list.
-class SourceError extends TypeError {}
+export class SourceError extends TypeError {}
 
 // No public function throws. Each one gives error texts, or a rejected promise with a text.
 // An error that the kit did not write gives a fixed text, because its text can come from the input.
@@ -350,12 +350,16 @@ export function bindSource(root, name, spec) {
   }
 }
 
+// True if fixed rows can show at host. Rows that the page bound in a session do not move with root to another session.
+// The check of host comes first, because it calls read, and read can change the session of root.
+const keepsRows = (source, root, host) => sessionKeeps(host, source.given.at) && sessionSame(root, source.given);
+
 function bind(root, name, spec) {
   const sources = sourcesOf(root);
   if (typeof name !== 'string' || !NAME.test(name)) throw new SourceError('name: must be a lowercase name of 1 to 64 characters');
   // After a session change, the page can bind the rows of the new session in place of the rows of the old session.
   const earlier = sources.get(name);
-  if (earlier && !(earlier.rows && !sessionKeeps(root, earlier.at))) {
+  if (earlier && !(earlier.rows && !sessionSame(root, earlier.given))) {
     throw new SourceError(`name: the source ${name} is already bound on this root`);
   }
   if (!isPlain(spec)) throw new SourceError('spec: must be an object');
@@ -387,7 +391,7 @@ function bind(root, name, spec) {
   };
   if (hasRows) {
     source.rows = checkedRows(source, fields.rows);
-    source.at = sessionToken(root).at;
+    source.given = sessionGiven(root);
   } else {
     source.fetch = fetch;
   }
@@ -463,7 +467,8 @@ export async function resolveSource(root, name, { signal, host = root } = {}) {
   const source = bound(root, name);
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
   if (source.rows) {
-    if (!sessionKeeps(host, source.at)) throw new SourceError(`source ${source.name}: the bound rows belong to an earlier session`);
+    if (!keepsRows(source, root, host)) throw new SourceError(`source ${source.name}: the bound rows belong to an earlier session`);
+    if (host) rowRoots.set(host, root);
     return source.rows;
   }
   const session = sessionToken(host);
@@ -484,7 +489,7 @@ export async function resolveSource(root, name, { signal, host = root } = {}) {
     held = false;
     givePlace(source);
   };
-  if (own.aborted) {
+  if (own.aborted || (wait && !sessionCurrent(host, session))) {
     free();
     throw cancelled();
   }

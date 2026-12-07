@@ -1,6 +1,9 @@
 // The base class of each primitive. It validates a fill against the contract before it renders.
 import { actorErrors, authorErrors, fillErrors } from '../render/validate.js';
+import { BOUND_CONTEXT, BOUND_VALUES, boundDiagnostics } from '../render/bind.js';
+import { errorTexts } from '../render/diagnostics.js';
 import { BRAND, CONTRACTS } from '../render/registry.js';
+import { GIVEN, PERSON, onSessionChange, sessionClearing, sessionToken } from '../session.js';
 import { BASE, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails } from '../render/dom.js';
 import { inReplay } from '../replay/mark.js';
 
@@ -15,11 +18,34 @@ export class MuElement extends HTMLElement {
   #actor = null;
   // The fill that a script gave before the upgrade, until the element replays it.
   #early = null;
+  // True while the state of the old person is not clear, also after a clear that throws.
+  #stale = false;
+
+  #clean() {
+    this.#stale = true;
+    this[PERSON]();
+    this.#stale = false;
+  }
 
   constructor() {
     super();
     const root = this.attachShadow({ mode: 'open', delegatesFocus: this.constructor.focus });
     root.adoptedStyleSheets = [BASE, ...this.constructor.styles];
+    // A session change removes what a person typed, chose or sent, then shows the fill of the page again.
+    if (this[PERSON]) {
+      const blank = () => root.replaceChildren();
+      root.addEventListener('input', () => sessionToken(this));
+      for (const type of ['change', 'blur', 'focusout']) {
+        root.addEventListener(type, (event) => { if (sessionClearing()) event.stopImmediatePropagation(); }, true);
+      }
+      onSessionChange(this, () => {
+        this.#clean();
+        // A refused element shows only its refusal.
+        if (!this.#fill) return null;
+        blank();
+        return () => { this.fill = this.#fill; };
+      }, blank);
+    }
     // Each instance gets fill and actor as own accessors that it cannot change. Thus a class field of a
     // subclass, for example fill = null, cannot replace the validation: its definition throws a TypeError.
     const early = {};
@@ -62,20 +88,29 @@ export class MuElement extends HTMLElement {
   // A fill is data only. If it has an error, the element shows a refusal as text and keeps no data.
   set fill(value) {
     if (this.#early) delete this.#early.fill;
+    if (this.#stale) this.#clean();
     const name = this.constructor.component;
     // A fill of a different component is refused for that reason first.
     const other = value !== null && typeof value === 'object' && !Array.isArray(value) && value.component !== name;
-    const errors = other ? [`component: must be ${name}`] : fillErrors(value, CONTRACTS);
-    if (errors.length === 0) errors.push(...authorErrors(value, this.#actor), ...this.check(value.data));
+    // With bound values, the element checks and shows the fill with the value and the label of each binding. fill
+    // keeps the name of each binding, so the element can check it again.
+    const context = this[BOUND_CONTEXT];
+    const found = context && !other ? boundDiagnostics(value, CONTRACTS, context) : null;
+    const errors = other ? [`component: must be ${name}`] : found ? errorTexts(found.errors) : fillErrors(value, CONTRACTS);
+    const shown = found ? found.fill : value;
+    if (errors.length === 0) errors.push(...authorErrors(value, this.#actor), ...this.check(shown.data));
     if (errors.length) {
       this.refuse(errors);
       return;
     }
+    if (value !== this.#fill) this[GIVEN] = sessionToken(this);
     this.#fill = structuredClone(value);
-    this.dataset.state = this.state(this.#fill.data);
+    const data = found ? structuredClone(shown.data) : this.#fill.data;
+    if (found) this[BOUND_VALUES] = found.bound;
+    this.dataset.state = this.state(data);
     // A render can give null for an optional part. Such a part shows nothing.
     // A render can give null instead of a list when it updates the existing DOM.
-    const parts = this.render(this.#fill.data);
+    const parts = this.render(data);
     if (parts !== null) this.shadowRoot.replaceChildren(...parts.filter((part) => part !== null && part !== undefined));
     this.rendered();
   }

@@ -1,0 +1,1005 @@
+{
+  "note": "Each case checks one arrange fill against the surface declaration of this file, which has bound values. A case with no error is an arrange fill that the kit shows. docs/contracts/tree.md, \"The meaning of a bound value\", gives the rules.",
+  "catalog": {
+    "card": {
+      "format": 2,
+      "name": "card",
+      "version": "1.1.0",
+      "kind": "component",
+      "description": "A labeled card with a title, optional details and an optional collapse control. Each fact label and its value align on the baseline. In a thread, the card uses a subtle surface. If the author is the message actor, the visible line is shorter and a screen reader reads the full author.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        },
+        "citation": {
+          "required": false
+        }
+      },
+      "parts": [
+        {
+          "name": "actions",
+          "description": "Area for action buttons.",
+          "guardrail": false
+        },
+        {
+          "name": "authorship",
+          "description": "Type and ID of the author, with a name when available.",
+          "guardrail": true
+        },
+        {
+          "name": "body",
+          "description": "Content that shows when the card is expanded.",
+          "guardrail": true
+        },
+        {
+          "name": "bound",
+          "description": "Value that the page bound, with its unit, its subject and its source.",
+          "guardrail": true
+        },
+        {
+          "name": "card",
+          "description": "Card container.",
+          "guardrail": false
+        },
+        {
+          "name": "citation",
+          "description": "Source of the content.",
+          "guardrail": true
+        },
+        {
+          "name": "collapsed-summary",
+          "description": "Short text that shows when the card is collapsed.",
+          "guardrail": false
+        },
+        {
+          "name": "copy",
+          "description": "Button that copies text.",
+          "guardrail": true
+        },
+        {
+          "name": "copy-status",
+          "description": "Result of the copy operation.",
+          "guardrail": true
+        },
+        {
+          "name": "details",
+          "description": "Control and technical details of a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "facts",
+          "description": "List of facts.",
+          "guardrail": false
+        },
+        {
+          "name": "follow-up",
+          "description": "Button that sends a follow-up of the person about the card.",
+          "guardrail": false
+        },
+        {
+          "name": "icon",
+          "description": "Chevron of the collapse control.",
+          "guardrail": true
+        },
+        {
+          "name": "locator",
+          "description": "Location in the source.",
+          "guardrail": true
+        },
+        {
+          "name": "model-mark",
+          "description": "Caption that marks model text, when the card has a value that the page bound.",
+          "guardrail": true
+        },
+        {
+          "name": "next",
+          "description": "Next step after a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "open",
+          "description": "Button that opens the source.",
+          "guardrail": true
+        },
+        {
+          "name": "provenance",
+          "description": "Group that shows the author and the source.",
+          "guardrail": true
+        },
+        {
+          "name": "reason",
+          "description": "Reason for a refusal or an edit error.",
+          "guardrail": true
+        },
+        {
+          "name": "status",
+          "description": "State text of the card.",
+          "guardrail": true
+        },
+        {
+          "name": "subject",
+          "description": "Subject of a value that the page bound.",
+          "guardrail": true
+        },
+        {
+          "name": "title",
+          "description": "Title of the card.",
+          "guardrail": false
+        },
+        {
+          "name": "toggle",
+          "description": "Button with a chevron that expands or collapses the card. It keeps its name and expanded state in text display.",
+          "guardrail": true
+        },
+        {
+          "name": "tooltip",
+          "description": "Name of the icon control on hover or focus. Escape closes it.",
+          "guardrail": true
+        },
+        {
+          "name": "unit",
+          "description": "Unit of a value that the page bound.",
+          "guardrail": true
+        }
+      ],
+      "data": {
+        "title": {
+          "type": "text",
+          "label": "Title",
+          "required": true,
+          "min_length": 1,
+          "max_length": 120
+        },
+        "summary": {
+          "type": "text",
+          "label": "Summary",
+          "required": false,
+          "max_length": 1000
+        },
+        "date": {
+          "type": "date",
+          "label": "Date",
+          "required": false
+        },
+        "date_label": {
+          "type": "text",
+          "label": "Date label",
+          "required": false,
+          "max_length": 40
+        },
+        "facts": {
+          "type": "list",
+          "label": "Facts",
+          "required": false,
+          "max_items": 6,
+          "items": {
+            "type": "component",
+            "label": "Fact",
+            "required": true,
+            "name": "fact"
+          }
+        },
+        "collapsible": {
+          "type": "boolean",
+          "label": "Collapse control",
+          "required": false
+        },
+        "collapsed": {
+          "type": "boolean",
+          "label": "Start collapsed",
+          "required": false
+        },
+        "status": {
+          "type": "text",
+          "label": "Status",
+          "required": false,
+          "max_length": 120
+        },
+        "collapsed_summary": {
+          "type": "text",
+          "label": "Collapsed summary",
+          "required": false,
+          "max_length": 200
+        },
+        "follow_up": {
+          "type": "follow_up",
+          "label": "Follow-up action",
+          "required": false
+        }
+      },
+      "states": [
+        "default",
+        "expanded",
+        "collapsed"
+      ],
+      "tokens": [
+        "color.surface",
+        "color.surface-subtle",
+        "color.text",
+        "color.text-muted",
+        "color.border",
+        "space.1",
+        "space.2",
+        "space.3",
+        "space.4",
+        "radius.2",
+        "type.body",
+        "type.caption",
+        "type.weight-strong",
+        "color.focus",
+        "motion.fast",
+        "size.control",
+        "size.icon"
+      ],
+      "accessibility": {
+        "role": "article",
+        "name": {
+          "field": "title"
+        },
+        "keyboard": [
+          "Tab",
+          "Enter",
+          "Space",
+          "Escape"
+        ],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "fact": {
+      "format": 2,
+      "name": "fact",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A label and a value in a card.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "label": {
+          "type": "text",
+          "label": "Label",
+          "required": true,
+          "max_length": 40
+        },
+        "value": {
+          "type": "text",
+          "label": "Value",
+          "required": true,
+          "max_length": 200,
+          "bind": {
+            "label": "label"
+          }
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "type.body",
+        "type.caption"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    },
+    "loan-balance": {
+      "format": 2,
+      "name": "loan-balance",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A balance of a loan. The page gives the figure.",
+      "ai_content": true,
+      "slots": {
+        "authorship": {
+          "required": true
+        }
+      },
+      "parts": [],
+      "data": {
+        "label": {
+          "type": "text",
+          "label": "Label",
+          "required": true,
+          "max_length": 40
+        },
+        "amount": {
+          "type": "text",
+          "label": "Amount",
+          "required": true,
+          "max_length": 20,
+          "model_text": false,
+          "bind": {
+            "label": "label",
+            "meanings": [
+              "amount-due"
+            ]
+          }
+        },
+        "note": {
+          "type": "text",
+          "label": "Note",
+          "required": false,
+          "max_length": 80
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "color.text-muted",
+        "type.body",
+        "type.caption"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
+    }
+  },
+  "surface": {
+    "regions": [
+      {
+        "name": "balance",
+        "allow": [
+          "card",
+          "loan-balance"
+        ],
+        "max": 2,
+        "bound": {
+          "fact.value": [
+            "amount-due",
+            "loan-count"
+          ]
+        }
+      },
+      {
+        "name": "note",
+        "allow": [
+          "card",
+          "loan-balance"
+        ],
+        "max": 2
+      }
+    ],
+    "values": {
+      "amount_due": {
+        "value": "80.00",
+        "label": "Amount due",
+        "meaning": "amount-due",
+        "unit": "EUR",
+        "subject": "loan L-1",
+        "citation": {
+          "source": "Synthetic fee schedule",
+          "locator": "https://example.org/fees"
+        }
+      },
+      "amount_due_l2": {
+        "value": "15.00",
+        "label": "Amount due",
+        "meaning": "amount-due",
+        "unit": "EUR",
+        "subject": "loan L-2"
+      },
+      "fee_before_waiver": {
+        "value": "120.00",
+        "label": "Fee before waiver",
+        "meaning": "fee-before-waiver",
+        "unit": "EUR",
+        "subject": "loan L-1",
+        "citation": {
+          "source": "Synthetic fee schedule",
+          "locator": "https://example.org/fees"
+        }
+      }
+    },
+    "actor": {
+      "type": "agent",
+      "id": "desk-helper",
+      "name": "Desk helper"
+    }
+  },
+  "cases": [
+    {
+      "name": "a bound fact with no label",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "amount_due"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a bound fact with the label of the binding",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "label": "Amount due",
+                    "value": {
+                      "bind": "amount_due"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "model text in a summary beside a bound fact",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "summary": "The waiver applies.",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "amount_due"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "two bindings with the same meaning and different subjects",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "amount_due"
+                    }
+                  }
+                },
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "amount_due_l2"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a text fact in a region with no bound fields",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "note",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "label": "Step 1",
+                    "value": "Pay at the desk."
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a bound value in a field with the meanings of its contract",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "note",
+        "items": [
+          {
+            "component": "loan-balance",
+            "version": "1.0.0",
+            "data": {
+              "amount": {
+                "bind": "amount_due"
+              },
+              "note": "Pay at the desk."
+            }
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a text in a field that the region bounds",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "label": "Amount due",
+                    "value": "80.00"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.facts[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a text in a field with model_text false",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "note",
+        "items": [
+          {
+            "component": "loan-balance",
+            "version": "1.0.0",
+            "data": {
+              "label": "Amount due",
+              "amount": "80.00"
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.amount: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a binding name that the page did not bind",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "amount_paid"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.facts[0].data.value: no value has the binding name amount_paid"
+      ],
+      "errorCodes": [
+        "unknown-binding"
+      ]
+    },
+    {
+      "name": "a binding name of an object method",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "constructor"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.facts[0].data.value: no value has the binding name constructor"
+      ],
+      "errorCodes": [
+        "unknown-binding"
+      ]
+    },
+    {
+      "name": "a binding with a different meaning",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "fee_before_waiver"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.facts[0].data.value: the field accepts amount-due or loan-count here, not fee-before-waiver"
+      ],
+      "errorCodes": [
+        "meaning-mismatch"
+      ]
+    },
+    {
+      "name": "a binding with a different meaning under a different label",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "label": "Amount due",
+                    "value": {
+                      "bind": "fee_before_waiver"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.facts[0].data.value: the field accepts amount-due or loan-count here, not fee-before-waiver",
+        "items[0].data.facts[0].data.label: must be the label of the binding fee_before_waiver, or absent"
+      ],
+      "errorCodes": [
+        "meaning-mismatch",
+        "label-mismatch"
+      ]
+    },
+    {
+      "name": "a binding in a region with no list of meanings",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "note",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "amount_due"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.facts[0].data.value: the field accepts no bound meaning here"
+      ],
+      "errorCodes": [
+        "meaning-mismatch"
+      ]
+    },
+    {
+      "name": "a label that is not the label of the binding",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "label": "Amount paid",
+                    "value": {
+                      "bind": "amount_due"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.facts[0].data.label: must be the label of the binding amount_due, or absent"
+      ],
+      "errorCodes": [
+        "label-mismatch"
+      ]
+    },
+    {
+      "name": "a bind object with a value",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "amount_due",
+                      "value": "0.00"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.facts[0].data.value.value: unknown key"
+      ],
+      "errorCodes": [
+        "unknown-field"
+      ]
+    },
+    {
+      "name": "a bind object with a name that is not text",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": {
+                        "toString": 1
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.facts[0].data.value.bind: must be a string"
+      ],
+      "errorCodes": [
+        "type-mismatch"
+      ]
+    },
+    {
+      "name": "a bind object in a field that takes no bound value",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": {
+                "bind": "amount_due"
+              },
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "amount_due"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.title: this field does not take a bound value"
+      ],
+      "errorCodes": [
+        "type-mismatch"
+      ]
+    },
+    {
+      "name": "one refused binding refuses the full fill",
+      "since": "1.3.0",
+      "arrange": {
+        "arrange": "balance",
+        "items": [
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "amount_due"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "component": "card",
+            "version": "1.0.0",
+            "data": {
+              "title": "Loan L-1",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "amount_paid"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "errors": [
+        "items[1].data.facts[0].data.value: no value has the binding name amount_paid"
+      ],
+      "errorCodes": [
+        "unknown-binding"
+      ]
+    }
+  ]
+}

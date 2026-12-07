@@ -8,7 +8,7 @@ import { CARD_MESSAGE_ACTOR, define as defineComponents } from '../components/in
 import { BASE, EDGE, LIFT, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails, sheet } from '../render/dom.js';
 import { registeredTag } from '../render/registry.js';
 import { PART_NODES } from '../replay/mark.js';
-import { discardResult, onSessionChange, sessionAccepts, sessionCurrent, sessionToken } from '../session.js';
+import { discardResult, onSessionChange, sessionAccepts, sessionCurrent, sessionShows, sessionStays, sessionToken, watchConnect } from '../session.js';
 import { ReadMore, READ_MORE_CSS, READ_MORE_LABELS, clampErrors } from '../primitives/read-more.js';
 
 // The element of each catalog contract that a part can show. A registered contract has its own element
@@ -177,11 +177,12 @@ export class MuThread extends HTMLElement {
     // A component sends a follow-up of the person with mu-follow-up. The detail is { followUp, label, row, ref }.
     root.addEventListener('mu-follow-up', (event) => this.#onFollowUp(event));
     // A session change or a sign-out removes the content of the old session (src/session.js).
-    onSessionChange(this, () => this.#endSession());
+    onSessionChange(this, () => this.#endSession(), () => root.replaceChildren());
   }
 
   // A custom element cannot set an attribute in its constructor, so the state attribute starts here.
   connectedCallback() {
+    if (!sessionShows(this)) this.#endSession();
     this.dataset.state = this.#state;
     for (const { control } of this.#textParts.values()) control?.connect();
   }
@@ -281,10 +282,17 @@ export class MuThread extends HTMLElement {
     setTimeout(update, HIDDEN_DELAY);
   }
 
-  // Does a scheduled update now. A later frame then has no update to do.
+  // Does a scheduled update now. A later frame then has no update to do. The bind function of the page can change the
+  // session during the update.
   #flush() {
     this.#scheduled = false;
-    this.#render();
+    if (!sessionShows(this)) return;
+    const session = sessionToken(this);
+    try {
+      this.#render();
+    } finally {
+      sessionStays(this, session);
+    }
   }
 
   // Reads each event of an async source in order. The transport is the application's. The read keeps the session of
@@ -302,9 +310,9 @@ export class MuThread extends HTMLElement {
         }
         this.#accept(event);
       }
-      if (generation !== this.#generation) return;
       // The page shows all events before the state is ended.
       if (this.#scheduled) this.#flush();
+      if (generation !== this.#generation) return;
       this.#set('ended');
     } catch {
       if (generation !== this.#generation) return;
@@ -620,10 +628,13 @@ export class MuThread extends HTMLElement {
     const errors = validateFollowUp(this, { followUp: id, label });
     if (errors.length) throw new TypeError('followUp: ' + errors[0]);
     if (this.#followUps >= MAX_FOLLOW_UPS) throw new TypeError(`followUp: the thread shows ${MAX_FOLLOW_UPS} follow-ups`);
+    if (!sessionShows(this)) throw new TypeError('followUp: the session is not current');
     const message = followUpMessage(followUpBinding(this, id), row, ref);
     this.#followUps += 1;
     // Each message that the page gave before the follow-up shows before it.
+    const generation = this.#generation;
     if (this.#scheduled) this.#flush();
+    if (generation !== this.#generation) throw new TypeError('followUp: the session is not current');
     // The actor is always the person. Each template part is a text node. Each value part is a text node in a
     // marked element with a name that says that the value comes from the row, not from the person. No part is markup.
     const body = message.parts.map((part) => (part.kind === 'value'
@@ -643,6 +654,10 @@ export class MuThread extends HTMLElement {
   // A follow-up from a component. A refused follow-up shows a system notice, and no message goes to the page.
   #onFollowUp(event) {
     event.stopPropagation();
+    if (!sessionShows(this)) {
+      discardResult(this, null, 'follow-up');
+      return;
+    }
     try {
       this.followUp(event.detail);
     } catch (error) {
@@ -670,5 +685,5 @@ export class MuThread extends HTMLElement {
 
 export function define(registry = customElements) {
   defineComponents(registry);
-  if (!registry.get('mu-thread')) registry.define('mu-thread', MuThread);
+  if (!registry.get('mu-thread')) registry.define('mu-thread', watchConnect(MuThread));
 }

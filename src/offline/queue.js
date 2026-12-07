@@ -39,7 +39,7 @@ const NOT_REMOVED = 'The device cannot remove the action. Try again.';
 const TOO_OLD = 'The action waited too long. The device did not send it.';
 const TOO_OLD_AFTER_TRY = 'The action waited too long. The device does not send it again.';
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-// The result of a try that did not leave the device, because the queue closed first.
+// The result of a try that did not leave the device, because the queue closed first or its session does not agree now.
 const UNSENT = Symbol('unsent');
 
 const isPlain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -317,6 +317,7 @@ export class ActionQueue {
   #order = 0;
   #loaded = null;
   #closed = false;
+  #stays = new Set();
   #release = null;
   #reconnect = () => { this.flush(); };
   #disconnect = () => { this.#changed(); };
@@ -496,10 +497,13 @@ export class ActionQueue {
   }
 
   // Connects the cancel events of the action elements and the steps of mu-action-queue below root to the queue.
+  // takes(event) tells if the queue can have the event. Before a send, stays() gives true, false to close or null to wait.
   // Returns a function that removes the listeners.
-  listen(root) {
+  listen(root, takes = () => true, stays = () => true) {
+    this.#stays.add(stays);
     const cancel = (event) => {
       const key = event.detail?.key;
+      if (!takes(event)) return;
       if (!this.#waiters.has(key) && !this.#find(key)) return;
       // The queue has the action, so the element must not cancel it by itself. The queue cancels the element
       // after the store removed the record.
@@ -507,6 +511,7 @@ export class ActionQueue {
       this.cancel(key);
     };
     const step = (event) => {
+      if (!takes(event)) return;
       const { key, step: name } = event.detail ?? {};
       if (name === 'retry') this.retry(key);
       else if (name === 'cancel') this.cancel(key);
@@ -515,6 +520,7 @@ export class ActionQueue {
     root.addEventListener('mu-action-cancel', cancel);
     root.addEventListener('mu-queue-step', step);
     return () => {
+      this.#stays.delete(stays);
       root.removeEventListener('mu-action-cancel', cancel);
       root.removeEventListener('mu-queue-step', step);
     };
@@ -810,6 +816,9 @@ export class ActionQueue {
         await this.#expire(record);
         continue;
       }
+      if (!this.#ready()) return;
+      // The read of the page can cancel the action. The next turn of the loop then finds the action to send.
+      if (this.#leaving.has(record.key)) continue;
       const before = record.state;
       record.tries += 1;
       record.state = 'sent';
@@ -832,12 +841,11 @@ export class ActionQueue {
         arguments: copyArgs(record.arguments), ...(edits ? { edits: Object.freeze(edits) } : {}) });
       const receipt = edits === null || !validArguments(record.arguments) ? null : await this.#try(request, record.queued);
       if (receipt === UNSENT) {
-        // The queue closed before the request left the device, for example at a sign-out. The record stays for
+        // The queue closed or waits, so the request did not leave the device. The record stays for
         // its principal as it was before this try.
         record.tries -= 1;
         record.state = before;
         await this.#keep(record);
-        this.#changed();
         return;
       }
       if (!receipt) {
@@ -885,6 +893,15 @@ export class ActionQueue {
     return this.#settle(record, refusal(record.tries ? TOO_OLD_AFTER_TRY : TOO_OLD));
   }
 
+  // True if the queue can send now. If not, show the state after the flush, because the first action shows as sent in it.
+  #ready() {
+    const stays = [...this.#stays].map((ask) => ask());
+    if (stays.includes(false)) this.close();
+    const ready = !this.#closed && !stays.includes(null);
+    if (!ready) this.#running.then(() => this.#changed());
+    return ready;
+  }
+
   // One try. The result is a receipt, null if no valid receipt came back in the time limit, or UNSENT if the
   // queue closed before the request left the device. The send function gets the queue time of the action, so
   // that the service can refuse an action that is too old for it.
@@ -893,7 +910,7 @@ export class ActionQueue {
     let timer;
     // The queue reads its closed state in the same task as the call of the send function. After a close, the
     // credentials of the send function can be the credentials of a different person.
-    if (this.#closed) return UNSENT;
+    if (!this.#ready()) return UNSENT;
     let answer;
     try {
       answer = Promise.resolve(this.#send(request, { signal: control.signal, principal: this.#principal, queued }));

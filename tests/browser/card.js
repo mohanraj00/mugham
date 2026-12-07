@@ -282,6 +282,64 @@ async function browserChecks() {
     .shadowRoot.querySelector('[part="empty"]').textContent === 'No cards. Change the request, or try again later.');
   check('card: collapse saves no browser state', JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]) === storageBefore);
 
+  // A value that the page bound shows as one unit from the frozen copy of the page: the label, the value, the unit,
+  // the subject and the source. Each other text of the card shows the model text caption (catalog/schema/README.md).
+  const { MODEL_TEXT_LABEL } = await import('../../src/render/bind.js');
+  const kit = await import('../../src/kit.js');
+  const FEES = { source: 'Synthetic fee schedule', locator: 'https://example.org/fees#late' };
+  const page = { due_l1: { value: '80.00', label: 'Amount due', unit: 'EUR', subject: 'loan L-1', citation: FEES, meaning: 'amount-due' },
+    due_l2: { value: '15.00', label: 'Amount due', unit: 'EUR', subject: 'loan L-2', meaning: 'amount-due' } };
+  function boundCard(facts, more = {}, bound = { 'fact.value': ['amount-due'] }) {
+    return kit.mount('card', { title: 'Loan L-2', facts, ...more }, { actor: AUTHOR, parent: stage, values: page, bound });
+  }
+  const factOf = (value) => ({ component: 'fact', version: '1.0.0', data: { value } });
+  const chosen = boundCard([factOf({ bind: 'due_l2' })], { summary: 'The waiver applies.' });
+  // The card keeps the copy of the values from the mount. A later change of the page object changes nothing, also after
+  // the card checks and shows its fill again.
+  Object.assign(page.due_l2, { value: '0.00', label: 'Paid', unit: 'USD', subject: 'loan L-9' });
+  chosen.actor = AUTHOR;
+  page.due_l2 = { value: '15.00', label: 'Amount due', unit: 'EUR', subject: 'loan L-2', meaning: 'amount-due' };
+  const unit = chosen.shadowRoot.querySelector('[part="bound"]');
+  check('bound: the card shows the label, the value, the unit and the subject of the chosen binding',
+    chosen.shadowRoot.querySelector('dt').textContent === 'Amount due' && unit?.textContent === '15.00EURloan L-2'
+    && unit.querySelector('[part="subject"]').getBoundingClientRect().height > 0, unit?.textContent);
+  check('bound: the summary shows the model text caption, and the bound value shows none',
+    chosen.shadowRoot.querySelector('[part="model-mark"]')?.textContent === MODEL_TEXT_LABEL
+    && chosen.shadowRoot.querySelectorAll('[part="model-mark"]').length === 1 && !unit.querySelector('[part="model-mark"]'));
+  const cited = boundCard([factOf({ bind: 'due_l1' })]);
+  const open = cited.shadowRoot.querySelector('[part="bound"] [part="open"]');
+  let opened = null;
+  cited.addEventListener('mu-open', (event) => { opened = event.detail.locator; event.preventDefault(); });
+  open?.click();
+  check('bound: the source of a binding has the Open source button of the card provenance',
+    open?.getAttribute('aria-label') === `Open source: ${FEES.source}` && opened === FEES.locator
+    && cited.shadowRoot.querySelector('[part="bound"] [part="citation"]').textContent === `Source: ${FEES.source}`, opened);
+  const literal = boundCard([{ component: 'fact', version: '1.0.0', data: { label: 'Step 1', value: 'Pay at the desk.' } }], {}, {});
+  check('bound: a literal fact in a card with bound values shows the model text caption',
+    literal.shadowRoot.querySelector('dd [part="model-mark"]')?.textContent === MODEL_TEXT_LABEL);
+  const text = [{ component: 'fact', version: '1.0.0', data: { label: 'Amount due', value: '0.00' } }];
+  chosen.fill = { ...chosen.fill, data: { title: 'Loan L-2', facts: text } };
+  check('bound: the card refuses a later fill with a text in a bound field',
+    chosen.dataset.state === 'refused' && !chosen.shadowRoot.querySelector('dd'));
+  chosen.fill = kit.fill('card', { title: 'Loan L-1', facts: [factOf({ bind: 'due_l1' })] }, { slots: { authorship: AUTHOR } });
+  check('bound: a later fill shows its own binding', chosen.shadowRoot.querySelector('[part="bound"] > span').textContent === '80.00');
+  const boundGrid = kit.mount('card-grid', { label: 'Loans', cards: ['due_l1', 'due_l2'].map((name) => kit.fill('card',
+    { title: 'Loan', summary: 'The waiver applies.', facts: [factOf({ bind: name })] })) },
+  { actor: AUTHOR, parent: stage, values: page, bound: { 'fact.value': ['amount-due'] } });
+  const inGrid = [...boundGrid.shadowRoot.querySelectorAll('mu-card')].map(({ shadowRoot }) => [
+    ...[...shadowRoot.querySelectorAll('[part="bound"] > span, [part="bound"] [part="citation"]')].map((node) => node.textContent),
+    shadowRoot.querySelectorAll('[part="model-mark"]').length]);
+  check('bound: each card of a card grid shows its full binding and the model text caption',
+    JSON.stringify(inGrid) === JSON.stringify([['80.00', 'EUR', 'loan L-1', `Source: ${FEES.source}`, 1], ['15.00', 'EUR', 'loan L-2', 1]]),
+    JSON.stringify(inGrid));
+  let thrown = null;
+  try {
+    kit.mount('card', { title: 'Loan' }, { actor: AUTHOR, values: { due: { ...page.due_l1, citation: { source: 'Fees', locator: 'http://example.org/fees' } } } });
+  } catch (error) { thrown = error; }
+  check('bound: a citation that the provenance refuses causes a TypeError', thrown instanceof TypeError, String(thrown));
+  check('bound: a card with no bound values shows no caption, as in release 1.2',
+    !mount({ ...data, title: 'Plain card' }).shadowRoot.querySelector('[part="model-mark"]'));
+
   const mode = new URLSearchParams(location.search).get('mode') || 'light';
   const style = getComputedStyle(button(sparse));
   if (mode === 'forced-colors') {
