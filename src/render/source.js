@@ -4,7 +4,7 @@
 
 import { discardResult, rowRoots, sessionCurrent, sessionGiven, sessionKeeps, sessionSame, sessionToken } from '../session.js';
 import { countHint, diagnostic, errorTexts } from './diagnostics.js';
-import { groupRows, pageGroups } from './group.js';
+import { STORED_GROUPS, groupRows, pageGroups, storedGroups } from './group.js';
 
 export const COLUMN_TYPES = Object.freeze(['text', 'number', 'date', 'boolean', 'enum']);
 export const VIEW_OPERATIONS = Object.freeze(['sort', 'filter', 'group', 'expand', 'page']);
@@ -409,6 +409,7 @@ function bind(root, name, spec) {
   };
   if (hasRows) {
     source.rows = checkedRows(source, fields.rows);
+    source.groups = spec[STORED_GROUPS] ?? null;
     source.given = sessionGiven(root);
   } else {
     source.fetch = fetch;
@@ -871,13 +872,14 @@ function applyChecked(source, rows, value) {
     const rank = choices ? (cell) => (cell === null ? null : choices.indexOf(cell)) : (cell) => cell;
     result = result.slice().sort((first, second) => compare(rank(first[view.sort.column]), rank(second[view.sort.column]), order));
   }
-  const grouped = view.group ? groupRows(result, view.group) : null;
+  const stored = view.group ? source.groups : null;
+  const grouped = stored ? storedGroups(stored, result, view.group) : view.group ? groupRows(result, view.group) : null;
   const total = grouped ? grouped.reduce((sum, group) => sum + (group.collapsed ? 0 : group.rows.length), 0) : result.length;
   const size = view.page ? view.page.size : Math.max(total, 1);
   const count = Math.max(Math.ceil(total / size), 1);
   const index = Math.min(view.page ? view.page.index : 0, count - 1);
   const page = { index, size, count, total };
-  const groups = grouped && pageGroups(grouped, page);
+  const groups = stored ? grouped : grouped && pageGroups(grouped, page);
   const shownRows = groups ? groups.flatMap((group) => group.rows) : result.slice(index * size, (index + 1) * size);
   const expanded = view.expand ? shownRows.find((row) => row[source.key] === view.expand.key) ?? null : null;
 
@@ -909,11 +911,11 @@ export function applyView(root, rows, value, operations) {
 
 function startPage(source, rows, { columns, view = {} }) {
   const used = [source.key, view.sort?.column, view.group?.column, ...[view.filter ?? []].flat().map(({ column }) => column)];
-  // An expanded row shows each column of the source.
-  const needed = new Set(view.expand ? source.types.keys() : [...columns, ...used.filter((name) => typeof name === 'string')]);
+  const needed = new Set([...columns, ...used.filter((name) => typeof name === 'string')]);
   const page = applyChecked(source, rows, { columns: [...needed], view });
   return { ...(source.key ? { key: source.key } : {}), columns: source.columns.filter(({ name }) => needed.has(name)), view,
-    rows: page.rows, total: page.page.total };
+    rows: page.rows, ...(page.groups ? { groups: page.groups.map(({ value, collapsed, count }) => ({ value, collapsed, count })) } : {}),
+    total: page.page.total };
 }
 
 // Resolve the source one time, then apply each view change of the person to those rows.

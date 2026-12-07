@@ -64,6 +64,8 @@ export function sourceViewRows(source, result, { columns, width, row, expandCell
   const control = (id, attributes, press, ...content) => {
     const { part } = attributes;
     const button = el('button', { type: 'button', ...attributes }, ...content);
+    // A replay has only the rows of the start page, so its Group by select is disabled, and these controls also.
+    button.disabled = group?.disabled === true;
     controlIds.set(button, { part, id });
     if (before?.part === part && before.id === id) nextFocus = button;
     button.addEventListener('click', () => {

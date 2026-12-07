@@ -318,6 +318,7 @@ export class SourceView {
     if (this.#newControls) {
       const options = this.#columns.columns.map(({ name }) => option(name, this.#label(name)));
       const select = this.#groupSelect(option(ALL, 'No group'), ...options);
+      select.disabled = inReplay(this.#host);
       select.addEventListener('change', () => {
         if (!this.#view || this.#group !== select) return;
         const { group, ...rest } = this.view;

@@ -70,6 +70,14 @@
         "$ref": "#/$defs/source"
       }
     },
+    "values": {
+      "description": "Optional. One entry for each component that the page gave bound values.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "$ref": "#/$defs/values"
+      }
+    },
     "fixed": {
       "description": "The fills of each fixed region of the page.",
       "type": "array",
@@ -453,6 +461,33 @@
             "maxProperties": 64
           }
         },
+        "groups": {
+          "description": "The group headers of the start page, in their order. Only a view with a group has them.",
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "type": "object",
+            "required": [
+              "value",
+              "collapsed",
+              "count"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The value of the group column, or null for no value."
+              },
+              "collapsed": {
+                "type": "boolean"
+              },
+              "count": {
+                "description": "The count of the rows of the group on all pages.",
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
         "total": {
           "description": "The count of the rows of the start view on all pages.",
           "type": "integer",
@@ -478,6 +513,33 @@
           "items": {
             "$ref": "#/$defs/fill"
           }
+        }
+      }
+    },
+    "values": {
+      "type": "object",
+      "required": [
+        "at",
+        "values",
+        "bound"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "description": "The path of the fill in the record, for example content.items[0].",
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^(content|fixed)[a-z0-9.\\[\\]]*$"
+        },
+        "values": {
+          "description": "The bindings that the fill names.",
+          "type": "object",
+          "maxProperties": 100
+        },
+        "bound": {
+          "description": "The meanings that the region permits for each bound field.",
+          "type": "object",
+          "maxProperties": 200
         }
       }
     }

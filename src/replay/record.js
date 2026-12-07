@@ -2,9 +2,13 @@
 // screen of an answer, and validateReplay checks a record. src/replay/show.js shows it. A record is JSON data. It has
 // the fills, the rows of the start page of each bound source, and the versions. It has no action binding.
 import SCHEMA from './record-v1.schema.json' with { type: 'json' };
+import { BOUND_CONTEXT, bindingErrors, boundDiagnostics, contextOf, isBindValue } from '../render/bind.js';
+import { errorTexts } from '../render/diagnostics.js';
+import { STORED_GROUPS, groupValue } from '../render/group.js';
 import { BRAND, CONTRACTS } from '../render/registry.js';
 import { VIEW_OPERATIONS, bindSource, checkView } from '../render/source.js';
 import { fillErrors, schemaErrors, versionProblem } from '../render/validate.js';
+import { GIVEN, sessionClearing, sessionCurrent, sessionShows, sessionToken } from '../session.js';
 import { KIT_VERSION } from '../version.js';
 import { PART_NODES, inReplay, startOf } from './mark.js';
 
@@ -47,6 +51,30 @@ function nested(value, found = []) {
 const available = (name, version) => own(CONTRACTS, name) && versionProblem(version, CONTRACTS[name].version) === null;
 const sourceOf = (fill) => (isObject(fill.data.source) ? fill.data.source : null);
 
+// The names of the bound values of a fill, at each depth.
+const bindNames = (fill) => nested(fill).flatMap(({ data }) => Object.values(data).filter(isBindValue).map(({ bind }) => bind));
+
+// The errors of the stored groups of an entry. Each open group has a stored row, and each closed one is closed in the view.
+function groupErrors({ view, rows, groups }, path) {
+  if (!view.group) return groups ? [`${path}.groups: the view has no group`] : [];
+  if (!groups) return [`${path}.groups: missing for a view with a group`];
+  const closed = new Set((view.group.collapsed ?? []).map(groupValue));
+  const counts = new Map();
+  for (const row of rows) {
+    const value = groupValue(row[view.group.column]);
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  const seen = new Set();
+  for (const [index, { value, collapsed, count }] of groups.entries()) {
+    const total = counts.get(value) ?? 0;
+    const agrees = collapsed ? closed.has(value) && total === 0 : !closed.has(value) && total > 0 && total <= count;
+    if (seen.has(value) || !agrees) return [`${path}.groups[${index}]: does not agree with the view and the rows`];
+    seen.add(value);
+  }
+  if ([...counts.keys()].some((value) => !seen.has(value))) return [`${path}.groups: missing the group of a row`];
+  return view.page && rows.length > view.page.size ? [`${path}.rows: more than one page`] : [];
+}
+
 // The errors of one source entry against its fill. The bind check of the kit checks the columns, the key and the rows.
 function sourceErrors(entry, fill, path) {
   const value = sourceOf(fill);
@@ -60,7 +88,8 @@ function sourceErrors(entry, fill, path) {
   if (bound.length) return bound.map((error) => `${path}: ${error}`);
   // A component that shows as text has no contract here, so each view operation is permitted.
   const operations = available(fill.component, fill.version) ? CONTRACTS[fill.component].data.source.operations : VIEW_OPERATIONS;
-  return checkView(root, replayFill(fill, entry).data.source, operations).map((error) => `${path}: ${error}`);
+  const errors = checkView(root, replayFill(fill, entry).data.source, operations).map((error) => `${path}: ${error}`);
+  return errors.length ? errors : groupErrors(entry, path);
 }
 
 // The fill that a replay shows for a source entry: the start view, with the stored rows as the first page.
@@ -70,7 +99,11 @@ export function replayFill(fill, { view }) {
 }
 
 // The spec that binds the stored rows of an entry.
-export const sourceSpec = ({ columns, key, rows }) => ({ columns, rows, ...(key === undefined ? {} : { key }) });
+export const sourceSpec = ({ columns, key, rows, groups }) => ({ columns, rows, ...(key === undefined ? {} : { key }), [STORED_GROUPS]: groups });
+
+// The bound context of an entry of values, or null with no entry. A value that does not fit throws a TypeError.
+export const storedContext = (entry) => (entry ? contextOf(entry.values, entry.bound, CONTRACTS, 'values') : null);
+export const valuesAt = ({ values = [] }, at) => values.find((entry) => entry.at === at) ?? null;
 
 // Read a record one time as JSON data. Gives { errors, record }: record is a copy, or null if the errors list is
 // not empty. A version that is not available is not an error, because the replay shows its values as text.
@@ -90,9 +123,24 @@ export function readReplay(value) {
   const names = new Set(fills.flatMap(({ fill }) => nested(fill).map(({ component }) => component)));
   for (const name of names) if (!own(record.contracts, name)) errors.push(`contracts: missing ${name}`);
   if (errors.length) return fail(errors);
+  const paths = new Set();
+  (record.values ?? []).forEach((entry, index) => {
+    const path = `values[${index}]`;
+    if (!fills.some(({ at }) => at === entry.at)) errors.push(`${path}.at: no component is at ${entry.at}`);
+    else if (paths.has(entry.at)) errors.push(`${path}.at: ${entry.at} has two entries`);
+    paths.add(entry.at);
+    for (const [name, binding] of Object.entries(entry.values)) errors.push(...bindingErrors(binding, `${path}.values.${name}`));
+  });
+  if (errors.length) return fail(errors);
   for (const { at, fill } of fills) {
-    if (asTextReason(record, fill)) continue;
-    errors.push(...fillErrors(fill, CONTRACTS).map((error) => `${at}.${error}`));
+    if (asTextReason(record, at, fill)) continue;
+    const entry = valuesAt(record, at);
+    try {
+      const found = entry ? errorTexts(boundDiagnostics(fill, CONTRACTS, storedContext(entry)).errors) : fillErrors(fill, CONTRACTS);
+      errors.push(...found.map((error) => `${at}.${error}`));
+    } catch (error) {
+      errors.push(`${at}: ${error.message}`);
+    }
   }
   const withSource = new Map(fills.filter(({ fill }) => sourceOf(fill)).map(({ at, fill }) => [at, fill]));
   const seen = new Set();
@@ -112,10 +160,12 @@ export function validateReplay(value) {
 }
 
 // The reason to show a fill as text, or null.
-function asTextReason(record, fill) {
+function asTextReason(record, at, fill) {
   const parts = nested(fill);
   const old = parts.find(({ component, version }) => !available(component, record.contracts[component]) || !available(component, version));
   if (old) return `The component ${old.component} ${record.contracts[old.component]} is not available.`;
+  const known = valuesAt(record, at)?.values ?? {};
+  if (bindNames(fill).some((name) => !own(known, name))) return 'The record does not contain each bound value.';
   return parts.some(({ component }) => component === 'image') ? 'The record does not contain the image file.' : null;
 }
 
@@ -125,7 +175,7 @@ export function missingParts(record, { theme = 'default' } = {}) {
   const reasons = new Set();
   const asText = new Set();
   for (const { at, fill } of fillsOf(record)) {
-    const reason = asTextReason(record, fill);
+    const reason = asTextReason(record, at, fill);
     if (!reason) continue;
     reasons.add(reason);
     asText.add(at);
@@ -165,6 +215,37 @@ function contentOf(target, messageId) {
   return { content: { kind: 'arrange', region, items }, elements, take };
 }
 
+// The bound values of one element that its fill names, and the bound fields of its region. Null with no bound values.
+function valuesOfElement(at, element) {
+  const context = element[BOUND_CONTEXT];
+  if (!context) return null;
+  const names = new Set(bindNames(element.fill));
+  const values = Object.fromEntries(Object.entries(context.values).filter(([name]) => names.has(name)));
+  return { at, values, bound: { ...context.bound } };
+}
+
+// The parts of a record that come from the page, and the elements of their fills. It calls no read of a session.
+function collect(target, { versions = {}, fixed = [], producer, messageId }) {
+  const read = contentOf(target, messageId);
+  const regions = fixed.map(({ name, elements }, region) => ({ name,
+    fills: [...elements].map((element, index) => read.take(element, `fixed[${region}].fills[${index}]`)) }));
+  const sources = [...read.elements].filter(([, element]) => sourceOf(element.fill)).map(([at, element]) => {
+    const start = startOf(element);
+    const { source: name } = sourceOf(element.fill);
+    if (!start) throw new TypeError(`${at}: the first page of the source ${name} is not open`);
+    if (!own(versions, name)) throw new TypeError(`versions: missing the version of the source ${name}`);
+    return { at, name, version: versions[name], ...start };
+  });
+  const values = [...read.elements].map(([at, element]) => valuesOfElement(at, element)).filter(Boolean);
+  const contracts = {};
+  for (const element of read.elements.values()) {
+    for (const { component } of nested(element.fill)) contracts[component] = CONTRACTS[component].version;
+  }
+  const made = producer ?? read.producer;
+  return { elements: [...read.elements], parts: { contracts, ...(made === undefined ? {} : { producer: made }), content: read.content, sources,
+    ...(values.length ? { values } : {}), fixed: regions } };
+}
+
 // Make the record of a target as it shows now: a kit element, a region element of a surface, or a thread with
 // options.messageId. The start page of each bound source must be open. options gives the values that only the page
 // knows: versions (source name to version), theme, fixed ([{ name, elements }]) and producer. Gives { errors, record }.
@@ -173,25 +254,21 @@ export function captureReplay(target, options = {}) {
     if (!isObject(options)) throw new TypeError('options: must be an object');
     const unknown = Object.keys(options).find((key) => !OPTION_KEYS.includes(key));
     if (unknown !== undefined) throw new TypeError(`options: unknown key ${unknown.slice(0, 40)}`);
-    const { versions = {}, theme = 'default', fixed = [], producer, messageId } = options;
+    const given = { ...options };
     if (inReplay(target)) throw new TypeError('target: is in a replay');
-    const read = contentOf(target, messageId);
-    const regions = fixed.map(({ name, elements }, region) => ({ name,
-      fills: [...elements].map((element, index) => read.take(element, `fixed[${region}].fills[${index}]`)) }));
-    const sources = [...read.elements].filter(([, element]) => sourceOf(element.fill)).map(([at, element]) => {
-      const start = startOf(element);
-      const { source: name } = sourceOf(element.fill);
-      if (!start) throw new TypeError(`${at}: the first page of the source ${name} is not open`);
-      if (!own(versions, name)) throw new TypeError(`versions: missing the version of the source ${name}`);
-      return { at, name, version: versions[name], ...start };
-    });
-    const contracts = {};
-    for (const element of read.elements.values()) {
-      for (const { component } of nested(element.fill)) contracts[component] = CONTRACTS[component].version;
+    // During a clear, an owner can still have the content of the old session.
+    if (sessionClearing()) throw new TypeError('target: the session changes now');
+    const { at: count } = sessionToken(null);
+    const { elements, parts } = collect(target, given);
+    if (!sessionShows(target)) throw new TypeError('target: the session is not current');
+    for (const [at, element] of elements) {
+      if (!sessionCurrent(element, element[GIVEN])) throw new TypeError(`${at}: the fill does not belong to the current session`);
     }
-    const made = producer ?? read.producer;
-    return Object.freeze(readReplay({ format: SCHEMA.properties.format.const, captured: new Date().toISOString(), kit: KIT_VERSION,
-      theme, contracts, ...(made === undefined ? {} : { producer: made }), content: read.content, sources, fixed: regions }));
+    // The checks call the read function of the page. It can change a session or fill an element, so compare again.
+    const same = sessionToken(null).at === count && JSON.stringify(collect(target, given).parts) === JSON.stringify(parts);
+    if (!same) throw new TypeError('target: the content changed during the capture');
+    const { theme = 'default' } = given;
+    return Object.freeze(readReplay({ format: SCHEMA.properties.format.const, captured: new Date().toISOString(), kit: KIT_VERSION, theme, ...parts }));
   } catch (error) {
     return Object.freeze({ errors: list([String(error?.message ?? error)]), record: null });
   }

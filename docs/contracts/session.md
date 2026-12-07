@@ -55,7 +55,7 @@ On a change or a sign-out, the kit clears each owner of the session, in the same
 3. Each queue that `queueActions` connected closes and removes its listeners. It sends nothing more. Its records stay in the store for their principal. Connect the queue of the new principal with `queueActions` again. See "A queue and its session".
 4. Each region of each `surface` shows its default page content again. The nearest session of the region governs it, also when the root of the surface is above the root of the session. A later `surface` over a region with no arranged item takes the children of that time as the default content.
 5. Each field, form, data grid, upload, action button and approval queue removes what the person gave: typed text, changes that are not sent, an open cell editor, chosen files, an open confirm step, a pending state and a receipt. Then it shows the fill of the page again. The action binding of the page stays. No edit or action event goes out for the removed text.
-6. Each [replay](replay.md) leaves the page.
+6. Each [replay](replay.md) leaves the page. `captureReplay` makes a record only from content of the present session.
 
 A thread removes also the final messages of the old session. They are data of the old person.
 

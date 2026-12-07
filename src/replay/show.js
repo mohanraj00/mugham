@@ -2,12 +2,16 @@
 // shadow root of one host. Each component with a source gets the stored rows on a root of its own, so the fetch of
 // the page is never called. No action is bound, and only the controls in VIEW_CONTROLS are active.
 import { CARD_MESSAGE_ACTOR } from '../components/index.js';
+import { BOUND_CONTEXT, isBindValue } from '../render/bind.js';
 import { BASE, EDGE, el, sheet } from '../render/dom.js';
 import { BRAND, registeredTag } from '../render/registry.js';
 import { bindSource } from '../render/source.js';
-import { discardResult, onSessionChange, sessionAccepts } from '../session.js';
+import { discardResult, onSessionChange, sessionAccepts, sessionStays, sessionToken, watchConnect } from '../session.js';
 import { markReplay } from './mark.js';
-import { isFill, missingParts, readReplay, replayFill, sourceSpec } from './record.js';
+import { isFill, missingParts, readReplay, replayFill, sourceSpec, storedContext, valuesAt } from './record.js';
+
+// The host of a replay. It is an element with a connect callback, so the kit sees a move of a replay that has only text.
+const TAG = 'mu-replay';
 
 const NOTICE = 'The replay did not show because the record did not match the rules of the replay.';
 const CONTROLS = 'button, input, select, textarea, a[href], summary, [contenteditable]:not([contenteditable="false"])';
@@ -58,11 +62,12 @@ const who = ({ type, id, name }) => `${type} ${id}${name ? ` (${name})` : ''}`;
 const plain = (value) => (value === null ? '' : String(value));
 
 // The stored values of a fill as text. A link, an image and markup in a value stay text.
-function valueText(value) {
-  if (isFill(value)) return fillText(value);
-  if (Array.isArray(value)) return el('ul', {}, ...value.map((item) => el('li', {}, valueText(item))));
+function valueText(value, values) {
+  if (isFill(value)) return fillText(value, null, values);
+  if (Array.isArray(value)) return el('ul', {}, ...value.map((item) => el('li', {}, valueText(item, values))));
+  if (isBindValue(value) && Object.hasOwn(values, value.bind)) return valueText(values[value.bind], {});
   if (value !== null && typeof value === 'object') {
-    return el('dl', {}, ...Object.entries(value).flatMap(([key, item]) => [el('dt', {}, key), el('dd', {}, valueText(item))]));
+    return el('dl', {}, ...Object.entries(value).flatMap(([key, item]) => [el('dt', {}, key), el('dd', {}, valueText(item, values))]));
   }
   return plain(value);
 }
@@ -73,11 +78,11 @@ function rowsText({ columns, rows }, label) {
       el('tbody', {}, ...rows.map((row) => el('tr', {}, ...columns.map(({ name }) => el('td', {}, plain(row[name]))))))));
 }
 
-function fillText(fill, entry = null) {
+function fillText(fill, entry = null, values = {}) {
   const { source, ...data } = fill.data;
   const author = fill.slots?.authorship;
   return el('div', { class: 'values' }, el('p', { class: 'muted' }, `${fill.component} ${fill.version}`),
-    valueText(entry ? data : fill.data), entry ? rowsText(entry, `Stored rows of ${entry.name}`) : null,
+    valueText(entry ? data : fill.data, values), entry ? rowsText(entry, `Stored rows of ${entry.name}`) : null,
     fill.slots?.citation ? el('p', { class: 'muted' }, `Source: ${fill.slots.citation.source}, ${fill.slots.citation.locator}`) : null,
     author ? el('p', { class: 'muted' }, `Author: ${who(author)}`) : null);
 }
@@ -150,24 +155,35 @@ function details({ kit, theme, contracts, sources, producer }) {
 
 // Show a record read-only at the end of parent. theme is the name of the theme that the page shows now. With a
 // session bound above parent, session is the session value of the call that asked for the record. Gives
-// { errors, state, remove }. state is full, partial, refused (only a notice shows) or late (nothing shows).
+// { errors, state, remove }. state is full, partial, refused (only a notice shows) or late (nothing shows). A parent that
+// is not on the page has no session that the kit can compare, so nothing shows there.
 export function showReplay(parent, value, { theme = 'default', session } = {}) {
-  if (!sessionAccepts(parent, session)) {
+  const nothing = (error, state) => Object.freeze({ errors: Object.freeze([error]), state, remove() {} });
+  if (!parent?.isConnected) return nothing('parent: must be on the page', 'refused');
+  const late = () => {
     discardResult(parent, null, 'replay');
-    return Object.freeze({ errors: Object.freeze(['(replay): the record does not belong to the current session']), state: 'late', remove() {} });
-  }
+    return nothing('(replay): the record does not belong to the current session', 'late');
+  };
+  if (!sessionAccepts(parent, session)) return late();
+  const token = sessionToken(parent);
   const { errors, record } = readReplay(value);
-  const host = el('div', { role: 'group', 'aria-label': 'Replay' });
+  if (!customElements.get(TAG)) customElements.define(TAG, watchConnect(class extends HTMLElement {}));
+  const host = el(TAG, { role: 'group', 'aria-label': 'Replay' });
   const root = host.attachShadow({ mode: 'open' });
   root.adoptedStyleSheets = [BASE, CSS];
   markReplay(host);
   let stopMarks = () => {};
-  let stopSession = () => {};
+  // The page can keep the host, so it also loses its content.
   const remove = () => {
     stopMarks();
-    stopSession();
+    root.replaceChildren();
     host.remove();
   };
+  // The replay is an owner before it has content, so a change during the paint also clears it.
+  onSessionChange(host, () => {
+    host.dataset.state = 'late';
+    remove();
+  }, () => root.replaceChildren());
   const reasons = new Set();
   const label = el('div', { class: 'label' });
   const setLabel = () => {
@@ -188,8 +204,9 @@ export function showReplay(parent, value, { theme = 'default', session } = {}) {
     const place = (at, fill) => {
       const entry = entries.get(at) ?? null;
       const box = el('div');
-      if (missing.asText.has(at)) box.append(fillText(fill, entry));
-      else shown.push({ box, entry, fill });
+      const bound = valuesAt(record, at);
+      if (missing.asText.has(at)) box.append(fillText(fill, entry, bound?.values));
+      else shown.push({ box, entry, fill, bound });
       if (entry && entry.total > entry.rows.length) {
         box.append(el('p', { class: 'muted' }, `The record has ${entry.rows.length} of ${entry.total} rows.`));
       }
@@ -208,7 +225,7 @@ export function showReplay(parent, value, { theme = 'default', session } = {}) {
       ...record.fixed.map(({ name, fills }, at) => region(name, ...fills.map((fill, index) => place(`fixed[${at}].fills[${index}]`, fill)))),
       details(record)));
     // Each element is below the marked host before it gets its fill, so it sends no event and reads no page binding.
-    for (const { box, entry, fill } of shown) mountStored(box, entry, fill, content.actor, (reason) => {
+    for (const { box, entry, fill, bound } of shown) mountStored(box, entry, fill, bound, content.actor, (reason) => {
       reasons.add(reason);
       setLabel();
     });
@@ -217,14 +234,15 @@ export function showReplay(parent, value, { theme = 'default', session } = {}) {
     stopMarks = deactivate(root);
   }
   parent.append(host);
-  stopSession = onSessionChange(host, remove);
+  // The check of the record and the paint can call page code. If the session changed there, the replay is clear again.
+  if (!sessionStays(host, token)) return late();
   return Object.freeze({ errors, get state() { return host.dataset.state; }, remove });
 }
 
-function mountStored(box, entry, fill, messageActor, fail) {
+function mountStored(box, entry, fill, bound, messageActor, fail) {
   const asText = () => {
     box.querySelector(':scope > [data-replay]')?.remove();
-    box.prepend(fillText(fill, entry));
+    box.prepend(fillText(fill, entry, bound?.values));
     fail(`The component ${fill.component} cannot show the stored values.`);
   };
   const tag = registeredTag(fill.component) ?? `mu-${fill.component}`;
@@ -237,6 +255,7 @@ function mountStored(box, entry, fill, messageActor, fail) {
   element.dataset.replay = '';
   box.prepend(element);
   if (messageActor && ['card', 'card-grid'].includes(fill.component)) element[CARD_MESSAGE_ACTOR] = messageActor;
+  if (bound) element[BOUND_CONTEXT] = storedContext(bound);
   if (fill.slots?.authorship) element.actor = fill.slots.authorship;
   element.fill = entry ? replayFill(fill, entry) : fill;
   const refused = () => element.dataset.state === 'refused';

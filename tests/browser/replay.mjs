@@ -33,9 +33,9 @@ const HELPERS = `window.rp = {
     return words.replace(/\\s+/g, ' ').trim();
   },
   button: (words) => [...document.querySelectorAll('#loan > .controls button')].find((node) => node.textContent.trim() === words),
-  host: () => document.querySelector('#stored > div'),
+  host: () => document.querySelector('#stored > mu-replay'),
   inside: (selector) => rp.all(selector, rp.host().shadowRoot),
-  rows: (root) => rp.all('tbody tr', root).map((row) => [...row.children].slice(0, 2).map((cell) => cell.textContent).join(' ')),
+  rows: (root) => rp.all('tbody tr', root).map((row) => [...row.children].filter((cell) => !cell.querySelector('[part="expand"]')).slice(0, 2).map((cell) => cell.textContent).join(' ')),
   live: () => rp.rows(document.querySelector('[data-mu-region="answer"]')),
   stored: () => rp.rows(rp.host().shadowRoot),
   calls: () => document.getElementById('calls').textContent,
@@ -157,6 +157,139 @@ const SESSION = `(async () => {
   const left = place.children.length;
   place.remove();
   return { late, hosts, shown, left, kinds };
+})()`;
+
+// The session cases of tests/session-places.test.mjs in a browser. Each case gives its name if it does not hold. A capture has
+// no content of an old session, a replay clears as each other owner does, and no fetch or event goes out.
+const PLACES = `(async () => {
+  const { bindSession, bindSource, captureReplay, createKit, fill, surface } = await import('/src/kit.js');
+  const { showReplay } = await import('/src/replay/show.js');
+  const TEXT = 'Loan of Ana';
+  const AGENT = { type: 'agent', id: 'loan-helper' };
+  const kit = createKit({ actor: AGENT });
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 40));
+  const columns = [{ name: 'id', type: 'text' }, { name: 'title', type: 'text' }, { name: 'state', type: 'enum', values: ['open', 'late'] }];
+  const rows = [{ id: 'A-1', title: TEXT, state: 'open' }, { id: 'A-2', title: 'Closed row', state: 'late' }, { id: 'A-3', title: TEXT, state: 'open' }];
+  const due = { amount_due: { value: '80.00', label: 'Amount due', unit: 'EUR', subject: TEXT, meaning: 'amount-due' } };
+  const desk = (value = 'ana#1') => {
+    const node = document.createElement('section');
+    document.querySelector('#loan').append(node);
+    const place = { node, shared: value, at: 0, reads: 0, call: null };
+    place.session = value && bindSession(node, { value, read: () => { if ((place.reads += 1) === place.at) place.call(); return place.shared; } }).session;
+    return place;
+  };
+  const view = { group: { column: 'state', collapsed: ['late'] }, expand: { key: 'A-3' } };
+  const targets = {
+    card: ({ node }) => {
+      const card = kit.mount('card', { title: TEXT }, { parent: node });
+      return { target: card, again: () => { card.fill = kit.outer('card', { title: 'Newer' }); } };
+    },
+    values: ({ node }) => {
+      const box = document.createElement('div');
+      const region = document.createElement('div');
+      region.dataset.muRegion = 'answer';
+      box.append(region);
+      node.append(box);
+      const give = (values, card) => surface(box, { regions: [{ name: 'answer', allow: ['card'], max: 1, ...(values ? { bound: { 'fact.value': ['amount-due'] } } : {}) }],
+        actor: AGENT, ...(values ? { values } : {}) }).arrange({ arrange: 'answer', items: [fill('card', card)] }, { session: 'ana#1' });
+      give(due, { title: 'Loan', facts: [fill('fact', { value: { bind: 'amount_due' } })] });
+      return { target: region, top: box, again: () => give(null, { title: 'Newer' }) };
+    },
+    thread: ({ node }) => {
+      const thread = document.createElement('mu-thread');
+      node.append(thread);
+      thread.push({ type: 'TEXT_MESSAGE_START', messageId: 'm1', role: 'assistant', metadata: { mugham: { actor: AGENT } } }, { session: 'ana#1' });
+      thread.push({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'm1', delta: TEXT }, { session: 'ana#1' });
+      thread.push({ type: 'TEXT_MESSAGE_END', messageId: 'm1' }, { session: 'ana#1' });
+      return { target: thread, options: { messageId: 'm1' } };
+    },
+    table: ({ node }) => {
+      let calls = 0;
+      bindSource(node, 'loans', { columns, key: 'id', fetch: async () => ((calls += 1) === 1 ? rows : []) });
+      const data = { label: 'Loans', columns: ['Title'], source: { source: 'loans', columns: ['title'], view } };
+      const table = kit.mount('table', data, { parent: node });
+      return { target: table, again: () => { table.fill = kit.outer('table', { ...data, label: 'Newer' }); } };
+    },
+  };
+  const ends = {
+    change: (place) => { place.shared = 'ben#1'; place.session.change('ben#1'); },
+    end: (place) => { place.shared = null; place.session.end(); },
+    stale: (place) => { place.shared = 'ben#1'; },
+    move: (place, node) => { const other = desk('ben#1'); other.node.append(node); },
+    'move out': (place, node) => { desk(null).node.append(node); },
+    'off the page': (place, node) => { node.remove(); place.shared = 'ben#1'; place.session.change('ben#1'); place.node.append(node); },
+  };
+  const take = ({ target, options }) => captureReplay(target, { versions: { loans: 'v1' }, ...options });
+  const wrong = [];
+  let cases = 0;
+  const is = (name, ok) => { cases += 1; if (!ok) wrong.push(name); };
+  const clean = () => { for (const node of document.querySelectorAll('#loan > section:not([id])')) node.remove(); };
+  const records = {};
+  for (const [name, make] of Object.entries(targets)) {
+    const first = desk();
+    const made = make(first);
+    await wait();
+    const { record, errors } = take(made);
+    records[name] = record;
+    is(name + ': the present session ' + errors, JSON.stringify(record).includes(TEXT) && !JSON.stringify(record).includes('Closed row'));
+    for (const [how, end] of Object.entries(ends)) {
+      const place = desk();
+      const each = make(place);
+      await wait();
+      end(place, each.top ?? each.target);
+      is(name + ': capture after ' + how, !JSON.stringify(take(each)).includes(TEXT));
+      await wait();
+      is(name + ': later capture after ' + how, !JSON.stringify(take(each)).includes(TEXT));
+    }
+    for (const how of ['change', 'end', ...(made.again ? ['fill'] : [])]) {
+      for (const at of [1, 2]) {
+        const place = desk();
+        const each = make(place);
+        await wait();
+        let called = false;
+        Object.assign(place, { at, reads: 0, call: () => { called = true; if (how === 'fill') each.again(); else ends[how](place); } });
+        is(name + ': read ' + at + ' calls ' + how, JSON.stringify(take(each)).includes(TEXT) === !called);
+      }
+    }
+    clean();
+  }
+  for (const [name, record] of Object.entries(records)) {
+    for (const [how, end] of Object.entries(ends)) {
+      if (how === 'stale') continue;
+      const place = desk();
+      const box = document.createElement('div');
+      place.node.append(box);
+      const replay = showReplay(box, record, { session: 'ana#1' });
+      await wait();
+      const [host] = box.children;
+      is(name + ': the replay shows ' + replay.state, replay.state === 'full' && rp.text(host.shadowRoot).includes(TEXT));
+      end(place, box);
+      is(name + ': the replay after ' + how, box.children.length === 0 && !rp.text(host.shadowRoot).includes(TEXT) && replay.state === 'late');
+    }
+    for (const how of ['change', 'end']) {
+      for (const at of [1, 2, 3]) {
+        const place = desk();
+        let called = false;
+        Object.assign(place, { at, call: () => { called = true; ends[how](place); } });
+        const replay = showReplay(place.node, record, { session: 'ana#1' });
+        await wait();
+        is(name + ': a replay, read ' + at + ' calls ' + how, place.node.children.length === (called ? 0 : 1) && (replay.state === 'late') === called);
+      }
+    }
+    is(name + ': a parent off the page', showReplay(document.createElement('div'), record).state === 'refused');
+    clean();
+  }
+  const place = desk();
+  let calls = 0;
+  bindSource(place.node, 'loans', { columns, key: 'id', fetch: async () => { calls += 1; return rows; } });
+  showReplay(place.node, records.table, { session: 'ana#1' });
+  await wait();
+  const inside = (name) => rp.all('[part="' + name + '"]', place.node.children[0].shadowRoot);
+  const controls = ['group', 'group-toggle', 'expand', 'filter'].map((name) => [name, inside(name).length, inside(name).every((node) => node.disabled)]);
+  for (const node of [...inside('group-toggle'), ...inside('expand')]) node.click();
+  const text = rp.text(place.node.children[0].shadowRoot);
+  clean();
+  return { cases, wrong, calls, controls, text };
 })()`;
 
 const inPlace = (item) => item.left >= 0 && item.right <= item.viewport && item.scroll <= 0 && item.width >= item.least && item.height >= item.least;
@@ -348,6 +481,13 @@ async function main() {
       step(view, 'a replay of an old session does not show and gives one replay discard', late.late === 'late' && late.hosts === 0
         && JSON.stringify(late.kinds) === '["replay"]', late);
       step(view, 'a session change removes the replay', late.shown === 1 && late.left === 0, late);
+
+      watch.beat(`${view}: the session of each capture and replay`);
+      const places = await run(PLACES);
+      step(view, 'a capture and a replay have no content of an old session', places.cases > 100 && places.wrong.length === 0, [places.cases, places.wrong]);
+      step(view, 'a replay keeps the groups and the open row, its controls are not active, and no fetch goes out', places.calls === 0
+        && JSON.stringify(places.controls) === '[["group",1,true],["group-toggle",2,true],["expand",2,true],["filter",1,true]]'
+        && places.text.includes('open (2 rows)') && places.text.includes('late (1 row)'), places);
     }
     await session.send('Emulation.clearDeviceMetricsOverride', {}, sessionId);
     report.steps.push(...await coverSteps(session, sessionId));

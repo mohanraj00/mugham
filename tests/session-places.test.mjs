@@ -171,6 +171,8 @@ const { deliverReceipt } = await import('../src/actions/action.js');
 const { memoryStore, openQueue } = await import('../src/offline/queue.js');
 const { pressFollowUp } = await import('../src/render/follow-up-view.js');
 const { groupSelect, sourceViewRows } = await import('../src/render/group-view.js');
+const { captureReplay, validateReplay } = await import('../src/replay/record.js');
+const { showReplay } = await import('../src/replay/show.js');
 define();
 
 const ANA = 'ana@north#1';
@@ -2712,6 +2714,330 @@ test('a surface can show grouped source rows and a bound value before and after 
   } finally { later.open(); top.remove(); }
 });
 
+// The capture and the replay (docs/contracts/replay.md, "The session"). A record has only content of the present session of
+// its target, and a shown replay is an owner as a thread or a region is.
+const VERSIONS = { versions: { loans: 'v1', fixed: 'v1' } };
+const TARGETS = {
+  card: (desk) => {
+    const node = kit.mount('card', { title: TEXT }, { parent: desk });
+    return { node, fillAgain: () => { node.fill = kit.outer('card', { title: 'Newer' }); } };
+  },
+  region: (desk, value) => {
+    const { box, region } = regionIn(desk);
+    const on = work(box);
+    const give = (title) => on.arrange({ arrange: 'answer', items: [fill('card', { title })] }, { session: value });
+    assert.deepEqual(give(TEXT), []);
+    return { node: region, top: box, fillAgain: () => give('Newer') };
+  },
+  'region with values': (desk, value) => {
+    const { box, region } = regionIn(desk);
+    const on = valueSurface(box, due('80.00', TEXT));
+    assert.deepEqual(on.arrange(DUE_ITEM, { session: value }), []);
+    return { node: region, top: box, fillAgain: () => valueSurface(box).arrange({ arrange: 'answer', items: [fill('card', { title: 'Newer' })] }, { session: value }) };
+  },
+  thread: (desk, value) => {
+    const node = thread(desk);
+    for (const event of message()) node.push(event, { session: value });
+    paint();
+    // A final message stays until the session changes, so the page cannot fill it again.
+    return { node, options: { messageId: node.messages[0].messageId } };
+  },
+  table: (desk) => {
+    bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => { const first = !desk.opened; desk.opened = true; return first ? ROWS : []; } });
+    const node = kit.mount('table', SOURCES.table, { parent: desk });
+    return { node, fillAgain: () => { node.fill = kit.outer('table', { ...SOURCES.table, label: 'Newer' }); } };
+  },
+  'fixed rows': (desk) => {
+    assert.deepEqual(rowsOn(desk, TEXT), []);
+    const node = kit.mount('table', FIXED_TABLE, { parent: desk });
+    return { node, fillAgain: () => { node.fill = kit.outer('table', { ...SOURCES.table, label: 'Newer' }); } };
+  },
+};
+const take = ({ node, options }) => captureReplay(node, { ...VERSIONS, ...options });
+const ENDS = {
+  change: ({ record, session }) => { record.value = BEN; session.change(BEN); },
+  'sign-out': ({ record, session }) => { record.value = null; session.end(); },
+  'a shared record of another tab': ({ record }) => { record.value = BEN; },
+  'a move to another session': ({ node }) => { open(BEN).desk.append(node); },
+  'a move to a place with no session': ({ node }) => { plain().append(node); },
+  'a change while it is off the page': ({ desk, node, record, session }) => { node.remove(); record.value = BEN; session.change(BEN); desk.append(node); },
+};
+for (const [name, make] of Object.entries(TARGETS)) {
+  test(`capture of ${name}: the record of the present session has the content`, async () => {
+    const { desk } = open();
+    const target = make(desk, ANA);
+    await ticks();
+    const { errors, record } = take(target);
+    assert.deepEqual(errors, []);
+    assert.ok(JSON.stringify(record).includes(TEXT));
+    assert.deepEqual(validateReplay(record), []);
+    leave(desk);
+  });
+  for (const [how, end] of Object.entries(ENDS)) {
+    test(`capture of ${name}: no content of the old session after ${how}`, async () => {
+      const place = open();
+      const target = make(place.desk, ANA);
+      await ticks();
+      end({ ...place, node: target.top ?? target.node });
+      assert.ok(!JSON.stringify(take(target)).includes(TEXT), 'in the same task');
+      await ticks();
+      assert.ok(!JSON.stringify(take(target)).includes(TEXT), 'later');
+    });
+  }
+  for (const how of name === 'thread' ? ['change', 'end'] : ['change', 'end', 'fill']) {
+    test(`capture of ${name}: a read that calls ${how} gives no old content`, async () => {
+      let calls = 0;
+      for (let number = 0; number <= 4; number += 1) {
+        const desk = plain();
+        const hook = { at: 0, reads: 0 };
+        const { session } = bindSession(desk, { value: ANA, read: () => { if ((hook.reads += 1) === hook.at) hook.call(); return session.value; } });
+        const target = make(desk, ANA);
+        await ticks();
+        let called = false;
+        Object.assign(hook, { at: number, reads: 0, call: () => {
+          called = true;
+          if (how === 'change') session.change(BEN);
+          else if (how === 'end') session.end();
+          else target.fillAgain();
+        } });
+        const words = JSON.stringify(take(target));
+        assert.equal(words.includes(TEXT), !called, `read ${number}`);
+        calls += called;
+        hook.at = 0;
+        leave(desk);
+      }
+      assert.ok(calls > 0);
+    });
+  }
+}
+test('a capture in a clear gives no record', async () => {
+  const { desk, record, session } = open();
+  const held = [];
+  bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', fetch: (signal) => new Promise(() => {
+    (signal?.signal ?? signal)?.addEventListener('abort', () => held.push(take(late)));
+  }) });
+  kit.mount('table', SOURCES.table, { parent: desk });
+  const late = TARGETS.thread(desk, ANA);
+  await ticks();
+  assert.deepEqual(take(late).errors, []);
+  record.value = BEN;
+  session.change(BEN);
+  assert.equal(held.length, 1);
+  assert.ok(!JSON.stringify(held).includes(TEXT));
+  leave(desk);
+});
+
+test('a capture gives nothing if the read of a fixed region changes the session of the target', async () => {
+  const first = open();
+  const second = open();
+  const { node } = TARGETS.card(first.desk, ANA);
+  const fixed = kit.mount('card', { title: 'Fixed' }, { parent: second.desk });
+  await ticks();
+  const both = { node, options: { fixed: [{ name: 'side', elements: [fixed] }] } };
+  assert.deepEqual(take(both).errors, []);
+  let change = () => { change = null; ENDS.change(first); };
+  Object.defineProperty(second.record, 'value', { get: () => { change?.(); return ANA; } });
+  const late = take(both);
+  assert.equal(change, null);
+  assert.equal(late.record, null);
+  leave(first.desk);
+  leave(second.desk);
+});
+
+// The records of a past answer: with kit elements, with text only, and with a component that the kit does not have.
+async function stored() {
+  const { desk } = open();
+  const records = {};
+  for (const name of ['card', 'table', 'region with values', 'thread']) {
+    const part = new Page('div');
+    desk.append(part);
+    const target = TARGETS[name](part, ANA);
+    await ticks();
+    records[name] = take(target).record;
+  }
+  leave(desk);
+  const old = structuredClone(records.card);
+  old.contracts.card = old.content.fill.version = '9.0.0';
+  return { ...records, 'old component': old };
+}
+const PAST = await stored();
+for (const [name, value] of Object.entries(PAST)) {
+  for (const [how, end] of Object.entries(ENDS)) {
+    if (how === 'a shared record of another tab') continue;
+    test(`replay of ${name}: ${how} clears it`, async () => {
+      const place = open();
+      const box = new Page('div');
+      place.desk.append(box);
+      const replay = showReplay(box, value, { session: ANA });
+      await ticks();
+      assert.equal(replay.state, name === 'old component' ? 'partial' : 'full');
+      assert.ok(shown(box).includes(TEXT));
+      const [host] = box.children;
+      end({ ...place, node: box });
+      assert.deepEqual([box.children.length, shown(host).includes(TEXT), replay.state], [0, false, 'late']);
+      await ticks();
+      box.append(host);
+      await ticks();
+      assert.ok(!shown(box).includes(TEXT), 'the page adds the node again');
+    });
+  }
+  for (const how of ['change', 'end']) {
+    test(`replay of ${name}: a read that calls ${how} shows no old content`, async () => {
+      for (let number = 0; number <= 8; number += 1) {
+        const desk = plain();
+        const hook = { at: 0, reads: 0 };
+        const { session } = bindSession(desk, { value: ANA, read: () => { if ((hook.reads += 1) === hook.at) hook.call(); return session.value; } });
+        let called = false;
+        Object.assign(hook, { at: number, call: () => { called = true; if (how === 'change') session.change(BEN); else session.end(); } });
+        const replay = showReplay(desk, value, { session: ANA });
+        await ticks();
+        assert.ok(called || number !== 1);
+        assert.deepEqual([shown(desk).includes(TEXT), replay.state === 'late', desk.children.length], called ? [false, true, 0] : [true, false, 1], `read ${number}`);
+        desk.remove();
+      }
+    });
+  }
+  test(`replay of ${name}: a parent that is not on the page shows nothing`, () => {
+    const box = new Page('div');
+    const replay = showReplay(box, value);
+    assert.deepEqual([replay.errors, replay.state, box.children.length], [['parent: must be on the page'], 'refused', 0]);
+  });
+  test(`replay of ${name}: no action, follow-up or fetch goes out`, async () => {
+    const { desk } = open();
+    let calls = 0;
+    const count = async () => { calls += 1; return ROWS; };
+    for (const source of ['loans', 'fixed']) bindSource(desk, source, { columns: COLUMNS, key: 'id', fetch: count });
+    bindFollowUp(desk, 'ask', { label: 'Ask', template: 'Tell me about {title}.' });
+    onAction(desk, () => { calls += 1; return null; });
+    const events = [];
+    for (const type of ['mu-action', 'mu-follow-up', 'mu-open', 'mu-edit', 'mu-upload', 'mu-refused']) desk.addEventListener(type, () => events.push(type));
+    const { state } = showReplay(desk, value, { session: ANA });
+    await ticks();
+    for (const each of deep(desk).filter((node) => node.tag === 'button')) { click(each); pressFollowUp(each, { isTrusted: true }); }
+    await ticks();
+    assert.deepEqual([calls, events], [0, []]);
+    assert.notEqual(state, 'refused');
+    leave(desk);
+  });
+}
+test('a replay takes the session of its parent only with its value', () => {
+  const { desk, record } = open();
+  for (const session of [undefined, BEN]) assert.equal(showReplay(desk, PAST.card, { session }).state, 'late');
+  record.value = BEN;
+  assert.equal(showReplay(desk, PAST.card, { session: ANA }).state, 'late');
+  assert.equal(desk.children.length, 0);
+  leave(desk);
+});
+for (const how of ['change', 'sign-out']) {
+  test(`a replay shows nothing if the read of its record calls ${how}`, () => {
+    const { desk, record, session } = open();
+    const value = { ...PAST.card, toJSON() { ENDS[how]({ record, session }); return PAST.card; } };
+    const replay = showReplay(desk, value, { session: ANA });
+    assert.equal(replay.state, 'late');
+    assert.equal(desk.children.length, 0);
+    leave(desk);
+  });
+}
+
+test('a press and a kit event in a replay give false', async () => {
+  const { desk } = open();
+  bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', rows: ROWS });
+  bindFollowUp(desk, 'ask', { label: 'Ask', template: 'Tell me about {title}.' });
+  const node = kit.mount('table', { ...SOURCES.table, follow_up: { followUp: 'ask', label: 'Ask' } }, { parent: desk });
+  await ticks();
+  const { errors, record } = take({ node });
+  assert.deepEqual(errors, []);
+  showReplay(desk, record, { session: ANA });
+  await ticks();
+  const host = desk.children.at(-1);
+  const buttons = deep(host).filter((each) => each.getAttribute?.('part') === 'follow-up');
+  assert.ok(buttons.length > 0);
+  for (const button of buttons) assert.equal(pressFollowUp(button, { isTrusted: true }), false);
+  const heard = [];
+  const inner = find(host, (each) => each.tag === 'mu-table');
+  inner.addEventListener('mu-open', () => heard.push('mu-open'));
+  assert.equal(inner.dispatchEvent(new CustomEvent('mu-open', { bubbles: true, composed: true })), false);
+  assert.deepEqual(heard, []);
+  leave(desk);
+});
+
+test('a record keeps only the bound values that its content uses, and a replay shows them', async () => {
+  const { desk } = open();
+  const { box, region } = regionIn(desk);
+  const on = valueSurface(box, { ...due('80.00', 'Loan of Ana'), other: { value: 'Hidden', label: 'Other', meaning: 'amount-due' } });
+  assert.deepEqual(on.arrange(DUE_ITEM, { session: ANA }), []);
+  const { errors, record } = take({ node: region });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(record.values, [{ at: 'content.items[0]', values: due('80.00', 'Loan of Ana'), bound: { 'fact.value': ['amount-due'] } }]);
+  const replay = showReplay(desk, record, { session: ANA });
+  assert.equal(replay.state, 'full');
+  const words = shown(desk.children.at(-1));
+  for (const text of ['80.00', 'Amount due', 'Loan of Ana', 'Fee schedule']) assert.ok(words.includes(text), text);
+  replay.remove();
+  // A record with no values stays valid, and its replay is partial.
+  const { values, ...rest } = record;
+  assert.deepEqual(validateReplay(rest), []);
+  const partial = showReplay(desk, rest, { session: ANA });
+  assert.equal(partial.state, 'partial');
+  assert.ok(shown(desk.children.at(-1)).includes('The record does not contain each bound value.'));
+  partial.remove();
+  const change = (call) => { const copy = structuredClone(record); call(copy.values); return validateReplay(copy).join(); };
+  assert.match(change((list) => { list[0].at = 'content.items[4]'; }), /^values\[0\]\.at: no component/);
+  assert.match(change((list) => { list.push(list[0]); }), /^values\[1\]\.at: .*two entries/);
+  assert.match(change((list) => { list[0].values.amount_due.value = 7; }), /values\.amount_due\.value/);
+  assert.match(change((list) => { list[0].values.amount_due.meaning = 'other'; }), /accepts amount-due/);
+  leave(desk);
+});
+
+for (const name of ['table', 'data-grid']) {
+  test(`${name}: the record has the start view with a closed group and an open row, and the replay controls are not active`, async () => {
+    const { desk } = open();
+    const all = [['A-1', 'One', 'open'], ['A-2', 'Two', 'late'], ['A-3', 'Three', 'open'], ['A-4', 'Four', 'late'], ['A-5', 'Five', 'open']]
+      .map(([id, title, state]) => ({ id, title, fee: 77, state }));
+    bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', rows: all });
+    const view = { group: { column: 'state', collapsed: ['late'] }, expand: { key: 'A-3' }, page: { size: 2, index: 0 } };
+    const node = kit.mount(name, { ...SOURCES[name], source: { ...SOURCES[name].source, view } }, { parent: desk });
+    await ticks();
+    const toggles = (root) => deep(root).filter((each) => each.getAttribute?.('part') === 'group-toggle').map((each) => each.getAttribute('aria-label') + ' ' + each.getAttribute('aria-expanded'));
+    const before = toggles(node);
+    const { errors, record } = take({ node });
+    assert.deepEqual(errors, []);
+    const [entry] = record.sources;
+    assert.deepEqual(entry.rows.map((row) => row.id), ['A-1', 'A-3']);
+    assert.deepEqual(entry.groups, [{ value: 'open', collapsed: false, count: 3 }]);
+    assert.deepEqual([entry.total, entry.columns.map((column) => column.name)], [3, ['id', 'title', 'state']], 'no column that does not show');
+    const whole = { ...view, page: { size: 25, index: 0 } };
+    node.fill = kit.outer(name, { ...SOURCES[name], source: { ...SOURCES[name].source, view: whole } });
+    await ticks();
+    const full = take({ node }).record;
+    assert.deepEqual(full.sources[0].groups, [{ value: 'open', collapsed: false, count: 3 }, { value: 'late', collapsed: true, count: 2 }]);
+    assert.ok(!JSON.stringify(full).includes('Two'), 'no row of a closed group');
+    for (const [value, labels] of [[record, before], [full, toggles(node)]]) {
+      const replay = showReplay(desk, value, { session: ANA });
+      await ticks();
+      const host = desk.children.at(-1);
+      assert.equal(replay.state, 'full');
+      assert.deepEqual(toggles(host), labels);
+      assert.ok(find(host, (each) => each.getAttribute?.('class') === 'row-details'), 'the open row');
+      const controls = deep(host).filter((each) => ['group', 'group-toggle', 'expand', 'filter'].includes(each.getAttribute?.('part')));
+      assert.ok(controls.length >= 5);
+      assert.ok(controls.every((each) => each.disabled === true));
+      replay.remove();
+    }
+    const change = (call) => { const copy = structuredClone(full); call(copy.sources[0]); return validateReplay(copy).join(); };
+    assert.match(change((each) => { delete each.groups; }), /^sources\[0\]\.groups: /);
+    assert.match(change((each) => { each.groups.pop(); each.groups[0].count = 1; }), /^sources\[0\]\.groups/);
+    assert.match(change((each) => { each.groups[1].collapsed = false; }), /^sources\[0\]\.groups/);
+    assert.match(change((each) => { each.groups.push(each.groups[1]); }), /^sources\[0\]\.groups/);
+    assert.match(change((each) => { delete each.view.group; }), /^sources\[0\]\.groups/);
+    assert.match(change((each) => { each.view.group.collapsed = []; }), /^sources\[0\]\.groups\[1\]: /);
+    assert.match(change((each) => { each.rows.push({ ...each.rows[0], id: 'A-9', state: 'late' }); each.total += 1; }), /^sources\[0\]\.groups\[1\]: /);
+    assert.match(change((each) => { each.groups.shift(); }), /^sources\[0\]\.groups: missing the group of a row/);
+    assert.match(change((each) => { each.view.page = { size: 2, index: 0 }; }), /^sources\[0\]\.rows: more than one page/);
+    leave(desk);
+  });
+}
+
 // Random orders of the same few calls, with a fixed seed. The expected result comes from docs/contracts/session.md, and
 // the model reads no state of the kit. Each content and each action has the name of the period of its session: the time
 // from a bind, a change or an end to the next one. Content from a time with no session belongs to the first session that
@@ -2724,6 +3050,8 @@ test('a surface can show grouped source rows and a bound value before and after 
 // - while the shared record does not agree, no new message and no new item shows, and no fetch or action goes out. The read
 //   of the record can also change the session of this tab;
 // - an action that shows as canceled does not go out after that, and one action never goes out with two keys.
+// - a capture gives only content of the present period of its target, and nothing while the shared record does not agree;
+// - a replay is content of the place where the page showed it, with the same rules as a message.
 // A read can also cancel or clear the actions of the queue, or change or end an outer session, one time at a later call.
 // Content that the kit must show is also checked, so a kit that shows nothing does not pass.
 const SEED = Number(process.env.MUGHAM_SEED ?? 314);
@@ -2849,6 +3177,12 @@ async function sequence(seed, seen) {
   });
   owners.queue = new Page('div');
   first.append(owners.queue);
+  owners.past = new Page('div');
+  pick(places).append(owners.past);
+  // The card is a fill of the page, so a change does not clear it. Only its capture is checked.
+  const card = kit.mount('card', { title: 'Page' }, { parent: pick(places) });
+  let cardName = null;
+  let records = ['card', 'table', 'thread'].map((name) => JSON.stringify(PAST[name]).replaceAll(TEXT, 'Past of-first'));
   const network = Object.assign(new EventTarget(), { online: false });
   let queue = null;
   let queueOf = null;
@@ -3017,6 +3351,45 @@ async function sequence(seed, seen) {
       for (const node of [owners.fixed, kept]) node.fill = kit.outer('table', FIXED);
       return `${place.name} ${name} ${errors.length ? 'refused' : 'done'}`;
     },
+    page() {
+      if (next() < 0.5) { const place = pick(places); place.append(card); return `card to ${place.name}`; }
+      cardName = label(card);
+      card.fill = kit.outer('card', { title: `Page of-${cardName}` });
+      return `card ${cardName}`;
+    },
+    capture() {
+      const [name, node] = pick(Object.entries({ card, card2: card, region, talk: owners.talk, talk2: talk, rows: owners.rows, fixed: owners.fixed, kept }));
+      const messageId = node.messages?.at(-1)?.messageId;
+      const { record, errors } = captureReplay(node, { versions: { loans: 'v1', fixed: 'v1' }, ...(messageId ? { messageId } : {}) });
+      check();
+      if (!record) return `${name} ${errors[0]}`;
+      const all = above(node);
+      const now = governs(node);
+      // Off the page, fixed rows stay rows of an outer session while its period is present.
+      const far = node === owners.fixed || node === kept ? (node.isConnected ? all : [...bound.values()]) : [];
+      const can = ['none', ...[now, ...far].map((each) => each?.period)];
+      const words = JSON.stringify(record);
+      const wrong = [...words.matchAll(/\bof-(\w+)/g)].map((match) => match[1]).find((each) => !can.includes(of(each)));
+      if (wrong) faults.push(`the record of ${name} has content of ${wrong}, and the session is ${now?.period ?? 'none'}`);
+      if (now?.stale || now?.value === null) faults.push(`a record of ${name} in a session that is not current`);
+      if (words.includes(' of-')) { records = [...records.slice(-5), words]; seen.captures += 1; }
+      return `${name} done`;
+    },
+    replay() {
+      const node = owners.past;
+      const value = next() < 0.8 ? period(node) : pick([...old, ...values()]);
+      const name = governs(node)?.stale ? NEVER : label(node, period(node) === 'none' ? 'none' : value);
+      const before = node.childNodes.length;
+      const { state } = showReplay(node, JSON.parse(pick(records).replace(/\bof-\w+/g, `of-${name}`)), { session: value });
+      const now = above(node)[0];
+      if (!node.isConnected) {
+        if (state !== 'refused' || node.childNodes.length > before) faults.push('a replay off the page shows');
+      } else if (!now || (now.value === value && !now.stale)) {
+        if (!['full', 'partial'].includes(state)) faults.push(`the replay of ${name} is ${state}`);
+        else seen.replays += 1;
+      }
+      return `${name} ${state}`;
+    },
     press() {
       if (!owners.press.isConnected) return null;
       const name = label(owners.press);
@@ -3120,8 +3493,8 @@ async function sequence(seed, seen) {
   };
   // These calls make or move content, so they come more often.
   const names = acts ? ['act', 'press', 'exit', 'exit', 'exit', 'record', 'record', 'record', 'withdraw', 'withdraw', 'withdraw', 'withdraw', 'network', 'network', 'arrange', 'change']
-    : nests ? ['fixed', 'fixed', 'outer', 'outer', 'change', 'bind', 'record']
-    : [...Object.keys(ops), 'push', 'push', 'arrange', 'move', 'move', 'detach', 'attach', 'act'];
+    : nests ? ['fixed', 'fixed', 'outer', 'outer', 'change', 'bind', 'record', 'capture', 'capture']
+    : [...Object.keys(ops), 'push', 'push', 'arrange', 'move', 'move', 'detach', 'attach', 'act', 'capture', 'capture', 'replay'];
   // Half of the pages give values or rows before the first bind.
   const start = [...(next() < 0.5 ? [pick(['surface', 'fixed'])] : []), 'bind', 'bind'];
   for (let step = 0; step < STEPS && !faults.length; step += 1) {
@@ -3154,7 +3527,7 @@ async function sequence(seed, seen) {
 }
 
 test(`${SEQUENCES} random sequences from the seed ${SEED} show and send nothing of an old session`, async () => {
-  const seen = { messages: 0, items: 0, values: 0, calls: 0, sends: 0, turns: 0, withdrawn: 0, outer: 0, cancel: 0, retry: 0, main: 0 };
+  const seen = { messages: 0, items: 0, values: 0, calls: 0, sends: 0, turns: 0, withdrawn: 0, outer: 0, captures: 0, replays: 0, cancel: 0, retry: 0, main: 0 };
   for (const name of GROUPED) for (const action of ['group', 'remove group', 'close group', 'open group', 'open row', 'close row']) {
     seen[`${name} ${action}`] = 0;
   }

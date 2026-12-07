@@ -161,6 +161,9 @@ export function watchConnect(type) {
       if (resets.has(at) && moved(at)) owners.push(at);
     }
     if (owners.length) clear(owners);
+    // A fill from a time with no session belongs to the first session that governs its element.
+    const now = switches && this[GIVEN]?.binding === null && this.isConnected ? sessionOf(this) : null;
+    if (now) this[GIVEN] = Object.freeze({ ...this[GIVEN], binding: now, value: now.value });
     connectedCallback?.call(this);
   };
   watched.add(value);
