@@ -317,6 +317,7 @@ export class ActionQueue {
   #order = 0;
   #loaded = null;
   #closed = false;
+  #stays = new Set();
   #release = null;
   #reconnect = () => { this.flush(); };
   #disconnect = () => { this.#changed(); };
@@ -496,11 +497,13 @@ export class ActionQueue {
   }
 
   // Connects the cancel events of the action elements and the steps of mu-action-queue below root to the queue.
-  // takes(element) tells if the queue can have the events of element. Returns a function that removes the listeners.
-  listen(root, takes = () => true) {
+  // takes(event) tells if the queue can have the event. If stays() gives false before a send, the queue closes.
+  // Returns a function that removes the listeners.
+  listen(root, takes = () => true, stays = () => true) {
+    this.#stays.add(stays);
     const cancel = (event) => {
       const key = event.detail?.key;
-      if (!takes(event.composedPath?.()[0] ?? event.target)) return;
+      if (!takes(event)) return;
       if (!this.#waiters.has(key) && !this.#find(key)) return;
       // The queue has the action, so the element must not cancel it by itself. The queue cancels the element
       // after the store removed the record.
@@ -508,7 +511,7 @@ export class ActionQueue {
       this.cancel(key);
     };
     const step = (event) => {
-      if (!takes(event.composedPath?.()[0] ?? event.target)) return;
+      if (!takes(event)) return;
       const { key, step: name } = event.detail ?? {};
       if (name === 'retry') this.retry(key);
       else if (name === 'cancel') this.cancel(key);
@@ -517,6 +520,7 @@ export class ActionQueue {
     root.addEventListener('mu-action-cancel', cancel);
     root.addEventListener('mu-queue-step', step);
     return () => {
+      this.#stays.delete(stays);
       root.removeEventListener('mu-action-cancel', cancel);
       root.removeEventListener('mu-queue-step', step);
     };
@@ -895,6 +899,7 @@ export class ActionQueue {
     let timer;
     // The queue reads its closed state in the same task as the call of the send function. After a close, the
     // credentials of the send function can be the credentials of a different person.
+    if (![...this.#stays].every((stays) => stays())) this.close();
     if (this.#closed) return UNSENT;
     let answer;
     try {

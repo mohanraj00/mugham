@@ -133,6 +133,7 @@ const { define } = await import('../src/thread/index.js');
 const { PERSON } = await import('../src/session.js');
 const { MuElement } = await import('../src/primitives/base.js');
 const { register } = await import('../src/render/registry.js');
+const { CATALOG } = await import('../src/render/catalog.js');
 const { bindFollowUp, bindSession, bindSource, createKit, fill, onAction, queueActions, surface } = await import('../src/kit.js');
 const { memoryStore, openQueue } = await import('../src/offline/queue.js');
 const { pressFollowUp } = await import('../src/render/follow-up-view.js');
@@ -858,4 +859,352 @@ test('register accepts a class with a prototype that cannot change', () => {
   assert.equal(register(contractOf('tray-fixed'), Fixed), 'mu-app-tray-fixed');
   for (const tag of ['mu-app-tray-frozen', 'mu-app-tray-fixed']) body.append(document.createElement(tag));
   assert.equal(connects, 2);
+});
+
+// The rows below come from a review of the fix. Page code is trusted, but it can change the session in a callback.
+const snapshot = (component, data) => ({ type: 'ACTIVITY_SNAPSHOT', activityType: 'mugham.fill', messageId: `m${count += 1}`,
+  metadata: { mugham: { actor: AGENT } }, content: { format: 2, fill: kit.outer(component, data) } });
+// Two bound sessions below one root.
+const pair = () => {
+  const [top, first, second] = ['div', 'div', 'div'].map((tag) => new Page(tag));
+  top.append(first, second);
+  body.append(top);
+  return { top, first, second, ana: bindSession(first, { value: ANA }).session, ben: bindSession(second, { value: BEN }).session };
+};
+
+test('sign-out: the kit calls no fetch before the next change', async () => {
+  const { desk, record, session } = open();
+  let opens = 0;
+  bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => { opens += 1; return ROWS; } });
+  const nodes = Object.entries(SOURCES).map(([name, data]) => kit.mount(name, data, { parent: desk }));
+  await settle();
+  assert.equal(opens, 4);
+  record.value = null;
+  session.end();
+  await settle();
+  kit.mount('table', SOURCES.table, { parent: desk });
+  nodes[0].remove();
+  desk.append(nodes[0]);
+  await settle();
+  assert.equal(opens, 4);
+  assert.ok(!shown(desk).includes(TEXT));
+  assert.equal(nodes[0].dataset.state, 'loading');
+  record.value = BEN;
+  session.change(BEN);
+  await settle();
+  assert.equal(opens, 9);
+  assert.ok(nodes.every((node) => shown(node).includes(TEXT)));
+  desk.remove();
+});
+
+test('a first bind between the rows and the paint opens the source again', async () => {
+  // The time of the bind is one step of the promise queue. Each step must give the rows of the session.
+  for (let steps = 0; steps < 14; steps += 1) {
+    const desk = new Page('div');
+    body.append(desk);
+    let give;
+    let opens = 0;
+    bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', fetch: () => {
+      opens += 1;
+      return opens === 1 ? new Promise((done) => { give = done; }) : Promise.resolve([{ ...ROWS[0], title: 'Rows of ana' }]);
+    } });
+    const node = kit.mount('table', SOURCES.table, { parent: desk });
+    await settle();
+    give(ROWS);
+    for (let step = 0; step < steps; step += 1) await null;
+    const painted = shown(node).includes(TEXT);
+    bindSession(desk, { value: ANA });
+    await settle();
+    assert.equal(shown(node).includes(painted ? TEXT : 'Rows of ana'), true, `${steps}: ${shown(node)}`);
+    if (!painted) assert.ok(!shown(node).includes(TEXT), `${steps} steps`);
+    desk.remove();
+  }
+});
+
+test('a read that starts in a detached thread does not go on in another session', async () => {
+  const { top, first, second } = pair();
+  for (const [place, shows] of [[second, false], [first, true]]) {
+    const node = thread(first);
+    node.remove();
+    const { wait, open: give } = gate();
+    const done = node.read((async function* source() { await wait; yield* message(); })());
+    place.append(node);
+    give();
+    await done;
+    await settle();
+    assert.equal(shown(node).includes(TEXT), shows);
+    node.remove();
+  }
+  top.remove();
+});
+
+test('a session change in a paint of a thread leaves no old message', () => {
+  const { desk, record, session } = open();
+  const node = thread(desk);
+  let binds = 0;
+  node.bind = () => { binds += 1; record.value = BEN; session.change(BEN); return RENEW; };
+  node.push(snapshot('action-button', { label: 'Renew' }), { session: ANA });
+  say(node);
+  paint();
+  assert.equal(binds, 1);
+  assert.ok(!shown(node).includes(TEXT), shown(node));
+  assert.equal(deep(node).filter((each) => each.tag === 'li').length, 0);
+  desk.remove();
+});
+
+test('a session change in the paint before a follow-up shows and sends no follow-up', () => {
+  const { desk, record, session } = open();
+  const node = thread(desk);
+  bindFollowUp(node, 'ask', { label: 'Ask', template: 'Tell me about {title}.' });
+  node.bind = () => { record.value = BEN; session.change(BEN); return RENEW; };
+  node.push(snapshot('action-button', { label: 'Renew' }), { session: ANA });
+  sent = [];
+  assert.throws(() => node.followUp({ followUp: 'ask', label: 'Ask', row: { title: TEXT }, ref: { component: 'Loans', row: 'A-2' } }),
+    { message: 'followUp: the session is not current' });
+  paint();
+  assert.ok(!shown(node).includes(TEXT) && !sent.join(' ').includes(TEXT));
+  desk.remove();
+});
+
+let onRender = () => {};
+let onConnect = () => {};
+class Tray extends MuElement {
+  static component = 'tray-calls';
+  render() { onRender(); return [document.createTextNode(TEXT)]; }
+  connectedCallback() { onConnect(); }
+}
+register(contractOf('tray-calls'), Tray);
+
+for (const when of ['render', 'connect']) {
+  test(`a session change in the ${when} of an arrange item leaves the default content`, () => {
+    const { desk, record, session } = open();
+    const region = new Page('section');
+    region.dataset.muRegion = 'answer';
+    region.append('Default');
+    desk.append(region);
+    const on = surface(desk, { regions: [{ name: 'answer', allow: ['tray-calls'], max: 1 }], actor: AGENT });
+    const change = () => { onRender = onConnect = () => {}; record.value = BEN; session.change(BEN); };
+    if (when === 'render') onRender = change;
+    else onConnect = change;
+    const errors = on.arrange({ arrange: 'answer', items: [fill('tray-calls', { label: 'Tray B2', seedlings: 18 })] }, { session: ANA });
+    assert.deepEqual(errors, ['(arrange): the fill does not belong to the current session']);
+    assert.equal(shown(region).trim(), 'Default');
+    desk.remove();
+  });
+}
+
+test('an element that moves in the dispatch of its action keeps the session of the start', async () => {
+  const { top, first, second } = pair();
+  first.append(second);
+  const { keys, queue } = await queueAt(first, 'ana');
+  const node = kit.mount('action-button', { label: 'Renew' }, { parent: second, action: RENEW });
+  const move = () => first.append(node);
+  second.addEventListener('mu-action', move);
+  click(find(node, (each) => each.tag === 'button'));
+  await settle();
+  assert.equal(keys.length, 0);
+  const steps = [];
+  queue.retry = (value) => steps.push(value);
+  second.append(node);
+  second.addEventListener('mu-queue-step', move);
+  node.dispatchEvent(new CustomEvent('mu-queue-step', { bubbles: true, detail: { key: 'k1', step: 'retry' } }));
+  assert.deepEqual(steps, []);
+  leave(top);
+});
+
+test('a connect callback that throws does not stop the compare, and its error goes out', () => {
+  class Fails extends elements.get('mu-field') {
+    static component = 'tray-fails';
+    connectedCallback() { if (this.fails) throw new Error('connect failed'); }
+  }
+  const tag = register({ ...structuredClone(CATALOG.field), name: 'tray-fails' }, Fails);
+  const { top, first, second } = pair();
+  const node = document.createElement(tag);
+  first.append(node);
+  node.actor = AGENT;
+  node.fill = fill('tray-fails', note.data);
+  control(node).value = TEXT;
+  node.fails = true;
+  assert.throws(() => second.append(node), { message: 'connect failed' });
+  assert.ok(!shown(node).includes(TEXT));
+  top.remove();
+});
+
+test('an owner that fails stays blank until its reset is complete', () => {
+  const { desk, record, session } = open();
+  const node = kit.mount('action-button', { label: 'Renew' }, { parent: desk, action: RENEW });
+  node.addEventListener('mu-action', ({ detail }) => node.receipt({ id: detail.id, ok: true, message: TEXT }));
+  click(button(node));
+  assert.ok(shown(node).includes(TEXT));
+  node[PERSON] = () => { throw new Error('reset failed'); };
+  record.value = BEN;
+  session.change(BEN);
+  assert.throws(() => { node.actor = { type: 'agent', id: 'other' }; }, { message: 'reset failed' });
+  assert.throws(() => { node.fill = fill('action-button', { label: 'Renew' }); }, { message: 'reset failed' });
+  assert.equal(node.shadowRoot.childNodes.length, 0);
+  delete node[PERSON];
+  node.fill = kit.outer('action-button', { label: 'Renew' });
+  assert.ok(button(node) && !shown(node).includes(TEXT));
+  desk.remove();
+});
+
+test('page callbacks of a nested change run after the outer clear, and a write in a clear is refused', async () => {
+  const { desk, record, session } = open();
+  const inner = new Page('div');
+  desk.append(inner);
+  const { session: nested } = bindSession(inner, { value: 'inner#1' });
+  const seen = [];
+  const source = (root, name, onAbort) => bindSource(root, name, { columns: COLUMNS, key: 'id', fetch: ({ signal } = {}) => {
+    seen.push(shown(desk));
+    signal?.addEventListener('abort', onAbort, { once: true });
+    return new Promise(() => {});
+  } });
+  const node = thread(desk);
+  const writes = [];
+  source(inner, 'inner_loans', () => {});
+  source(desk, 'loans', () => {
+    if (record.value !== BEN) return;
+    nested.change('inner#2');
+    node.push([...message('Text of ben')][0], { session: BEN });
+    writes.push(arrangeOn.arrange({ arrange: 'answer', items: [fill('card', { title: 'Card of ben' })] }, { session: BEN }));
+  });
+  const region = new Page('section');
+  region.dataset.muRegion = 'answer';
+  desk.append(region);
+  const arrangeOn = work(desk);
+  kit.mount('table', SOURCES.table, { parent: desk });
+  kit.mount('table', { ...SOURCES.table, source: { source: 'inner_loans', columns: ['title'] } }, { parent: inner });
+  control(kit.mount('field', note.data, { parent: desk })).value = TEXT;
+  await settle();
+  seen.length = 0;
+  sent = [];
+  record.value = BEN;
+  session.change(BEN);
+  await settle();
+  assert.equal(seen.length, 2);
+  assert.ok(seen.every((words) => !words.includes(TEXT)), seen.join(' | '));
+  assert.deepEqual(writes, [['(arrange): the fill does not belong to the current session']]);
+  assert.equal(sent.filter((event) => event.startsWith('mu-session-discard')).length, 2);
+  desk.remove();
+});
+
+test('fixed rows do not move with their container to another session', async () => {
+  const { top, first, second } = pair();
+  const box = new Page('div');
+  first.append(box);
+  bindSource(box, 'loans', { columns: COLUMNS, key: 'id', rows: ROWS });
+  const node = kit.mount('table', SOURCES.table, { parent: box });
+  await settle();
+  assert.ok(shown(node).includes(TEXT));
+  second.append(box);
+  await settle();
+  assert.ok(!shown(node).includes(TEXT));
+  bindSource(box, 'loans', { columns: COLUMNS, key: 'id', rows: [{ ...ROWS[0], title: 'Rows of ben' }] });
+  node.fill = kit.outer('table', SOURCES.table);
+  await settle();
+  assert.ok(shown(node).includes('Rows of ben'));
+  top.remove();
+});
+
+test('a queue root that moves with no kit element sends no kept action', async () => {
+  for (const moves of [true, false]) {
+    const { top, first, second } = pair();
+    const root = new Page('div');
+    first.append(root);
+    const network = Object.assign(new EventTarget(), { online: false });
+    const keys = [];
+    const queue = await openQueue({ store: memoryStore(), principal: 'ana', events: network, online: () => network.online,
+      send: async (request) => { keys.push(request.key); return { id: request.id, key: request.key, ok: true }; } });
+    queueActions(root, queue);
+    const node = kit.mount('action-button', { label: 'Renew' }, { parent: root, action: RENEW });
+    click(find(node, (each) => each.tag === 'button'));
+    await settle();
+    node.remove();
+    if (moves) second.append(root);
+    network.online = true;
+    network.dispatchEvent(new Event('online'));
+    await settle();
+    await settle();
+    assert.equal(keys.length, moves ? 0 : 1);
+    node.action = null;
+    top.remove();
+  }
+});
+
+// Content that came on the page outside each session is not content of the person of another session. An owner off the
+// page with no known session can have content of any session, so a change clears it.
+const FREE = {
+  thread: (free) => { const node = thread(free); say(node); paint(); return node; },
+  'typed text': (free) => { const node = kit.mount('field', note.data, { parent: free }); type(control(node), TEXT); return node; },
+  region: (free) => {
+    const box = new Page('div');
+    const region = new Page('section');
+    region.dataset.muRegion = 'answer';
+    region.append('Default');
+    box.append(region);
+    free.append(box);
+    assert.deepEqual(arrange(work(box), TEXT), []);
+    return box;
+  },
+  'source rows': async (free) => { const node = kit.mount('table', SOURCES.table, { parent: free }); await settle(); return node; },
+};
+for (const [name, make] of Object.entries(FREE)) {
+  for (const on of [true, false]) {
+    test(`content of no session: ${name} ${on ? 'on the page stays' : 'off the page goes'} after a change of another session`, async () => {
+      const top = new Page('div');
+      const free = new Page('div');
+      top.append(free);
+      body.append(top);
+      let opens = 0;
+      bindSource(top, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => { opens += 1; return opens === 1 ? ROWS : []; } });
+      const { desk, record, session } = open();
+      top.append(desk);
+      const node = await make(free);
+      assert.ok(shown(node).includes(TEXT));
+      if (!on) node.remove();
+      record.value = BEN;
+      session.change(BEN);
+      desk.append(node);
+      assert.equal(shown(node).includes(TEXT), on);
+      await settle();
+      paint();
+      assert.equal(shown(node).includes(TEXT), on);
+      top.remove();
+    });
+  }
+}
+
+test('an event that comes while a thread is off the page shows when the thread comes back to its session', async () => {
+  const { desk } = open();
+  const node = thread(desk);
+  const { wait, open: give } = gate();
+  const done = node.read((async function* source() { await wait; yield* message(); })());
+  node.remove();
+  give();
+  await done;
+  desk.append(node);
+  await settle();
+  paint();
+  assert.ok(shown(node).includes(TEXT));
+  desk.remove();
+});
+
+test('a fill that an element off the page got for its last session sends no follow-up in another session', () => {
+  const { top, first, second } = pair();
+  for (const root of [first, second]) bindFollowUp(root, 'ask', { label: 'Ask', template: 'Tell me about {title}.' });
+  const data = { label: 'Loans', columns: SOURCES['data-grid'].columns, follow_up: { followUp: 'ask', label: 'Ask' },
+    rows: [fill('data-grid-row', { key: 'A-1', label: 'First', cells: [fill('text-cell', { value: 'Plain' })] })] };
+  let asks = 0;
+  top.addEventListener('mu-follow-up', () => { asks += 1; });
+  for (const [place, expected] of [[first, 1], [second, 0]]) {
+    const node = kit.mount('data-grid', data, { parent: first });
+    node.remove();
+    node.fill = kit.outer('data-grid', data);
+    place.append(node);
+    asks = 0;
+    pressFollowUp(part(node, 'follow-up'), { isTrusted: true });
+    assert.equal(asks, expected);
+    node.remove();
+  }
+  top.remove();
 });

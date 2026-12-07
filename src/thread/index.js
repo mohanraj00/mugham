@@ -7,7 +7,8 @@ import { followUpBinding, followUpMessage, validateFollowUp } from '../actions/f
 import { CARD_MESSAGE_ACTOR, define as defineComponents } from '../components/index.js';
 import { BASE, EDGE, LIFT, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails, sheet } from '../render/dom.js';
 import { registeredTag } from '../render/registry.js';
-import { discardResult, onSessionChange, sessionAccepts, sessionCurrent, sessionLeft, sessionShows, sessionToken } from '../session.js';
+import { discardResult, onSessionChange, sessionAccepts, sessionCurrent, sessionShows, sessionStays, sessionToken,
+  watchConnect } from '../session.js';
 import { ReadMore, READ_MORE_CSS, READ_MORE_LABELS, clampErrors } from '../primitives/read-more.js';
 
 // The element of each catalog contract that a part can show. A registered contract has its own element
@@ -157,8 +158,6 @@ export class MuThread extends HTMLElement {
   #token = 0;
   // The number of the session changes that the thread saw. A read of an earlier number stops (#314).
   #generation = 0;
-  // The switch count of the first content that the thread has.
-  #at = Infinity;
   #state = 'idle';
   #list = el('ol', { 'aria-label': 'Thread', part: 'list' });
   #stream = el('p', { class: 'stream', part: 'stream' });
@@ -183,7 +182,7 @@ export class MuThread extends HTMLElement {
 
   // A custom element cannot set an attribute in its constructor, so the state attribute starts here.
   connectedCallback() {
-    if (sessionLeft(this, this.#at)) this.#endSession();
+    if (!sessionShows(this)) this.#endSession();
     this.dataset.state = this.#state;
     for (const { control } of this.#textParts.values()) control?.connect();
   }
@@ -243,7 +242,6 @@ export class MuThread extends HTMLElement {
   }
 
   #accept(event) {
-    this.#at = Math.min(this.#at, sessionToken(this).at);
     if (this.#reader.push(event, { actorFor: this.actorFor, requireActor: this.requireActor })) this.#schedule();
   }
 
@@ -251,7 +249,6 @@ export class MuThread extends HTMLElement {
   // at its next event, and a scheduled update does nothing.
   #endSession() {
     this.#generation += 1;
-    this.#at = Infinity;
     this.#token += 1;
     this.#scheduled = false;
     for (const { control } of this.#textParts.values()) control?.disconnect();
@@ -285,10 +282,17 @@ export class MuThread extends HTMLElement {
     setTimeout(update, HIDDEN_DELAY);
   }
 
-  // Does a scheduled update now. A later frame then has no update to do.
+  // Does a scheduled update now. A later frame then has no update to do. The bind function of the page can change the
+  // session during the update.
   #flush() {
     this.#scheduled = false;
-    if (sessionShows(this)) this.#render();
+    if (!sessionShows(this)) return;
+    const session = sessionToken(this);
+    try {
+      this.#render();
+    } finally {
+      sessionStays(this, session);
+    }
   }
 
   // Reads each event of an async source in order. The transport is the application's. The read keeps the session of
@@ -621,10 +625,11 @@ export class MuThread extends HTMLElement {
     if (this.#followUps >= MAX_FOLLOW_UPS) throw new TypeError(`followUp: the thread shows ${MAX_FOLLOW_UPS} follow-ups`);
     if (!sessionShows(this)) throw new TypeError('followUp: the session is not current');
     const message = followUpMessage(followUpBinding(this, id), row, ref);
-    this.#at = Math.min(this.#at, sessionToken(this).at);
     this.#followUps += 1;
     // Each message that the page gave before the follow-up shows before it.
+    const generation = this.#generation;
     if (this.#scheduled) this.#flush();
+    if (generation !== this.#generation) throw new TypeError('followUp: the session is not current');
     // The actor is always the person. Each template part is a text node. Each value part is a text node in a
     // marked element with a name that says that the value comes from the row, not from the person. No part is markup.
     const body = message.parts.map((part) => (part.kind === 'value'
@@ -675,5 +680,5 @@ export class MuThread extends HTMLElement {
 
 export function define(registry = customElements) {
   defineComponents(registry);
-  if (!registry.get('mu-thread')) registry.define('mu-thread', MuThread);
+  if (!registry.get('mu-thread')) registry.define('mu-thread', watchConnect(MuThread));
 }

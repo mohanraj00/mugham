@@ -301,8 +301,9 @@ async function main() {
       await press('Deliver the late results');
       await sleep(300);
       const out = await run(`({ thread: ss.thread(), rows: ss.rows(), region: ss.region(), kinds: ss.kinds() })`);
+      // The one rows discard is from the first switch. The sign-out starts no fetch, so no more rows come late.
       step(view, 'after a sign-out, no result shows', out.thread === 0 && out.rows.length === 0
-        && out.region === 'Ask a question to see the answer here.' && out.kinds.filter((kind) => kind === 'rows').length === 2, out);
+        && out.region === 'Ask a question to see the answer here.' && out.kinds.filter((kind) => kind === 'rows').length === 1, out);
 
       watch.beat(`${view}: hover each control`);
       const hovered = [];

@@ -6,7 +6,7 @@ import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/v
 import { correctionText } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
-import { discardResult, onSessionChange, sessionAccepts, sessionOf } from './session.js';
+import { discardResult, onSessionChange, sessionAccepts, sessionOf, sessionOfEvent, sessionStays, sessionToken } from './session.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -65,7 +65,7 @@ export function onAction(root, handler) {
   return connectActions(root, handler, () => true);
 }
 
-// takes(element) tells if the handler can have the actions of element. If no handler takes the action, nothing was
+// takes(event) tells if the handler can have the action. If no handler takes the action, nothing was
 // sent, and the element shows that.
 function connectActions(root, handler, takes) {
   const listen = (event) => {
@@ -73,7 +73,7 @@ function connectActions(root, handler, takes) {
     const request = event.detail;
     if (typeof element?.receipt !== 'function' || typeof request?.id !== 'string'
       || typeof request.tool !== 'string' || handled.has(event)) return;
-    if (!takes(element)) {
+    if (!takes(event)) {
       queueMicrotask(() => {
         if (!handled.has(event)) element.receipt({ id: request.id, ok: false, message: 'The action was not sent.' });
       });
@@ -95,12 +95,14 @@ function connectActions(root, handler, takes) {
 // The queue has one principal, so it takes an action or a step only from an element of its own session.
 export function queueActions(root, queue) {
   let own = sessionOf(root);
-  const takes = (element) => {
+  // A root can move to another session with no kit element below it, so the queue also asks before each send.
+  const stays = () => {
     own ??= sessionOf(root);
-    return sessionOf(element) === own;
+    return (sessionOf(root) ?? own) === own;
   };
+  const takes = (event) => stays() && sessionOfEvent(event) === own;
   const stopActions = connectActions(root, (tool, args, id, request, element) => queue.perform(request, element), takes);
-  const stopSteps = queue.listen(root, takes);
+  const stopSteps = queue.listen(root, takes, stays);
   let stopped = false;
   let stopSession = null;
   const stop = () => {
@@ -288,10 +290,12 @@ export function surface(root, declaration) {
     // options.session. A fill with a missing or a different value is refused, and the regions do not change.
     arrange(value, options) {
       const target = places.get(value?.arrange) ?? root;
-      if (!sessionAccepts(target, options?.session)) {
+      const late = () => {
         discardResult(target, null, 'arrange');
         return ['(arrange): the fill does not belong to the current session'];
-      }
+      };
+      if (!sessionAccepts(target, options?.session)) return late();
+      const session = sessionToken(target);
       const errors = arrangeErrors(value, bounds, CONTRACTS);
       if (errors.length) return errors;
       const place = places.get(value.arrange);
@@ -357,7 +361,8 @@ export function surface(root, declaration) {
         if (node === next) next = next.nextSibling;
         else place.insertBefore(node, next);
       }
-      return [];
+      // The code of a page component can change the session during the mount or the connect.
+      return sessionStays(place, session) ? [] : late();
     },
   });
 }

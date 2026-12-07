@@ -15,6 +15,14 @@ export class MuElement extends HTMLElement {
   #actor = null;
   // The fill that a script gave before the upgrade, until the element replays it.
   #early = null;
+  // True while the state of the old person is not clear, also after a clear that throws.
+  #stale = false;
+
+  #clean() {
+    this.#stale = true;
+    this[PERSON]();
+    this.#stale = false;
+  }
 
   constructor() {
     super();
@@ -28,7 +36,7 @@ export class MuElement extends HTMLElement {
         root.addEventListener(type, (event) => { if (sessionClearing()) event.stopImmediatePropagation(); }, true);
       }
       onSessionChange(this, () => {
-        this[PERSON]();
+        this.#clean();
         // A refused element shows only its refusal.
         if (!this.#fill) return null;
         blank();
@@ -77,6 +85,7 @@ export class MuElement extends HTMLElement {
   // A fill is data only. If it has an error, the element shows a refusal as text and keeps no data.
   set fill(value) {
     if (this.#early) delete this.#early.fill;
+    if (this.#stale) this.#clean();
     const name = this.constructor.component;
     // A fill of a different component is refused for that reason first.
     const other = value !== null && typeof value === 'object' && !Array.isArray(value) && value.component !== name;

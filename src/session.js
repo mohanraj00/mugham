@@ -23,10 +23,10 @@ const gone = new FinalizationRegistry((ref) => refs.delete(ref));
 // kit or the page holds and puts back later.
 const last = new WeakMap();
 
-// True while a change removes the content of the owners. The browser can send change, blur and focusout when a focused
-// control goes. An element must not save or send the text of the old person then.
-let clearing = false;
-export const sessionClearing = () => clearing;
+// The later calls and the errors of a clear while it removes the content of the owners, or null. The browser can send
+// change, blur and focusout when a focused control goes. An element must not save or send the text of the old person then.
+let work = null;
+export const sessionClearing = () => work !== null;
 
 // The key of the element method that clears the text, the files and the action state that a person gave.
 export const PERSON = Symbol('mugham person state');
@@ -52,6 +52,12 @@ export function sessionOf(node) {
     if (binding) return binding;
   }
   return null;
+}
+
+// The nearest binding at the start of an event. A listener can move the element before the event comes to the root.
+export function sessionOfEvent(event) {
+  const path = event.composedPath?.() ?? [];
+  return path.length ? sessions.get(path.find((node) => sessions.has(node))) ?? null : sessionOf(event.target);
 }
 
 // The binding that governs node: the nearest one, or the last one of an owner that has none above it now.
@@ -117,20 +123,20 @@ function moved(node) {
 // The callbacks that watchConnect made. A class can come again, for example with a second registry.
 const watched = new WeakSet();
 
-// Give the class of a kit element or of a page component before its definition. After each connect, the owners at and
-// above the element compare their session: a region and a queue root are page nodes with no callback of their own. In a
-// page that bound no session, the callback does nothing more. A class with a fixed callback stays as it is.
+// Give the class of a kit element or of a page component before its definition. At each connect, the owners at and above
+// the element compare their session before the callback of the class runs: a region and a queue root are page nodes with
+// no callback of their own. In a page that bound no session, the compare does nothing. A class with a fixed callback
+// stays as it is.
 export function watchConnect(type) {
   const { connectedCallback } = type.prototype;
   if (connectedCallback && watched.has(connectedCallback)) return type;
   const value = function connected() {
-    connectedCallback?.call(this);
-    if (switches === 0) return;
     const owners = [];
-    for (let at = this.isConnected ? this : null; isObject(at); at = at.parentNode ?? at.host ?? null) {
+    for (let at = switches && this.isConnected ? this : null; isObject(at); at = at.parentNode ?? at.host ?? null) {
       if (resets.has(at) && moved(at)) owners.push(at);
     }
     if (owners.length) clear(owners);
+    connectedCallback?.call(this);
   };
   watched.add(value);
   Reflect.defineProperty(type.prototype, 'connectedCallback', { value, writable: true, configurable: true });
@@ -145,11 +151,11 @@ function switchTo(binding, next) {
 
 // Clear each owner of the list. Only after all owners are clear, call the functions that the
 // resets gave, because they show page content and call page code. An owner that throws does not stop the others. It
-// shows no content, and the browser reports its error.
+// shows no content, and the browser reports its error. A change in a reset adds its calls to the clear that runs.
 function clear(owners) {
-  const outer = clearing;
-  const later = [];
-  const errors = [];
+  const outer = work;
+  work ??= { later: [], errors: [] };
+  const { later, errors } = work;
   const run = (call, blank) => {
     try {
       return call();
@@ -159,14 +165,14 @@ function clear(owners) {
       return null;
     }
   };
-  clearing = true;
   for (const node of owners) {
     for (const { reset, blank } of [...resets.get(node)]) {
       const after = run(reset, blank);
       if (typeof after === 'function') later.push([after, blank]);
     }
   }
-  clearing = outer;
+  if (outer) return;
+  work = null;
   for (const [after, blank] of later) run(after, blank);
   for (const error of errors) globalThis.reportError?.(error);
 }
@@ -189,8 +195,7 @@ export function onSessionChange(node, reset, blank = null) {
 
 // The session of a result at its start. Keep it with the call that starts the result.
 export function sessionToken(node) {
-  const binding = sessionOf(node);
-  if (binding && resets.has(node)) last.set(node, binding);
+  const binding = governs(node);
   return Object.freeze({ binding, value: binding?.value ?? null, at: switches });
 }
 
@@ -208,7 +213,7 @@ function originAgrees(binding) {
 // shows, as in release 1.2.0. A bind, a change or an end after the start makes the result late, so a missing value
 // counts as a different value. A sign-out lets no result show.
 export function sessionCurrent(node, token) {
-  const now = sessionOf(node);
+  const now = governs(node);
   if (!now) return token?.binding === null;
   if (!token || (token.binding !== null && token.binding !== now) || now.at > token.at || now.value === null) return false;
   if (token.binding !== null && token.value !== now.value) return false;
@@ -228,19 +233,21 @@ export function sessionShows(node) {
   return !now || (now.value !== null && originAgrees(now));
 }
 
-// Call it when an owner connects. at is the switch count of its content, or Infinity with no content. True if the
-// content cannot show at the new place: it is from another session, or the kit cannot confirm the session.
-export function sessionLeft(node, at) {
-  const other = moved(node);
-  return at !== Infinity && (other || !sessionKeeps(node, at));
+// Call it after an owner shows content, if page code can run during the paint. If the session of token ended or is not
+// the session of node now, the owner is clear again, and the result is false.
+export function sessionStays(node, token) {
+  const now = governs(node);
+  if ((!token.binding || token.binding === now) && (now?.changed ?? 0) <= token.at) return true;
+  clear([node]);
+  return false;
 }
 
 // True if the page can show a result with the session value value at node. With no session at node, each result
-// shows. With a session, a missing value or a different value is refused.
+// shows. With a session, a missing value or a different value is refused, and each value while a clear runs.
 export function sessionAccepts(node, value) {
   const now = governs(node);
   if (!now) return true;
-  return typeof value === 'string' && now.value !== null && value === now.value && originAgrees(now);
+  return !work && typeof value === 'string' && now.value !== null && value === now.value && originAgrees(now);
 }
 
 // Send one mu-session-discard event with the kind of the discarded result and no data of it. The event goes to

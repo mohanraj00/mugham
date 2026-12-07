@@ -88,7 +88,7 @@ No state of the queue shows as done. `queue.entries` gives a frozen list of the 
 
 `queue.flush()` sends the queue now. `queue.clear()` removes each usable action with no try in flight. It returns a promise of the number of removed actions, and the promise settles after the store removed the records. Use dismiss for each unreadable entry. `queue.close()` stops the queue.
 
-`queueActions(root, queue)` in `src/kit.js` connects the action elements below `root` to the queue. It is `onAction` with `queue.perform`, and `queue.listen(root)` for the cancel events and for the steps of `mu-action-queue`. An application that calls `queue.perform` by itself must also call `queue.listen(root)`. Without it, a cancel on an element does not remove the action from the queue. In a page that binds a session, `queueActions` takes only the events of elements with the session of `root` ([session contract](session.md#a-queue-and-its-session)).
+`queueActions(root, queue)` in `src/kit.js` connects the action elements below `root` to the queue. It is `onAction` with `queue.perform`, and `queue.listen(root)` for the cancel events and for the steps of `mu-action-queue`. An application that calls `queue.perform` by itself must also call `queue.listen(root)`. Without it, a cancel on an element does not remove the action from the queue. In a page that binds a session, `queueActions` takes only the events of elements with the session of `root`, and it closes the queue if `root` moves to another session ([session contract](session.md#a-queue-and-its-session)).
 
 ## What the queue stores
 

@@ -4,7 +4,7 @@
 // never calls the model and never fetches again.
 import { el } from './dom.js';
 import { SourceError, checkView, openView, sourceColumns, sourceRoot } from './source.js';
-import { onSessionChange, sessionCurrent, sessionLeft, sessionShows, sessionToken } from '../session.js';
+import { discardResult, onSessionChange, sessionCurrent, sessionShows, sessionToken } from '../session.js';
 
 // The page size that a component uses when it declares the operation page and the fill gives no page state.
 export const DEFAULT_PAGE_SIZE = 25;
@@ -38,8 +38,6 @@ export class SourceView {
   #view = null;
   #columns = null;
   #run = 0;
-  // The switch count of the open.
-  #at = Infinity;
   #opening = false;
   #abort = null;
   #wait;
@@ -68,11 +66,9 @@ export class SourceView {
     this.#check = check;
     // A session change aborts the fetch, removes the rows and opens the source again (#314).
     onSessionChange(host, () => {
-      const value = this.#value;
-      if (value === null) return null;
-      this.close();
-      this.#wait();
-      return () => this.open(value);
+      if (this.#value === null) return null;
+      this.#hold();
+      return () => this.open(this.#value);
     }, () => host.shadowRoot.replaceChildren());
   }
 
@@ -109,8 +105,7 @@ export class SourceView {
       return;
     }
     const root = this.#host.isConnected ? sourceRoot(this.#host, value.source) : null;
-    const moved = this.#host.isConnected && sessionLeft(this.#host, this.#view || this.#opening ? this.#at : Infinity);
-    const same = !moved && this.#value !== null && JSON.stringify(this.#value) === JSON.stringify(value) && root === this.#root;
+    const same = this.#value !== null && JSON.stringify(this.#value) === JSON.stringify(value) && root === this.#root;
     // A new render with the same source keeps the view state of the person. The other fields of the new fill can
     // change, so the check of the component runs again before the element shows the open view or waits on the fetch.
     if (same && root && (this.#view || this.#opening)) {
@@ -147,9 +142,13 @@ export class SourceView {
       this.#fail(own);
       return;
     }
+    // With no session that can show, the page gets no fetch. The next change opens the source.
+    if (!sessionShows(this.#host)) {
+      this.#hold();
+      return;
+    }
     const run = this.#run;
     const session = sessionToken(this.#host);
-    this.#at = session.at;
     this.#status.textContent = 'Loading the rows.';
     this.#opening = true;
     this.#wait();
@@ -158,6 +157,11 @@ export class SourceView {
     openView(root, start, this.#operations, { signal: this.#abort.signal, host: this.#host }).then((view) => {
       if (run !== this.#run) return;
       this.#opening = false;
+      if (!sessionCurrent(this.#host, session)) {
+        discardResult(this.#host, session, 'rows');
+        this.open(this.#value);
+        return;
+      }
       this.#view = view;
       this.#columns = columns;
       this.#build();
@@ -166,10 +170,8 @@ export class SourceView {
       if (run !== this.#run) return;
       this.#opening = false;
       if (!(text instanceof SourceError) && !sessionCurrent(this.#host, session)) {
-        // The session changed with no reset of this view, for example at the first bind. Open the source again in the
-        // current session. With no session that can show, wait for the next change.
-        this.#hold();
-        if (sessionShows(this.#host)) this.open(this.#value);
+        // The session changed with no reset of this view, for example at the first bind. Open the source again.
+        this.open(this.#value);
         return;
       }
       this.#fail([fillPath(String(text?.message ?? text))]);
