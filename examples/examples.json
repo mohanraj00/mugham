@@ -159,6 +159,13 @@
         {"name": "Check the actor", "path": "book/24-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread", "source-status", "stack", "action-queue"], "text": "Require the page actor check and see a refusal when the hook is missing."},
         {"name": "Versions upgrades and checks", "path": "book/25-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread", "source-status", "stack", "action-queue"], "text": "Try three fill versions on the same saved loan card."}
       ]
+    },
+    {
+      "id": "cookbook",
+      "title": "Cookbook",
+      "examples": [
+        {"name": "Prompt cookbook", "path": "cookbook/index.html", "components": ["card", "action-button", "plan", "table", "chart", "card-grid", "stack", "grid", "tabs"], "text": "Paste the answer of a model and see the screen, or the errors and the correction message."}
+      ]
     }
   ]
 }
