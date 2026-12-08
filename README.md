@@ -19,7 +19,7 @@ The kit has no runtime dependency and no build step. The name is the Tamil word 
 ## Quickstart
 
 <!-- one-file:start -->
-Save this page as `loan.html`. Open it in a browser.
+Save this page as `loan.html`. Open it in Chrome or Edge 127, Firefox 138, Safari 18 or a later version. An earlier version can run the online module without its integrity check.
 
 ```html
 <!doctype html>
@@ -60,7 +60,7 @@ The card shows `Field guide to moss` and `Author: agent, loan-helper`. Press `Re
 
 The one-file kit comes with release 1.3.0. For CDN limits, a local copy or an inline page, read the [one-file guide](docs/guides/one-file.md).
 
-The 1.3.0 CDN include uses an import map before the first module script. The compatibility data lists support for its `integrity` key from Chrome 127, Firefox 138 and Safari 18. The project tests this check only in Chromium. Chrome 123 through 126 and Safari 17.2 through 17.x can load the kit without the module integrity check. If your page needs checked files in every browser, verify a copy of the release files and serve it from the origin of the page. If your page has a Content Security Policy, permit the inline import map with a nonce or a hash.
+The 1.3.0 CDN include uses an import map before the first module script. Use it only if each browser of your application enforces the `integrity` key of the map. The compatibility data lists this support from Chrome and Edge 127, Firefox 138 and Safari 18. The project tests this check only in Chromium. Chrome and Edge 123 through 126 and Safari 17.2 through 17.x ignore the key and run a changed module. If your application supports these versions, do not use the CDN include. Verify a copy of the release files and serve it from the origin of the page, or put the kit inline. If your page has a Content Security Policy, permit the inline import map with a nonce or a hash.
 
 ### Run the local examples
 
@@ -217,13 +217,13 @@ The kit renders each component in the browser when its JavaScript runs. It does 
 
 ### Browser support
 
-The separate modules load the catalog with JSON import attributes. Use one of these browser versions or a later version. The one-file module has the catalog in its JavaScript.
+The separate modules load the catalog with JSON import attributes. Use one of these browser versions or a later version. The one-file module has the catalog in its JavaScript. The CDN include needs a later version, because an earlier version does not check the integrity of the module.
 
-| Browser | Minimum version |
-|---|---|
-| Chrome and Edge | 123 |
-| Safari | 17.2 |
-| Firefox | 138 |
+| Browser | Minimum version | Minimum version for the CDN include |
+|---|---|---|
+| Chrome and Edge | 123 | 127 |
+| Safari | 17.2 | 18 |
+| Firefox | 138 | 138 |
 
 The checks of the project run in one pinned version of Chrome. They do not test the other browsers.
 

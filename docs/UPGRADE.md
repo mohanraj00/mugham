@@ -16,7 +16,7 @@ This step is necessary only if you wrote composition cases at the Compose level 
 
 ### 3. Include the kit with one file (optional)
 
-Copy the stylesheet link and the import map from the [include guide](guides/one-file.md). Put the map before the first module script, and import from `mugham`. `define` of the components has the name `defineComponents`, `define` of the thread has the name `defineThread`, and `read` of the offline source has the name `readOfflineSource`. Serve the offline service worker from the origin of the page.
+Copy the stylesheet link and the import map from the [include guide](guides/one-file.md). Put the map before the first module script, and import from `mugham`. Use the CDN include only with Chrome or Edge 127, Firefox 138, Safari 18 or a later version, because an earlier version does not check the module. For the earlier versions, serve a verified copy of the two files from the origin of the page, or put the kit inline. `define` of the components has the name `defineComponents`, `define` of the thread has the name `defineThread`, and `read` of the offline source has the name `readOfflineSource`. Serve the offline service worker from the origin of the page.
 
 ### 4. Use the error codes (optional)
 

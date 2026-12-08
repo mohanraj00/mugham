@@ -5,7 +5,7 @@ Use this tutorial if you know HTML and JavaScript and are new to Mugham. You wil
 ## Start the tutorial
 
 <!-- one-file:start -->
-Save this page as `loan-desk.html`. Open it in a browser.
+Save this page as `loan-desk.html`. Open it in Chrome or Edge 127, Firefox 138, Safari 18 or a later version. An earlier version can run the online module without its integrity check.
 
 ```html
 <!doctype html>

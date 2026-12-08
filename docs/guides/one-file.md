@@ -1,7 +1,7 @@
 # Include mugham in a page
 
 <!-- one-file:start -->
-Save this page as `loan.html`. Open it in a browser.
+Save this page as `loan.html`. Open it in Chrome or Edge 127, Firefox 138, Safari 18 or a later version. An earlier version can run the online module without its integrity check.
 
 ```html
 <!doctype html>
@@ -46,7 +46,9 @@ The one-file kit comes with release 1.3.0. Its files are `dist/mugham.js` and `d
 
 For the CDN include, put the import map before the first module script. The map gives the pinned URL of `mugham` and the integrity value for that URL. Import from `mugham` in the application module. The integrity value applies also to an import of the full URL and to a later import after a failure. When you change the release, use the URLs and both integrity values from that release.
 
-The compatibility data lists support for the import map's `integrity` key from Chrome 127, Firefox 138 and Safari 18. The project tests this check only in Chromium. Chrome 123 through 126 and Safari 17.2 through 17.x can load the kit without the module integrity check. If your page needs checked files in every browser, verify your copy with the release attestation and serve it from the origin of the page.
+Use the CDN include only if each browser of your application enforces the `integrity` key of the import map. The compatibility data lists this support from Chrome and Edge 127, Firefox 138 and Safari 18. The project tests this check only in Chromium.
+
+Chrome and Edge 123 through 126 and Safari 17.2 through 17.x ignore the key. If the CDN or the tag gives a changed module, these versions run it with the access of your page. If your application supports these versions, do not use the CDN include. Verify your copy with the release attestation and serve it from the origin of the page, or [put the kit inline](#put-the-kit-inline).
 
 ## CDN limits
 
