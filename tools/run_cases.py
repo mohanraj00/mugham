@@ -3,8 +3,8 @@
 
 The runner gives each case to a command, reads the fill, the arrange fill or the tree that the command returns, runs
 the checks of the case and writes a JSON report. It uses only the Python standard library. It has no model
-dependency. The exit code is 0 if each case that ran passed, 1 if a case failed or had an error, and 2 if the run
-stopped.
+dependency. The exit code is 0 if no case failed or had an error, 1 if a case failed or had an error, and 2 if the run
+stopped. A skipped case does not change the exit code.
 """
 import argparse
 from collections import deque
@@ -804,11 +804,13 @@ def run_case(case, output, context):
         result, detail = run_check(check, output, case, context)
         checks.append({'index': index, 'check': check['check'], 'result': result, 'detail': detail})
     results = {check['result'] for check in checks}
+    # At the Compose level, only the kit checks the data of each node. Thus a case without that check does not pass.
+    unchecked = any(check['check'] == 'kit-compose' and check['result'] == 'skip' for check in checks)
     if 'error' in results:
         result = 'error'
     elif 'fail' in results:
         result = 'fail'
-    elif 'pass' in results:
+    elif 'pass' in results and not unchecked:
         result = 'pass'
     else:
         result = 'skip'

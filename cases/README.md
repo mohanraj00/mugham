@@ -44,7 +44,7 @@ python3 -B tools/run_cases.py --command "my-composer --model release-7" --label 
 | `--node PROGRAM` | The Node.js program for the `kit-arrange` and `kit-compose` checks. The default is `node`. |
 | `--out FILE` | Write the report to this file. The default is the standard output. |
 
-The exit code is 0 if each case that ran passed. It is 1 if a case failed or had an error. It is 2 if the run stopped before a report, for example for a case file that is not valid.
+The exit code is 0 if no case failed or had an error. It is 1 if a case failed or had an error. A skipped case does not change the exit code, so also read `summary.cases.skip`. It is 2 if the run stopped before a report, for example for a case file that is not valid.
 
 ## The command
 
@@ -199,7 +199,7 @@ The report is one JSON object. Its order is fixed, and it has no time value. Thu
 
 A case entry has `name`, `level`, `result`, `error` and `checks`:
 
-- `result` is `pass`, `fail`, `error` or `skip`. `error` means that the command or a check had an error. `fail` means that one check failed at least. `skip` means that each check was skipped.
+- `result` is `pass`, `fail`, `error` or `skip`. `error` means that the command or a check had an error. `fail` means that one check failed at least. `skip` means that no check failed, and that `kit-compose` or each check was skipped. Only the kit checks the data of each node of a tree, so a Compose case without `kit-compose` is never a `pass`.
 - `error` is the reason of a command error, or `null`. For a command error, `checks` is empty.
 - Each check has `index`, its place in the case, `check`, its kind, `result` and `detail`. `detail` gives 20 messages at most, each with 300 characters at most. A message of the runner starts with the path of the item in the output. A message of `kit-arrange` or `kit-compose` is the error text of the kit.
 

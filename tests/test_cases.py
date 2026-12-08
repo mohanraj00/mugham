@@ -489,8 +489,17 @@ class RunnerTest(unittest.TestCase):
             self.assertEqual(check, {'index': 0, 'check': 'kit-arrange', 'result': 'skip',
                                      'detail': [run_cases.KIT_MISSING % 'validateArrange']})
             self.assertEqual(report['cases'][0]['result'], 'pass')
-            check = self.report(FAKE, kit=kit, names=['compose-sort-view'])['cases'][0]['checks'][0]
+            report = self.report(FAKE, kit=kit, names=['compose-sort-view'])
+            check = report['cases'][0]['checks'][0]
             self.assertEqual((check['result'], check['detail']), ('skip', [run_cases.KIT_MISSING % 'validateCompose']))
+            # Only the kit checks the data of each node of a tree, so the case is skipped and is not a pass.
+            self.assertEqual({each['result'] for each in report['cases'][0]['checks'][1:]}, {'pass'})
+            self.assertEqual(report['cases'][0]['result'], 'skip')
+            self.assertEqual(report['summary']['cases'], {'pass': 0, 'fail': 0, 'error': 0, 'skip': 1})
+            self.assertIsNone(report['summary']['case_score'])
+            # A check that fails still gives a failed case.
+            context = {'catalog': CONTRACTS, 'kit': kit, 'node': 'node', 'timeout': 30}
+            self.assertEqual(run_cases.run_case(load()['compose-sort-view'], {}, context)['result'], 'fail')
 
     @unittest.skipUnless(shutil.which('node'), 'Node.js is not available')
     def test_the_arrange_check_runs_validate_arrange(self):

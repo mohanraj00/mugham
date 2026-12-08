@@ -201,7 +201,7 @@ Discard a tree with `late-result`. A tree with `page-state` can be valid later, 
 
 ### What the area shows
 
-If the tree is valid, the root takes the place of the earlier content of the area. If the tree is refused, the area keeps its earlier content: the last valid tree, or the fallback view before the first valid tree. The kit never shows a part of a refused tree.
+If the tree is valid, the root takes the place of the earlier content of the area. If the tree is refused, the area keeps its earlier content: the last valid tree, or the fallback view before the first valid tree. The kit never shows a part of a refused tree. The kit fills the new elements before the last page check, so an image with a permitted address can load although the kit then refuses the tree.
 
 A node keeps its element, and thus its state, if the earlier tree of the same surface has the same node at the same path. The same node has the same component, fill and action id. The children of a layout part do not count, so a kept `stack` can get new children, and a kept `tabs` keeps the tab that the person selected. The name of a bound value counts, not the value.
 
