@@ -9,7 +9,7 @@ import { countHint, diagnostic, errorTexts } from './diagnostics.js';
 // one of these components names a bound action.
 export const ACTION_COMPONENTS = new Set(Object.keys(BINDING_KEYS));
 // The data field that must give the label of the bound action, for each action component that has one.
-const LABEL_FIELDS = { 'action-button': 'label', 'editable-form': 'submit_label', 'form-card': 'submit_label', upload: 'label' };
+export const LABEL_FIELDS = { 'action-button': 'label', 'editable-form': 'submit_label', 'form-card': 'submit_label', upload: 'label' };
 // A component with no model content that a region can still permit, because the binding of the page fixes each
 // of its visible texts. An item of it must agree with its binding.
 const BOUND_TEXT = new Set(['action-button']);

@@ -127,6 +127,19 @@ export function boundOf(bound, catalog, label) {
 // The meanings that a field accepts: the list of the region or the mount, else the list of the contract, else null.
 const meaningsOf = (bound, name, key, field) => (own(bound, `${name}.${key}`) ? bound[`${name}.${key}`] : field.bind?.meanings ?? null);
 
+// The names of the bindings of the page that have one of the meanings.
+const namesOf = (values, meanings) => Object.keys(values).filter((name) => meanings?.includes(values[name].meaning));
+
+// If a fill gives only a binding in this field, and no model text.
+const isBoundOnly = (bound, name, key, field) => field.model_text === false || own(bound, `${name}.${key}`);
+
+// What a field of a component takes from the bindings of the page: { only, names }, or null if the field takes no
+// binding. With only, the field refuses model text. The fill check, the schemas and the brief use the same rule.
+export function fieldBinding({ values, bound }, name, key, field) {
+  if (!field.bind) return null;
+  return { only: isBoundOnly(bound, name, key, field), names: namesOf(values, meaningsOf(bound, name, key, field)) };
+}
+
 // Each value must fit each field that accepts its meaning. Else a fill that names the binding could never pass, and a
 // model could not correct it.
 function fitErrors({ values, bound }, catalog) {
@@ -167,7 +180,7 @@ export function contextOf(values, bound, catalog, label, boundLabel = `${label}:
 // The correction text of a field that needs a different binding. It gives the names of the bindings of the page that
 // the field accepts, and never a value.
 function bindingHint(values, meanings) {
-  const names = Object.keys(values).filter((name) => meanings?.includes(values[name].meaning));
+  const names = namesOf(values, meanings);
   return names.length ? `Give { "bind": "<name>" } with the name ${either(names)}.` : 'No bound value fits this field. Do not use the field.';
 }
 
@@ -214,7 +227,7 @@ export function resolveBindings(fill, catalog, { values = {}, bound = {} } = {},
       const value = data[key];
       const meanings = meaningsOf(bound, item.component, key, field);
       if (!isBindValue(value)) {
-        if (typeof value === 'string' && (field.model_text === false || own(bound, `${item.component}.${key}`))) {
+        if (typeof value === 'string' && isBoundOnly(bound, item.component, key, field)) {
           add(fieldPath, 'model-text-not-allowed', BOUND_ONLY, { hint: bindingHint(values, meanings) });
         }
         continue;

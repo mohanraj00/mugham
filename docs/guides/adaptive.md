@@ -573,7 +573,7 @@ Listen for `mu-session-discard` on the root to log the discards. The detail is `
 A synthetic library desk page answers questions about loans. It uses the declaration of "Declare a surface policy".
 
 1. The page declares the surface in code. The `summary` and `answer` elements have the attribute `data-mu-region`. The page binds `renew-due` and `ask-desk`, and it gives the actor `desk-helper`.
-2. The page sends a request to the model. The request gives the question of the person, the regions, and the id, the label and the description of each action. It never gives a tool name. For each permitted component, the request gives `describe(name)` from `src/kit.js`, the short description of its fill.
+2. The page sends a request to the model. The request gives the question of the person, the regions, and the id, the label and the description of each action. It never gives a tool name. For each region, the request gives the text of `brief(allow, { labels, values, bound })` from `src/kit.js`, with the `allow` list and the `bound` map of the region. [Brief a model](operations/brief-a-model.md#an-arrange-item) gives the two differences between a full fill and an arrange item.
 3. The request tells the model these rules: give one arrange fill as JSON, name one declared region, use only the permitted components of that region, give `max` items or fewer, name an action only by its id, copy the label and the description of the action exactly, and give no markup, style, script or formula.
 4. The person asks "Which loans are due this week?" The model gives this arrange fill:
 
