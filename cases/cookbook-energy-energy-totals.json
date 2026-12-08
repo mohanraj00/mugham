@@ -1,0 +1,151 @@
+{
+  "case": 1,
+  "name": "cookbook-energy-energy-totals",
+  "level": "compose",
+  "prompt": "Show the checked total and standby use side by side.",
+  "policy": {
+    "areas": [
+      {
+        "name": "meter-views",
+        "allow": [
+          "stack",
+          "grid",
+          "tabs",
+          "card",
+          "table",
+          "chart"
+        ],
+        "children": {
+          "stack": [
+            "grid",
+            "tabs"
+          ],
+          "grid": [
+            "card"
+          ],
+          "tabs": [
+            "table",
+            "chart"
+          ]
+        },
+        "max_depth": 3,
+        "max_nodes": 8,
+        "width": "medium",
+        "bound": {
+          "fact.value": [
+            "total-energy",
+            "standby-energy"
+          ]
+        }
+      }
+    ],
+    "fixed": [
+      "meter-info"
+    ]
+  },
+  "bindings": {
+    "values": {
+      "total_use": {
+        "label": "Total use",
+        "meaning": "total-energy",
+        "unit": "kWh"
+      },
+      "standby_use": {
+        "label": "Standby use",
+        "meaning": "standby-energy",
+        "unit": "kWh"
+      }
+    },
+    "sources": {
+      "daily": {
+        "columns": [
+          "day",
+          "energy",
+          "standby"
+        ]
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-compose"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "rules"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "grid",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "check": "values",
+      "require": [
+        "total_use",
+        "standby_use"
+      ]
+    }
+  ],
+  "example": {
+    "compose": "meter-views",
+    "root": {
+      "component": "grid",
+      "version": "1.1.0",
+      "data": {
+        "label": "Energy totals",
+        "min_column": "medium"
+      },
+      "children": [
+        {
+          "component": "card",
+          "version": "1.1.0",
+          "data": {
+            "title": "Meter total",
+            "facts": [
+              {
+                "component": "fact",
+                "version": "1.0.0",
+                "data": {
+                  "value": {
+                    "bind": "total_use"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "component": "card",
+          "version": "1.1.0",
+          "data": {
+            "title": "Standby total",
+            "facts": [
+              {
+                "component": "fact",
+                "version": "1.0.0",
+                "data": {
+                  "value": {
+                    "bind": "standby_use"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

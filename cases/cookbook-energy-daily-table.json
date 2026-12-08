@@ -1,0 +1,138 @@
+{
+  "case": 1,
+  "name": "cookbook-energy-daily-table",
+  "level": "compose",
+  "prompt": "Show daily energy and standby use by day in a table.",
+  "policy": {
+    "areas": [
+      {
+        "name": "meter-views",
+        "allow": [
+          "stack",
+          "grid",
+          "tabs",
+          "card",
+          "table",
+          "chart"
+        ],
+        "children": {
+          "stack": [
+            "grid",
+            "tabs"
+          ],
+          "grid": [
+            "card"
+          ],
+          "tabs": [
+            "table",
+            "chart"
+          ]
+        },
+        "max_depth": 3,
+        "max_nodes": 8,
+        "width": "medium",
+        "bound": {
+          "fact.value": [
+            "total-energy",
+            "standby-energy"
+          ]
+        }
+      }
+    ],
+    "fixed": [
+      "meter-info"
+    ]
+  },
+  "bindings": {
+    "values": {
+      "total_use": {
+        "label": "Total use",
+        "meaning": "total-energy",
+        "unit": "kWh"
+      },
+      "standby_use": {
+        "label": "Standby use",
+        "meaning": "standby-energy",
+        "unit": "kWh"
+      }
+    },
+    "sources": {
+      "daily": {
+        "columns": [
+          "day",
+          "energy",
+          "standby"
+        ]
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-compose"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "rules"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "sources",
+      "require": {
+        "daily": [
+          "day",
+          "energy",
+          "standby"
+        ]
+      }
+    },
+    {
+      "check": "views",
+      "component": "table",
+      "require": {
+        "sort": {
+          "column": "day",
+          "order": "ascending"
+        }
+      }
+    }
+  ],
+  "example": {
+    "compose": "meter-views",
+    "root": {
+      "component": "table",
+      "version": "1.2.0",
+      "data": {
+        "label": "Daily energy",
+        "columns": [
+          "Day",
+          "Energy",
+          "Standby"
+        ],
+        "source": {
+          "source": "daily",
+          "columns": [
+            "day",
+            "energy",
+            "standby"
+          ],
+          "view": {
+            "sort": {
+              "column": "day",
+              "order": "ascending"
+            }
+          }
+        }
+      }
+    }
+  }
+}

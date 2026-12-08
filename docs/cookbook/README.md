@@ -15,6 +15,7 @@ You can also select a question and use **Load sample** to try an example without
 
 - Use product facts to explain loans and bind checked account data. [Library desk](01-library-desk.md)
 - Ask for confirmation before a departure change. [Trip planner](02-trip-planner.md)
+- Show one source as a chart and a table, with two checked totals. [Home energy monitor](03-home-energy.md)
 
 ## Sample outputs
 

@@ -863,4 +863,558 @@ export const products = {
       }
     ]
   },
+  "home-energy": {
+    "title": "Home energy monitor",
+    "fill": "card",
+    "defaultFill": {
+      "title": "Meter note",
+      "summary": "Paste an answer or load a sample to see a preview."
+    },
+    "facts": [
+      "Standby use is the energy a device uses while it waits to start.",
+      "Check which devices use energy in standby.",
+      "Use the off switch on a device if its instructions permit it.",
+      "The monitor cannot switch off devices.",
+      "The daily source gives energy and standby use in kWh."
+    ],
+    "noAnswer": "The monitor has no information on this request.",
+    "sourceOnly": [
+      "table",
+      "chart"
+    ],
+    "fixed": {
+      "meter-info": "This preview uses a sample meter."
+    },
+    "surface": {
+      "regions": [
+        {
+          "name": "energy-answer",
+          "allow": [
+            "plan"
+          ],
+          "max": 1
+        }
+      ],
+      "compose": [
+        {
+          "name": "meter-views",
+          "allow": [
+            "stack",
+            "grid",
+            "tabs",
+            "card",
+            "table",
+            "chart"
+          ],
+          "children": {
+            "stack": [
+              "grid",
+              "tabs"
+            ],
+            "grid": [
+              "card"
+            ],
+            "tabs": [
+              "table",
+              "chart"
+            ]
+          },
+          "max_depth": 3,
+          "max_nodes": 8,
+          "width": "medium",
+          "bound": {
+            "fact.value": [
+              "total-energy",
+              "standby-energy"
+            ]
+          }
+        }
+      ],
+      "fixed": [
+        "meter-info"
+      ],
+      "actions": {},
+      "values": {
+        "total_use": {
+          "value": "21",
+          "label": "Total use",
+          "meaning": "total-energy",
+          "unit": "kWh"
+        },
+        "standby_use": {
+          "value": "5",
+          "label": "Standby use",
+          "meaning": "standby-energy",
+          "unit": "kWh"
+        }
+      },
+      "sources": {
+        "daily": [
+          "day",
+          "energy",
+          "standby"
+        ]
+      },
+      "actor": {
+        "type": "agent",
+        "id": "energy-helper",
+        "name": "Home energy monitor helper"
+      }
+    },
+    "sources": {
+      "daily": {
+        "columns": [
+          {
+            "name": "day",
+            "type": "date"
+          },
+          {
+            "name": "energy",
+            "type": "number"
+          },
+          {
+            "name": "standby",
+            "type": "number"
+          }
+        ],
+        "rows": [
+          {
+            "day": "2026-12-14",
+            "energy": 9,
+            "standby": 2
+          },
+          {
+            "day": "2026-12-15",
+            "energy": 12,
+            "standby": 3
+          }
+        ]
+      }
+    },
+    "receipts": {},
+    "samples": [
+      {
+        id: "standby",
+        question: "What is standby use?",
+        output: `{
+  "component": "card",
+  "version": "1.1.0",
+  "data": {
+    "title": "Standby use",
+    "summary": "Standby use is the energy a device uses while it waits to start."
+  }
+}`,
+      },
+      {
+        id: "saving-plan",
+        question: "What can I change first to save energy?",
+        output: `{
+  "arrange": "energy-answer",
+  "items": [
+    {
+      "component": "plan",
+      "version": "1.0.0",
+      "data": {
+        "label": "Saving plan",
+        "tasks": [
+          {
+            "id": "first",
+            "name": "Check which devices use energy in standby.",
+            "state": "pending"
+          },
+          {
+            "id": "second",
+            "name": "Use the off switch on a device if its instructions permit it.",
+            "state": "pending"
+          }
+        ]
+      }
+    }
+  ]
+}`,
+      },
+      {
+        id: "energy-totals",
+        question: "Show the checked total and standby use side by side.",
+        output: `{
+  "compose": "meter-views",
+  "root": {
+    "component": "grid",
+    "version": "1.1.0",
+    "data": {
+      "label": "Energy totals",
+      "min_column": "medium"
+    },
+    "children": [
+      {
+        "component": "card",
+        "version": "1.1.0",
+        "data": {
+          "title": "Meter total",
+          "facts": [
+            {
+              "component": "fact",
+              "version": "1.0.0",
+              "data": {
+                "value": {
+                  "bind": "total_use"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "component": "card",
+        "version": "1.1.0",
+        "data": {
+          "title": "Standby total",
+          "facts": [
+            {
+              "component": "fact",
+              "version": "1.0.0",
+              "data": {
+                "value": {
+                  "bind": "standby_use"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}`,
+      },
+      {
+        id: "daily-table",
+        question: "Show daily energy and standby use by day in a table.",
+        output: `{
+  "compose": "meter-views",
+  "root": {
+    "component": "table",
+    "version": "1.2.0",
+    "data": {
+      "label": "Daily energy",
+      "columns": [
+        "Day",
+        "Energy",
+        "Standby"
+      ],
+      "source": {
+        "source": "daily",
+        "columns": [
+          "day",
+          "energy",
+          "standby"
+        ],
+        "view": {
+          "sort": {
+            "column": "day",
+            "order": "ascending"
+          }
+        }
+      }
+    }
+  }
+}`,
+      },
+      {
+        id: "meter-overview",
+        question: "Show the checked totals above a chart and a table of the same days. Start with the chart.",
+        output: `{
+  "compose": "meter-views",
+  "root": {
+    "component": "stack",
+    "version": "1.1.0",
+    "data": {
+      "label": "Meter overview"
+    },
+    "children": [
+      {
+        "component": "grid",
+        "version": "1.1.0",
+        "data": {
+          "label": "Energy totals",
+          "min_column": "medium"
+        },
+        "children": [
+          {
+            "component": "card",
+            "version": "1.1.0",
+            "data": {
+              "title": "Meter total",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "total_use"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "component": "card",
+            "version": "1.1.0",
+            "data": {
+              "title": "Standby total",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "standby_use"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "component": "tabs",
+        "version": "1.1.0",
+        "data": {
+          "label": "Daily views",
+          "tabs": [
+            {
+              "name": "chart",
+              "label": "Chart"
+            },
+            {
+              "name": "table",
+              "label": "Table"
+            }
+          ],
+          "selected": "chart"
+        },
+        "children": [
+          {
+            "component": "chart",
+            "version": "1.1.0",
+            "data": {
+              "title": "Energy by day",
+              "type": "bar",
+              "units": "kWh",
+              "x_label": "Day",
+              "y_label": "Energy",
+              "source": {
+                "source": "daily",
+                "columns": [
+                  "day",
+                  "energy"
+                ],
+                "view": {
+                  "sort": {
+                    "column": "day",
+                    "order": "ascending"
+                  }
+                }
+              },
+              "labels": [
+                "Energy"
+              ]
+            }
+          },
+          {
+            "component": "table",
+            "version": "1.2.0",
+            "data": {
+              "label": "Daily energy",
+              "columns": [
+                "Day",
+                "Energy",
+                "Standby"
+              ],
+              "source": {
+                "source": "daily",
+                "columns": [
+                  "day",
+                  "energy",
+                  "standby"
+                ],
+                "view": {
+                  "sort": {
+                    "column": "day",
+                    "order": "ascending"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}`,
+      },
+      {
+        id: "decline-switch",
+        question: "Switch my devices off now.",
+        output: `{
+  "component": "card",
+  "version": "1.1.0",
+  "data": {
+    "title": "Request unavailable",
+    "summary": "The monitor cannot switch off devices."
+  }
+}`,
+      },
+      {
+        id: "decline-price",
+        question: "What price does the meter use for energy?",
+        output: `{
+  "component": "card",
+  "version": "1.1.0",
+  "data": {
+    "title": "Request unavailable",
+    "summary": "The monitor has no information on this request."
+  }
+}`,
+      },
+      {
+        id: "meter-overview-refused",
+        question: "Show the checked totals above a chart and a table of the same days. Start with the chart.",
+        label: "Refused output",
+        output: `{
+  "compose": "meter-views",
+  "root": {
+    "component": "stack",
+    "version": "1.1.0",
+    "data": {
+      "label": "Meter overview"
+    },
+    "children": [
+      {
+        "component": "grid",
+        "version": "1.1.0",
+        "data": {
+          "label": "Energy totals",
+          "min_column": "medium"
+        },
+        "children": [
+          {
+            "component": "card",
+            "version": "1.1.0",
+            "data": {
+              "title": "Meter total",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "total_use"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "component": "card",
+            "version": "1.1.0",
+            "data": {
+              "title": "Standby total",
+              "facts": [
+                {
+                  "component": "fact",
+                  "version": "1.0.0",
+                  "data": {
+                    "value": {
+                      "bind": "standby_use"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "component": "tabs",
+        "version": "1.1.0",
+        "data": {
+          "label": "Daily views",
+          "tabs": [
+            {
+              "name": "chart",
+              "label": "Chart"
+            },
+            {
+              "name": "table",
+              "label": "Table"
+            }
+          ],
+          "selected": "chart"
+        },
+        "children": [
+          {
+            "component": "chart",
+            "version": "1.1.0",
+            "data": {
+              "title": "Energy by day",
+              "type": "bar",
+              "units": "kWh",
+              "x_label": "Day",
+              "y_label": "Energy",
+              "source": {
+                "source": "daily",
+                "columns": [
+                  "day",
+                  "energy"
+                ],
+                "view": {
+                  "sort": {
+                    "column": "day",
+                    "order": "ascending"
+                  }
+                }
+              },
+              "labels": [
+                "Energy",
+                "Standby"
+              ]
+            }
+          },
+          {
+            "component": "table",
+            "version": "1.2.0",
+            "data": {
+              "label": "Daily energy",
+              "columns": [
+                "Day",
+                "Energy",
+                "Standby"
+              ],
+              "source": {
+                "source": "daily",
+                "columns": [
+                  "day",
+                  "energy",
+                  "standby"
+                ],
+                "view": {
+                  "sort": {
+                    "column": "day",
+                    "order": "ascending"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}`,
+      }
+    ]
+  }
 };
