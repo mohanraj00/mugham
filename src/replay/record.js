@@ -207,8 +207,8 @@ export function validateReplay(value) {
   return readReplay(value).errors;
 }
 
-// A list of texts with no text two times. Two equal texts of a locale are two objects.
-export const distinct = (texts) => [...new Map(texts.map((text) => [String(text), text])).values()];
+// A list of texts with no text two times. Two keys can have the same words in a locale, and they are two texts.
+export const distinct = (texts) => [...new Map(texts.map((text) => [`${text.key ?? ''} ${text}`, text])).values()];
 
 // The reason to show a fill as text, or null.
 function asTextReason(record, at, fill) {

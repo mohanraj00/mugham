@@ -265,6 +265,14 @@
    "placeholders": [],
    "plural": false
   },
+  "chart.point": {
+   "placeholders": [
+    "category",
+    "series",
+    "value"
+   ],
+   "plural": false
+  },
   "chart.show": {
    "placeholders": [],
    "plural": false
@@ -900,6 +908,10 @@
    "placeholders": [],
    "plural": false
   },
+  "queue.same_key": {
+   "placeholders": [],
+   "plural": false
+  },
   "queue.saved_unreadable": {
    "placeholders": [],
    "plural": false
@@ -935,6 +947,10 @@
    "plural": false
   },
   "refusal.message": {
+   "placeholders": [],
+   "plural": false
+  },
+  "refusal.message_said": {
    "placeholders": [],
    "plural": false
   },
@@ -1754,8 +1770,21 @@
    ],
    "plural": true
   },
+  "upload.refused": {
+   "placeholders": [
+    "name",
+    "reason"
+   ],
+   "plural": false
+  },
   "upload.remove": {
    "placeholders": [],
+   "plural": false
+  },
+  "upload.remove_name": {
+   "placeholders": [
+    "name"
+   ],
    "plural": false
   },
   "upload.to_upload": {

@@ -4,9 +4,13 @@
 import ENGLISH from './locale/texts.json' with { type: 'json' };
 
 const MAX_TEXT = 300;
+// A text that goes into a field of a fill has the limit of the field in the contract: the label of an action button, and the
+// shortest field that can show the value of a source, which is a category of a chart.
+const LIMITS = { 'approval.approve': 40, 'approval.reject': 40, 'common.no': 80, 'common.no_value': 80, 'common.yes': 80 };
 const OPTIONS = new Set(['texts']);
 const PLURALS = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
-// The labels that a component shows in the same place for different states. A person must see a different label for each state.
+// The labels that a component shows in the same place for different states, and the labels or the accessible names of controls
+// that show together. A person must see a different label for each state, and hear a different name for each control.
 const STATE_SETS = [
   ['action.pending', 'action.done', 'action.not_done'],
   ['actor.human', 'actor.agent', 'actor.system'],
@@ -16,11 +20,24 @@ const STATE_SETS = [
     'approval.unavailable', 'action.pending', 'action.not_done'],
   ['approval.approve', 'approval.reject'],
   ['diff.added', 'diff.removed', 'diff.changed', 'diff.unchanged'],
-  ['diff.count_added', 'diff.count_removed', 'diff.count_changed', 'diff.count_unchanged'],
+  ['diff.count_added', 'diff.count_removed', 'diff.count_changed', 'diff.count_unchanged', 'diff.no_changes'],
   ['diff.before', 'diff.after'],
-  ['replay.full', 'replay.partial'],
+  ['replay.full', 'replay.partial', 'replay.refused'],
   ['action.pending', 'action.not_done', 'queue.unreadable'],
-  ['action.retry', 'action.cancel', 'queue.dismiss'],
+  ['action.retry', 'action.cancel', 'queue.dismiss', 'upload.remove'],
+  ['action.retry_name', 'action.cancel_name', 'queue.dismiss_name', 'upload.remove_name'],
+  ['action.cancel', 'form.save'],
+  ['action.cancel', 'rich_text.link_apply'],
+  ['card.expand', 'card.collapse'],
+  ['card.expand_name', 'card.collapse_name'],
+  ['card.expand_all', 'card.collapse_all'],
+  ['nav.previous', 'nav.next'],
+  ['nav.previous_name', 'nav.next_name'],
+  ['field.minimum', 'field.maximum'],
+  ['field.minimum_name', 'field.maximum_name'],
+  ['field.start_date', 'field.end_date'],
+  ['rich_text.paragraph', 'rich_text.heading_one', 'rich_text.heading_two', 'rich_text.heading_three', 'rich_text.bullets', 'rich_text.numbers',
+    'rich_text.quote', 'rich_text.code_block', 'rich_text.strong', 'rich_text.emphasis', 'rich_text.code', 'rich_text.link'],
   ['grid.changed', 'action.pending', 'action.not_done'],
   ['action.pending', 'upload.uploading', 'action.done', 'action.not_done'],
   ['source.ready', 'source.stale', 'source.empty', 'source.error'],
@@ -34,24 +51,30 @@ const STATE_SETS = [
   ['common.yes', 'common.no'],
   ['table.ascending', 'table.descending'],
   ['upload.to_upload', 'upload.uploading_files', 'upload.no_receipt', 'upload.done_files', 'upload.not_done_files'],
-  ['queue.count_pending', 'queue.count_not_done', 'queue.count_unreadable'],
+  ['queue.count_pending', 'queue.count_not_done', 'queue.count_unreadable', 'queue.none'],
   ['table.sorted_ascending', 'table.sorted_descending'],
   ['copy.copied', 'copy.not_copied'],
 ];
-// The sentences that the kit stores or sends in English, for each kind of field. A text of a service can go into the same
-// field. action is the message of an action, entry the label of an entry of the offline queue, source the reason of a source,
-// run the detail of a run step, and refusal an error or a fallback text of the message reader.
+// The types of an actor. A person reads the type next to a name that the actor can select.
+const TYPE_SETS = [['actor.human', 'actor.agent', 'actor.system'], ['author.human', 'author.agent', 'author.system']];
+// The text around a label, if the component shows the label only in that text.
+const AROUND = { 'queue.count_pending': 'queue.summary', 'queue.count_not_done': 'queue.summary', 'queue.count_unreadable': 'queue.summary' };
+// The texts that the kit stores or sends in English, for each kind of field. A text of the page or of a service can go into the
+// same field. action is the message of an action, label the label of an action in the offline queue, entry the label of an entry
+// that the queue cannot read, source the reason of a source, run the detail of a run step, steps the label of the run steps, and
+// refusal an error or a fallback text of the message reader.
 const MESSAGES = {
   action: ['action.waiting', 'action.no_receipt', 'action.canceled', 'action.canceled_unknown', 'action.unconfirmed', 'action.not_sent',
     'action.saved_before_edit', 'queue.rejected', 'queue.full', 'queue.not_kept', 'queue.closed', 'queue.earlier', 'queue.not_removed',
-    'queue.too_old', 'queue.too_old_tried', 'queue.too_large'],
+    'queue.too_old', 'queue.too_old_tried', 'queue.too_large', 'queue.same_key'],
+  label: ['approval.approve', 'approval.reject'],
   entry: ['queue.saved_unreadable'],
   source: ['source.bad_request', 'source.no_answer', 'source.failed', 'source.bad_result', 'source.too_old'],
   run: ['run.ended', 'run.stopped'],
+  steps: ['run.earlier', 'run.steps'],
   refusal: ['refusal.part_type', 'refusal.actor'],
 };
 
-const COUNT = /\d+/;
 const PLACEHOLDER = /\{([a-z_]+)\}/g;
 const MARKUP = /<[a-z/!?]/iu;
 // Control characters, line separators, parts of a character, and the marks that change the direction of a text.
@@ -61,11 +84,15 @@ const IGNORED = /[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu;
 const RTL_SCRIPTS = new Set(['Adlm', 'Arab', 'Hebr', 'Mand', 'Nkoo', 'Rohg', 'Samr', 'Syrc', 'Thaa']);
 const ENGLISH_PLURAL = new Intl.PluralRules('en');
 const ISOLATE = ['\u2068', '\u2069'];
+// [key, pattern] of each English form of the stored texts. A group of the pattern has the name of its placeholder.
+const PATTERNS = Object.fromEntries(Object.entries(MESSAGES).map(([kind, keys]) => [kind, keys.flatMap((key) =>
+  (typeof ENGLISH[key] === 'string' ? [ENGLISH[key]] : Object.values(ENGLISH[key])).map((text) => [key, new RegExp(`^${text.replace(/[().?]/g, '\\$&')
+    .replace(PLACEHOLDER, (_, name) => `(?<${name}>${name === 'count' ? '\\d+' : '.+'})`)}$`, 's')]))]));
 
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isPlain = (value) => isObject(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value));
-const placeholders = (text) => new Set([...text.matchAll(PLACEHOLDER)].map(([, name]) => name));
+const placeholders = (text) => [...text.matchAll(PLACEHOLDER)].map(([, name]) => name);
 
 // { tag, dir, texts, plural } after setLocale.
 let current = null;
@@ -73,12 +100,12 @@ let shown = false;
 
 // A kit text in a locale. It is a String, so each use of a text also accepts it. src/render/dom.js shows its pieces with
 // their language: a piece is { text } of the kit, or { value } with a list of texts of the page and other kit texts.
-// In a locale that goes from right to left, the plain text isolates each value, also in an English text.
+// In a locale that goes from right to left, the plain text isolates each value, also in an English text. key is the key of the text.
 export class KitText extends String {
-  constructor(pieces, lang, dir, isolated) {
+  constructor(pieces, lang, dir, isolated, key) {
     const [open, close] = isolated ? ISOLATE : ['', ''];
     super(pieces.map(({ text, value }) => text ?? open + value.join('') + close).join(''));
-    Object.assign(this, { pieces, lang, dir });
+    Object.assign(this, { pieces, lang, dir, key });
   }
 }
 
@@ -100,7 +127,7 @@ function piecesOf(text, values) {
 export function t(key, values = {}) {
   const { pieces, lang, dir } = textPieces(key, values);
   if (!lang) return pieces.map((piece) => piece.text ?? piece.value.join('')).join('');
-  return new KitText(pieces, lang, dir, current.dir === 'rtl');
+  return new KitText(pieces, lang, dir, current.dir === 'rtl', key);
 }
 
 // The pieces of the text of a key, with its language and its direction. With no locale, lang is null.
@@ -116,27 +143,34 @@ export function textPieces(key, values = {}) {
   return translated ? { pieces, lang: current.tag, dir: current.dir } : { pieces, lang: 'en', dir: 'ltr' };
 }
 
-// The message of a field, as a person sees it. kind is a kind of MESSAGES. If the message is a sentence of the kit, the result
-// is its translation. Each other message is a text of the service and stays as it is. Use it only for a field that the kit writes.
+// The stored text of a field, as a person sees it. kind is a kind of MESSAGES. If it is a text of the kit, the result is its
+// translation. Each other text is a text of the page or of a service and stays as it is. Use it only for a field that the kit writes.
 export function kitMessage(message, kind = 'action') {
   if (!current) return message;
-  const count = COUNT.exec(message)?.[0];
-  const key = MESSAGES[kind].find((name) => message === (typeof ENGLISH[name] === 'string' ? ENGLISH[name] : ENGLISH[name].other.replace('{count}', count)));
-  return key ? t(key, { count: Number(count) }) : message;
+  for (const [key, pattern] of PATTERNS[kind]) {
+    const match = pattern.exec(message);
+    const { count, label } = match?.groups ?? {};
+    if (match) return t(key, { count: Number(count), label: label && kitMessage(label, kind) });
+  }
+  return message;
 }
 
-function textError(text, english, optional = false) {
-  if (typeof text !== 'string' || text.trim() === '' || [...text].length > MAX_TEXT) return `must be text of 1 to ${MAX_TEXT} characters`;
+function textError(text, english, { limit = MAX_TEXT, optional = false } = {}) {
+  if (typeof text !== 'string' || text.trim() === '' || [...text].length > limit) return `must be text of 1 to ${limit} characters`;
   if (REFUSED.test(text)) return 'must not have a control character or a direction mark';
   if (MARKUP.test(text)) return 'must be plain text, not markup';
   const words = text.replace(PLACEHOLDER, '');
   if (/[{}]/.test(words)) return 'a brace must be a part of a placeholder';
   if (VISIBLE.test(english.replace(PLACEHOLDER, '')) && !VISIBLE.test(words)) return 'must have a letter or a digit';
   const [given, expected] = [placeholders(text), placeholders(english)];
-  const extra = [...given].find((name) => !expected.has(name));
+  const extra = given.find((name) => !expected.includes(name));
   if (extra) return `the English text has no placeholder {${extra}}`;
-  const missing = optional ? undefined : [...expected].find((name) => !given.has(name));
-  return missing ? `the placeholder {${missing}} is missing` : '';
+  const twice = given.find((name, index) => given.indexOf(name) < index);
+  if (twice) return `the placeholder {${twice}} must be in the text one time only`;
+  const missing = optional ? undefined : expected.find((name) => !given.includes(name));
+  if (missing) return `the placeholder {${missing}} is missing`;
+  // With no character between them, a part of a name can look like a part of the type of an actor.
+  return expected.includes('type') && text.replace(IGNORED, '').includes('}{') ? 'must have a character between two placeholders' : '';
 }
 
 function entryErrors(key, value, categories) {
@@ -144,34 +178,46 @@ function entryErrors(key, value, categories) {
   if (!own(ENGLISH, key)) return [`${path}: unknown key`];
   const english = ENGLISH[key];
   if (typeof english === 'string') {
-    const error = textError(value, english);
+    const error = textError(value, english, { limit: LIMITS[key] });
     return error ? [`${path}: ${error}`] : [];
   }
   if (!isObject(value)) return [`${path}: must be an object with the plural forms of the locale`];
   if (!own(value, 'other')) return [`${path}.other: a required form is missing`];
   return Object.entries(value).flatMap(([form, text]) => {
     if (!categories.has(form)) return [`${path}.${form}: the locale has no such plural form`];
-    const error = textError(text, english.other, form !== 'other');
+    const error = textError(text, english.other, { optional: form !== 'other' });
     return error ? [`${path}.${form}: ${error}`] : [];
   });
 }
 
-// Two labels are equal if a person sees no difference: the letter case, the space and the invisible characters do not count.
-// Upper case also makes the two lowercase forms of one letter equal.
-const seen = (text) => text.normalize('NFKC').replace(IGNORED, '').replace(/\s+/gu, ' ').trim().toUpperCase();
-
-// Each plural form is a label. Its number is not a difference, because two states can have the same number.
-const labelsOf = (entry) => (typeof entry === 'string' ? [seen(entry)]
-  : Object.values(entry).map((text) => seen(text.replace('{count}', '').replace(/\p{N}/gu, ''))));
+// Two labels are equal if a person sees no difference: the letter case, the space, the invisible characters and the
+// punctuation at the end do not count. Upper case also makes the two lowercase forms of one letter equal.
+const seen = (text) => text.normalize('NFKC').replace(IGNORED, '').replace(/\s+/gu, ' ').replace(/[\p{P}\s]+$/u, '').trim().toUpperCase();
 
 function stateErrors(texts) {
-  return [...new Set(STATE_SETS.flatMap((keys) => {
-    const labels = keys.map((key) => labelsOf(texts.get(key) ?? ENGLISH[key]));
+  const entryOf = (key) => texts.get(key) ?? ENGLISH[key];
+  // Each plural form is a label. In a set with a count, a number is not a difference, because two states can have the same number.
+  const labelsOf = (key, counted) => {
+    const entry = entryOf(key);
+    const around = AROUND[key] ? entryOf(AROUND[key]) : '{counts}';
+    return (typeof entry === 'string' ? [entry] : Object.values(entry)).map((text) => around.replace('{counts}', () => text))
+      .map((text) => seen(counted ? text.replace('{count}', '').replace(/\p{N}/gu, '') : text));
+  };
+  const equal = STATE_SETS.flatMap((keys) => {
+    const counted = keys.some((key) => typeof ENGLISH[key] !== 'string');
+    const labels = keys.map((key) => labelsOf(key, counted));
     return keys.flatMap((key, index) => {
       const first = labels.findIndex((other) => other.some((label) => labels[index].includes(label)));
       return first < index ? [`texts.${key}: must be different from ${keys[first]}`] : [];
     });
-  }))];
+  });
+  // If one type is the start or the end of another type, a name can complete it: Agent and IA Tray, or Agent IA and Tray.
+  const parts = TYPE_SETS.flatMap((keys) => keys.flatMap((key) => {
+    const label = seen(entryOf(key));
+    const part = keys.find((other) => label.startsWith(`${seen(entryOf(other))} `) || label.endsWith(` ${seen(entryOf(other))}`));
+    return part ? [`texts.${key}: must not start or end with the label of ${part}`] : [];
+  }));
+  return [...new Set([...equal, ...parts])];
 }
 
 function tagOf(tag) {

@@ -389,7 +389,7 @@ export class MuThread extends HTMLElement {
       }
       else this.#list.append(entry.node);
       this.#items.set(message.messageId, entry);
-      if (refused) said.notices.push([t('refusal.message'), '.']);
+      if (refused) said.notices.push(t('refusal.message_said'));
       else if (message.state === 'final') said.updates.push(saidText(message));
       else said.updates.push(t('thread.started', { who: who(message.actor) }));
       if (!refused) this.#parts(entry, message, said);

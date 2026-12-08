@@ -25,7 +25,8 @@ class TextsTest(unittest.TestCase):
 
     def test_a_text_that_starts_with_a_value_an_article_or_a_lowercase_name_is_an_error(self):
         for source in ["say('A saved action');", 'say(`${label}: the value is wrong.`);', "el('div', { 'aria-label': `${label}: card controls` });",
-                       "node.setAttribute('aria-label', 'card controls');"]:
+                       "node.setAttribute('aria-label', 'card controls');", 'el("button", {"aria-label": "close tray"});',
+                       'node.setAttribute("aria-label", "card controls");', 'node.setAttribute(`aria-label`, `card controls`);']:
             with self.subTest(source=source):
                 self.assertEqual(len(texts.source_errors('a.js', source)), 1)
         self.assertEqual(texts.source_errors('a.js', "el('div', { 'aria-label': `${label}: ${value}` }, 'a-b');"), [])

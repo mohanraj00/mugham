@@ -2,6 +2,8 @@
 
 This list has the key and the English text of each kit text that a page can translate with `setLocale`. [Locale](locale.md) gives the rules. `python3 -B tools/texts.py --write` writes this file from `src/locale/texts.json`.
 
+A control can have a key for its label and a key with the end `_name` for its accessible name, for example `upload.remove` and `upload.remove_name`. Translate the two keys together. If only one has a translation, the other is in English.
+
 | Key | English text |
 |---|---|
 | `action.cancel` | `Cancel` |
@@ -59,6 +61,7 @@ This list has the key and the English text of each kit text that a page can tran
 | `card.none` | `No cards. Change the request, or try again later.` |
 | `chart.help` | `Use arrow keys to move between points. Each value starts with its series number.` |
 | `chart.hide` | `Hide data table` |
+| `chart.point` | `{series}, {category}: {value}` |
 | `chart.show` | `Show data table` |
 | `check.failed` | `Failed` |
 | `check.passed` | `Passed` |
@@ -192,6 +195,7 @@ This list has the key and the English text of each kit text that a page can tran
 | `queue.not_removed` | `The device cannot remove the action. Try again.` |
 | `queue.queued` | `Queued: {time}` |
 | `queue.rejected` | `The service rejected the action.` |
+| `queue.same_key` | `The queue has an action with this key.` |
 | `queue.saved_unreadable` | `A saved action that this version cannot read` |
 | `queue.summary` | `{counts}.` |
 | `queue.too_large` | `The action is too large for the queue.` |
@@ -201,6 +205,7 @@ This list has the key and the English text of each kit text that a page can tran
 | `refusal.actor` | `Actor check failed.` |
 | `refusal.details` | `Technical details` |
 | `refusal.message` | `Refused message` |
+| `refusal.message_said` | `Refused message.` |
 | `refusal.next` | `Ask for this content again. If the refusal shows again, tell the owner of the application.` |
 | `refusal.node` | `Refused: the kit has no element for this node.` |
 | `refusal.part` | `The thread refused a part of the message from {who}.` |
@@ -365,7 +370,9 @@ This list has the key and the English text of each kit text that a page can tran
 | `upload.mb` | `{size} MB` |
 | `upload.no_receipt` | `one: No receipt came back for {count} file.`<br>`other: No receipt came back for {count} files.` |
 | `upload.not_done_files` | `one: Not done: {count} file.`<br>`other: Not done: {count} files.` |
+| `upload.refused` | `{name}: {reason}` |
 | `upload.remove` | `Remove` |
+| `upload.remove_name` | `Remove {name}` |
 | `upload.to_upload` | `one: {count} file to upload.`<br>`other: {count} files to upload.` |
 | `upload.too_large` | `This file is larger than the limit of {size}.` |
 | `upload.too_many` | `one: Too many files. The limit is {count} file.`<br>`other: Too many files. The limit is {count} files.` |
