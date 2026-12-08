@@ -122,6 +122,27 @@ test('an image is not in the record, so it shows as text', () => {
     { reasons: ['The record does not contain the image file.'], asText: new Set(['content.fill']) });
 });
 
+test('a record keeps the locale of the page, and a different locale misses nothing', () => {
+  for (const locale of ['de-DE', 'ar-EG', 'th-TH-u-ca-buddhist']) {
+    assert.deepEqual(validateReplay(record({ locale })), [], locale);
+    assert.deepEqual(missingParts(record({ locale }), { theme: 'default' }).reasons, [], locale);
+  }
+  for (const locale of ['', 'de_DE', 'a', 'de-DE ', '<b>', 5, null, {}, `de-${'x'.repeat(300)}`]) {
+    assert.match(validateReplay(record({ locale })).join(), /^locale: /, String(locale));
+  }
+});
+
+test('a stored column keeps its format and its currency, with the rules of a source', () => {
+  const at = (index, more) => validateReplay(record({ sources: [{ ...SOURCE, columns: SOURCE.columns.map((column, each) => (each === index ? { ...column, ...more } : column)) }] }));
+  for (const [index, more] of [[0, { format: 'date' }], [1, { format: 'number' }], [1, { format: 'percent' }], [1, { format: 'currency', currency: 'EUR' }], [2, { format: 'date-time' }]]) {
+    assert.deepEqual(at(index, more), [], JSON.stringify(more));
+  }
+  for (const [index, more] of [[0, { format: 'currency', currency: 'EUR' }], [1, { format: 'money' }], [1, { format: 'currency' }], [1, { format: 'currency', currency: 'eur' }],
+    [1, { currency: 'EUR' }], [1, { format: 'percent', currency: 'EUR' }], [2, { format: 'number' }]]) {
+    assert.match(at(index, more).join(), /^sources\[0\]/, JSON.stringify(more));
+  }
+});
+
 test('a theme that is not available gives a reason, and each component shows as text', () => {
   assert.deepEqual(missingParts(record({ theme: 'slate' }), { theme: 'default' }),
     { reasons: ['The theme slate is not available.'], asText: new Set(['content.items[0]']) });

@@ -2,7 +2,7 @@
 // locale, and two actors are different also if their texts are equal. tests/browser/marked-locale.js covers the real page.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fill, setLocale, validateReplay } from '../src/kit.js';
+import { bindSource, fill, setLocale, validateReplay } from '../src/kit.js';
 
 // Model the render tree. The browser checks cover the slot, keyboard and themes.
 class TestNode extends EventTarget {
@@ -75,7 +75,7 @@ const { MuThread } = await import('../src/thread/index.js');
 const early = validateReplay({ format: 1, captured: '2026-12-05T10:00:00.000Z', kit: '1.2.1', theme: 'default', contracts: { 'old-panel': '1.0.0', image: '1.0.0' }, sources: [],
   content: { kind: 'arrange', region: 'answer', items: [{ component: 'old-panel', version: '1.0.0', data: {}, slots: { authorship: { type: 'agent', id: 'a-1' } } },
     { component: 'image', version: '1.0.0', data: { url: 'https://images.example/a.png', alt: 'A map', width: 4, height: 3 }, slots: { authorship: { type: 'agent', id: 'a-1' } } }] }, fixed: [] });
-setLocale('de-DE', { texts: { 'approval.approve': 'Genehmigen', 'approval.reject': 'Ablehnen', 'author.short': 'Von {type}s{id}', 'author.human': 'Person',
+setLocale('de-DE', { texts: { 'nav.page': 'Seite {page}', 'approval.approve': 'Genehmigen', 'approval.reject': 'Ablehnen', 'author.short': 'Von {type}s{id}', 'author.human': 'Person',
   'author.agent': 'Persons', 'run.steps': 'Laufschritte', 'run.earlier': { one: '{count} früher: {label}', other: '{count} früher: {label}' },
   'upload.remove': 'Entfernen', 'upload.remove_name': '{name} entfernen', 'upload.refused': '{reason} ({name})', 'upload.bad_type': 'Falscher Typ. Erlaubt: {types}.',
   'chart.point': '{value} für {category}, {series}', 'refusal.message': 'Nachricht abgelehnt.', 'refusal.message_said': 'Nachricht abgelehnt.' } });
@@ -170,6 +170,40 @@ test('a translation puts the name of a file after the reason, and it names the R
 
 test('a page checks a replay record before it sets the locale', () => {
   assert.deepEqual(early, []);
+});
+
+test('a page button shows the number that its name has', () => {
+  const node = new (elements.get('mu-pagination'))();
+  node.fill = fill('pagination', { label: 'Seiten', page: 1200, page_count: 1200 });
+  const button = descendant(node.shadowRoot, (child) => child.getAttribute?.('id') === 'page-1200');
+  assert.deepEqual([shown(button), button.getAttribute('aria-label')], ['1.200', 'Seite 1.200']);
+});
+
+// The expected texts: docs/contracts/locale.md, "Numbers and dates". The fill gives the wrong units for the column.
+test('a raw amount in a chart has the currency of its column, and the units of the fill do not show', async () => {
+  const page = new TestNode('section');
+  bindSource(page, 'fees', { columns: [{ name: 'month', type: 'text' }, { name: 'fee', type: 'number', format: 'currency', currency: 'EUR' },
+    { name: 'share', type: 'number', format: 'percent' }, { name: 'count', type: 'number' }], rows: [{ month: 'April', fee: 1e-7, share: 1e-7, count: 1e-7 }, { month: 'May', fee: 12, share: 0.07, count: 3 }] });
+  const chart = async (...columns) => {
+    const node = Object.assign(new (elements.get('mu-chart'))(), { isConnected: true });
+    page.append(node);
+    node.actor = ACTOR;
+    node.fill = fill('chart', { title: 'Fees', type: 'bar', units: 'USD', x_label: 'Month', y_label: 'Value', labels: columns, source: { source: 'fees', columns: ['month', ...columns] } },
+      { slots: { authorship: ACTOR } });
+    node.connectedCallback?.();
+    for (let tries = 0; node.dataset.state === 'loading' && tries < 50; tries += 1) await new Promise((done) => setTimeout(done, 2));
+    const all = (root, tag) => (root.children ?? []).flatMap((child) => [...(child.tag === tag ? [child] : []), ...all(child, tag)]);
+    const plain = (item) => shown(item).replace(/\u00a0/g, ' ');
+    return { points: all(node.shadowRoot, 'title').map(plain), labels: all(node.shadowRoot, 'text').map(plain), title: plain(all(node.shadowRoot, 'p').find((item) => shown(item).startsWith('Value'))) };
+  };
+  const fee = await chart('fee');
+  assert.deepEqual(fee.points, ['1e-7 EUR für April, fee', '12,00 € für May, fee']);
+  assert.ok(fee.labels.includes('1: 1e-7 EUR') && fee.labels.includes('1: 12,00 €'), fee.labels.join(' | '));
+  assert.equal(fee.title, 'Value');
+  const share = await chart('share');
+  assert.deepEqual([share.points, share.title], [['1e-7 für April, share', '7 % für May, share'], 'Value']);
+  const both = await chart('fee', 'count');
+  assert.deepEqual([both.points.slice(2), both.title], [['1e-7 USD für April, count', '3 USD für May, count'], 'Value (USD)']);
 });
 
 test('a translation puts the value of a chart point first', () => {

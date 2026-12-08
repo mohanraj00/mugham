@@ -16,6 +16,7 @@
    "createRunSteps",
    "describe",
    "fill",
+   "formatValue",
    "kitTexts",
    "mount",
    "onAction",

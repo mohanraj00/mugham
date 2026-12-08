@@ -16,6 +16,7 @@ A record is JSON data. It has no action binding, no follow-up binding and no fun
 | `captured` | The time of the capture in UTC, for example `2026-12-05T10:00:00.000Z`. |
 | `kit` | The release of the kit that made the record. |
 | `theme` | The name of the theme of the page, from the page. |
+| `locale` | Optional. The language tag that the page gave to `setLocale`. A page with no locale gives no key. |
 | `contracts` | The contract version of each component in the record, at each depth. |
 | `producer` | Optional. The producer record ([envelope](envelope.md), "The producer record"). |
 | `content` | The content, with its `kind`. See "The content". |
@@ -46,7 +47,7 @@ Two components can show one source with different views. Thus an entry belongs t
 | `name` | The name of the source. It is the name in the fill. |
 | `version` | The version of the source, from the page. |
 | `key` | Optional. The key column. |
-| `columns` | The declared columns of the stored rows. |
+| `columns` | The declared columns of the stored rows, with their `format` and `currency` ([locale](locale.md#numbers-and-dates)). |
 | `view` | The start view state. |
 | `rows` | The rows of the start page, in their order. |
 | `total` | The count of the rows of the start view on all pages. With a group, it counts only the rows of the open groups. |
@@ -113,6 +114,11 @@ The check does not throw. It refuses a record if one of these conditions is true
 - A layout part has no child, or a component of the kit that is not a layout part has children. A component that the kit does not know can have children, because it can be a layout part of a later release.
 - A stored row does not agree with a stored filter, or an entry has more rows than one page.
 - A fill, a source reference or a group does not agree with its rules.
+- `locale` is not a language tag, or the `format` or the `currency` of a column does not agree with the rules of a source.
+
+### The element in a kit element
+
+A kit element can make other kit elements in its shadow root. For example, a chart makes its data table, and a card grid makes its cards. The fill of such an element has the texts that show, not the raw values. Thus the function refuses it as a target and in `fixed`, and the error names the outer element. Use the outer element as the target. A kit element in the shadow root of page code is permitted, also in the element of a registered component.
 
 ### The session of a record
 
@@ -173,6 +179,14 @@ In a compose tree, a component that shows as text stays in its place in the layo
 The density rules of a page do not reach into the replay. Thus, if a layout part has a `density`, `showReplay` copies the values of the [density tokens](../guides/theme.md#compact-density-and-full-width) from the place of the replay. To read them, it adds a hidden element to `parent` and removes it immediately. It copies the values one time. If the page changes these tokens later, show the replay again.
 
 The kit never shows a value that is not in the record. A version is available if the version rule of a fill accepts it ([catalog](../../catalog/README.md)).
+
+### The locale
+
+The rows have the raw values. A replay shows the kit texts, the numbers and the dates in the locale and the time zone that the page has now, also if `locale` in the record is different. A different locale does not change `state`. "Record details" shows the stored `locale`.
+
+On a page with no locale, a full replay shows a raw number with no currency code, the same as a live page with no locale.
+
+A fill that shows as text shows each raw value. A number in a column with the format `currency` then has its currency code after it, for example `1234.5 EUR`.
 
 ### The session
 

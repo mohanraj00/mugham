@@ -41,6 +41,8 @@ export class MuRichText extends ReadMoreElement {
     }
     .copy { border-radius: var(--mu-radius-1); }
     .code { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--mu-space-1) var(--mu-space-2); }
+    /* Code goes from left to right in each language. */
+    pre, code { direction: ltr; unicode-bidi: isolate; }
     code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
     :not(pre) > code { padding-inline: var(--mu-space-1); border: 1px solid var(--mu-color-border); border-radius: var(--mu-radius-1); }
     blockquote {

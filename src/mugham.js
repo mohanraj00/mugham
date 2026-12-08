@@ -1,8 +1,8 @@
 // This module names the public exports of the one-file kit.
 export {
   bindFollowUp, bindSession, bindSource, brief, captureReplay, checkFill, correction, createKit, createRunSteps,
-  describe, fill, kitTexts, mount, onAction, queueActions, receiptFromResponse, serviceHandler, setLocale, surface, toolSchema,
-  validateArrange, validateCompose, validateComposition, validateFill, validateFollowUp, validateReplay
+  describe, fill, formatValue, kitTexts, mount, onAction, queueActions, receiptFromResponse, serviceHandler, setLocale, surface,
+  toolSchema, validateArrange, validateCompose, validateComposition, validateFill, validateFollowUp, validateReplay
 } from './kit.js';
 export { define as defineComponents, register, MuElement, MuImage, MuRichText } from './components/index.js';
 export { define as defineThread } from './thread/index.js';

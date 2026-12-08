@@ -3,13 +3,13 @@
 // shows a text marker until the receipt comes back. The kit computes no formula: the application sends each
 // new value in a new fill. src/components/data-grid.md gives the rules. Instead of rows, a fill can name a
 // source that the page bound in code. Such a grid is read-only (mohanraj00/mugham#278).
-import { t } from '../locale.js';
+import { t, valueText } from '../locale.js';
 import { MuElement } from '../primitives/base.js';
 import { ActionState, BINDING_KEYS } from '../actions/action.js';
-import { authorLine, between, el, setText, sheet, showsText } from '../render/dom.js';
+import { authorLine, between, el, readingKey, setText, sheet, showsText } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { PLACE_ERRORS } from '../render/source.js';
-import { SourceView, cellText } from '../render/source-view.js';
+import { SourceView } from '../render/source-view.js';
 import { GROUP_VIEW_CSS, groupSelect, sourceViewRows } from '../render/group-view.js';
 import { checkFollowUp, followUpButton, markFollowUp, pressFollowUp, refText } from '../render/follow-up-view.js';
 import { isDate } from '../render/validate.js';
@@ -613,7 +613,7 @@ export class MuDataGrid extends MuElement {
     const data = this.fill.data;
     const active = this.shadowRoot.activeElement;
     const keep = active && this.#current && this.#cellOf(active) ? { ...this.#current } : null;
-    const rows = result.rows.map((row, index) => ({ data: { key: String(result.keys[index]), label: String(cellText(result.keys[index])),
+    const rows = result.rows.map((row, index) => ({ data: { key: String(result.keys[index]), label: String(this.#source.text(this.#keyColumn, result.keys[index])),
       values: { ...Object.fromEntries(data.source.columns.map((name) => [name, row[name]])), [this.#keyColumn]: result.keys[index] },
       cells: data.columns.map(({ data: column }) => ({ component: `${column.type}-cell`,
         data: row[column.key] === null ? {} : { value: row[column.key] } })) } }));
@@ -671,12 +671,18 @@ export class MuDataGrid extends MuElement {
     return change ? change.value : this.#base(cell);
   }
 
+  // The shown text of a cell. A source column can have a format of the page. The editor and each event have the raw value.
+  #text(cell) {
+    const { key, type } = cell.column;
+    return valueText(this.#shown(cell), (this.#rowsHost && this.#source.column(key)) || { type });
+  }
+
   // Each value and each marker goes into a text node.
   #paint(cell) {
     if (cell.column.followUp || this.#editing?.cell === cell) return;
     const change = this.#changes.get(cell.id);
     cell.td.dataset.state = change ? change.state : 'default';
-    cell.td.replaceChildren(el('span', { part: 'value' }, String(this.#shown(cell))),
+    cell.td.replaceChildren(el('span', { part: 'value' }, this.#text(cell)),
       change ? el('span', { class: 'marker', part: 'changed' }, t(MARKERS[change.state])) : '');
   }
 
@@ -757,7 +763,8 @@ export class MuDataGrid extends MuElement {
     const column = this.#columns.indexOf(cell.column);
     const last = [this.#rows.length - 1, this.#columns.length - 1];
     let next = null;
-    if (Object.hasOwn(MOVES, event.key)) next = [row + MOVES[event.key][0], column + MOVES[event.key][1]];
+    const key = readingKey(event, cell.td);
+    if (Object.hasOwn(MOVES, key)) next = [row + MOVES[key][0], column + MOVES[key][1]];
     else if (event.key === 'Home') next = [event.ctrlKey ? 0 : row, 0];
     else if (event.key === 'End') next = [event.ctrlKey ? last[0] : row, last[1]];
     if (next) {

@@ -343,6 +343,10 @@ def contract_errors(contract, filename=None, catalog=None, invalid=()):
             errors.append(path + ': min_items is more than max_items')
         if field.get('minimum', -math.inf) > field.get('maximum', math.inf):
             errors.append(path + ': minimum is more than maximum')
+        if field.get('format') == 'currency' and 'currency' not in field:
+            errors.append(path + '.currency: the format currency needs a currency code')
+        if field.get('format') != 'currency' and 'currency' in field:
+            errors.append(path + '.currency: only the format currency has a currency code')
     for key, field in contract['data'].items():
         if 'columns_of' not in field:
             continue

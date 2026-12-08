@@ -1,7 +1,7 @@
 // A native slider and number box for each value. The range field contract sets the step and the limits.
 import { FieldElement } from './fields.js';
 import { t } from '../locale.js';
-import { el, sheet } from '../render/dom.js';
+import { el, readingKey, sheet } from '../render/dom.js';
 import { copyPair, rangeEditProblem, sameValue, stepGrid } from '../render/range.js';
 
 const MOVES = Object.freeze({
@@ -134,10 +134,11 @@ export class MuRangeField extends FieldElement {
   #key(event, row) {
     if (row.slider.disabled || event.altKey || event.ctrlKey || event.metaKey) return;
     const [min, max] = this.#bounds(row.index);
+    const key = readingKey(event, row.slider);
     let value;
-    if (event.key === 'Home') value = min;
-    else if (event.key === 'End') value = max;
-    else if (Object.hasOwn(MOVES, event.key)) value = this.#grid.move(this.#values[row.index], MOVES[event.key]);
+    if (key === 'Home') value = min;
+    else if (key === 'End') value = max;
+    else if (Object.hasOwn(MOVES, key)) value = this.#grid.move(this.#values[row.index], MOVES[key]);
     else return;
     event.preventDefault();
     this.#fromSlider(row, value);

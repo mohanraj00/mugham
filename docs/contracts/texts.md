@@ -221,6 +221,7 @@ A control can have a key for its label and a key with the end `_name` for its ac
 | `replay.full` | `Replay.` |
 | `replay.kit` | `Kit release {version}` |
 | `replay.label` | `Replay` |
+| `replay.locale` | `Locale {locale}` |
 | `replay.message` | `Message` |
 | `replay.no_component` | `The component {component} {version} is not available.` |
 | `replay.no_image` | `The record does not contain the image file.` |

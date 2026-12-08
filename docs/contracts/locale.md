@@ -1,6 +1,6 @@
 # Locale
 
-This page gives the rules of `setLocale` and of the kit text table. [Set a locale](../guides/operations/set-a-locale.md) gives an example. [Kit texts](texts.md) lists each key with its English text.
+This page gives the rules of `setLocale`, of the kit text table and of the numbers and the dates. [Set a locale](../guides/operations/set-a-locale.md) gives an example. [Kit texts](texts.md) lists each key with its English text.
 
 ## What has a key
 
@@ -14,14 +14,14 @@ These texts have no key, and the kit never translates them:
 
 ## The call
 
-`setLocale(locale, { texts })` sets the language of the kit texts in the document. It does not change the `lang` attribute of the page.
+`setLocale(locale, { texts, timeZone })` sets the language of the kit texts and the form of the numbers and the dates in the document. It does not change the `lang` attribute of the page.
 
 1. Call `setLocale` before `define`. An element in the markup shows its texts at `define`.
 2. Give all the translations in one call. A second call before the first kit text replaces the locale and the full table.
 3. To use a different locale, load the page again. After the kit showed a text from the list, a call causes a `TypeError`.
 4. If the page does not call `setLocale`, each text is in English, and the kit adds no element and no attribute for the language.
 
-The locale must be a valid language tag, for example `de-DE`. The kit does not read the language of the browser or of the page.
+The locale must be a valid language tag of 255 characters or less, for example `de-DE`. A replay record has the same limit. The kit does not read the language of the browser or of the page.
 
 ## The table
 
@@ -96,10 +96,65 @@ The kit stores and sends its own texts in English, and it translates them only a
 
 A text of the page or of a service in such a place shows as it is, with one exception. If it is exactly equal to a kit text of the same place, the kit shows the translation, because the meaning is the same.
 
+## Numbers and dates
+
+With a locale, the kit shows a number, a date and an amount in the form of the locale. The page gives the format of a value in code. A fill cannot set a format, a currency or a time zone.
+
+| Type | Format | Raw value | In `de-DE` |
+|---|---|---|---|
+| `number`, `integer` | none | `1234.5` | `1234,5`, with no grouping, because a number such as `2026` can be a year |
+| `number`, `integer` | `number` | `1234.5` | `1.234,5` |
+| `number`, `integer` | `percent` | `0.07` | `7 %` |
+| `number`, `integer` | `currency`, with `currency: 'EUR'` | `1234.5` | `1.234,50 €` |
+| `date` | none or `date` | `2026-12-01` | `01.12.2026` |
+| `text` | `date-time` | `2026-12-01T23:30:00Z` | `02.12.2026, 00:30:00 MEZ`, with `timeZone: 'Europe/Berlin'` |
+
+The page gives a format in these places:
+
+- A column of a source: `{ name: 'fee', type: 'number', format: 'currency', currency: 'EUR' }`.
+- A field of a registered contract, with the same two keys. The element of the component shows the value with `formatValue(data.fee, CONTRACT.data.fee)`. The brief and the tool schema tell the model the meaning of the format, for example that `0.07` is 7 %.
+
+`currency` is a code of 3 capital letters. It is necessary with the format `currency`, and each other format refuses it. If `formatValue` gets a `type`, it refuses a format that the type does not have.
+
+These rules apply to each format:
+
+- The kit does not round a value. `1234.567` in EUR shows 3 decimals.
+- `timeZone` of `setLocale` is the name of a time zone, for example `Europe/Berlin`. The default is `UTC`. An unknown name causes a `TypeError`. A date with no time has no time zone, so its day never changes.
+- The calendar is the Gregorian calendar, unless the locale names a calendar, for example `th-TH-u-ca-buddhist`.
+- A number in a translated kit text has the form of the locale. An English kit text keeps its digits.
+
+The kit shows the raw text in these conditions:
+
+- The page has no locale, or the browser has no data for the locale.
+- The text of the number has an exponent, for example `1e-7`, or more than 20 decimals.
+- The year is before 1000, the date does not exist, or a date and time has no offset.
+- A date and time has a part of a second that is not zero, for example `23:30:00.5`.
+
+### Values that stay raw
+
+A format changes only the text that a person sees. These values never have a format:
+
+- the values that sort, filter, group and page use, and the keys of rows;
+- the arguments of an action, the request of a cell, the row of a follow-up and the source rows of a replay record;
+- the value of an input and of a form line, and the limits in the error of an input;
+- a bound value, the cells of a table with no source, and the value of a `fact`, because the page or the model gives them as text.
+
+A replay record keeps the `format` and the `currency` of each column next to the raw values ([replay](replay.md#the-locale)).
+
+To show a bound value in the form of the locale, call `formatValue` after `setLocale`, and give the result as the `value` of the binding. That value is a text for a person. A replay record keeps the value that the page gave to the binding, so it then has this text and not the raw number.
+
+With a locale, a chart value with the format `percent` or `currency` shows with no `units`, because the column gives its meaning. If such an amount shows its raw text, the currency code of the column comes after it, for example `1e-7 EUR`. Each other value keeps `units`. The title of the axis has no `units` if each series has one of these two formats. The ends of the axis have a format only if each series has the same one.
+
+Use the result of `formatValue` only as a text for a person. Do not compare it, and do not store it as the data of your application. It can have invisible direction marks, and it can change with the version of the browser.
+
+## Right to left
+
+The page sets `dir` on its document, and the kit follows it. The left and right arrow keys go in the direction that a person sees. A code block and the plot of a chart go from left to right in each language.
+
 ## Compatibility
 
 - A key name, its placeholders and its plural type are stable from release 1.3.0. A later release can add a key. The English words of a key can change, but not the words of a refusal in a page with no locale.
-- `setLocale` and `kitTexts` are experimental.
+- `setLocale`, `kitTexts` and `formatValue` are experimental, and also the keys `format` and `currency` of a source column and of a number field.
 
 ## Add a kit text
 
