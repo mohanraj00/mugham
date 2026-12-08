@@ -251,6 +251,29 @@ for line in sys.stdin:
         with self.assertRaisesRegex(run.Stop, 'cannot start the command'):
             run.run(SET, [str(ROOT / 'no-such-command')], kinds=['contract'])
 
+    @unittest.skipUnless(shutil.which('node'), 'Node.js is not available')
+    def test_the_driver_starts_for_a_kit_with_no_later_module(self):
+        with tempfile.TemporaryDirectory() as folder:
+            kit = Path(folder) / 'kit'
+            for name in ('src', 'catalog'):
+                shutil.copytree(ROOT / name, kit / name)
+            # A kit of release 1.1.0 has no arrange module and no compose module.
+            for name in ('arrange.js', 'compose.js'):
+                (kit / 'src/render' / name).unlink()
+            code, report = call('--kit', str(kit), '--since', '1.1.0')
+            self.assertEqual((code, report['passed'], report['failed']), (0, True, []))
+            self.assertGreater(report['cases']['fill'], 0)
+            # A module that is there but does not load stops the driver, also if the cause is a missing import.
+            for name in ('arrange.js', 'compose.js'):
+                module = kit / 'src/render' / name
+                for source in ("import './gone.js';\n", "throw new Error('no start');\n"):
+                    with self.subTest(name=name, source=source):
+                        module.write_text(source, encoding='utf-8')
+                        code, report = call('--kit', str(kit), '--since', '1.1.0', '--kind', 'fill')
+                        self.assertEqual((code, report['passed']), (2, False))
+                        self.assertIn('stopped with the code 1', report['error'])
+                module.unlink()
+
     def test_the_command_line(self):
         # The runner splits the command with shlex, so the test quotes a path that has a space.
         validator = shlex.join(VALIDATOR)
