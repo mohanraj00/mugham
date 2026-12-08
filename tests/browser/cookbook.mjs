@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,10 @@ const parts = [['Pump seal', 'in stock'], ['Lamp cover', 'on order']];
 const schedule = [['2026-12-15', 'Early', 'North bank'], ['2026-12-16', 'Late', 'South bank']];
 const meals = [['2026-12-15', 'Lentil and leek stew'], ['2026-12-16', 'Oat and squash bake']];
 const shopping = [['Leeks', 'produce'], ['Oats', 'dry goods']];
+const ownPage = 'examples/cookbook/own-page.html';
+export const ownPageRefusal = {
+  path: 'compose', code: 'fixed-region', hint: 'Use one of these names: desk-overview.',
+};
 
 const note = (title, text) => ({ level: 'fill', titles: [title], text });
 const decline = (text, factsGap = false) => ({ ...note('Request unavailable', text), decline: true, factsGap });
@@ -177,10 +181,10 @@ export const expectations = {
 
 export const correctionText = ({ path, code, hint }) => path + ' (' + code + '): ' + hint;
 
-function screen() {
+function screen(previewId = 'preview') {
   const get = (id) => document.getElementById(id);
   const text = (node) => node?.textContent.trim() ?? '';
-  const preview = get('preview');
+  const preview = get(previewId);
   const view = preview.querySelector(':scope > div:not([hidden])');
   const visible = (selector) => [...view.querySelectorAll(selector)].filter((node) => node.checkVisibility());
   const inShadow = (host, selector) => [...host.shadowRoot.querySelectorAll(selector)];
@@ -211,7 +215,7 @@ function screen() {
     selected: tabs?.selected ?? '',
     action: text(action?.shadowRoot.querySelector('[part="button"]')),
     actionState: action?.dataset.state,
-    errors: [...get('errors').children].map(text),
+    errors: [...(get('errors')?.children ?? [])].map(text),
     correction: text(get('correction')),
     fits: document.documentElement.scrollWidth <= innerWidth,
   };
@@ -276,6 +280,17 @@ async function main() {
   const step = (name, ok, detail) => steps.push({ step: name, ok: Boolean(ok), detail: ok ? undefined : detail });
   try {
     server = await serve();
+    const ownSource = readFileSync(new URL('../../' + ownPage, import.meta.url), 'utf8');
+    const refusedPage = ownPage + '?refused';
+    const refusedSource = ownSource.replace('"compose": "desk-overview"', '"compose": "desk-info"');
+    assert.notEqual(refusedSource, ownSource);
+    const [serveFile] = server.listeners('request');
+    server.off('request', serveFile);
+    server.on('request', (request, response) => {
+      if (request.url !== '/' + refusedPage) return serveFile(request, response);
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      response.end(refusedSource);
+    });
     const started = await startChrome(profile);
     chrome = started.chrome;
     const { session } = started;
@@ -341,14 +356,30 @@ async function main() {
       step(name + ': the button shows the sample receipt at ' + width + ' px', receipt.includes(expected.receipt), receipt);
     };
 
+    const base = 'http://127.0.0.1:' + server.address().port + '/';
+    const library = expectations['library-desk'];
+    const readOwnPage = () => run(`(${screen})('desk')`);
     for (const width of [1000, 375]) {
       await session.send('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: false }, sessionId);
+      await open(session, sessionId, base + ownPage, problems);
+      const shown = await waitFor(readOwnPage, (value) => matches(value, library.answers['overdue-loans']));
+      step('the own page shows overdue loans in due date order at ' + width + ' px', shown.fits
+        && shown.fixed === library.fixed && !shown.correction && !shown.states.includes('refused')
+        && matches(shown, library.answers['overdue-loans']), shown);
+      steps.push(...await pageRules(session, sessionId, ownPage));
+
+      await open(session, sessionId, base + refusedPage, problems);
+      const refused = await waitFor(readOwnPage, (value) => Boolean(value.correction));
+      const visibleCorrection = await run('document.getElementById("correction").checkVisibility()');
+      step('the own page shows the correction at ' + width + ' px', refused.fits && refused.fixed === library.fixed
+        && equal(refused.tables, {}) && visibleCorrection && refused.correction === correctionText(ownPageRefusal), refused);
+
       for (const [key, expected] of Object.entries(expectations)) {
         const page = 'examples/cookbook/try-it.html?product=' + key;
         const { samples } = products[key];
         const { refusal, fixed, answers } = expected;
         const correction = correctionText(refusal);
-        await open(session, sessionId, 'http://127.0.0.1:' + server.address().port + '/' + page, problems);
+        await open(session, sessionId, base + page, problems);
         assert.equal(await waitFor(() => run('!document.getElementById("workbench").hidden'), Boolean), true);
         const bad = samples.find(({ id }) => id === refusal.sample + '-refused');
         const repaired = samples.find(({ id }) => id === refusal.sample);

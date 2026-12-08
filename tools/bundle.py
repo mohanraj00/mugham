@@ -18,7 +18,11 @@ ENTRY = 'src/mugham.js'
 MANIFEST = 'conformance/v1/manifest.json'
 STYLES = ('src/tokens/tokens.css', 'src/styles/page.css')
 DOCS = ('README.md', 'docs/guides/one-file.md')
+TUTORIAL_DOC = 'examples/tutorial/README.md'
+TUTORIAL_STARTER = 'examples/tutorial/starter/index.html'
+TUTORIAL_CHECKPOINT = 'examples/tutorial/checkpoint.js'
 BLOCK = re.compile(r'(?<=<!-- one-file:start -->\n).*?(?=<!-- one-file:end -->)', re.S)
+TUTORIAL_ASSETS = re.compile(r'  <!-- tutorial-assets:start -->\n.*?  <!-- tutorial-assets:end -->\n', re.S)
 HAZARD = re.compile(r'</script|<!--', re.I | re.ASCII)
 ESCAPE_HTML = re.compile(r'(\\*)<(?=/script|!--)', re.I | re.ASCII)
 WORD = re.compile(r'[A-Za-z_$][\w$]*', re.ASCII)
@@ -451,9 +455,12 @@ def write_assets(out, files):
         (out / name).write_bytes(data)
 
 
+def integrity_value(data):
+    return 'sha256-' + base64.b64encode(hashlib.sha256(data).digest()).decode('ascii')
+
+
 def include(base, files):
-    integrity = {name: 'sha256-' + base64.b64encode(hashlib.sha256(data).digest()).decode('ascii')
-                 for name, data in files.items()}
+    integrity = {name: integrity_value(data) for name, data in files.items()}
     module = base + '/mugham.js'
     import_map = json.dumps({'imports': {'mugham': module}, 'integrity': {module: integrity['mugham.js']}}, indent=2)
     return f'''Save this page as `loan.html`. Open it in a browser.
@@ -487,6 +494,28 @@ mount('action-button', {{ label: 'Renew' }}, {{
 '''
 
 
+def tutorial_page(base, files, starter, checkpoint):
+    """Replace the local asset declarations with the checked release URLs."""
+    imports = {'mugham': base + '/dist/mugham.js', 'tutorial-checkpoint': base + '/' + TUTORIAL_CHECKPOINT}
+    integrity = {imports['mugham']: integrity_value(files['mugham.js']),
+                 imports['tutorial-checkpoint']: integrity_value(checkpoint)}
+    import_map = json.dumps({'imports': imports, 'integrity': integrity}, indent=2)
+    declarations = f'''  <link rel="stylesheet" href="{base}/dist/mugham.css"
+    integrity="{integrity_value(files['mugham.css'])}" crossorigin="anonymous">
+  <script type="importmap">
+{import_map}
+  </script>
+'''
+    before, start, rest = starter.partition('<head>')
+    head, end, body = rest.partition('</head>')
+    start_marker = '<!-- tutorial-assets:start -->'
+    end_marker = '<!-- tutorial-assets:end -->'
+    result, count = TUTORIAL_ASSETS.subn(lambda _: declarations, head)
+    if not start or not end or count != 1 or starter.count(start_marker) != 1 or starter.count(end_marker) != 1:
+        raise BundleError(TUTORIAL_STARTER + ' must have one asset block in the head')
+    return before + start + result + end + body
+
+
 def release_files(root, files, *, prepare=False, required=False):
     dist = root / 'dist'
     if not prepare and not dist.is_symlink() and not dist.exists():
@@ -495,19 +524,23 @@ def release_files(root, files, *, prepare=False, required=False):
         return
     if dist.is_symlink() or (dist.exists() and not dist.is_dir()):
         raise BundleError('dist/ must be a directory at its path in the checkout')
-    tracked = Tracked(root, [MANIFEST, *DOCS, *([] if prepare else ['dist'])])
+    tracked = Tracked(root, [MANIFEST, *DOCS, TUTORIAL_DOC, TUTORIAL_STARTER, TUTORIAL_CHECKPOINT,
+                             *([] if prepare else ['dist'])])
     release = version(tracked)
     manifest = {'format': 1, 'kit': release, 'files': {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}}
     outputs = {**files, 'manifest.json': (json.dumps(manifest, indent=2, sort_keys=True) + '\n').encode('utf-8')}
     if dist.exists() and set(path.name for path in dist.iterdir()) - outputs.keys():
         raise BundleError('dist/ contains extra files')
-    block = include(f'https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v{release}/dist', files)
+    base = f'https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v{release}'
+    blocks = dict.fromkeys(DOCS, include(base + '/dist', files))
+    starter = tutorial_page(base, files, tracked.text(TUTORIAL_STARTER), tracked.read(TUTORIAL_CHECKPOINT))
+    blocks[TUTORIAL_DOC] = f'Save this page as `loan-desk.html`. Open it in a browser.\n\n```html\n{starter}```\n\n'
     docs = {}
-    for name in DOCS:
+    for name, content in blocks.items():
         source = tracked.text(name)
         if len(BLOCK.findall(source)) != 1 or source.count('<!-- one-file:start -->') != 1 or source.count('<!-- one-file:end -->') != 1:
             raise BundleError(name + ' must have one marked block')
-        docs[name] = BLOCK.sub(lambda _: block, source)
+        docs[name] = BLOCK.sub(lambda _: content, source)
         if not prepare and docs[name] != source:
             raise BundleError(name + ': the marked block differs from the release files')
     if prepare:

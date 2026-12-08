@@ -12,6 +12,8 @@ ENTRIES = [(group, example) for group in LIST['groups'] for example in group['ex
 GROUPS = ['Cards and actions', 'Inputs and forms', 'Tables and grids', 'Evidence', 'Chat thread', 'Media', 'Apps', 'Screens', 'Guides', 'Book', 'Cookbook']
 # These pages are lists of examples, not examples. The tour (#288) leads through some of them in order.
 LISTS = {'index.html', 'apps/index.html', 'tour/index.html'}
+# A reader saves a tutorial page as one file (#320), so it has no frame. The tutorial text links to these pages.
+TUTORIAL = {path for path in EXAMPLES.rglob('*.html') if path.relative_to(EXAMPLES).parts[0] == 'tutorial'}
 
 
 def file_of(path):
@@ -34,7 +36,7 @@ class ExamplesIndexTest(unittest.TestCase):
         self.assertEqual(len({example['name'] for _, example in ENTRIES}), len(ENTRIES))
 
     def test_the_index_lists_each_example_page_one_time(self):
-        pages = {str(path.relative_to(EXAMPLES)) for path in EXAMPLES.rglob('*.html')} - LISTS
+        pages = {str(path.relative_to(EXAMPLES)) for path in set(EXAMPLES.rglob('*.html')) - TUTORIAL} - LISTS
         listed = [str(file_of(example['path']).relative_to(EXAMPLES)) for _, example in ENTRIES]
         self.assertEqual(sorted(listed), sorted(pages))
 
@@ -50,7 +52,7 @@ class ExamplesIndexTest(unittest.TestCase):
                     self.assertTrue((ROOT / match[1]).is_file())
 
     def test_each_example_page_loads_the_frame(self):
-        for path in sorted(EXAMPLES.rglob('*.html')):
+        for path in sorted(set(EXAMPLES.rglob('*.html')) - TUTORIAL):
             relative = path.relative_to(EXAMPLES)
             if str(relative) == 'index.html':
                 continue
