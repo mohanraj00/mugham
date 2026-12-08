@@ -5,9 +5,10 @@ import { createReader } from '../envelope/envelope.js';
 import { deliverReceipt } from '../actions/action.js';
 import { followUpBinding, followUpMessage, validateFollowUp } from '../actions/follow-up.js';
 import { CARD_MESSAGE_ACTOR, define as defineComponents } from '../components/index.js';
-import { BASE, EDGE, LIFT, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails, sheet } from '../render/dom.js';
+import { BASE, EDGE, LIFT, el, refusalDetails, sheet } from '../render/dom.js';
 import { registeredTag } from '../render/registry.js';
 import { PART_NODES } from '../replay/mark.js';
+import { t } from '../locale.js';
 import { discardResult, followUpToken, onSessionChange, sessionAccepts, sessionCurrent, sessionSame, sessionShows, sessionStays, sessionToken, watchConnect } from '../session.js';
 import { ReadMore, READ_MORE_CSS, READ_MORE_LABELS, clampErrors } from '../primitives/read-more.js';
 
@@ -71,7 +72,7 @@ const CSS = sheet(`
 `);
 
 const refusalOf = (component, errors) => el('div', { class: 'refusal' },
-  el('span', { part: 'reason' }, REFUSED_REASON), ' ', el('span', { part: 'next' }, REFUSED_NEXT),
+  el('span', { part: 'reason' }, t('refusal.reason')), ' ', el('span', { part: 'next' }, t('refusal.next')),
   refusalDetails(component, errors));
 const nameOf = (actor) => actor.name ?? actor.id;
 const who = (actor) => `${nameOf(actor)}, ${TYPES[actor.type]}`;
@@ -438,7 +439,7 @@ export class MuThread extends HTMLElement {
   #refusedItem(message) {
     const node = el('li', { class: 'message refused', 'data-state': 'refused' },
       el('article', { 'aria-label': 'Refused message' }, el('p', { class: 'refused-title' }, 'Refused message'),
-        el('p', { class: 'refusal' }, el('span', { part: 'reason' }, message.errors[0]), ' ', el('span', { part: 'next' }, REFUSED_NEXT))));
+        el('p', { class: 'refusal' }, el('span', { part: 'reason' }, message.errors[0]), ' ', el('span', { part: 'next' }, t('refusal.next')))));
     return { node, refused: true };
   }
 

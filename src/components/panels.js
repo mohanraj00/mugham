@@ -1,5 +1,6 @@
 import { MuElement } from '../primitives/base.js';
-import { BOUND_VALUES, MODEL_TEXT_LABEL } from '../render/bind.js';
+import { t } from '../locale.js';
+import { BOUND_VALUES } from '../render/bind.js';
 import { el, setDisclosure, sheet } from '../render/dom.js';
 
 const PANEL_CSS = sheet(`
@@ -189,7 +190,7 @@ export class MuTabs extends MuElement {
     this.#selected = this.#tabs.has(requested) ? requested : tabs[0].name;
     for (const [name, tab] of this.#tabs) this.#setTab(tab, name === this.#selected);
     // In a surface with bound values, one mark before the list says that the tab labels are model text.
-    const mark = this[BOUND_VALUES] ? [el('p', { part: 'caption' }, el('span', { part: 'model-mark' }, MODEL_TEXT_LABEL))] : [];
+    const mark = this[BOUND_VALUES] ? [el('p', { part: 'caption' }, el('span', { part: 'model-mark' }, t('bound.model_text')))] : [];
     return [...mark, list, ...Array.from(this.#tabs.values(), ({ panel }) => panel)];
   }
 

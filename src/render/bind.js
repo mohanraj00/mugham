@@ -7,8 +7,6 @@ import { citationErrors } from './locator.js';
 import { diagnostic, textHint } from './diagnostics.js';
 import { BOUND_ONLY, MAX_DEPTH, append, fillDiagnostics, schemaErrors, targets } from './validate.js';
 
-// The visible caption before model text, in a surface or a mount with bound values. The locale work replaces it.
-export const MODEL_TEXT_LABEL = 'Model text';
 // The context { values, bound } of an element with bound values. The kit sets it before the fill, and a fill cannot
 // set it. The element checks each fill against it, also a later one.
 export const BOUND_CONTEXT = Symbol('bound context');

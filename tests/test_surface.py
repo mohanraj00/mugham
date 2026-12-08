@@ -194,6 +194,14 @@ class OtherRuleTest(unittest.TestCase):
                 self.assertEqual(len(found), 1)
                 self.assertTrue(found[0].endswith(surface.MAJOR))
 
+    def test_a_removed_text_key_or_a_changed_placeholder_needs_a_major_release(self):
+        found = {'a.kept': {'placeholders': ['count'], 'plural': True}, 'a.new': {'placeholders': [], 'plural': False}}
+        snapshot = {'a.kept': {'placeholders': [], 'plural': True}, 'a.gone': {'placeholders': [], 'plural': False}}
+        self.assertEqual(surface.text_key_errors(snapshot, found),
+                         ['texts.json: the key a.gone is not in src/locale/texts.json. ' + surface.MAJOR,
+                          'texts.json: the placeholders or the type of the text a.kept changed. ' + surface.MAJOR,
+                          'texts.json: the key a.new is new. ' + surface.ADD])
+
     def test_a_removed_export_needs_a_major_release(self):
         snapshot = surface.read('exports.json')
         snapshot['functions']['src/kit.js'].append('removedHelper')
