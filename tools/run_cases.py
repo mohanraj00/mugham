@@ -556,8 +556,13 @@ def action_errors(items, case):
     """Return the errors of the actions of arrange items or tree nodes, as (path, item)."""
     actions, errors = case['bindings'].get('actions', {}), []
     for path, item in items:
-        name, action = item['component'], item.get('action')
-        if name not in ACTION_COMPONENTS:
+        name, action, data = item['component'], item.get('action'), item.get('data')
+        data = data if isinstance(data, dict) else {}
+        if name == 'data-grid' and 'source' in data:
+            # A data grid with a bound source is read-only, so it takes no action. The kit has the same rule.
+            if action is not None:
+                errors.append('%s.action: a data-grid with a source does not take an action' % path)
+        elif name not in ACTION_COMPONENTS:
             if action is not None:
                 errors.append('%s.action: %s does not take an action' % (path, name))
         elif action is None:
@@ -566,8 +571,7 @@ def action_errors(items, case):
             errors.append('%s.action: the page bound no action with the id %s' % (path, catalog.shown(action)))
         elif name == 'action-button':
             # The page binding fixes each visible text of a button: the label, and the description if any.
-            data, binding = item.get('data'), actions[action]
-            data = data if isinstance(data, dict) else {}
+            binding = actions[action]
             if data.get('label') != binding['label']:
                 errors.append('%s.data.label: must be equal to the label of the bound action, %s' % (path, binding['label']))
             if data.get('description') != binding.get('description'):

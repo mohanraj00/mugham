@@ -59,6 +59,14 @@ def accept_release(report, minimum=0.95):
     return summary['cases']['error'] == 0 and (summary['case_score'] or 0) >= minimum
 
 
+def source_grid(source, column):
+    """Return a data grid that shows one text column of a bound source."""
+    return {'component': 'data-grid', 'version': '1.2.0', 'data': {
+        'label': 'Rows', 'source': {'source': source, 'columns': [column]},
+        'columns': [{'component': 'data-grid-column', 'version': '1.0.0',
+                     'data': {'key': column, 'label': 'Column', 'type': 'text'}}]}}
+
+
 class CaseFilesTest(unittest.TestCase):
     def test_the_set_has_twenty_valid_cases_at_least(self):
         cases = load()
@@ -196,6 +204,17 @@ class ArrangeChecksTest(unittest.TestCase):
             'items.2.action: the page bound no action with the id delete-account',
             'items.3.action: a bound action is necessary for action-button',
         ])
+
+    def test_a_data_grid_with_a_source_takes_no_action(self):
+        case, value = self.arranged()
+        case['policy']['regions'][1]['allow'].append('data-grid')
+        grid = source_grid('loans', 'title')
+        value['items'].append(grid)
+        found = results(case, value)
+        self.assertEqual((found['kit-arrange'], found['bindings']), (['pass'], ['pass']))
+        grid['action'] = 'renew-loan'
+        self.assertEqual(run_cases.arrange_bindings_errors(value, case),
+                         ['items.2.action: a data-grid with a source does not take an action'])
 
     def test_button_texts_come_from_the_binding(self):
         case, value = self.arranged('arrange-button-description')
@@ -354,6 +373,25 @@ class TreeChecksTest(unittest.TestCase):
         button.update(action='ask-desk', data={'label': 'Ask the desk'})
         found = results(case, tree)
         self.assertEqual((found['kit-compose'], found['bindings'], found['actions']), (['pass'], ['pass'], ['fail']))
+
+    def test_a_data_grid_with_a_source_takes_no_action(self):
+        case, tree = self.tree('compose-pay-action')
+        area = case['policy']['areas'][0]
+        area['allow'].append('data-grid')
+        area['children']['stack'].append('data-grid')
+        grid = source_grid('payments', 'status')
+        tree['root']['children'].append(grid)
+        found = results(case, tree)
+        self.assertEqual({kind for each in found.values() for kind in each}, {'pass'}, found)
+        grid['action'] = 'ask-desk'
+        self.assertEqual(run_cases.tree_bindings_errors(tree, case),
+                         ['root.children.2.action: a data-grid with a source does not take an action'])
+        self.refused(case, tree, 'bindings')
+        # A data grid with its own rows can send an edit, so it needs an action.
+        del grid['action'], grid['data']['source']
+        grid['data']['rows'] = []
+        self.assertEqual(run_cases.tree_bindings_errors(tree, case),
+                         ['root.children.2.action: a bound action is necessary for data-grid'])
 
     def test_values_sources_and_views(self):
         case, tree = self.tree()
