@@ -1,7 +1,7 @@
 // The kit texts in the nodes and in the action state, with one locale for the file (mohanraj00/mugham#316).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ActionState } from '../src/actions/action.js';
+import { ActionState, outcomeParts, outcomeText } from '../src/actions/action.js';
 import { setLocale } from '../src/kit.js';
 import { t } from '../src/locale.js';
 
@@ -20,7 +20,8 @@ const { el, setText } = await import('../src/render/dom.js');
 const tree = (node) => (node.tag === '#text' ? node.data : [node.tag, node.attributes, ...node.children.map(tree)]);
 
 setLocale('he-IL', { texts: { 'action.cancel': 'ביטול', 'action.retry_name': 'ניסיון חוזר: {name}', 'action.pending': 'ממתין',
-  'action.waiting': 'ממתין לחיבור.', 'action.service': 'שירות: {service}.' } });
+  'action.waiting': 'ממתין לחיבור.', 'action.service': 'שירות: {service}.',
+  'action.not_sent': 'הפעולה לא נשלחה' } });
 
 test('a kit text has its language and its direction, and the data of the page has none', () => {
   assert.deepEqual(tree(el('button', {}, t('action.cancel'))), ['button', {}, ['span', { lang: 'he-IL', dir: 'rtl' }, 'ביטול']]);
@@ -41,6 +42,23 @@ test('a kit text in a kit text keeps its own language', () => {
 test('an accessible name is the plain text', () => {
   const { attributes } = el('button', { 'aria-label': t('action.cancel') });
   assert.equal(attributes['aria-label'], 'ביטול');
+});
+
+// docs/contracts/locale.md: a message that is equal to a kit sentence shows its translation, also next to a service or a code.
+test('a kit sentence with a service or a code shows its translation with its language', () => {
+  const service = 'שירות: \u2068Seed orders\u2069.';
+  const parts = outcomeParts('Waiting for a connection.', 'Seed orders', 'E1');
+  assert.deepEqual(parts.map(String), ['ממתין לחיבור.', ' ', service, ' ', 'Code: \u2068E1\u2069.']);
+  assert.deepEqual([parts[0].lang, parts[0].dir], ['he-IL', 'rtl']);
+  assert.equal(outcomeText('Waiting for a connection.', '', 'E1'), 'ממתין לחיבור. Code: \u2068E1\u2069.');
+  // A translation with no mark at its end gets a period before the service.
+  assert.equal(outcomeText('The action was not sent.', 'Seed orders'), `הפעולה לא נשלחה. ${service}`);
+  for (const message of ['', null, undefined]) assert.equal(outcomeText(message, 'Seed orders'), service);
+  // Each other message is a text of the service.
+  for (const message of ['Waiting for a connection', 'The tray is full.']) {
+    const [lead] = outcomeParts(message, 'Seed orders');
+    assert.equal(lead, message.replace(/\.?$/, '.'));
+  }
 });
 
 test('the outcome of an action translates the kit sentence and not the message of the service', () => {
