@@ -4,12 +4,19 @@ import { createInterface } from 'node:readline';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-if (process.argv.length !== 3) {
-  console.error('usage: node kit.mjs path/to/kit');
+if (process.argv.length < 3 || process.argv.length > 4) {
+  console.error('usage: node kit.mjs path/to/kit [path/to/mugham.js]');
   process.exit(2);
 }
 const kit = pathToFileURL(resolve(process.argv[2]) + '/');
-const load = (path) => import(new URL(path, kit).href);
+let bundled;
+if (process.argv[3]) {
+  // The cases use the validators and queue. They do not render elements or apply styles.
+  globalThis.HTMLElement ??= class HTMLElement {};
+  globalThis.CSSStyleSheet ??= class CSSStyleSheet { replaceSync() {} };
+  bundled = await import(pathToFileURL(resolve(process.argv[3])).href);
+}
+const load = (path) => bundled ?? import(new URL(path, kit).href);
 const { contractDiagnostics, contractErrors, fillDiagnostics, fillErrors } = await load('src/render/validate.js');
 const { resolveContract, resolveContractDiagnostics } = await load('src/render/resolve.js');
 const { readEnvelope, readStream } = await load('src/envelope/envelope.js');

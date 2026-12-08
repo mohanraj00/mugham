@@ -20,6 +20,7 @@ NAMES = ['contracts.md', 'assemble.md', 'theme.md', 'agents.md']
 # error texts, and the sample test checks each one. These guides are not in NAMES, because the NAMES checks need a
 # block source in examples/guides/ or catalog/, and the blocks of these guides name the sample test.
 NEW_GUIDES = ['adaptive.md', 'design.md']
+ONE_FILE_GUIDE = 'one-file.md'
 SAMPLE_TEST = 'tests/adaptive-guide.test.mjs'
 BLOCK =re.compile(r'(?:^<!-- source: (?P<source>\S+) -->\n)?^```(?P<lang>\w*)\n(?P<code>.*?)^```$', re.M | re.S)
 # A source of a guide block is a file that a check runs or reads.
@@ -40,8 +41,19 @@ def declarations(text):
 
 
 class GuidesTest(unittest.TestCase):
-    def test_the_four_guides_exist(self):
-        self.assertEqual(sorted(path.name for path in GUIDES.glob('*.md')), sorted(NAMES + NEW_GUIDES + ['README.md']))
+    def test_the_guides_exist(self):
+        self.assertEqual(sorted(path.name for path in GUIDES.glob('*.md')),
+                         sorted(NAMES + NEW_GUIDES + [ONE_FILE_GUIDE, 'README.md']))
+
+    def test_the_readme_and_one_file_guide_show_the_same_include(self):
+        pattern = r'<!-- one-file:start -->\n(.*?)<!-- one-file:end -->'
+        readme = re.findall(pattern, (ROOT / 'README.md').read_text(encoding='utf-8'), re.S)
+        guide = re.findall(pattern, (GUIDES / ONE_FILE_GUIDE).read_text(encoding='utf-8'), re.S)
+        self.assertEqual(len(readme), 1)
+        self.assertEqual(readme, guide)
+        urls = re.findall(r'https://cdn\.jsdelivr\.net/gh/mohanraj00/mugham@v(\d+\.\d+\.\d+)/', guide[0])
+        self.assertTrue(urls)
+        self.assertEqual(len(set(urls)), 1)
 
     def test_each_code_block_of_a_new_guide_names_the_sample_test(self):
         # The sample test reads each block of the guide and checks it, so it is the checked file of each block.
@@ -131,7 +143,7 @@ class GuidesTest(unittest.TestCase):
         self.assertIn('\n## Docs\n', readme)
         self.assertLess(readme.index('\n## Docs\n'), readme.index('\n## The thread\n'))
         source = (ROOT / 'src' / 'README.md').read_text(encoding='utf-8')
-        for name in NAMES + NEW_GUIDES:
+        for name in NAMES + NEW_GUIDES + [ONE_FILE_GUIDE]:
             with self.subTest(guide=name):
                 self.assertIn('(docs/guides/%s)' % name, readme)
                 self.assertIn('(../docs/guides/%s)' % name, source)

@@ -18,48 +18,63 @@ The kit has no runtime dependency and no build step. The name is the Tamil word 
 
 ## Quickstart
 
-You need Git, Python 3 and a browser from the [browser support](#browser-support) list. There is nothing to install.
+<!-- one-file:start -->
+Save this page as `loan.html`. Open it in a browser.
 
-1. Clone the repository and go to its root:
+```html
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library loan</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.2.1/src/tokens/tokens.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.2.1/src/styles/page.css">
+<main></main>
+<script type="module">
+import { define } from 'https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.2.1/src/components/index.js';
+import { mount, onAction } from 'https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.2.1/src/kit.js';
+define();
+const card = mount('card', { title: 'Field guide to moss' }, {
+  actor: { type: 'agent', id: 'loan-helper' }, parent: document.querySelector('main')
+});
+onAction(card, (tool) => ({ ok: tool === 'loan.renew', message: 'The service processed the request.' }));
+mount('action-button', { label: 'Renew' }, {
+  parent: card, slot: 'actions', action: { tool: 'loan.renew', label: 'Renew' }
+});
+</script>
+</html>
+```
+
+<!-- one-file:end -->
+
+The card shows `Field guide to moss` and `Author: agent, loan-helper`. Press `Renew`. The button shows `Done: The service processed the request.` The example uses a synthetic service. In your application, return the receipt of your API.
+
+The one-file kit comes with release 1.3.0. For CDN limits, a local copy or an inline page, read the [one-file guide](docs/guides/one-file.md).
+
+### Run the local examples
+
+Clone the repository and go to its root.
 
 ```sh
 git clone https://github.com/mohanraj00/mugham.git
 cd mugham
 ```
 
-2. Start the server of the examples:
+Start the example server.
 
 ```sh
 python3 tools/serve.py
 ```
 
-   The server prints `http://127.0.0.1:8000/examples/`. It listens on `127.0.0.1` only. It gives only the files of `src/`, `catalog/` and `examples/`, and the fixture APIs of the examples below `/api/`. Each other path gives 404. If port 8000 is in use, it takes a free port and prints that URL. To choose the port, use `python3 tools/serve.py --port 8001`. You start no other command: the server starts each fixture API the first time that a page needs it, and it stops each API when it stops. `python3 tools/serve.py --list` prints each API, its path and its state.
+Open the URL that the server prints, usually `http://127.0.0.1:8000/examples/`. For the guided tour, open `http://127.0.0.1:8000/examples/tour/`. Each example has a docs panel with the element name, contract keys, events, actions and a sample fill.
 
-3. Open `http://localhost:8000/examples/` in the browser. The index lists each example in groups. To learn the kit in order, open the guided tour at `http://localhost:8000/examples/tour/`. Each example page has a docs panel with the element name, the contract keys, the events, the actions and a sample fill.
-
-4. Make your first page. Save this HTML as `examples/hello.html`, then open `http://localhost:8000/examples/hello.html`. The function in `onAction` acts as a synthetic API. In an application, return the receipt of your API.
-
-```html
-<link rel="stylesheet" href="/src/tokens/tokens.css">
-<main></main>
-<script type="module">
-import { define } from '/src/components/index.js';
-import { mount, onAction } from '/src/kit.js';
-define();
-const card = mount('card', { title: 'Field guide to moss' }, { actor: { type: 'agent', id: 'loan-helper' }, parent: document.querySelector('main') });
-onAction(card, (tool) => ({ ok: tool === 'loan.renew', message: 'The service processed the request.' }));
-mount('action-button', { label: 'Renew' }, { parent: card, slot: 'actions', action: { tool: 'loan.renew', label: 'Renew' } });
-</script>
-```
-
-   Expected result: the card `Field guide to moss` shows `Author: agent, loan-helper` and a `Renew` button. Press `Renew`. The button shows `Done: The service processed the request.` Remove `examples/hello.html` before you run `make check`, because the check lists each example page.
-
-To use the kit in your own application, serve `src/` and `catalog/` from the origin of your page, with the same steps.
+The server gives `src/`, `catalog/`, `examples/` and the fixture APIs under `/api/`. It starts each API when an example first needs it. Use `--port 8001` to select a port or `--list` to list the APIs. In your application, you can serve `src/` and `catalog/` from the origin of your page.
 
 ## Docs
 
 The [guides](docs/guides/README.md) show how to build a page. A check runs the code of each guide.
 
+- [Include the kit in a page](docs/guides/one-file.md): the CDN include, its limits and the inline kit.
 - [Contracts](docs/guides/contracts.md): what a contract declares, how the kit refuses a fill, and how to register an application contract.
 - [Assemble a page](docs/guides/assemble.md): a stack, a grid of cards, an action with a receipt and a thread.
 - [Adaptive screens](docs/guides/adaptive.md): how a model shows an answer as a screen of kit components inside the bounds of the page: the levels of control, a surface policy, the answers that the kit accepts, the refusal texts, a data source with its view operations, and a follow-up action.
@@ -155,6 +170,8 @@ Each fixture API also has its own command and default port. Run the command, and
 
 Each release has the archive `mugham.tar` and its `mugham.tar.sha256` file as release assets. Two builds of the same source give the same bytes. The release publishes no package ([decision 0004](docs/decisions/0004-package.md)).
 
+From release 1.3.0, the tag also has `dist/mugham.js`, `dist/mugham.css` and their manifest. The release assets include both kit files and their SHA-256 files. The release attestation covers them. [Decision 0015](docs/decisions/0015-one-file.md) gives the build and release steps.
+
 ### Verify a release archive
 
 The SHA-256 file of an archive shows only that the download is complete. To verify the origin of an archive, first pin the release: its tag and the commit of the tag. Then use one of these two methods, or the two together ([decision 0011](docs/decisions/0011-release-provenance.md)). The steps are the same for the conformance archive `mugham-conformance-<version>.tar`.
@@ -184,7 +201,7 @@ The kit renders each component in the browser when its JavaScript runs. It does 
 
 ### Browser support
 
-The browser loads the catalog with JSON import attributes, so it must support `import x from './x.json' with { type: 'json' }` ([decision 0001](docs/decisions/0001-build-tools.md)). Use one of these browser versions or a later version.
+The separate modules load the catalog with JSON import attributes. Use one of these browser versions or a later version. The one-file module has the catalog in its JavaScript.
 
 | Browser | Minimum version |
 |---|---|
