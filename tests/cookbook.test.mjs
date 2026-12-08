@@ -47,7 +47,7 @@ const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
 const numberTerms = (text) => text.match(/\d+(?:[.,-]\d+)*\b/g) ?? [];
 
 function unsupportedText(value, product, prompt) {
-  const allowed = new Set(product.facts);
+  const allowed = new Set([...product.facts, product.noAnswer]);
   for (const action of Object.values(product.surface.actions)) {
     for (const text of [action.label, action.description, action.confirm?.label, action.confirm?.message]) {
       if (!text) continue;

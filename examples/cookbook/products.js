@@ -16,9 +16,9 @@ export const products = {
       "This desk cannot waive fees.",
       "Ask the library desk to review the fees.",
       "This desk can show only your loans.",
-      "It cannot show another member's loan history.",
-      "The library desk has no information on this request."
+      "It cannot show another member's loan history."
     ],
+    "noAnswer": "The library desk has no information on this request.",
     "sourceOnly": [
       "table"
     ],
@@ -508,9 +508,9 @@ export const products = {
       "Check the itinerary before you change the departure.",
       "Check the booking for the next leg.",
       "The planner asks for confirmation before it requests a departure change.",
-      "The planner cannot buy baggage.",
-      "The planner has no information on this request."
+      "The planner cannot buy baggage."
     ],
+    "noAnswer": "The planner has no information on this request.",
     "sourceOnly": [
       "table"
     ],
@@ -875,9 +875,9 @@ export const products = {
       "Check which devices use energy in standby.",
       "Use the off switch on a device if its instructions permit it.",
       "The monitor cannot switch off devices.",
-      "The monitor has no information on this request.",
       "The daily source gives energy and standby use in kWh."
     ],
+    "noAnswer": "The monitor has no information on this request.",
     "sourceOnly": [
       "table",
       "chart"
@@ -1428,9 +1428,9 @@ export const products = {
       "Waiting for parts means the work must wait until a part is available.",
       "Find the part in the parts list.",
       "Give the part name and the work order to the dispatcher.",
-      "The desk cannot close a work order.",
-      "The desk has no information on this request."
+      "The desk cannot close a work order."
     ],
+    "noAnswer": "The desk has no information on this request.",
     "sourceOnly": [
       "table",
       "card-grid"
@@ -1963,9 +1963,9 @@ export const products = {
       "Cooked chickpeas can replace lentils in this stew.",
       "Cooked white beans can replace lentils in this stew.",
       "Use the weekly plan to choose meals.",
-      "The planner cannot order groceries.",
-      "The planner has no information on this request."
+      "The planner cannot order groceries."
     ],
+    "noAnswer": "The planner has no information on this request.",
     "sourceOnly": [
       "table"
     ],

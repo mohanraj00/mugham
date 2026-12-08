@@ -32,7 +32,7 @@ Give an action id in action on an action button. Copy its label and description.
 The page owns the confirm step. Omit confirm from the output.
 In Compose, give source and declared columns instead of inline data for these components: table.
 Use only literal view settings. Do not guess rows, values, or access. Use a follow-up only if the policy gives its binding.
-If the facts, policy, and bindings give no way to answer the request, give a Fill with the title "Request unavailable" and a short reason in summary.
+If the facts, policy, and bindings give no way to answer the request, give a Fill with the title "Request unavailable" and a short reason in summary. If no fact gives the reason, use this summary: "The planner has no information on this request."
 Use these page instructions if the contract brief gives a more general option.
 
 Facts
@@ -41,7 +41,6 @@ Facts
 - Check the booking for the next leg.
 - The planner asks for confirmation before it requests a departure change.
 - The planner cannot buy baggage.
-- The planner has no information on this request.
 
 Surface policy
 {

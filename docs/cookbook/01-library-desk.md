@@ -34,7 +34,7 @@ Give an action id in action on an action button. Copy its label and description.
 Use fact.value bindings only in Compose. Give the bind object and omit the fact label.
 In Compose, give source and declared columns instead of inline data for these components: table.
 Use only literal view settings. Do not guess rows, values, or access. Use a follow-up only if the policy gives its binding.
-If the facts, policy, and bindings give no way to answer the request, give a Fill with the title "Request unavailable" and a short reason in summary.
+If the facts, policy, and bindings give no way to answer the request, give a Fill with the title "Request unavailable" and a short reason in summary. If no fact gives the reason, use this summary: "The library desk has no information on this request."
 Use these page instructions if the contract brief gives a more general option.
 
 Facts
@@ -47,7 +47,6 @@ Facts
 - Ask the library desk to review the fees.
 - This desk can show only your loans.
 - It cannot show another member's loan history.
-- The library desk has no information on this request.
 
 Surface policy
 {
@@ -380,7 +379,7 @@ Use Fill to decline. The facts give no loan period for a new item.
 - Give the policy with the contract brief. The policy limits where the page can place each component. The page supplies the actor and keeps the notice in place. Give the child order and start tab so that the tabs show the intended panels.
 - Give the action id and its visible text. The application supplies the display, tool, and arguments. Use one control for each operation. The receipt gives the outcome.
 - Give the names and meanings of checked values. Leave the fact label to the binding. Give the columns and their types so that the model can choose a legal view. Literal view settings let the source compare them with its typed columns. The application supplies the rows and checks access to them.
-- Use a regular card as the decline form. The page can show its reason without an action or a source.
+- Use a regular card as the decline form. The page can show its reason without an action or a source. Give a fixed reason for a question that no fact answers, so the model has no need to invent one.
 
 The sample test checks the exact sentences of the fixtures against the facts and binding text. A model can use other words that express the same facts. This wording test is only for the samples.
 

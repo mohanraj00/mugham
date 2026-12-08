@@ -30,7 +30,7 @@ Compose: To show bound rows or a new layout, give { "compose": "<area>", "root":
 Omit slots. The page gives the actor. Use only the components, placements, and limits of the policy. Leave fixed regions in place.
 In Compose, give source and declared columns instead of inline data for these components: table, card-grid.
 Use only literal view settings. Do not guess rows, values, or access. Use a follow-up only if the policy gives its binding.
-If the facts, policy, and bindings give no way to answer the request, give a Fill with the title "Request unavailable" and a short reason in summary.
+If the facts, policy, and bindings give no way to answer the request, give a Fill with the title "Request unavailable" and a short reason in summary. If no fact gives the reason, use this summary: "The desk has no information on this request."
 Use these page instructions if the contract brief gives a more general option.
 
 Facts
@@ -38,7 +38,6 @@ Facts
 - Find the part in the parts list.
 - Give the part name and the work order to the dispatcher.
 - The desk cannot close a work order.
-- The desk has no information on this request.
 
 Surface policy
 {

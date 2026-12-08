@@ -31,7 +31,7 @@ Omit slots. The page gives the actor. Use only the components, placements, and l
 Use fact.value bindings only in Compose. Give the bind object and omit the fact label.
 In Compose, give source and declared columns instead of inline data for these components: table, chart.
 Use only literal view settings. Do not guess rows, values, or access. Use a follow-up only if the policy gives its binding.
-If the facts, policy, and bindings give no way to answer the request, give a Fill with the title "Request unavailable" and a short reason in summary.
+If the facts, policy, and bindings give no way to answer the request, give a Fill with the title "Request unavailable" and a short reason in summary. If no fact gives the reason, use this summary: "The monitor has no information on this request."
 Use these page instructions if the contract brief gives a more general option.
 
 Facts
@@ -39,7 +39,6 @@ Facts
 - Check which devices use energy in standby.
 - Use the off switch on a device if its instructions permit it.
 - The monitor cannot switch off devices.
-- The monitor has no information on this request.
 - The daily source gives energy and standby use in kWh.
 
 Surface policy

@@ -44,7 +44,7 @@ export function systemPrompt(product) {
     ...(values ? ['Use fact.value bindings only in Compose. Give the bind object and omit the fact label.'] : []),
     `In Compose, give source and declared columns instead of inline data for these components: ${product.sourceOnly.join(', ')}.`,
     'Use only literal view settings. Do not guess rows, values, or access. Use a follow-up only if the policy gives its binding.',
-    `If the facts, policy, and bindings give no way to answer the request, give a Fill with the title "${DECLINE}" and a short reason in summary.`,
+    `If the facts, policy, and bindings give no way to answer the request, give a Fill with the title "${DECLINE}" and a short reason in summary. If no fact gives the reason, use this summary: "${product.noAnswer}"`,
     ...(product.keepDefault ? ['For a request to keep the default view, give this exact Fill:', JSON.stringify(fill(product.fill, product.defaultFill))] : []),
     'Use these page instructions if the contract brief gives a more general option.',
     '',

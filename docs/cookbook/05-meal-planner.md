@@ -31,7 +31,7 @@ Compose: To show bound rows or a new layout, give { "compose": "<area>", "root":
 Omit slots. The page gives the actor. Use only the components, placements, and limits of the policy. Leave fixed regions in place.
 In Compose, give source and declared columns instead of inline data for these components: table.
 Use only literal view settings. Do not guess rows, values, or access. Use a follow-up only if the policy gives its binding.
-If the facts, policy, and bindings give no way to answer the request, give a Fill with the title "Request unavailable" and a short reason in summary.
+If the facts, policy, and bindings give no way to answer the request, give a Fill with the title "Request unavailable" and a short reason in summary. If no fact gives the reason, use this summary: "The planner has no information on this request."
 For a request to keep the default view, give this exact Fill:
 {"component":"card","version":"1.1.0","data":{"title":"Weekly plan note","summary":"Use the weekly plan to choose meals."}}
 Use these page instructions if the contract brief gives a more general option.
@@ -43,7 +43,6 @@ Facts
 - Cooked white beans can replace lentils in this stew.
 - Use the weekly plan to choose meals.
 - The planner cannot order groceries.
-- The planner has no information on this request.
 
 Surface policy
 {
