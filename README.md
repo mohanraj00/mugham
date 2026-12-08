@@ -19,6 +19,8 @@ The kit has no runtime dependency and no build step. The name is the Tamil word 
 ## Quickstart
 
 <!-- one-file:start -->
+This page loads the separate modules of release 1.2.1 from the CDN. It has no import map and no integrity check. The preparation of release 1.3.0 replaces it with the one-file include.
+
 Save this page as `loan.html`. Open it in a browser.
 
 ```html
