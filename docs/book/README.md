@@ -49,3 +49,23 @@ The book keeps the seven parts in the issue order. First you learn how the page 
 23. [The trust boundary](23-the-trust-boundary.md). Learn which inputs the kit checks, which claims the application must verify, and what happens to a late result after a session change.
 24. [Check the actor](24-check-the-actor.md). Learn how `requireActor` makes an actor check necessary for each message.
 25. [Versions, upgrades and conformance](25-versions-upgrades-and-conformance.md). Learn which contracts stay stable and how to check an upgrade with versioned test cases.
+
+## Function imports
+
+The paths in this table start at the repository root. From a script in `examples/book/`, use `../../src/` for kit modules and `./` for a module in the same directory. The thread module's `define` also defines the kit components. Browser methods and methods on an object such as a thread or queue need no separate import.
+
+| Functions | Module |
+| --- | --- |
+| `bindFollowUp`, `bindSession`, `bindSource`, `brief`, `checkFill`, `correction`, `createKit`, `fill`, `mount`, `onAction`, `queueActions`, `surface`, `validateArrange`, `validateCompose` | [`src/kit.js`](../../src/kit.js) |
+| `define` | [`src/components/index.js`](../../src/components/index.js) |
+| `define` | [`src/thread/index.js`](../../src/thread/index.js) |
+| `loanService` | [`examples/book/09-renewal-service.js`](../../examples/book/09-renewal-service.js) |
+| `makeLoanQueue` | [`examples/book/22-queue.js`](../../examples/book/22-queue.js) |
+| `memoryStore`, `openQueue`, `queueFill` | [`src/offline/queue.js`](../../src/offline/queue.js) |
+| `read`, `statusFill` | [`src/offline/source.js`](../../src/offline/source.js) |
+| `readEnvelope` | [`src/envelope/envelope.js`](../../src/envelope/envelope.js) |
+| `readFileSync` | `node:fs` |
+| `renewalHandler` | [`examples/book/10-receipts.js`](../../examples/book/10-receipts.js) |
+| `showLoanData` | [`examples/book/13-loan-data.js`](../../examples/book/13-loan-data.js) |
+| `showLoanSource` | [`examples/book/07-cited-card.js`](../../examples/book/07-cited-card.js) |
+| `trustedActor` | [`examples/book/05-events.js`](../../examples/book/05-events.js) |

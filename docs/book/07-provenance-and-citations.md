@@ -6,7 +6,7 @@ The thread now shows a finished answer with the name Loan helper. The answer giv
 
 [Provenance](glossary.md#provenance) tells the reader who wrote the content and where it came from. At the loan desk, Loan helper gets credit for the answer. A [citation](glossary.md#citation) on the card names the loan register and points to the record for this loan. These pieces have different jobs. The person can see that the words came from the helper and check the return date against the record used for the answer.
 
-The [authorship slot](glossary.md#authorship-slot) already gives the card its writer. In this example the thread gives the card the same actor as the message. The card can then show `Author: same as the message` because the full writer label is just above it. The citation goes in a separate slot. It contains `source`, a name the person can read, and `locator`, the address of the record. A [locator](glossary.md#locator) can include a fragment, such as the part beginning with `#`, to point within a source.
+The [authorship slot](glossary.md#authorship-slot) already gives the card its writer. The standalone card in chapter 1 shows `Author: Loan helper (agent, loan-helper)`. Here the thread already names the helper in the message heading. When the card author type and ID match the message actor, the card shows `Author: same as the message`. It keeps the full credit in text for assistive software. The citation goes in a separate slot. It contains `source`, a name the person can read, and `locator`, the address of the record. A [locator](glossary.md#locator) can include a fragment, such as the part beginning with `#`, to point within a source.
 
 Give a citation that points to the item a person must check. A source name of `Loan register` tells them which register to read. Adding `record L-1` tells them which record in it gives the date. The locator in this example points to the same record. If the answer changes to a different loan, choose the citation for that loan too. A locator that passes the kit's check can still point to the wrong record.
 
@@ -71,7 +71,7 @@ showLoanSource(thread, document.getElementById('loan-source'));
 await thread.read([...question, ...reply, citedAnswer]);
 ```
 
-Open `/examples/book/07-loan-desk.html`. Find `Source: Loan register, record L-1` in the card. The record below the thread is blank until you select **Open source**. After that press it says `Fixture record L-1: Tide tables is due on 6 May 2026.` You can compare this date with the date shown in the card.
+Open `/examples/book/07-loan-desk.html`. Find `Source: Loan register, record L-1` in the card. The record below the thread is blank until you select **Open source**. The page then shows `Fixture record L-1: Tide tables is due on 6 May 2026.` You can compare this date with the date shown in the card.
 
 ## Limits and common errors
 

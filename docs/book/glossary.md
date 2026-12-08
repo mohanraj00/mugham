@@ -346,7 +346,7 @@ A program that supplies data or applies changes through its [API](#api).
 
 ## Session
 
-The current use of part of an application. Page code can bind an identifier for that use and change it when a different person starts to use the desk.
+The current use of part of an application. A bound session is a session whose identifier page code attaches to an element so the kit can check results for that part of the page.
 
 ## Slot
 
@@ -390,7 +390,7 @@ The list of messages in a conversation. It shows each valid message with its wri
 
 ## Token
 
-A named design decision, such as the text color or the space between related items. The kit exposes tokens as [CSS custom properties](#css-custom-property). The loan desk shares `--mu-space-2` with the card and form.
+A named design decision, such as the text color or the space between related items. The kit exposes tokens as [CSS custom properties](#css-custom-property). The page groups and card share `--mu-space-2`. The form uses `--mu-space-3` for its gap.
 
 ## Tool
 

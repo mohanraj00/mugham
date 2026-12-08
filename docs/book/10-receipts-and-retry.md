@@ -8,7 +8,7 @@ The kit shows [Pending](glossary.md#pending) as it sends the request. The reques
 
 A [request ID](glossary.md#request-id) identifies one attempt. The kit makes a new ID when the person selects [Retry](glossary.md#retry). It keeps the same [idempotency key](glossary.md#idempotency-key) for both attempts of this action. The key means that the person still wants the first renewal. A new renewal of the same book can use the same loan ID and tool, so neither the book title nor the loan ID can take the place of the key.
 
-A receipt can use the key to identify the action, or a request ID to identify an attempt. If it supplies both, both must match. The fixture stores the key and the result, with no request ID in the stored receipt. `onAction` adds the ID of the attempt for which it got the reply before it gives that reply to the button. The result can stay the same while the two request IDs differ.
+The receipt uses `ok` for the result, `message` for the words to show, and `reference` for the service record. The fixture also sets `key` to the action key in the request. A receipt can use that key to identify the action, or give `id` to identify an attempt. If it supplies both, both must match. The fixture stores the key and the result, with no request ID in the stored receipt. `onAction` adds the ID of the attempt for which it got the reply before it gives that reply to the button. The result can stay the same while the two request IDs differ.
 
 The kit makes the IDs and keeps the key across retries. The service must use that key to make sure that it applies the renewal only once. When the service gets the first request, it records the result under the key. When it gets the second request with the same key, it finds that result and gives it back. If the service runs the renewal again for each new request ID, keeping the key in the browser cannot protect the loan from a second change.
 
@@ -36,17 +36,24 @@ The person selects Renew. The kit shows Pending and sends request ID A with key 
 
 ## Lose a reply on purpose
 
-Copy the previous page and change the script path to `10-loan-desk.js`. In the [full page](../../examples/book/10-loan-desk.html) add a list after the button for the events in the fixture.
+Copy the chapter 9 page and change the script path to `10-loan-desk.js`. In the [full page](../../examples/book/10-loan-desk.html) add a list after the button for the events in the fixture.
 
 <!-- source: examples/book/10-loan-desk.html -->
 ```html
       <ol id="renewal-events" aria-label="Renewal events"></ol>
 ```
 
-The [full script](../../examples/book/10-loan-desk.js) keeps the binding and gives `onAction` the new handler. The handler gets the whole request as its fourth argument and reads `key` from it. In the [fixture handler](../../examples/book/10-receipts.js), the lookup happens before the call that changes the date. The handler stores the receipt before it simulates a lost reply by rejecting the first call. It uses no timer of its own.
+The [full script](../../examples/book/10-loan-desk.js) keeps the binding and gives `onAction` the new handler. The handler receives `(tool, args, id, request, element)`, as in chapter 9. It names the third parameter `_id` because it does not use the request ID. It takes `key` from the fourth parameter, the full request. It has no use for the fifth parameter, the action element. In the [fixture handler](../../examples/book/10-receipts.js), the lookup happens before the call that changes the date. The handler stores the receipt before it simulates a lost reply by rejecting the first call. It uses no timer of its own.
 
 <!-- source: examples/book/10-receipts.js -->
 ```js
+export function renewalHandler(service, log) {
+  const receipts = new Map();
+  let attempts = 0;
+
+  return async (tool, args, _id, { key }) => {
+    attempts += 1;
+    log(`Request ${attempts} reached the service.`);
     const earlier = receipts.get(key);
     if (earlier) {
       log(`The service found the same key and returned receipt ${earlier.reference}.`);
@@ -62,10 +69,20 @@ The [full script](../../examples/book/10-loan-desk.js) keeps the binding and giv
       throw new Error('The fixture lost the reply.');
     }
     return receipt;
+  };
+}
 ```
+
+Copy the `renewalHandler` import from the [full page script](../../examples/book/10-loan-desk.js). Replace the chapter 9 `onAction` call with the event log code and the new handler.
 
 <!-- source: examples/book/10-loan-desk.js -->
 ```js
+const events = document.getElementById('renewal-events');
+function log(text) {
+  const item = document.createElement('li');
+  item.textContent = text;
+  events.append(item);
+}
 onAction(renew, renewalHandler(loanService(), log));
 ```
 

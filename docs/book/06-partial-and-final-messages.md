@@ -14,10 +14,12 @@ The sender can finish one sentence and still have another sentence to give. A pe
 
 ## Give the answer one piece at a time
 
-The desk now puts a short explanation before the card. It is a separate message with ID `loan-explanation-1`. The actor is still Loan helper. The event list gives the start, two pieces of text and the end. Save it in the [reply fixture](../../examples/book/06-events.js). The fixture gives the same values each time the page opens.
+The desk now puts a short explanation before the card. It is a separate message with ID `loan-explanation-1`. The actor is still Loan helper. Import `helper` from the chapter 5 event fixture. Keep the `loan-explanation-1` entry in the actor map there so `trustedActor` can check this message. If you built only the first two entries for chapter 5, add `['loan-explanation-1', helper]` now. The event list gives the start, two pieces of text and the end. Save it in the [reply fixture](../../examples/book/06-events.js). The fixture gives the same values each time the page opens.
 
 <!-- source: examples/book/06-events.js -->
 ```js
+import { helper } from './05-events.js';
+
 const messageId = 'loan-explanation-1';
 export const reply = [
   { type: 'TEXT_MESSAGE_START', messageId, metadata: { mugham: { actor: helper } } },
@@ -48,7 +50,12 @@ Copy the chapter 5 page and change the script path to `06-loan-desk.js`. In the 
       <button id="finish-answer" type="button">Finish answer</button>
 ```
 
-In the [full script](../../examples/book/06-loan-desk.js), keep `define` and the actor check. Import the reply and give the first two reply events to `read` after the question events. After that call finishes, the reader has processed a start and one piece of the reply. The button reads the remaining two events and the whole card. It uses the same thread so the text can finish in the same message.
+Copy `05-loan-desk.js` to `06-loan-desk.js` and keep `define` and the actor check. In the [full script](../../examples/book/06-loan-desk.js), import the reply and replace the single `read` call with the code below. The first call reads the question and the first two reply events. The button reads the remaining two events and the whole card. It uses the same thread so the text can finish in the same message.
+
+<!-- source: examples/book/06-loan-desk.js -->
+```js
+import { reply } from './06-events.js';
+```
 
 <!-- source: examples/book/06-loan-desk.js -->
 ```js

@@ -1,7 +1,5 @@
 # Chapter 9. A button with a binding
 
-Start this example from the single answer page in [chapter 4](04-actors-and-envelopes.md). The answer in [chapter 8](08-the-producer-record.md) is in a thread, and this step puts a button beside the standalone card so you can see what page code binds.
-
 The loan desk answers a question about the return date of *Tide tables*. Now a person wants to renew the loan. The answer card can say that a renewal is possible. The page also needs to let the person request one. This adds a different job for the page. A wrong date in a card can mislead the reader. A wrong request can change the record of a loan.
 
 Suppose the answer gives a button with the words `View return date`. A person expects that button to show information. If the same answer also specifies the operation of the button, it can ask the button to renew the loan. A person can then change the loan when they only wanted to read it. The developer needs to know which operations the page can request and what the person sees before each request.
@@ -20,6 +18,10 @@ This is a case where the contract check from chapter 3 and the check on the elem
 
 The catalog component for this control is `action-button`. When a person presses the button, the kit sends a `mu-action` event. The event carries the [action request](glossary.md#action-request), with the tool and arguments from the binding. Page code can listen with `onAction`. The handler calls the [service](glossary.md#service), which can apply or refuse the renewal. In this lesson a [fixture](glossary.md#fixture) takes the place of that service. It checks that the request names `loan.renew` with `L-1`, and it changes a date from its fixed list when it accepts a renewal. The renewal makes no network request.
 
+`onAction` calls the handler with `(tool, args, id, request, element)`. The first two parameters give the tool and its arguments. The third, `id`, is the request ID for this attempt. The fourth is the full request. The last is the element that sent the request.
+
+The handler gives back a [receipt](glossary.md#receipt). Its required field `ok` is a boolean that reports success or refusal. The optional `message` gives text to show the person. The optional `reference` names a service record. The optional `key` identifies the action across attempts. If the receipt gives a key, it must match the request key. The first fixture uses `ok`, `message` and, on success, `reference`.
+
 <!-- diagram -->
 ```text
 Page binds tool, loan ID and label
@@ -35,14 +37,21 @@ The page binds the tool, loan ID and label. The kit checks the button fill and m
 
 ## Add Renew to the loan desk
 
-Copy the single answer page to `09-loan-desk.html` and change the script path to `09-loan-desk.js`. In the [full page](../../examples/book/09-loan-desk.html), add this element below the answer. It is the place for the renewal button.
+Copy `04-loan-desk.html` from [chapter 4](04-actors-and-envelopes.md) to `09-loan-desk.html` and change the script path to `09-loan-desk.js`. Keep the chapter 8 thread as its own example. This step uses the standalone page, where the button sits beside the answer card. In the [full page](../../examples/book/09-loan-desk.html), add this element below the answer. It is the place for the renewal button.
 
 <!-- source: examples/book/09-loan-desk.html -->
 ```html
       <div id="renewal"></div>
 ```
 
-The [full script](../../examples/book/09-loan-desk.js) imports the chapter 4 script to show the answer. It also imports the [renewal fixture](../../examples/book/09-renewal-service.js). Put the binding in the `action` option of `mount`. Give the button its fill data as the second argument. Page code sets both labels in this example.
+In `09-loan-desk.js`, import the chapter 4 script to show the answer. Copy `dates` and the `loanService` function from the [renewal fixture](../../examples/book/09-renewal-service.js) into `09-renewal-service.js`. The [full script](../../examples/book/09-loan-desk.js) imports that function. Put the binding in the `action` option of `mount`. Give the button its fill data as the second argument. Page code sets both labels in this example.
+
+<!-- source: examples/book/09-loan-desk.js -->
+```js
+import './04-loan-desk.js';
+import { mount, onAction } from '../../src/kit.js';
+import { loanService } from './09-renewal-service.js';
+```
 
 <!-- source: examples/book/09-loan-desk.js -->
 ```js

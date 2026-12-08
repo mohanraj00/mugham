@@ -54,8 +54,14 @@ Copy the chapter 22 page to `23-loan-desk.html` and change the script path. Add 
 
 The [script](../../examples/book/23-loan-desk.js) binds the session before it connects the queue. The principal identifies the person whose requests the queue can send. The session value identifies this visit. A new visit can have a new session value even for the same principal.
 
+Import `helper` from the shared data script in chapter 13. Copy the other imports from the start of the full script.
+
 <!-- source: examples/book/23-loan-desk.js -->
 ```js
+import { helper } from './13-loan-data.js';
+
+const first = { value: 'desk-visit-a', principal: 'desk-reader', label: 'Reader A' };
+const second = { value: 'desk-visit-b', principal: 'desk-guest', label: 'Reader B' };
 const root = document.getElementById('production-root');
 const { errors, session } = bindSession(root, { value: first.value });
 if (errors.length) throw new Error(errors.join('; '));
@@ -64,7 +70,30 @@ export const queues = makeLoanQueue(root);
 await queues.openFor(first.principal);
 ```
 
-Each call of `thread.push` gives the session value of the request that started the reply. The **Deliver the earlier answer** control uses the saved value. The switch gives the desk a new value before it opens the queue for the new principal. `queueActions` closes the earlier queue at the change. The earlier queue's records stay in its store.
+`reader` holds the element that shows the current reader name. `notice` holds the element that shows the discard message. The `answer` function sends three events to the thread. Its last parameter is a session value. It passes that value in the `session` option of `thread.push`. For the first message, the page gives the current session value for Reader A.
+
+<!-- source: examples/book/23-loan-desk.js -->
+```js
+const thread = document.getElementById('session-thread');
+const reader = document.getElementById('current-reader');
+const notice = document.getElementById('session-result');
+reader.textContent = first.label;
+
+function answer(prefix, text, value) {
+  const messageId = prefix;
+  for (const event of [
+    { type: 'TEXT_MESSAGE_START', messageId, metadata: { mugham: { actor: helper } } },
+    { type: 'TEXT_MESSAGE_CONTENT', messageId, delta: text },
+    { type: 'TEXT_MESSAGE_END', messageId },
+  ]) {
+    thread.push(event, { session: value });
+  }
+}
+
+answer('visit-a', 'Reader A can see this loan message.', session.value);
+```
+
+The **Deliver the earlier answer** control uses the saved value. The switch gives the desk a new value before it opens the queue for the new principal. `queueActions` closes the earlier queue at the change. The earlier queue's records stay in its store.
 
 <!-- source: examples/book/23-loan-desk.js -->
 ```js

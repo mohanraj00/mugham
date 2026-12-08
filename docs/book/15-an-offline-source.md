@@ -61,10 +61,15 @@ const source = {
 };
 ```
 
-Give `read` the fixed clock and the limit of 15 minutes. Use the result from the helper for both parts of the display. `statusFill` makes the fill for the status component. Page code puts the record beside it when there is a record and clears the text when there is none.
+Set `start` to the checked time as a number of milliseconds since 1 January 1970 UTC. Set `minute` to 60,000 milliseconds so the code can express the age limit and the later read in minutes. The `now` function returns a number in the same units. Give `read` this fixed clock and the limit of 15 minutes. Use the result from the helper for both parts of the display. `statusFill` makes the fill for the status component. Page code puts the record beside it when there is a record and clears the text when there is none.
 
 <!-- source: examples/book/15-loan-desk.js -->
 ```js
+const start = Date.parse(checked);
+const minute = 60_000;
+const status = document.getElementById('saved-status');
+const record = document.getElementById('saved-loan');
+
 export async function showSavedLoan(time, key = 'L-1') {
   const result = await read(source, { get: key }, {
     now: () => time,

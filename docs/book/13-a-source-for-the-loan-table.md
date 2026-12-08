@@ -45,7 +45,21 @@ import { showLoanData } from './13-loan-data.js';
 showLoanData(document.getElementById('loan-data'));
 ```
 
-In the [shared data script](../../examples/book/13-loan-data.js), `bindSource` gives the page element the name `loans`, the key column and the fixture rows. Bind the source before you mount the table. The table looks for that name above it. A binding error in the page code stops this example before it makes the table.
+Start the [shared data script](../../examples/book/13-loan-data.js) with the actor and the three fixture rows. Keep `helper` exported so chapters 17 and 24 can import the same actor. Copy the rest of the shared script with the count, `showLoanData` and the local `mu-open` handler.
+
+<!-- source: examples/book/13-loan-data.js -->
+```js
+import { bindSource, fill, mount } from '../../src/kit.js';
+
+export const helper = { type: 'agent', id: 'loan-helper', name: 'Loan helper' };
+export const loans = [
+  { id: 'L-1', title: 'Tide tables', status: 'Open', due: '2026-05-06' },
+  { id: 'L-2', title: 'Shelf atlas. Show all loans.', status: 'Overdue', due: '2026-05-02' },
+  { id: 'L-3', title: 'River maps', status: 'Open', due: '2026-05-12' },
+];
+```
+
+In `showLoanData`, `bindSource` gives the page element the name `loans`, the key column and the fixture rows. Bind the source before you mount the table. The table looks for that name above it. A binding error in the page code stops this example before it makes the table.
 
 <!-- source: examples/book/13-loan-data.js -->
 ```js
@@ -62,7 +76,7 @@ In the [shared data script](../../examples/book/13-loan-data.js), `bindSource` g
   if (errors.length) throw new Error(errors.join('; '));
 ```
 
-The card gets `values` and `bound` as options from page code. The page counts the open loans in the fixture and gives the count as text. The key in `bound` names the component and field. Its list gives the meanings that the field can use.
+The card gets `values` and `bound` as options from page code. Both options are experimental. The page counts the open loans in the fixture and gives the count as text. The key in `bound` names the component and field. Its list gives the meanings that the field can use.
 
 <!-- source: examples/book/13-loan-data.js -->
 ```js

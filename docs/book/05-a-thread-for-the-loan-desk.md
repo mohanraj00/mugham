@@ -14,7 +14,17 @@ Chapter 4 gave the page an [envelope](glossary.md#envelope) directly and the pag
 
 ## Give the reader the question and the card
 
-An interface can get events from another program. This page uses a fixed list that it imports from a local file. The event keys in the list use a format called AG-UI 1.0. You only need four event types for this page. The first three open the question, give its text and end it. Each uses `loan-question-1`, so the reader knows which message the text belongs to. The `metadata` object carries information about the event. The opening event puts the writer in `metadata.mugham.actor`, where the reader looks for it. A [session](glossary.md#session) identifies the current use of the desk. If page code binds a session and then changes it or signs out, the thread clears the earlier messages. This example has one fixed conversation and binds no session. The next chapter shows what happens between the start and the end of a message.
+An interface can get events from another program. This page uses a fixed list that it imports from a local file. The event keys in the list use a format called AG-UI 1.0. You only need four event types for this page. The first three open the question, give its text and end it. Each uses `loan-question-1`, so the reader knows which message the text belongs to. The `metadata` object carries information about the event. The opening event puts the writer in `metadata.mugham.actor`, where the reader looks for it. A [bound session](glossary.md#session) is a session whose identifier page code attaches to an element so the kit can check which results belong there. If page code binds a session and then changes it or signs out, the thread clears the earlier messages. This example has one fixed conversation and binds no session. The next chapter shows what happens between the start and the end of a message.
+
+Start the [event fixture](../../examples/book/05-events.js) with the two actors and the JSON import. `reader` is the person who asks the question, `helper` is the agent, and `answer` is the corrected card fill from chapter 3.
+
+<!-- source: examples/book/05-events.js -->
+```js
+import answer from './03-corrected.json' with { type: 'json' };
+
+const reader = { type: 'human', id: 'desk-reader', name: 'Loan reader' };
+export const helper = { type: 'agent', id: 'loan-helper', name: 'Loan helper' };
+```
 
 <!-- source: examples/book/05-events.js -->
 ```js
@@ -59,10 +69,23 @@ Copy the chapter 4 page to `05-loan-desk.html`. In the [full page](../../example
       <mu-thread id="loan-thread"></mu-thread>
 ```
 
-Use `define` from the thread module. It defines the thread and the kit components it can show. In the [full script](../../examples/book/05-loan-desk.js), set `actorFor` before `read`. The [event fixture](../../examples/book/05-events.js) gives `actorFor` a list of known writers for the lesson's fixed message IDs. A real application must get the expected actor from trusted information about who sent the message. The ID in an incoming event cannot prove who sent it.
+Use `define` from the thread module. It defines the thread and the kit components it can show. In the [full script](../../examples/book/05-loan-desk.js), set `actorFor` before `read`. `trustedActor` looks up the expected actor for each fixed message ID. Add the map and the function after the card snapshot in the event fixture. The last map entry is for the explanation in chapter 6. A real application must get the expected actor from trusted information about who sent the message. The ID in an incoming event cannot prove who sent it.
+
+<!-- source: examples/book/05-events.js -->
+```js
+const actors = new Map([
+  ['loan-question-1', reader],
+  ['loan-answer-1', helper],
+  ['loan-explanation-1', helper],
+]);
+export const trustedActor = (message) => actors.get(message.messageId);
+```
 
 <!-- source: examples/book/05-loan-desk.js -->
 ```js
+import { define } from '../../src/thread/index.js';
+import { question, cardAnswer, trustedActor } from './05-events.js';
+
 define();
 const thread = document.getElementById('loan-thread');
 thread.actorFor = trustedActor;

@@ -33,7 +33,22 @@ The application chooses how long to keep data on a shared device. If the applica
 
 ## Add an offline renewal to the desk
 
-Use the chapter 21 page and the data and adaptive sections of chapter 18. The [full page](../../examples/book/22-loan-desk.html) adds a separate renewal for *River maps*. The earlier renewal for *Tide tables* still uses the fixture from part 3. Change the page to load the [chapter 22 script](../../examples/book/22-loan-desk.js).
+Use the chapter 21 page for the appearance and answer sections. Copy the five sections after the answer from the chapter 18 page. These include the row follow-up from chapter 14 and the saved record from chapter 15. Keep the IDs as they appear in the [full page](../../examples/book/22-loan-desk.html). The scripts and headings use them.
+
+| Section | IDs to keep |
+| --- | --- |
+| Appearance | `appearance-heading`, `color-mode`, `density` |
+| Original answer | `answer`, `question`, `message`, `speaker`, `message-text`, `loan-card`, `message-status` |
+| Loan actions | `renewal-heading`, `renewal`, `renewal-events` |
+| Edit the loan note | `note-heading`, `note-editor`, `fixture-note`, `edit-record` |
+| Loan data | `loans-heading`, `loan-data`, `loan-count-source` |
+| Ask about a loan | `follow-up-heading`, `row-thread`, `sent-parts` |
+| Saved loan record | `saved-heading`, `check-later`, `saved-status`, `saved-loan` |
+| Adaptive answer | `adaptive-screen`, `adaptive-heading`, `show-answer`, `try-refused`, `adaptive-result`, `adaptive-area`, `answer-fallback`, `adaptive-source` |
+| Scores for the fixed answers | `score-heading`, `case-results` |
+| Renew River maps offline | `production-root`, `queue-heading`, `connection-state`, `go-online`, `age-queue`, `queued-renewal`, `pending-actions` |
+
+Change the page to load the [chapter 22 script](../../examples/book/22-loan-desk.js) and add the new renewal section. The earlier renewal for *Tide tables* still uses the fixture from part 3.
 
 <!-- source: examples/book/22-loan-desk.html -->
 ```html
@@ -57,7 +72,7 @@ const queues = makeLoanQueue(document.getElementById('production-root'));
 await queues.openFor('desk-reader');
 ```
 
-The [queue fixture](../../examples/book/22-queue.js) binds the loan ID and connects the action below the production section with `queueActions`. The store and the fixture service are local. The send function checks the active principal and saves the result by principal and key. In an application, use trusted session information for that check and have the service authorize the renewal. The watcher gives the queue component a new fill as the entries change.
+The [queue fixture](../../examples/book/22-queue.js) binds the loan ID and connects the action below the production section with `queueActions`. The store and the fixture service are local. Copy the imports and the whole `makeLoanQueue` function from the fixture file. It contains the action binding, send function, queue setup and control handlers. The queue calls `send(request, { signal, principal, queued })`. The second argument gives a signal the transport can use to stop waiting, the principal of the queue, and the time the action entered the queue. This fixture reads only `principal` from that argument. It compares it with the active principal and saves the result by principal and key. In an application, use trusted session information for that check and have the service authorize the renewal. The watcher gives the queue component a new fill as the entries change.
 
 <!-- source: examples/book/22-queue.js -->
 ```js
@@ -75,7 +90,22 @@ The [queue fixture](../../examples/book/22-queue.js) binds the loan ID and conne
   }
 ```
 
-Open `/examples/book/22-loan-desk.html`. Select **Renew River maps**. The button and the list show `Pending: Waiting for a connection.` Select **Connect fixture**. The local service answers, the list becomes empty and the button shows `Done: Return River maps by 2026-05-26.` The page does not wait on a real network.
+When you select **Advance the clock one hour**, the handler changes the clock and calls `queue.flush()`. The flush checks age even while the fixture is offline. **Connect fixture** also calls `queue.flush()` so the queue can send waiting actions.
+
+<!-- source: examples/book/22-queue.js -->
+```js
+  document.getElementById('go-online').addEventListener('click', () => {
+    online = true;
+    connection.textContent = 'Connected fixture';
+    return queue.flush();
+  });
+  document.getElementById('age-queue').addEventListener('click', () => {
+    time += 60 * minute;
+    return queue.flush();
+  });
+```
+
+Open `/examples/book/22-loan-desk.html`. Select **Renew River maps**. The button and the list show `Pending: Waiting for a connection.` Select **Connect fixture**. The connection status changes to `Connected fixture`. The local service answers, the list becomes empty and the button shows `Done: Return River maps by 2026-05-26.` The page does not wait on a real network.
 
 ## Limits and common errors
 

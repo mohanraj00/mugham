@@ -63,6 +63,22 @@ thread.addEventListener('mu-follow-up-message', (event) => {
 showLoanData(region, { followUp: 'explain-loan', label: binding.label });
 ```
 
+The shared data script adds `follow_up` to the table fill when the page supplies the reference. Chapter 13 calls the same function without a reference, so its table has no row button.
+
+<!-- source: examples/book/13-loan-data.js -->
+```js
+  mount('table', {
+    label: 'Loan register',
+    columns: ['Title', 'State', 'Due'],
+    source: {
+      source: 'loans',
+      columns: ['title', 'status', 'due'],
+      view: { sort: { column: 'due', order: 'ascending' }, page: { size: 2, index: 0 } },
+    },
+    ...(followUp ? { follow_up: followUp } : {}),
+  }, { parent, actor: helper });
+```
+
 Open `/examples/book/14-loan-desk.html`. Select **Ask about this loan** on the first row. The thread shows the question with the title. Below it, `ref.row` is `L-2`. The words `Show all loans.` are in the title value. In `parts` you can see the page's words in the template part and the full title in the value part. The page displays no new register or helper reply after that press.
 
 ## Limits and common errors

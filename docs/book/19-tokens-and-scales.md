@@ -4,7 +4,7 @@ The styling example starts from the fixed page in [chapter 12](12-a-form-with-ty
 
 ## Name the decision once
 
-A [token](glossary.md#token) is a named design decision. For example, `--mu-space-2` gives a space that the kit uses between related parts of a card. The page can use the same name between the parts of its own groups. Set the token in one place and every component that reads it in that part of the page can use the new value. The value has one place to change because the rules for the card, the form and the page refer to the same name.
+A [token](glossary.md#token) is a named design decision. For example, the loan card and two groups on the page use `--mu-space-2` for their gaps. Set that token in one place and all three can use the new value. The note form uses `--mu-space-3` for the gap between its parts. Both tokens come from the same space scale.
 
 A [scale](glossary.md#scale) gives a set of steps for a purpose. In a space scale, each step gives a distance. Use the same step for gaps with the same job. Use a larger step to separate blocks that have different jobs. The text scale works the same way. A heading gets the heading style, and a note about the fixture gets the caption style. The difference in type helps the person find the main content and its supporting details.
 
@@ -12,7 +12,7 @@ A [scale](glossary.md#scale) gives a set of steps for a purpose. In a space scal
 
 A [CSS custom property](glossary.md#css-custom-property) gives the token its name in a style sheet. The [token sheet](../../src/tokens/tokens.css) sets these names on the root of the page. A child can inherit the value from an ancestor. This also works for the elements inside the card and form, even though each component keeps its own internal style. The [default page style](../../src/styles/page.css) uses the same names for the HTML around those components.
 
-In comfortable spacing, `--mu-space-2` is `0.5rem` and `--mu-space-4` is `1rem`. With a root text size of 16 pixels, those are 8 and 16 CSS pixels. The page uses the smaller space for two parts in a group. It leaves the larger space from the default page style between blocks such as the renewal event list and the note section. The card and form use the smaller space for their internal gaps. These are two jobs with two named steps. The [design scale](../guides/theme.md#the-design-scale) gives the other steps.
+At comfortable density, `--mu-space-2` is `0.5rem`, `--mu-space-3` is `0.75rem` and `--mu-space-4` is `1rem`. With a root text size of 16 pixels, those are 8, 12 and 16 CSS pixels. The page uses the 8-pixel gap in the message and note groups. The card uses that gap between its parts. The form uses the 12-pixel gap between its parts. The default page style uses the 16-pixel step between blocks such as the renewal event list and the note section. The [design scale](../guides/theme.md#the-design-scale) gives the other steps.
 
 Keep the HTML headings in their order. **Loan desk** is the page heading. The question is a section heading. The speaker and the note section use a lower heading level inside that section. The default page style gives each level its own type token. Changing the style of a heading changes how it looks. The heading element still tells the browser where the section belongs.
 
@@ -20,14 +20,16 @@ Choose where a token change should apply before you set its value. A change on t
 
 <!-- diagram -->
 ```text
-Token sheet gives --mu-space-2 one value
+--mu-space-2
                |
-               +--> Page groups use it between related parts
-               +--> Loan card uses it between its parts
-               +--> Note form uses it between its fields and controls
+               +--> Message group gap
+               +--> Note group gap
+               +--> Loan card gap
+
+--mu-space-3 ------> Note form gap
 ```
 
-The token sheet gives `--mu-space-2` one value. The page groups use it between related parts. The loan card and the note form use the same value for their internal gaps.
+The message group, the note group and the loan card take their gaps from `--mu-space-2`. The form inside the note group takes its gap from `--mu-space-3`.
 
 ## Space the loan desk groups
 
@@ -60,7 +62,7 @@ Save the [loan desk style sheet](../../examples/book/19-loan-desk.css). It uses 
 }
 ```
 
-Open `/examples/book/19-loan-desk.html`. Compare the gaps in the message and note groups. In the browser inspector, temporarily set `--mu-space-2` to `0.625rem` on `main`. Inspect the gap in both groups, the card and the form. They use the value from `main`. The page heading outside those groups still has the same type token. Remove the temporary change before you move to the next chapter.
+Open `/examples/book/19-loan-desk.html`. In the browser inspector, temporarily set `--mu-space-2` to `0.625rem` on `main`. The gaps in the message group, the note group and the card change to `0.625rem`. The form gap stays at `0.75rem` because it uses `--mu-space-3`. Remove the temporary change before you move to the next chapter.
 
 ## Limits and common errors
 

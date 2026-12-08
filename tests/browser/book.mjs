@@ -233,15 +233,31 @@ async function tryNote() {
 
 function trySpacing() {
   const main = document.querySelector('main');
-  const groups = [...main.querySelectorAll('.loan-group')];
-  const card = main.querySelector('mu-card').shadowRoot.querySelector('article');
-  const form = main.querySelector('mu-editable-form').shadowRoot.querySelector('form');
-  const gap = () => [...groups, card, form].map((node) => parseFloat(getComputedStyle(node).rowGap));
-  const start = gap();
-  main.style.setProperty('--mu-space-2', '0.625rem');
-  const changed = gap();
-  main.style.removeProperty('--mu-space-2');
-  return { start, changed, rem: parseFloat(getComputedStyle(document.documentElement).fontSize) };
+  const groups = {
+    message: main.querySelector('#message.loan-group'),
+    note: main.querySelector('.loan-group[aria-labelledby="note-heading"]'),
+    card: main.querySelector('#loan-card').shadowRoot.querySelector('article'),
+    form: main.querySelector('#note-editor mu-editable-form').shadowRoot.querySelector('form'),
+  };
+  const gaps = () => Object.fromEntries(Object.entries(groups)
+    .map(([name, node]) => [name, parseFloat(getComputedStyle(node).rowGap)]));
+  const withGap = (token, value) => {
+    const previous = main.style.getPropertyValue(token);
+    const priority = main.style.getPropertyPriority(token);
+    main.style.setProperty(token, value);
+    try {
+      return gaps();
+    } finally {
+      if (previous) main.style.setProperty(token, previous, priority);
+      else main.style.removeProperty(token);
+    }
+  };
+  return {
+    start: gaps(),
+    space2: withGap('--mu-space-2', '0.625rem'),
+    space3: withGap('--mu-space-3', '0.875rem'),
+    rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+  };
 }
 
 function appearance(mode, density) {
@@ -651,8 +667,12 @@ export async function bookChecks(session, sessionId, base, { evaluate, open, sle
       }
     } else if (number === '19') {
       const gaps = await evaluatePage(`(${trySpacing})()`);
-      step('the card, form and page groups use the same spacing token', gaps.start.length === 4
-        && gaps.start.every((gap) => gap === gaps.rem * 0.5) && gaps.changed.every((gap) => gap === gaps.rem * 0.625), gaps);
+      const shared = ['message', 'note', 'card'];
+      step('the page groups and card use space-2 and the form uses space-3',
+        shared.every((name) => gaps.start[name] === gaps.rem * 0.5
+          && gaps.space2[name] === gaps.rem * 0.625 && gaps.space3[name] === gaps.start[name])
+        && gaps.start.form === gaps.rem * 0.75 && gaps.space2.form === gaps.start.form
+        && gaps.space3.form === gaps.rem * 0.875, gaps);
     } else if (number === '20') {
       const choose = (mode, density) => evaluatePage(`(${appearance})(${JSON.stringify(mode)}, ${JSON.stringify(density)})`);
       const light = await choose('light', 'comfortable');

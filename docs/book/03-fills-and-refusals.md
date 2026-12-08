@@ -49,7 +49,22 @@ Save this [refused fill](../../examples/book/03-refused.json) in the same direct
 }
 ```
 
-In the [full script](../../examples/book/03-loan-desk.js), replace the `mount` import with the check helpers and import both fixtures. Keep `define()` and set the card's `actor` before you give it content. Replace the `answer` object and `mount` call with code that shows the result of the check and gives the original fill to the card. This lets you read both the correction and the card's refusal on the same page.
+In the [full script](../../examples/book/03-loan-desk.js), replace the `mount` import with the check helpers and import both fixtures. The `with { type: 'json' }` part of each import tells the browser to read that file as JSON. Keep `define()` and set the card's `actor` before you give it content. Replace the `answer` object and `mount` call with code that shows the result of the check and gives the original fill to the card. This lets you read both the correction and the card's refusal on the same page.
+
+<!-- source: examples/book/03-loan-desk.js -->
+```js
+import { checkFill, correction } from '../../src/kit.js';
+import refused from './03-refused.json' with { type: 'json' };
+import corrected from './03-corrected.json' with { type: 'json' };
+```
+
+<!-- source: examples/book/03-loan-desk.js -->
+```js
+const card = document.getElementById('loan-card');
+card.actor = { type: 'agent', id: 'loan-helper', name: 'Loan helper' };
+const codes = document.getElementById('codes');
+const hint = document.getElementById('correction');
+```
 
 <!-- source: examples/book/03-loan-desk.js -->
 ```js

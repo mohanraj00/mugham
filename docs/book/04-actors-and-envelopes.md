@@ -50,6 +50,12 @@ In the [full script](../../examples/book/04-loan-desk.js), keep `define()`, impo
 
 <!-- source: examples/book/04-loan-desk.js -->
 ```js
+import { readEnvelope } from '../../src/envelope/envelope.js';
+import answer from './03-corrected.json' with { type: 'json' };
+```
+
+<!-- source: examples/book/04-loan-desk.js -->
+```js
 const helper = { type: 'agent', id: 'loan-helper', name: 'Loan helper' };
 const envelope = {
   envelope: 1,
@@ -64,10 +70,11 @@ const envelope = {
 };
 ```
 
-The script reads the envelope before it shows the article. A refused envelope carries errors instead of an actor and parts. The page hides the article and shows the first error in its status. For the sample message, the page puts the actor label above the opening sentence and card.
+Add `showMessage` after the envelope declaration, then call it with the sample envelope. The script reads the envelope before it shows the article. If the envelope is refused, the page hides the article and shows the first error. If only the card is refused, the page keeps the actor and opening text and shows `The card did not pass its checks.` in the status. When the second part is a component, set the card's actor before you give it the checked fill.
 
 <!-- source: examples/book/04-loan-desk.js -->
 ```js
+export function showMessage(value) {
   const message = readEnvelope(value, undefined, { actorFor: () => helper });
   const article = document.getElementById('message');
   const status = document.getElementById('message-status');
@@ -76,18 +83,20 @@ The script reads the envelope before it shows the article. A refused envelope ca
     status.textContent = `Refused message. ${message.errors[0]}`;
     return;
   }
-```
 
-When the second part is a component, set the card's actor from page code and then give it the checked fill. The card uses the bound actor to check the claim in the fill's authorship slot.
-
-<!-- source: examples/book/04-loan-desk.js -->
-```js
+  const [intro, part] = message.parts;
+  document.getElementById('speaker').textContent = `Agent: ${helper.name}`;
+  document.getElementById('message-text').textContent = intro?.type === 'text' ? intro.text : '';
+  status.textContent = part?.type === 'refusal' ? 'The card did not pass its checks.' : '';
   const card = document.getElementById('loan-card');
   card.hidden = part?.type !== 'component';
   if (!card.hidden) {
     card.actor = helper;
     card.fill = part.fill;
   }
+}
+
+showMessage(envelope);
 ```
 
 Open `/examples/book/04-loan-desk.html`. Below the same question, the article shows `Agent: Loan helper`, the opening sentence and the card with `Due: 2026-05-06`. The heading names the actor before the person reads the answer. The card still has its own author credit, with the actor that page code gave it.

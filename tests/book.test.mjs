@@ -61,7 +61,11 @@ test('each book code sample is an exact part of a checked source', () => {
       assert.ok(checked.has(source), `${where}: name a checked source`);
       assert.ok(checked.get(source).includes(language), where);
       assert.ok(code.trim(), `${where}: give the sample code`);
-      assert.ok(read(new URL(source, ROOT)).includes(code), `${where}: copy the sample exactly`);
+      const original = read(new URL(source, ROOT));
+      assert.ok(original.includes(code), `${where}: copy the sample exactly`);
+      if (source === 'examples/book/18-cases/loan-answer.json') {
+        assert.equal(code, original, `${where}: show the whole case file`);
+      }
       seen.add(source);
     }
   }
@@ -101,6 +105,41 @@ test('each glossary link names one defined term', () => {
       const target = new URL(destination, page);
       if (target.pathname !== GLOSSARY.pathname || !target.hash) continue;
       assert.ok(terms.includes(decodeURIComponent(target.hash.slice(1))), `${label(page)}: ${target.hash}`);
+    }
+  }
+});
+
+test('the book import table lists functions exported by their modules and covers the example imports', async (t) => {
+  await loadPage(t, '01');
+  const [, section] = read(new URL('README.md', BOOK)).split('## Function imports\n');
+  assert.ok(section, 'the book gives a function import table');
+  const rows = section.split('\n').filter((line) => line.startsWith('|')).slice(2);
+  assert.ok(rows.length > 0);
+  const documented = new Set();
+  for (const row of rows) {
+    const [, cells, path, link, builtin] = row.match(/^\| (.+) \| (?:\[`([^`]+)`\]\(([^)]+)\)|`(node:[^`]+)`) \|$/) ?? [];
+    assert.ok(cells, row);
+    const target = link ? new URL(link, BOOK) : builtin;
+    if (link) assert.equal(label(target), path, row);
+    const exported = await import(target);
+    for (const name of cells.split(', ')) {
+      const fn = name.match(/^`([a-zA-Z]\w*)`$/)?.[1];
+      assert.ok(fn, row);
+      assert.equal(typeof exported[fn], 'function', `${path ?? builtin} must export ${fn}`);
+      const key = `${target}#${fn}`;
+      assert.ok(!documented.has(key), `list ${key} once`);
+      documented.add(key);
+    }
+  }
+  for (const name of readdirSync(EXAMPLE).filter((file) => /\.m?js$/.test(file))) {
+    const source = new URL(name, EXAMPLE);
+    for (const [, bindings, path] of read(source).matchAll(/^import \{([^}]+)\} from '([^']+)';$/gm)) {
+      const target = path.startsWith('node:') ? path : new URL(path, source);
+      const exported = await import(target);
+      for (const binding of bindings.split(',')) {
+        const fn = binding.trim().split(/\s+as\s+/)[0];
+        if (typeof exported[fn] === 'function') assert.ok(documented.has(`${target}#${fn}`), `${name}: list ${fn} in the import table`);
+      }
     }
   }
 });
@@ -518,7 +557,11 @@ test('chapter 7 shows the author and local citation and refuses a non-HTTPS loca
   const item = part(thread.shadowRoot, 'list').children.at(-1);
   const card = findNode(item, (entry) => entry.constructor?.component === 'card');
   const locator = 'https://example.invalid/loan-register#L-1';
-  assert.equal(part(card.shadowRoot, 'authorship').firstElementChild.textContent, 'Author: same as the message');
+  const [shortCredit, fullCredit] = part(card.shadowRoot, 'authorship').children;
+  assert.equal(shortCredit.textContent, 'Author: same as the message');
+  assert.equal(shortCredit.attributes.get('aria-hidden'), 'true');
+  assert.equal(fullCredit.textContent, 'Author: Loan helper (agent, loan-helper)');
+  assert.equal(fullCredit.attributes.has('aria-hidden'), false);
   assert.equal(part(card.shadowRoot, 'citation').textContent, 'Source: Loan register, record L-1');
   assert.equal(part(card.shadowRoot, 'locator').textContent, locator);
   assert.equal(node('loan-source').textContent, '');
@@ -861,6 +904,7 @@ test('chapter 17 checks the whole tree and keeps the fallback, last valid tree a
   const [card, table] = stack.children;
   assert.equal(node('adaptive-result').textContent, '');
   assert.equal(stack.fill.component, 'stack');
+  assert.equal(card.fill.version, '1.1.0');
   assert.equal(card.fill.data.title, 'Loans at this desk');
   assert.equal(part(card.shadowRoot, 'bound').children[0].textContent, '2');
   assert.equal(table.dataset.state, 'default');
@@ -992,6 +1036,7 @@ test('chapter 22 shows Done only after the offline action gets a receipt', async
   await settle();
   click(fresh.node('go-online'));
   await settle();
+  assert.equal(fresh.node('connection-state').textContent, 'Connected fixture');
   assert.equal(part(renew.shadowRoot, 'status').textContent, 'Done: Return River maps by 2026-05-26.');
   assert.equal(part(fresh.node('pending-actions').shadowRoot, 'summary').textContent, 'No pending actions.');
 });

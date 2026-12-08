@@ -83,7 +83,7 @@ The [accepted tree](../../examples/book/17-accepted.json) names the area and giv
     "children": [
       {
         "component": "card",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "data": {
           "title": "Loans at this desk",
           "facts": [{ "component": "fact", "version": "1.0.0", "data": { "value": { "bind": "open_count" } } }]
@@ -118,7 +118,7 @@ A name can make sense to the reader and still break the policy. In the [refused 
     "children": [
       {
         "component": "card",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "data": {
           "facts": [{ "component": "fact", "version": "1.0.0", "data": { "value": { "bind": "open_count" } } }]
         }

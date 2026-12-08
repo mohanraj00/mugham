@@ -57,7 +57,7 @@ The model gives title and summary values to the page. The page chooses the card 
 
 ## Build the first loan desk page
 
-Put the [HTML file](../../examples/book/01-loan-desk.html) in `examples/book/`. The page sets the heading and the question. The section with `id="answer"` is the place for the card. The first script loads the desk code. The second script adds the example site's link back to its index.
+Put the [HTML file](../../examples/book/01-loan-desk.html) in `examples/book/`. The page sets the heading and the question. The section with `id="answer"` is the place for the card. The first script loads the desk code. The second script, `../frame.js`, adds the example site header, navigation links and reference panel. If you build the loan desk outside the example site, you can remove that script tag. The card uses the first script.
 
 <!-- source: examples/book/01-loan-desk.html -->
 ```html
