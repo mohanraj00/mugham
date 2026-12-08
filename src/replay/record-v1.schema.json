@@ -34,6 +34,12 @@
       "maxLength": 40,
       "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
     },
+    "locale": {
+      "description": "Optional. The language tag that the page gave to setLocale.",
+      "type": "string",
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
+    },
     "contracts": {
       "description": "The contract version of each component in the record, at each depth.",
       "type": "object",
@@ -454,6 +460,19 @@
             "boolean",
             "enum"
           ]
+        },
+        "format": {
+          "enum": [
+            "number",
+            "percent",
+            "currency",
+            "date",
+            "date-time"
+          ]
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
         },
         "values": {
           "type": "array",

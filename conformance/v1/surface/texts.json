@@ -1029,6 +1029,12 @@
    "placeholders": [],
    "plural": false
   },
+  "replay.locale": {
+   "placeholders": [
+    "locale"
+   ],
+   "plural": false
+  },
   "replay.message": {
    "placeholders": [],
    "plural": false

@@ -138,6 +138,8 @@ A format changes only the text that a person sees. These values never have a for
 - the value of an input and of a form line, and the limits in the error of an input;
 - a bound value, the cells of a table with no source, and the value of a `fact`, because the page or the model gives them as text.
 
+A replay record keeps the `format` and the `currency` of each column next to the raw values ([replay](replay.md#the-locale)).
+
 To show a bound value in the form of the locale, call `formatValue` after `setLocale`, and give the result as the `value` of the binding.
 
 In a chart, a value with the format `percent` or `currency` shows with no `units`. Each other value keeps `units`, also a value that shows its raw text. The ends of the axis have a format only if each series has the same one.

@@ -80,10 +80,13 @@ function valueText(value, values) {
   return plain(value);
 }
 
+// The raw value of a cell. The currency is a part of the meaning of an amount, so its code comes after the number.
+const cellText = (value, { currency }) => (value !== null && currency ? `${value} ${currency}` : plain(value));
+
 function rowsText({ columns, rows }, label) {
   return el('div', { class: 'rows', role: 'group', tabindex: '0', 'aria-label': label },
     el('table', {}, el('thead', {}, el('tr', {}, ...columns.map(({ name }) => el('th', { scope: 'col' }, name)))),
-      el('tbody', {}, ...rows.map((row) => el('tr', {}, ...columns.map(({ name }) => el('td', {}, plain(row[name]))))))));
+      el('tbody', {}, ...rows.map((row) => el('tr', {}, ...columns.map((column) => el('td', {}, cellText(row[column.name], column))))))));
 }
 
 function fillText(fill, entry = null, values = {}) {
@@ -184,8 +187,8 @@ function copyDensity(parent, root) {
 }
 
 // The versions of the record, for a person who checks it.
-function details({ kit, theme, contracts, sources, producer }) {
-  const items = [t('replay.kit', { version: kit }), t('replay.theme', { theme }),
+function details({ kit, theme, locale, contracts, sources, producer }) {
+  const items = [t('replay.kit', { version: kit }), t('replay.theme', { theme }), ...(locale === undefined ? [] : [t('replay.locale', { locale })]),
     ...distinct(sources.map(({ name, version }) => t('replay.source', { source: name, version }))),
     ...Object.entries(contracts).map(([component, version]) => t('replay.component', { component, version }))];
   if (producer) {

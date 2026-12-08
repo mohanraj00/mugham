@@ -3,7 +3,8 @@
 // window.muChecks. The expected results come from mohanraj00/mugham#316: a format changes only the text that a person sees, and
 // each event, each input and each argument of an action has the raw value.
 import { define } from '../../src/components/index.js';
-import { bindFollowUp, bindSource, createKit, fill, formatValue, setLocale } from '../../src/kit.js';
+import { bindFollowUp, bindSource, captureReplay, createKit, fill, formatValue, setLocale } from '../../src/kit.js';
+import { showReplay } from '../../src/replay/show.js';
 
 setLocale('ar-EG', { timeZone: 'Africa/Cairo' });
 define();
@@ -178,9 +179,36 @@ async function directionChecks() {
   same('the plot of a chart goes from left to right', style(stage.querySelector('mu-chart').shadowRoot.querySelector('.plot')).direction, 'ltr');
 }
 
+async function replayChecks() {
+  const node = await ready(mount('table', { label: 'Stored trays', columns: LABELS, source: { source: 'trays', columns: NAMES } }, { parent: stage }));
+  const { errors, record } = captureReplay(node, { versions: { trays: 'v1' } });
+  same('a source with a format gives a record', errors, []);
+  same('the record has the locale and the format of each column', [record?.locale, record?.sources[0].columns.find(({ name }) => name === 'fee')],
+    ['ar-EG', { name: 'fee', type: 'number', format: 'currency', currency: 'EUR' }]);
+  same('the record has the raw values', NAMES.map((name) => record?.sources[0].rows[0][name]), ['Moss 12', 1234.5, 0.07, '2026-12-01', 1234.5]);
+  const show = async (value, options) => {
+    const replay = showReplay(stage, value, options);
+    const { shadowRoot } = stage.lastElementChild;
+    const table = shadowRoot.querySelector('mu-table');
+    if (table) await ready(table);
+    const texts = [...(table?.shadowRoot ?? shadowRoot).querySelector('tbody tr').cells].map(shown);
+    const details = [...shadowRoot.querySelectorAll('details li')].map(shown);
+    replay.remove();
+    return { state: replay.state, texts, details };
+  };
+  // A different stored locale shows in the details, and the values have the locale of the page.
+  const full = await show({ ...record, locale: 'de-DE' });
+  same('a full replay shows each value in the locale of the page now', [full.state, full.texts.slice(-5)], ['full', ['Moss 12', FEE, '٧٪', DUE, '١٢٣٤٫٥']]);
+  check('the details of a record show its locale', full.details.includes('Locale de-DE'), full.details.join(' | '));
+  const partial = await show(record, { theme: 'other' });
+  const columns = record.sources[0].columns.map(({ name }) => name);
+  same('a fill as text shows the raw values, and an amount has its currency code', [partial.state, NAMES.map((name) => partial.texts[columns.indexOf(name)])],
+    ['partial', ['Moss 12', '1234.5 EUR', '0.07', '2026-12-01', '1234.5']]);
+}
+
 async function run() {
   same('formatValue gives the text that a column shows', plain(formatValue(1234.5, COLUMNS[2])), FEE);
-  for (const part of [tableChecks, groupChecks, gridChecks, cardChecks, chartChecks, approvalChecks, directionChecks]) {
+  for (const part of [tableChecks, groupChecks, gridChecks, cardChecks, chartChecks, approvalChecks, directionChecks, replayChecks]) {
     try {
       await part();
     } catch (error) {

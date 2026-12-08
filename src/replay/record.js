@@ -6,7 +6,7 @@ import { BOUND_CONTEXT, bindingErrors, boundDiagnostics, contextOf, isBindValue 
 import { producerErrors } from '../envelope/envelope.js';
 import { LAYOUT_PARTS, MAX_TREE_DEPTH, MAX_TREE_NODES, childListDiagnostics, limitDiagnostics, nodeProblem, tabsDiagnostics } from '../render/compose.js';
 import { diagnostic, errorTexts } from '../render/diagnostics.js';
-import { t } from '../locale.js';
+import { localeTag, t } from '../locale.js';
 import { STORED_GROUPS, groupValue } from '../render/group.js';
 import { BRAND, CONTRACTS, registeredTag } from '../render/registry.js';
 import { VIEW_OPERATIONS, bindSource, checkView, matches, sourceShapeErrors } from '../render/source.js';
@@ -207,11 +207,20 @@ function treeErrors(record) {
   }));
 }
 
+function isTag(text) {
+  try {
+    return Boolean(new Intl.Locale(text));
+  } catch {
+    return false;
+  }
+}
+
 function checkRecord(record) {
   const limits = treeLimitErrors(record);
   if (limits.length) return fail(limits);
   const schema = schemaErrors(record, SCHEMA, SCHEMA, '', '(record)');
   if (schema.length) return fail(schema);
+  if (record.locale !== undefined && !isTag(record.locale)) return fail(['locale: must be a language tag, for example de-DE']);
   const errors = [];
   const fills = fillsOf(record);
   const names = new Set(fills.flatMap(({ fill }) => nested(fill).map(({ component }) => component)));
@@ -418,7 +427,9 @@ export function captureReplay(target, options = {}) {
     if (!sessionShows(target)) throw new TypeError('target: the session is not current');
     belong(sessionHolds);
     const { theme = 'default' } = given;
-    const result = readReplay({ format: SCHEMA.properties.format.const, captured: new Date().toISOString(), kit: KIT_VERSION, theme, ...parts });
+    const locale = localeTag();
+    const result = readReplay({ format: SCHEMA.properties.format.const, captured: new Date().toISOString(), kit: KIT_VERSION, theme,
+      ...(locale === null ? {} : { locale }), ...parts });
     // The checks call the read function of the page. It can change a session, or move, fill or replace an element, also with
     // equal data. Each fill of each element has its own token. No page code runs after this compare.
     const now = collect(target, given);

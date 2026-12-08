@@ -98,6 +98,8 @@ const placeholders = (text) => [...text.matchAll(PLACEHOLDER)].map(([, name]) =>
 // { tag, dir, texts, plural, format } after setLocale.
 let current = null;
 let shown = false;
+// The tag of the locale, or null with no locale.
+export const localeTag = () => current?.tag ?? null;
 
 // A kit text in a locale. It is a String, so each use of a text also accepts it. src/render/dom.js shows its pieces with
 // their language: a piece is { text } of the kit, or { value } with a list of texts of the page and other kit texts.
