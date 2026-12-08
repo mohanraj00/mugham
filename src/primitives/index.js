@@ -1,7 +1,8 @@
 // The primitives: text, button, the fields of src/primitives/fields.js, stack and grid. Each one has a contract in catalog/.
 import { MuElement } from './base.js';
 import { ReadMoreElement, READ_MORE_CSS } from './read-more.js';
-import { BOUND_VALUES, MODEL_TEXT_LABEL } from '../render/bind.js';
+import { t } from '../locale.js';
+import { BOUND_VALUES } from '../render/bind.js';
 import { el, sheet } from '../render/dom.js';
 import { FieldElement, MuChoiceField, MuDateField, MuField, MuLongTextField, MuNumberField, MuToggleField } from './fields.js';
 import { MuDateRangeField, MuDateTimeField, MuTimeField } from './date-time-fields.js';
@@ -121,7 +122,7 @@ class LayoutElement extends MuElement {
 
   // In a surface with bound values, the label is visible model text, with its mark. Else it is only the accessible name.
   caption({ label }) {
-    return this[BOUND_VALUES] ? [el('p', { part: 'caption' }, el('span', { part: 'model-mark' }, MODEL_TEXT_LABEL), ' ', label)] : [];
+    return this[BOUND_VALUES] ? [el('p', { part: 'caption' }, el('span', { part: 'model-mark' }, t('bound.model_text')), ' ', label)] : [];
   }
 
   #observe() {

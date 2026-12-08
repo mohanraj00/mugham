@@ -1,12 +1,31 @@
 // The only way the kit makes DOM nodes. Data goes into text nodes and into a short list of attributes.
 // No function here parses a string as markup. tests/test_sinks.py refuses markup sinks in src/.
+import { KitText, t } from '../locale.js';
+
 const ATTRIBUTES = new Set(['id', 'class', 'part', 'role', 'type', 'for', 'name', 'autocomplete', 'tabindex',
   'aria-label', 'aria-describedby', 'aria-invalid', 'aria-live', 'aria-disabled', 'data-state', 'data-icon', 'scope', 'aria-sort', 'aria-hidden',
   'aria-labelledby', 'aria-modal', 'aria-expanded', 'aria-haspopup', 'aria-controls', 'aria-readonly', 'aria-autocomplete',
-  'aria-selected', 'aria-pressed', 'aria-multiline', 'aria-required', 'aria-multiselectable', 'aria-current', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow']);
+  'aria-selected', 'aria-pressed', 'aria-multiline', 'aria-required', 'aria-multiselectable', 'aria-current', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'lang', 'dir']);
 
 export function text(value) {
   return document.createTextNode(String(value));
+}
+
+// The node of a child. In a locale, a kit text gets its language and its direction, and each value of the page in it is
+// isolated and gets no language. With no locale, a kit text is a string.
+export function nodeOf(child) {
+  if (child instanceof Node) return child;
+  if (!(child instanceof KitText)) return text(child);
+  const { pieces, lang, dir } = child;
+  if (pieces.length === 1 && pieces[0].text !== undefined) return el('span', { lang, dir }, pieces[0].text);
+  return el('span', { dir }, ...pieces.flatMap((piece) => (piece.text !== undefined ? [el('span', { lang }, piece.text)]
+    : piece.value.map((value) => (value instanceof KitText ? nodeOf(value) : el('bdi', {}, value))))));
+}
+
+// Replace the content of a node with a list of texts. Plain texts give one text node.
+export function setText(node, ...parts) {
+  if (parts.some((part) => part instanceof KitText)) node.replaceChildren(...parts.filter((part) => part !== '').map(nodeOf));
+  else node.textContent = parts.join('');
 }
 
 export function el(tag, attributes = {}, ...children) {
@@ -18,7 +37,7 @@ export function el(tag, attributes = {}, ...children) {
   }
   for (const child of children) {
     if (child === null || child === undefined || child === false) continue;
-    node.append(child instanceof Node ? child : text(child));
+    node.append(nodeOf(child));
   }
   return node;
 }
@@ -293,7 +312,7 @@ export function compactControls(host, area, tooltip, controls, { passEscape = fa
     for (const { button, label, graphic, keepIcon } of controls) {
       button.setAttribute('data-control-display', textDisplay ? 'text' : 'icon');
       const content = textDisplay ? (keepIcon ? [label, graphic] : [label]) : [graphic];
-      button.replaceChildren(...content);
+      button.replaceChildren(...content.map((item) => (item instanceof KitText ? nodeOf(item) : item)));
     }
     show(focused ?? hovered);
   };
@@ -301,14 +320,11 @@ export function compactControls(host, area, tooltip, controls, { passEscape = fa
   return { render, dismiss, refresh };
 }
 
-export const REFUSED_REASON = 'This content did not show because it did not match the rules of the application.';
-export const REFUSED_NEXT = 'Ask for this content again. If the refusal shows again, tell the owner of the application.';
-
 export function refusalDetails(component, errors) {
   const body = el('div');
   body.textContent = (component ? component + ': ' : '') + errors.join('\n');
-  return el('details', { part: 'details' }, el('summary', {}, 'Technical details'), body,
-    copyControl(body.textContent, 'technical details'));
+  return el('details', { part: 'details' }, el('summary', {}, t('refusal.details')), body,
+    copyControl(body.textContent, t('copy.details')));
 }
 
 // The time in milliseconds that a copy control shows Copied.
@@ -316,26 +332,26 @@ export const COPIED_TIME = 2000;
 
 // A control that copies a text to the clipboard after a person presses it. The text is data: it goes only to
 // the clipboard. The control shows Copied only after the browser accepts the text, and a status gives the
-// result to a screen reader. name completes the accessible name, for example Copy reference.
+// result to a screen reader. name is the accessible name, for example Copy reference.
 export function copyControl(value, name) {
-  const button = el('button', { type: 'button', class: 'copy', part: 'copy', 'aria-label': 'Copy ' + name }, 'Copy');
+  const button = el('button', { type: 'button', class: 'copy', part: 'copy', 'aria-label': name }, t('copy.copy'));
   const status = el('span', { class: 'copy-status', role: 'status', 'aria-live': 'polite', part: 'copy-status' });
   let timer = null;
   const show = (label, words) => {
     clearTimeout(timer);
-    button.textContent = label;
-    status.textContent = words;
+    setText(button, label);
+    setText(status, words);
     timer = setTimeout(() => {
-      button.textContent = 'Copy';
+      setText(button, t('copy.copy'));
       status.textContent = '';
     }, COPIED_TIME);
   };
   button.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(String(value));
-      show('Copied', 'Copied');
+      show(t('copy.copied'), t('copy.copied'));
     } catch {
-      show('Not copied', 'Not copied. Select the text and copy it.');
+      show(t('copy.not_copied'), t('copy.not_copied_help'));
     }
   });
   return el('span', { class: 'copy-box' }, button, status);

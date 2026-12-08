@@ -30,6 +30,7 @@ This guide is for a coding agent that builds a UI with the kit. Obey each rule. 
 | Add a domain component | [Register a component](operations/register-a-component.md), then [catalog/README.md#application-contracts](../../catalog/README.md#application-contracts) |
 | Show a thread or read agent events | [Show a thread](operations/show-a-thread.md), then [src/thread/README.md](../../src/thread/README.md) |
 | Theme the page | [theme.md](theme.md) |
+| Show the kit texts in a different language | [Set a locale](operations/set-a-locale.md) |
 | Keep one look across screens | [design.md](design.md) |
 | Change the kit itself | [AGENTS.md](../../AGENTS.md) and [.agents/skills/component-workflow/SKILL.md](../../.agents/skills/component-workflow/SKILL.md) |
 

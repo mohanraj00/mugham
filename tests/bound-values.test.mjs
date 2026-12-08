@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { checkFill, correction, fill, validateArrange, validateComposition, validateFill } from '../src/kit.js';
 import { CONTRACTS } from '../src/render/registry.js';
 import { fillErrors, schemaErrors } from '../src/render/validate.js';
-import { MODEL_TEXT_LABEL, boundOf, resolveBindings, valuesOf } from '../src/render/bind.js';
+import { boundOf, resolveBindings, valuesOf } from '../src/render/bind.js';
 import { errorTexts } from '../src/render/diagnostics.js';
 import { citationErrors, safeLocator } from '../src/render/locator.js';
 
@@ -53,7 +53,6 @@ test('model text in a card summary beside a bound fact passes', () => {
   const { errors, fill: shown } = check(card([fact({ value: { bind: 'amount_due' } })], { summary: 'The waiver applies.' }));
   assert.deepEqual(errors, []);
   assert.equal(shown.data.summary, 'The waiver applies.');
-  assert.equal(MODEL_TEXT_LABEL, 'Model text');
 });
 
 test('an unknown binding, an extra key, a field with no bind and a field with no meaning are refused', () => {

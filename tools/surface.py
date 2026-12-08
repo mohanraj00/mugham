@@ -126,19 +126,35 @@ def token_errors(snapshot, found):
     return errors
 
 
+def current_texts():
+    return json.loads((ROOT / 'src/locale/texts.json').read_text(encoding='utf-8'))
+
+
 def refusal_errors(snapshot):
-    source = (ROOT / 'src/render/dom.js').read_text(encoding='utf-8')
-    expected = {'reason': "export const REFUSED_REASON = '%s';" % snapshot['reason'],
-                'next': "export const REFUSED_NEXT = '%s';" % snapshot['next'],
-                'details_label': "el('summary', {}, '%s')" % snapshot['details_label']}
-    errors = ['refusal.json: src/render/dom.js does not have the text of %s. %s' % (key, MAJOR)
-              for key, text in expected.items() if text not in source]
+    """Compare the refusal of a page with no locale. A locale can translate these texts."""
+    texts = current_texts()
+    keys = {'reason': 'refusal.reason', 'next': 'refusal.next', 'details_label': 'refusal.details'}
+    errors = ['refusal.json: the key %s of src/locale/texts.json does not have the text of %s. %s' % (key, name, MAJOR)
+              for name, key in keys.items() if texts.get(key) != snapshot[name]]
     # The base class of the elements sends the event, with the list of the error texts in detail.errors.
     event = "new CustomEvent('%s', { bubbles: true, composed: true, detail: { errors } })" % snapshot['event']
     if event not in (ROOT / 'src/primitives/base.js').read_text(encoding='utf-8'):
         errors.append('refusal.json: src/primitives/base.js does not send the event %s with detail.errors. %s'
                       % (snapshot['event'], MAJOR))
     return errors
+
+
+def text_key_errors(snapshot, found):
+    """Compare the key names of the kit texts and their placeholders. The English words can change."""
+    errors = ['texts.json: the key %s is not in src/locale/texts.json. %s' % (key, MAJOR) for key in snapshot if key not in found]
+    errors += ['texts.json: the placeholders or the type of the text %s changed. %s' % (key, MAJOR)
+               for key in snapshot if key in found and snapshot[key] != found[key]]
+    return errors + ['texts.json: the key %s is new. %s' % (key, ADD) for key in found if key not in snapshot]
+
+
+def current_text_keys():
+    return {key: {'placeholders': sorted(set(re.findall(r'\{([a-z_]+)\}', text if isinstance(text, str) else text['other']))),
+                  'plural': not isinstance(text, str)} for key, text in current_texts().items()}
 
 
 def export_errors(snapshot):
@@ -169,7 +185,7 @@ def errors():
     """Return each difference between the snapshots and the kit."""
     return (part_errors(read('parts.json'), current_parts()) + token_errors(read('tokens.json'), current_tokens())
             + refusal_errors(read('refusal.json')) + export_errors(read('exports.json'))
-            + error_code_errors(read('error-codes.json')))
+            + error_code_errors(read('error-codes.json')) + text_key_errors(read('texts.json')['keys'], current_text_keys()))
 
 
 def dump(value):
@@ -192,6 +208,7 @@ def write():
         exports['functions'][path] = sorted(set(exports['functions'][path]) | set(exports_of(path)))
     (SURFACE / 'exports.json').write_text(dump(exports), encoding='utf-8')
     (SURFACE / 'error-codes.json').write_text(dump({'codes': sorted(current_error_codes())}), encoding='utf-8')
+    (SURFACE / 'texts.json').write_text(dump({'keys': current_text_keys()}), encoding='utf-8')
 
 
 def main():
@@ -202,8 +219,8 @@ def main():
         write()
     found = errors()
     print(json.dumps({'passed': not found, 'errors': found,
-                      'scope': 'The declared parts, token names, refusal text, exports and error codes of the kit against'
-                               ' the snapshots. No browser result.'}, indent=2))
+                      'scope': 'The declared parts, token names, refusal text, exports, error codes and text keys of the kit'
+                               ' against the snapshots. No browser result.'}, indent=2))
     return 1 if found else 0
 
 
