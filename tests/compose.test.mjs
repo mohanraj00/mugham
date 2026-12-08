@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { correction, fill, validateArrange, validateCompose } from '../src/kit.js';
 import { LAYOUT_PARTS, MAX_TREE_DEPTH, PART_CONTRACTS, composeDiagnostics } from '../src/render/compose.js';
+import { diagnostic } from '../src/render/diagnostics.js';
 import { CONTRACTS } from '../src/render/registry.js';
 import { MAX_DEPTH, schemaErrors } from '../src/render/validate.js';
 
@@ -90,6 +91,13 @@ test('a tree with no plain text in a name gets errors and does not throw', () =>
 test('the correction text names only the names of the page', () => {
   const text = correction(validateCompose(CASES.cases.find(({ name }) => name === 'a column that the source does not declare').compose, CASES.surface));
   assert.equal(text, 'root.data.source.columns[1] (unknown-column): Use one of these names: due, amount, status, payer.');
+});
+
+test('the correction text does not ask a model to correct an error of the page', () => {
+  const page = ['late-result', 'page-state'].map((code) => diagnostic('(compose)', code, 'a page error'));
+  assert.equal(correction(page), '');
+  const own = diagnostic('compose', 'unknown-area', 'no area', { hint: 'Use answer.' });
+  assert.equal(correction([...page, own], { maxErrors: 1 }), 'compose (unknown-area): Use answer.');
 });
 
 test('only a contract with an element of its own can be a node', () => {

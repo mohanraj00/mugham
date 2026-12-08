@@ -1,0 +1,198 @@
+{
+  "case": 1,
+  "name": "compose-table-and-chart-tabs",
+  "level": "compose",
+  "prompt": "How do my payments change? Let me switch between the rows and a chart.",
+  "policy": {
+    "areas": [
+      {
+        "name": "answer",
+        "allow": [
+          "stack",
+          "grid",
+          "tabs",
+          "card",
+          "table",
+          "chart",
+          "action-button"
+        ],
+        "children": {
+          "stack": [
+            "grid",
+            "tabs",
+            "card",
+            "table",
+            "action-button"
+          ],
+          "grid": [
+            "card"
+          ],
+          "tabs": [
+            "table",
+            "chart"
+          ]
+        },
+        "max_depth": 3,
+        "max_nodes": 8,
+        "bound": {
+          "fact.value": [
+            "amount-due",
+            "payment-count"
+          ]
+        }
+      }
+    ],
+    "fixed": [
+      "sources"
+    ]
+  },
+  "bindings": {
+    "values": {
+      "amount_due": {
+        "label": "Amount due",
+        "unit": "EUR",
+        "subject": "loan L-1",
+        "meaning": "amount-due"
+      },
+      "open_payments": {
+        "label": "Open payments",
+        "subject": "loan L-1",
+        "meaning": "payment-count"
+      }
+    },
+    "sources": {
+      "payments": {
+        "columns": [
+          "due",
+          "amount",
+          "status"
+        ],
+        "version": "payments-2"
+      }
+    },
+    "actions": {
+      "pay-now": {
+        "tool": "loans.pay",
+        "label": "Pay now"
+      },
+      "ask-desk": {
+        "tool": "desk.ask",
+        "label": "Ask the desk"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-compose"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "rules"
+    },
+    {
+      "check": "components",
+      "component": "tabs",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "check": "components",
+      "component": "table",
+      "min": 1
+    },
+    {
+      "check": "components",
+      "component": "chart",
+      "min": 1
+    },
+    {
+      "check": "sources",
+      "require": {
+        "payments": [
+          "due",
+          "amount"
+        ]
+      }
+    }
+  ],
+  "example": {
+    "compose": "answer",
+    "root": {
+      "component": "tabs",
+      "version": "1.1.0",
+      "data": {
+        "label": "Payments of the loan",
+        "tabs": [
+          {
+            "name": "rows",
+            "label": "Rows"
+          },
+          {
+            "name": "chart",
+            "label": "Chart"
+          }
+        ]
+      },
+      "children": [
+        {
+          "component": "table",
+          "version": "1.2.0",
+          "data": {
+            "label": "Payments",
+            "columns": [
+              "Due",
+              "Amount",
+              "Status"
+            ],
+            "source": {
+              "source": "payments",
+              "columns": [
+                "due",
+                "amount",
+                "status"
+              ],
+              "view": {
+                "sort": {
+                  "column": "due",
+                  "order": "ascending"
+                }
+              }
+            }
+          }
+        },
+        {
+          "component": "chart",
+          "version": "1.1.0",
+          "data": {
+            "title": "Payments by due date",
+            "type": "bar",
+            "units": "EUR",
+            "x_label": "Due date",
+            "y_label": "Amount",
+            "labels": [
+              "Amount"
+            ],
+            "source": {
+              "source": "payments",
+              "columns": [
+                "due",
+                "amount"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

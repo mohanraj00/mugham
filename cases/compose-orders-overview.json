@@ -4,44 +4,34 @@
   "level": "compose",
   "prompt": "Show how many orders we have today and the list of orders by pickup time.",
   "policy": {
-    "surface": "orders",
-    "components": [
-      "grid",
-      "stack",
-      "card",
-      "fact",
-      "table"
-    ],
-    "max_depth": 3,
-    "max_nodes": 8,
-    "children": {
-      "grid": [
-        "card"
-      ],
-      "stack": [
-        "fact",
-        "table",
-        "grid"
-      ]
-    },
-    "bound_fields": {
-      "fact": [
-        "value"
-      ]
-    },
-    "meanings": {
-      "fact": {
-        "value": [
-          "order-count"
-        ]
+    "areas": [
+      {
+        "name": "orders",
+        "allow": [
+          "stack",
+          "grid",
+          "card",
+          "table"
+        ],
+        "children": {
+          "stack": [
+            "grid",
+            "card",
+            "table"
+          ],
+          "grid": [
+            "card"
+          ]
+        },
+        "max_depth": 3,
+        "max_nodes": 8,
+        "bound": {
+          "fact.value": [
+            "order-count"
+          ]
+        }
       }
-    },
-    "views": {
-      "table": [
-        "sort",
-        "page"
-      ]
-    }
+    ]
   },
   "bindings": {
     "values": {
@@ -62,6 +52,9 @@
     }
   },
   "checks": [
+    {
+      "check": "kit-compose"
+    },
     {
       "check": "format"
     },
@@ -104,25 +97,36 @@
     }
   ],
   "example": {
-    "tree": 1,
-    "surface": "orders",
+    "compose": "orders",
     "root": {
       "component": "stack",
+      "version": "1.1.0",
       "data": {
         "label": "Today"
       },
       "children": [
         {
-          "component": "fact",
+          "component": "card",
+          "version": "1.1.0",
           "data": {
-            "label": "Orders today",
-            "value": {
-              "bind": "orders_today"
-            }
+            "title": "Orders today",
+            "facts": [
+              {
+                "component": "fact",
+                "version": "1.0.0",
+                "data": {
+                  "label": "Orders today",
+                  "value": {
+                    "bind": "orders_today"
+                  }
+                }
+              }
+            ]
           }
         },
         {
           "component": "table",
+          "version": "1.2.0",
           "data": {
             "label": "Orders",
             "columns": [
@@ -130,19 +134,19 @@
               "Item",
               "Pickup"
             ],
-            "rows": {
+            "source": {
               "source": "orders",
               "columns": [
                 "customer",
                 "item",
                 "pickup"
-              ]
-            }
-          },
-          "view": {
-            "sort": {
-              "column": "pickup",
-              "order": "ascending"
+              ],
+              "view": {
+                "sort": {
+                  "column": "pickup",
+                  "order": "ascending"
+                }
+              }
             }
           }
         }

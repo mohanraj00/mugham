@@ -327,7 +327,7 @@ From release 1.0.0, the declared parts and the exported parts are stable. A mino
 | `mu-status` | `authorship`\*, `copy`\*, `copy-status`\*, `details`\*, `label`\*, `next`\*, `reason`\*, `status`\*, `text`\* |
 | `mu-steps` | `back`\*, `copy`\*, `copy-status`\*, `details`\*, `list`\*, `next`\*, `position`\*, `reason`\*, `state`\*, `step`\* |
 | `mu-table` | `authorship`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `expand`, `filter`, `follow-up`, `follow-up-cell`, `group`, `group-toggle`, `icon`, `next`\*, `page-next`, `page-previous`, `reason`\*, `sort`, `sort-mark`, `sort-status`\*, `table`, `view-controls`, `view-status`\* |
-| `mu-tabs` | `copy`\*, `copy-status`\*, `details`\*, `next`\*, `panel`\*, `reason`\*, `tab`\*, `tablist`\* |
+| `mu-tabs` | `caption`\*, `copy`\*, `copy-status`\*, `details`\*, `model-mark`\*, `next`\*, `panel`\*, `reason`\*, `tab`\*, `tablist`\* |
 | `mu-text` | `copy`\*, `copy-status`\*, `details`\*, `next`\*, `read-more-content`\*, `read-more-toggle`\*, `reason`\*, `text` |
 | `mu-thread` | `copy`\*, `copy-status`\*, `details`\*, `list`, `next`\*, `producer`\*, `read-more-content`\*, `read-more-toggle`\*, `reason`\*, `source`\*, `state`\*, `stream`\* |
 | `mu-time-field` | `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `input`\*, `label`\*, `next`\*, `problem`\*, `reason`\* |

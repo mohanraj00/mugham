@@ -53,7 +53,7 @@ On a change or a sign-out, the kit clears each owner of the session, in the same
 1. Each bound source view aborts its open fetch, removes its shown rows and shows `loading`. After a change, it opens its source again, so the page fetch gives the rows of the new session. After a sign-out, it stays in `loading`, and the next change opens the source. See "Bound rows" for a source with `rows`.
 2. Each `mu-thread` removes each message, each partial message, each notice, each pending action and each open confirm step. Each running `read` stops at its next event.
 3. Each queue that `queueActions` connected closes and removes its listeners. It sends nothing more. Its records stay in the store for their principal. Connect the queue of the new principal with `queueActions` again. See "A queue and its session".
-4. Each region of each `surface` shows its default page content again. The nearest session of the region governs it, also when the root of the surface is above the root of the session. A later `surface` over a region with no arranged item takes the children of that time as the default content.
+4. Each region and each compose area of each `surface` shows its default page content again. In this document, a region is also a compose area. The nearest session of the region governs it, also when the root of the surface is above the root of the session. A later `surface` over a region with no arranged item takes the children of that time as the default content.
 5. Each field, form, data grid, upload, action button and approval queue removes what the person gave: typed text, changes that are not sent, an open cell editor, chosen files, an open confirm step, a pending state and a receipt. Then it shows the fill of the page again. The action binding of the page stays. No edit or action event goes out for the removed text.
 
 A thread removes also the final messages of the old session. They are data of the old person.
@@ -65,9 +65,9 @@ The kit first clears all owners. Only then does it show page content again, open
 Page code can call `change` or `end` in a function that the kit calls, for example `thread.bind`, the render of a registered component or the abort listener of a fetch. These rules apply:
 
 - `session.value` has the new value immediately after the call.
-- After a thread or a region shows new content, the kit compares the session again. If the session changed, the kit clears that thread or region in the same task. `arrange` gives its session error, and `thread.followUp` throws its `TypeError`.
+- After a thread or a region shows new content, the kit compares the session again. If the session changed, the kit clears that thread or region in the same task. `arrange` and `compose` give their session error, and `thread.followUp` throws its `TypeError`.
 - The compare after new content also calls `read`. If the shared record changed during the callback, the kit clears the thread or the region, also before this tab calls `change`.
-- While the kit clears the owners, `push` and `arrange` are refused, also with the new value.
+- While the kit clears the owners, `push`, `arrange` and `compose` are refused, also with the new value.
 - An abort listener of a fetch runs while the kit clears the owners. If it moves a source element to another session, that element opens its source immediately. Then the page fetch runs before all owners are clear, and page code can still read typed text of the old person. The clear removes that text in the same task. Do not move elements in an abort listener.
 - This clear also removes content of the new session that the page gave to the same thread or region in the callback. Give the new content after the callback ends.
 
@@ -83,8 +83,8 @@ The kit or the page can hold an owner that is not on the page, for example the d
 - A region and a queue root are page nodes, so a kit element or a registered component in them starts this compare when it connects. A registered component does not start it if its class has its own `connectedCallback` and a prototype that cannot change. If the page moves such a component, or a region that has only such components, to another session, the text of a person and the items of the region stay until the next change of one of the two sessions. Clear them before the move.
 - If the page itself removes the arranged items of a region and then moves the empty region to another session, no element starts the compare. The region stays empty and does not show its default content until the next change or the next connect of a kit element in it. It shows no content of the old session. If the empty region is then at a place with no session, the next `arrange` with the last session value first clears the region. A surface with no bound `values` then shows the fill, as in each region with no session. A surface with bound `values` gives the error for earlier values, so call `surface` again.
 - If the page binds a session below a root that already has a session, the kit clears the owners below the new root. The first session above an owner does not clear it.
-- A thread that is off the page needs the value of its last session for `push`. A region that is off the page needs it for `arrange`.
-- An owner can be below a session root that is itself off the page. Then that session governs `push` and `arrange`. Before the owner takes the first accepted result of that session, the kit removes its content of an earlier session. A refused result changes nothing.
+- A thread that is off the page needs the value of its last session for `push`. A region that is off the page needs it for `arrange` and `compose`.
+- An owner can be below a session root that is itself off the page. Then that session governs `push`, `arrange` and `compose`. Before the owner takes the first accepted result of that session, the kit removes its content of an earlier session. A refused result changes nothing.
 - Other content that comes in that state, for example from `thread.read`, can be lost. The kit compares the session when the root connects. If the owner still has the record of an earlier session, the kit clears all its content and stops the read. Start the read after the root is on the page.
 - If `read` fails or gives a different value when a thread comes back, the thread loses its content. If `read` fails or does not agree before an update of a thread that stays on the page, the thread does not show the update. It keeps its messages, because the session did not change, and shows them at the next update when `read` agrees. If `read` agrees before the update but not after it, the thread loses its content.
 
@@ -121,8 +121,9 @@ Each asynchronous result keeps the session of the call that started it. Before t
 | Follow-up message | The press on a follow-up in a thread | The message. `thread.followUp` throws a `TypeError` if the session is not current. |
 | Follow-up | The fill that showed the row | The press. The kit sends no `mu-follow-up` event. |
 | Arrange fill | `surface(...).arrange(value, { session })` | A fill with a missing or a different `session`. The call gives the error `(arrange): the fill does not belong to the current session`. |
+| Compose tree | `surface(...).compose(value, { session })` | A tree with a missing or a different `session`. The call gives an error with the code `late-result`. |
 
-The nearest session of the element that shows the rows governs a source, also when the page bound the source above the root of the session. The nearest session of the region governs an arrange fill.
+The nearest session of the element that shows the rows governs a source, also when the page bound the source above the root of the session. The nearest session of the region governs an arrange fill and a compose tree.
 
 ### Bound rows
 
@@ -135,15 +136,15 @@ The first bind of a session does not change the rows that the page bound before 
 
 If the root of the rows is off the page with no known session, each change of a session ends its rows, as for each other owner.
 
-With no session bound, `push` and `arrange` need no `session`, and each result shows as in release 1.2.0.
+With no session bound, `push`, `arrange` and `compose` need no `session`, and each result shows as in release 1.2.0.
 
 ### Bound values of a surface
 
-A surface keeps a frozen copy of its `values` from the time of the `surface` call. For each region, these values belong to the session of the region at that time. After a change, a sign-out or a move of the region to another session, the surface does not show them again in that region. `arrange` then changes nothing and gives the error `(arrange): the values of this surface belong to an earlier session, so call surface again`, also with the new session value. Call `surface` again with the values of the new person.
+A surface keeps a frozen copy of its `values` from the time of the `surface` call. For each region, these values belong to the session of the region at that time. After a change, a sign-out or a move of the region to another session, the surface does not show them again in that region. `arrange` then changes nothing and gives the error `(arrange): the values of this surface belong to an earlier session, so call surface again`, also with the new session value. `compose` gives the same text with the code `late-result`. Call `surface` again with the values of the new person.
 
 The first bind of a session does not change the values that the page gave before it. From then on, they are values of that session, and a move of the region to another session ends them. If the region has no kit element or registered component during a move away and back, the kit does not see the move, and the values stay values of their session. Values from a place with no session do not show in a session that changed after the `surface` call. A surface with no `values` works after a change.
 
-If `read` fails or does not agree immediately after an `arrange`, the kit clears the region, and its values also end. Call `surface` again.
+If `read` fails or does not agree immediately after an `arrange` or a `compose`, the kit clears the region, and its values also end. Call `surface` again.
 
 The action bindings and the actor of a surface stay after a change, because they are page code. If they belong to a person, the page must also make a new surface for the new person.
 
@@ -168,7 +169,7 @@ A browser can show a page again from its back and forward cache, with the conten
 
 ## Events
 
-The kit sends one `mu-session-discard` event for each discarded result. The event goes to the root of the session, or to the root of the start session if the node left the page. It bubbles and it is composed. Its detail is `{ kind }`, and `kind` is `stream`, `snapshot`, `rows`, `receipt`, `follow-up` or `arrange`. The event has no data of the result. Content that a change clears before it shows, for example a partial message or an event that waits for the next frame, sends no discard event.
+The kit sends one `mu-session-discard` event for each discarded result. The event goes to the root of the session, or to the root of the start session if the node left the page. It bubbles and it is composed. Its detail is `{ kind }`, and `kind` is `stream`, `snapshot`, `rows`, `receipt`, `follow-up`, `arrange` or `compose`. The event has no data of the result. Content that a change clears before it shows, for example a partial message or an event that waits for the next frame, sends no discard event.
 
 ## Compatibility
 

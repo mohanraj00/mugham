@@ -66,9 +66,11 @@ async function main() {
 
     const bound = await call('boundValues');
     step('a bound field keeps its node by name, and a new surface with a new value makes new nodes', !bound.errors.length && bound.kept && bound.fresh
-      && equal(bound.older, ['(compose): a newer surface replaces this surface, so it cannot compose an area']) && bound.value === '75.00', bound);
+      && equal(bound.older, [['late-result', '(compose): a newer surface replaces this surface, so it cannot compose an area']]) && bound.value === '75.00', bound);
     step('a layout label shows as marked model text only in a surface with bound values', bound.caption === 'Model text Answer'
       && bound.name === 'Answer' && bound.plain, bound);
+    step('one mark before the tab list says that the tab labels are model text, and a tab label takes no bound value',
+      equal(bound.tabs, { marks: ['Model text'], before: true }) && bound.plainTabs && equal(bound.bindLabel, ['type-mismatch']), bound);
 
     const state = await call('pageState');
     const gone = ['(compose): the fixed region sources is not in its place'];
@@ -77,6 +79,9 @@ async function main() {
       && state.busyStays && !state.busyKept.length && state.busyMoved && equal(state.fixedGone, gone) && equal(state.fixedInside, gone)
       && state.fixedStays && !state.back.length && equal(state.areaMoved, ['(compose): the area answer is not below the root of this surface'])
       && equal(state.outside, [['root.children[1].action', 'duplicate-value']]) && state.fallback === 'Fallback', state);
+    const breaks = [['page-state', '(compose): the tree moves a pending action or an open confirm step']];
+    step('a tree that moves a busy action to a new place is refused', equal(state.busyBreaks, [breaks, breaks, breaks]) && state.busyInPlace
+      && state.confirm === 'confirm' && state.orderStays && state.orderKept && equal(state.orders, [[], ['page-state'], []]), state);
     step('the page elements of a surface that are not valid cause a TypeError', state.noArea === 'TypeError: surface: the area answer must have exactly one element'
       && state.noFixed === 'TypeError: surface: the fixed region sources must have exactly one element' && state.twoFixed === state.noFixed
       && state.fixedInArea === 'TypeError: surface: answer holds the fixed region sources'
@@ -84,9 +89,9 @@ async function main() {
       && state.areaInArea === 'TypeError: surface: the region answer holds the region other', state);
 
     const late = await call('sessions');
-    step('a late tree of an old session does not show', equal(late.missing, [['page-state', '(compose): the tree does not belong to the current session']])
-      && !late.own.length && late.shown === 'mu-stack' && late.cleared === 'Fallback' && equal(late.late, ['page-state']) && late.stays === 'Fallback'
-      && !late.next.length && equal(late.ended, ['page-state']) && late.end === 'Fallback' && equal(late.kinds, ['compose', 'compose', 'compose'])
+    step('a late tree of an old session does not show', equal(late.missing, [['late-result', '(compose): the tree does not belong to the current session']])
+      && !late.own.length && late.shown === 'mu-stack' && late.cleared === 'Fallback' && equal(late.late, ['late-result']) && late.stays === 'Fallback'
+      && !late.next.length && equal(late.ended, ['late-result']) && late.end === 'Fallback' && equal(late.kinds, ['compose', 'compose', 'compose'])
       && late.fixed === 'SourcesLedger', late);
 
     const key = async (name, code) => {

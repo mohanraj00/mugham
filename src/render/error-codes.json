@@ -12,6 +12,7 @@
   "invalid-format": "Use the declared format or order.",
   "invalid-limits": "Give valid limits.",
   "label-mismatch": "Use the label of the bound action.",
+  "late-result": "Do not correct the tree. The page discards it.",
   "meaning-mismatch": "Use a bound value with a permitted meaning.",
   "missing-required": "Give the required value.",
   "model-text-not-allowed": "Give a bound value, as { \"bind\": \"<name>\" }.",

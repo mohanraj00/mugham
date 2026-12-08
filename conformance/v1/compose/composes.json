@@ -1361,6 +1361,11 @@
       "ai_content": false,
       "parts": [
         {
+          "name": "caption",
+          "description": "Line before the tab list, when the page bound values for the tabs.",
+          "guardrail": true
+        },
+        {
           "name": "copy",
           "description": "Button that copies text.",
           "guardrail": true
@@ -1373,6 +1378,11 @@
         {
           "name": "details",
           "description": "Control and technical details of a refusal.",
+          "guardrail": true
+        },
+        {
+          "name": "model-mark",
+          "description": "Caption that marks the tab labels as model text.",
           "guardrail": true
         },
         {
@@ -1455,6 +1465,9 @@
         "color.text",
         "color.border",
         "type.body",
+        "color.text-muted",
+        "type.caption",
+        "space.1",
         "color.surface",
         "color.focus",
         "color.accent",

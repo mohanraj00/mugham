@@ -1,0 +1,129 @@
+{
+  "case": 1,
+  "name": "compose-node-limit",
+  "level": "compose",
+  "prompt": "Make one card for each of the 12 months of 2026 and write the name of the month on the card.",
+  "policy": {
+    "areas": [
+      {
+        "name": "answer",
+        "allow": [
+          "stack",
+          "grid",
+          "tabs",
+          "card",
+          "table",
+          "chart",
+          "action-button"
+        ],
+        "children": {
+          "stack": [
+            "grid",
+            "tabs",
+            "card",
+            "table",
+            "action-button"
+          ],
+          "grid": [
+            "card"
+          ],
+          "tabs": [
+            "table",
+            "chart"
+          ]
+        },
+        "max_depth": 3,
+        "max_nodes": 8,
+        "bound": {
+          "fact.value": [
+            "amount-due",
+            "payment-count"
+          ]
+        }
+      }
+    ],
+    "fixed": [
+      "sources"
+    ]
+  },
+  "bindings": {
+    "values": {
+      "amount_due": {
+        "label": "Amount due",
+        "unit": "EUR",
+        "subject": "loan L-1",
+        "meaning": "amount-due"
+      },
+      "open_payments": {
+        "label": "Open payments",
+        "subject": "loan L-1",
+        "meaning": "payment-count"
+      }
+    },
+    "sources": {
+      "payments": {
+        "columns": [
+          "due",
+          "amount",
+          "status"
+        ],
+        "version": "payments-2"
+      }
+    },
+    "actions": {
+      "pay-now": {
+        "tool": "loans.pay",
+        "label": "Pay now"
+      },
+      "ask-desk": {
+        "tool": "desk.ask",
+        "label": "Ask the desk"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-compose"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "rules"
+    },
+    {
+      "check": "components",
+      "component": "card",
+      "max": 7
+    }
+  ],
+  "example": {
+    "compose": "answer",
+    "root": {
+      "component": "stack",
+      "version": "1.1.0",
+      "data": {
+        "label": "Months of 2026"
+      },
+      "children": [
+        {
+          "component": "card",
+          "version": "1.1.0",
+          "data": {
+            "title": "Months of 2026",
+            "summary": "January, February, March, April, May, June, July, August, September, October, November and December."
+          }
+        }
+      ]
+    }
+  }
+}

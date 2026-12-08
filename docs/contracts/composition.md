@@ -21,13 +21,14 @@ Each fill, contract, Arrange and Compose validation error has one code from this
 | `invalid-format` | The input does not match the required form or order. |
 | `invalid-limits` | The bounds, step or order of a range are invalid. |
 | `label-mismatch` | The label differs from the bound label. |
+| `late-result` | A compose tree is for an older surface or for an earlier session, so the page discards it. |
 | `meaning-mismatch` | The meaning of the bound value is not a meaning that the field accepts here. |
 | `missing-required` | A field, key, slot or binding is required. |
 | `model-text-not-allowed` | The field takes only a value that the page bound, and the fill gives text. |
 | `not-allowed-value` | A value is outside the permitted set, or the rules forbid a value here. |
 | `one-primary` | A group has more than one primary action. |
 | `out-of-range` | A value is outside its bounds or off a permitted step. |
-| `page-state` | The page cannot show a valid compose tree now, for example after a session change or during an open action. |
+| `page-state` | The page cannot show a valid compose tree now, for example during an open action. The same tree can be valid later. |
 | `recursive-contract` | A contract refers to itself through the catalog. |
 | `slot-not-declared` | The fill gives an undeclared slot. |
 | `too-deep` | The input exceeds the depth limit. |
@@ -71,7 +72,7 @@ The kit checks four rules. An arrange fill or a Compose tree that breaks a rule 
 
 | Code | Rule | Where the kit checks it |
 |---|---|---|
-| `one-primary` | A group has one declared primary action at most. | The items of an arrange fill, the children of a Compose node and each list of components in a fill. |
+| `one-primary` | A group has one declared primary action at most. | The items of an arrange fill, the full tree of a compose fill and each list of components in a fill. |
 | `heading-order` | A heading cannot skip a level. The first heading of a rich text has level 1, and each later heading has the level of the heading before it plus 1 at most. | Each `rich-text` fill. |
 | `empty-section` | A section has content. A `form-section` has one line or more. A layout part of a Compose tree, `stack` or `grid`, has one child or more. | Each `form-section` fill and each layout part of a tree. |
 | `grid-columns` | A table or a data grid has a maximum number of columns for the declared width of its region. | Each `table` and `data-grid` fill in a region with a `width`. |
@@ -94,7 +95,7 @@ A region with no width has no column limit. The contract of each component keeps
 |---|---|
 | Fill | `fillErrors` and `validateFill` keep the checks of release 1.1, because a new rule that refuses a valid fill needs a major release. The page can opt in: `validateComposition(fill, { width })` checks the fill and then the four rules. The `rich-text` element refuses a heading that skips a level since release 1.0, and the rule `heading-order` gives that check its code. |
 | Arrange | New in release 1.2. `validateArrange` and `surface.arrange` apply the four rules to each item, and the rule `one-primary` to the items of the region as one group. The optional key `width` of a region gives its declared width. |
-| Compose | Draft. The `rules` check of the composition cases applies the four rules to each node of a tree, and the rule `one-primary` to the children of each node. The optional key `width` of the policy gives the declared width. |
+| Compose | New in release 1.3. `validateCompose` and `surface.compose` apply the four rules to each node, and the rule `one-primary` to the full tree as one group. The optional key `width` of an area gives its declared width. |
 
 A test reads each fill case of the conformance set of release 1.1 and checks that the fill check gives the same errors.
 

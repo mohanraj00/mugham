@@ -104,16 +104,25 @@ export function boundValues() {
   errors.push(first.compose(balance()));
   const kept = area.children[0].children[0] === before;
   const second = surface(root, with_('75.00'));
-  const older = texts(first.compose(balance()));
+  const older = first.compose(balance()).map(({ code, message }) => [code, message]);
   errors.push(second.compose(balance()));
   const after = area.children[0].children[0];
   const layout = area.children[0].shadowRoot;
+  const views = (label) => tree(node('tabs', { label: 'Views', tabs: [{ name: 'one', label }] }, [card('Loan')]));
+  const bindLabel = codes(second.compose(views({ bind: 'due' })));
   const result = { errors: errors.flatMap(texts), kept, older, fresh: after !== before,
     value: after.shadowRoot.querySelector('[part="bound"]').textContent, caption: layout.querySelector('[part="caption"]')?.textContent,
-    name: layout.querySelector('[role="group"]').getAttribute('aria-label') };
+    name: layout.querySelector('[role="group"]').getAttribute('aria-label'), bindLabel };
+  errors.push(second.compose(views('Loan')));
+  result.errors = errors.flatMap(texts);
+  const tabs = area.children[0].shadowRoot;
+  result.tabs = { marks: [...tabs.querySelectorAll('[part="model-mark"]')].map((each) => each.textContent),
+    before: tabs.querySelector('[part="caption"]')?.nextElementSibling === tabs.querySelector('[role="tablist"]') };
   const plain = page();
   result.errors.push(...texts(surface(plain.root, declaration()).compose(tree(stack(card('Loan'))))));
   result.plain = plain.area.children[0].shadowRoot.querySelector('[part="caption"]') === null;
+  result.errors.push(...texts(surface(plain.root, declaration()).compose(views('Loan'))));
+  result.plainTabs = plain.area.children[0].shadowRoot.querySelector('[part="caption"]') === null;
   root.remove();
   plain.root.remove();
   return result;
@@ -132,6 +141,11 @@ export function pageState() {
   result.busyStays = area.children[0] === shown && button.isConnected;
   result.busyKept = texts(desk.compose(tree(stack(card('B'), pay()))));
   result.busyMoved = area.children[0].children[1] === button && button.dataset.state === 'pending';
+  // A move to a new parent takes the busy element off the page, so the tree is refused and nothing moves.
+  const busyAt = area.children[0];
+  result.busyBreaks = [stack(card('B'), node('grid', { label: 'Actions' }, [pay()])), node('grid', { label: 'Answer' }, [card('B'), pay()]), pay()]
+    .map((each) => desk.compose(tree(each)).map(({ code, message }) => [code, message]));
+  result.busyInPlace = area.children[0] === busyAt && busyAt.children[1] === button && button.dataset.state === 'pending';
   const place = fixed.parentNode;
   fixed.remove();
   result.fixedGone = texts(desk.compose(tree(stack(card('C'), pay()))));
@@ -146,6 +160,22 @@ export function pageState() {
   result.areaMoved = texts(desk.compose(tree(stack(card('D'), pay()))));
   other.remove();
   root.remove();
+
+  // Two actions change their order. The kit takes the second one off the page, so only an open step of the first one stays.
+  const order = page();
+  const two = surface(order.root, declaration({ actions: { 'pay-now': { tool: 'loans.pay', label: 'Pay now' },
+    'ask-desk': { tool: 'desk.ask', label: 'Ask the desk', confirm: { message: 'Ask the desk now?', label: 'Ask' } } } }));
+  const ask = () => ({ ...node('action-button', { label: 'Ask the desk' }), action: 'ask-desk' });
+  const orders = [two.compose(tree(stack(pay(), ask())))];
+  const second = order.area.children[0].children[1];
+  second.shadowRoot.querySelector('button').click();
+  result.confirm = second.dataset.state;
+  orders.push(two.compose(tree(stack(ask(), pay()))));
+  result.orderStays = order.area.children[0].children[1] === second && second.dataset.state === 'confirm';
+  orders.push(two.compose(tree(stack(card('A'), pay(), ask()))));
+  result.orderKept = order.area.children[0].children[2] === second && second.dataset.state === 'confirm';
+  result.orders = orders.map(codes);
+  order.root.remove();
 
   // The page already has an element with the operation.
   const outside = page('<mu-action-button></mu-action-button><section data-mu-region="answer"><p>Fallback</p></section><section data-mu-fixed="sources"></section>');

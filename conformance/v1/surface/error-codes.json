@@ -13,6 +13,7 @@
   "invalid-format",
   "invalid-limits",
   "label-mismatch",
+  "late-result",
   "meaning-mismatch",
   "missing-required",
   "model-text-not-allowed",

@@ -292,6 +292,24 @@ function placeNodes(parent, nodes, stays) {
   return true;
 }
 
+// The nodes that placeNodes takes off the page and puts in parent again, or puts in parent for the first time.
+function movedNodes(parent, nodes) {
+  const left = [...parent.childNodes].filter((node) => nodes.includes(node));
+  return nodes.filter((node) => {
+    const index = left.indexOf(node);
+    if (index >= 0) left.splice(index, 1);
+    return index !== 0;
+  });
+}
+
+// Returns true if the tree moves a kept element that is busy. A move takes the element off the page for a moment, and
+// this can end its open step. moved is true if the element of the entry, or an element above it, moves.
+function movesBusy({ element, children }, moved) {
+  if (!children) return moved && Boolean(element) && hasBusy(element);
+  const list = moved || !element ? null : movedNodes(element, children.map((child) => child.element));
+  return children.some((child) => movesBusy(child, !list || list.includes(child.element)));
+}
+
 // The nodes of a checked tree, each parent before its children: { path, item, children, slot, key }. item is the node
 // without its children, and children is null for a leaf. slot is the name of the tab that shows the node.
 function treeEntries(root) {
@@ -371,19 +389,20 @@ export function surface(root, declaration) {
       return () => place.replaceChildren(...kept);
     }, clear);
   }
-  // The reason why this surface cannot change the place with the name now, or null. kind is region or area.
+  // The reason why this surface cannot change the place with the name now, as { code, detail }, or null. kind is region
+  // or area. The code late-result is for a result of an older surface or session, and page-state can end later.
   const blocked = (name, kind, work) => {
     const place = places.get(name);
     // A model response for an older surface can come late. It cannot use the bindings of that surface.
     if (newest.get(root) !== owner || newest.get(place) !== owner) {
-      return `a newer surface replaces this surface, so it cannot ${work}`;
+      return { code: 'late-result', detail: `a newer surface replaces this surface, so it cannot ${work}` };
     }
     if (bounds.values && !sessionSame(place, given.get(name))) {
-      return 'the values of this surface belong to an earlier session, so call surface again';
+      return { code: 'late-result', detail: 'the values of this surface belong to an earlier session, so call surface again' };
     }
     // Page code can move a region element. A region outside the root of this surface is not a region of it.
     return !root.contains(place) || place.dataset.muRegion !== name
-      ? `the ${kind} ${name} is not below the root of this surface` : null;
+      ? { code: 'page-state', detail: `the ${kind} ${name} is not below the root of this surface` } : null;
   };
   return Object.freeze({
     regions: Object.freeze(bounds.regions.map(({ name }) => name)),
@@ -402,7 +421,7 @@ export function surface(root, declaration) {
       if (errors.length) return errors;
       const place = places.get(value.arrange);
       const block = blocked(value.arrange, 'region', 'arrange a region');
-      if (block) return [`(arrange): ${block}`];
+      if (block) return [`(arrange): ${block.detail}`];
       // An element that an earlier arrange fill made keeps its node if the new fill has the same item. Thus it
       // keeps the state that a person or the page gave it: the idempotency key of an action, an open confirm
       // step, a receipt, the confirmed values of a data grid or a collapsed card.
@@ -465,7 +484,7 @@ export function surface(root, declaration) {
       const pageState = (detail) => [diagnostic('(compose)', 'page-state', detail)];
       const late = () => {
         discardResult(target, null, 'compose');
-        return pageState('the tree does not belong to the current session');
+        return [diagnostic('(compose)', 'late-result', 'the tree does not belong to the current session')];
       };
       if (!sessionAccepts(target, options?.session)) return late();
       const session = sessionToken(target);
@@ -473,7 +492,7 @@ export function surface(root, declaration) {
       if (errors.length) return refused(errors);
       const place = places.get(value.compose);
       const block = blocked(value.compose, 'area', 'compose an area');
-      if (block) return pageState(block);
+      if (block) return [diagnostic('(compose)', block.code, block.detail)];
       for (const [name, element] of fixed) {
         if (!root.contains(element) || element.dataset.muFixed !== name || place.contains(element)) {
           return pageState(`the fixed region ${name} is not in its place`);
@@ -492,6 +511,9 @@ export function surface(root, declaration) {
       const kept = entries.filter(({ element, children }) => element && !children).map(({ element }) => element);
       if ([...place.childNodes].some((node) => hasBusy(node, kept))) {
         return pageState('the area has a pending action or an open confirm step, and the tree does not keep it');
+      }
+      if (movesBusy(entries[0], entries[0].element?.parentNode !== place)) {
+        return pageState('the tree moves a pending action or an open confirm step');
       }
       const staying = stayingOperations(root, place, kept);
       for (const { path, item: { action }, element } of entries) {
