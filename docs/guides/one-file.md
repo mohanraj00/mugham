@@ -4,8 +4,8 @@
 Release 1.2.1 has no one-file kit. Until release 1.3.0, use the separate modules from the origin of your page. The preparation of release 1.3.0 replaces these steps with the checked one-file include.
 
 1. Clone the repository. In its root, run `python3 tools/serve.py`.
-2. Save this page as `examples/loan.html`.
-3. Open `http://localhost:8000/examples/loan.html`. If the server prints a different port, use that port.
+2. Open the index of the examples at `http://localhost:8000/examples/`. If the server prints a different port, use that port.
+3. Save this page as `examples/loan.html`. Open `http://localhost:8000/examples/loan.html`.
 
 ```html
 <!doctype html>
