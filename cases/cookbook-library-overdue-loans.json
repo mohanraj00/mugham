@@ -1,0 +1,136 @@
+{
+  "case": 1,
+  "name": "cookbook-library-overdue-loans",
+  "level": "compose",
+  "prompt": "Show my overdue loans with the earliest due date first.",
+  "policy": {
+    "areas": [
+      {
+        "name": "desk-overview",
+        "allow": [
+          "stack",
+          "tabs",
+          "card",
+          "table"
+        ],
+        "children": {
+          "stack": [
+            "card",
+            "tabs"
+          ],
+          "tabs": [
+            "table"
+          ]
+        },
+        "max_depth": 3,
+        "max_nodes": 5,
+        "width": "narrow",
+        "bound": {
+          "fact.value": [
+            "overdue-count"
+          ]
+        }
+      }
+    ],
+    "fixed": [
+      "desk-info"
+    ]
+  },
+  "bindings": {
+    "values": {
+      "overdue_count": {
+        "label": "Overdue loans",
+        "meaning": "overdue-count"
+      }
+    },
+    "sources": {
+      "loans": {
+        "columns": [
+          "title",
+          "due",
+          "status"
+        ]
+      },
+      "holds": {
+        "columns": [
+          "title",
+          "state"
+        ]
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-compose"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "rules"
+    },
+    {
+      "check": "views",
+      "component": "table",
+      "require": {
+        "filter": {
+          "column": "status",
+          "equals": "overdue"
+        },
+        "sort": {
+          "column": "due",
+          "order": "ascending"
+        }
+      }
+    },
+    {
+      "check": "sources",
+      "require": {
+        "loans": [
+          "title",
+          "due"
+        ]
+      }
+    }
+  ],
+  "example": {
+    "compose": "desk-overview",
+    "root": {
+      "component": "table",
+      "version": "1.2.0",
+      "data": {
+        "label": "Overdue loans",
+        "columns": [
+          "Title",
+          "Due"
+        ],
+        "source": {
+          "source": "loans",
+          "columns": [
+            "title",
+            "due"
+          ],
+          "view": {
+            "filter": {
+              "column": "status",
+              "equals": "overdue"
+            },
+            "sort": {
+              "column": "due",
+              "order": "ascending"
+            }
+          }
+        }
+      }
+    }
+  }
+}
