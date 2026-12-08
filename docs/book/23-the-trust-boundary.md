@@ -65,10 +65,10 @@ import { makeLoanQueue } from './22-queue.js';
 import { helper } from './13-loan-data.js';
 ```
 
+Then choose the two session values, bind the first one and open the queue for its reader.
+
 <!-- source: examples/book/23-loan-desk.js -->
 ```js
-import { helper } from './13-loan-data.js';
-
 const first = { value: 'desk-visit-a', principal: 'desk-reader', label: 'Reader A' };
 const second = { value: 'desk-visit-b', principal: 'desk-guest', label: 'Reader B' };
 const root = document.getElementById('production-root');

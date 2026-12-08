@@ -33,7 +33,7 @@ The application chooses how long to keep data on a shared device. If the applica
 
 ## Add an offline renewal to the desk
 
-Use the chapter 21 page for the appearance and answer sections. Copy the five sections after the answer from the chapter 18 page. These include the row follow-up from chapter 14 and the saved record from chapter 15. Keep the IDs as they appear in the [full page](../../examples/book/22-loan-desk.html). The scripts and headings use them.
+Use the chapter 21 page for the appearance and answer sections. Copy the five sections after the answer from the chapter 18 page: Loan data, Ask about a loan, Saved loan record, Adaptive answer, and Scores for the fixed answers. The table lists every section of the finished page. Keep the IDs as they appear in the [full page](../../examples/book/22-loan-desk.html). The scripts and headings use them.
 
 | Section | IDs to keep |
 | --- | --- |
