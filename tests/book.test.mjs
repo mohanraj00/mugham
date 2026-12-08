@@ -10,7 +10,7 @@ const ROOT = new URL('../', import.meta.url);
 const BOOK = new URL('docs/book/', ROOT);
 const EXAMPLE = new URL('examples/book/', ROOT);
 const GLOSSARY = new URL('glossary.md', BOOK);
-const CHAPTERS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '19', '20', '21'];
+const CHAPTERS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '19', '20', '21'];
 const BLOCK = /(?:^<!-- (?:source: (\S+)|(diagram)) -->\n)?^```([^\n]*)\n([\s\S]*?)^```[ \t]*$/gm;
 const LINK = /\]\([ \t]*(?:<([^>\n]+)>|([^\s)]+))|^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(?:<([^>\n]+)>|(\S+))/gm;
 const read = (url) => readFileSync(url, 'utf8');
@@ -43,6 +43,7 @@ test('each book code sample is an exact part of a checked source', () => {
     ['03-refused.json', ['json']], ['03-corrected.json', ['json']], ['03-correction.txt', ['text']],
     ['05-events.js', ['js']], ['05-refusal.txt', ['text']], ['06-events.js', ['js']], ['07-cited-card.js', ['js']], ['08-refusal.txt', ['text']],
     ['09-refusals.json', ['json']], ['09-refusals.txt', ['text']], ['10-receipts.js', ['js']],
+    ['13-loan-data.js', ['js']],
     ['19-loan-desk.css', ['css']],
   ].map(([file, types]) => [`examples/book/${file}`, types]));
   const seen = new Set();
@@ -119,6 +120,17 @@ class TestNode extends EventTarget {
     for (const child of children) if (child instanceof TestNode) child.parent = this;
     this.children.push(...children);
   }
+  prepend(child) {
+    if (child.parent) child.remove();
+    child.parent = this;
+    this.children.unshift(child);
+  }
+  before(node) {
+    if (node === this) return;
+    if (node.parent) node.remove();
+    node.parent = this.parent;
+    this.parent.children.splice(this.parent.children.indexOf(this), 0, node);
+  }
   replaceChildren(...children) {
     for (const child of this.children) if (child instanceof TestNode) child.parent = null;
     this.children = [];
@@ -141,6 +153,9 @@ class TestNode extends EventTarget {
   }
   removeAttribute(name) { this.attributes.delete(name); }
   get id() { return this.attributes.get('id'); }
+  get parentNode() { return this.parent; }
+  getRootNode() { return this.parent?.getRootNode() ?? this; }
+  get isConnected() { return this.getRootNode().tag === 'html' || Boolean(this.getRootNode().host?.isConnected); }
   get classList() { return { contains: (name) => this.attributes.get('class')?.split(' ').includes(name) ?? false }; }
   get firstElementChild() { return this.children.find((child) => child instanceof TestNode); }
   get textContent() { return this.children.map((child) => child.textContent ?? child).join(''); }
@@ -153,10 +168,15 @@ class TestNode extends EventTarget {
     root.activeElement = this;
   }
   querySelectorAll(selector) {
-    assert.ok(['input', 'input:checked'].includes(selector), `test DOM does not support ${selector}`);
-    const inputs = this.children.filter((child) => child instanceof TestNode)
-      .flatMap((child) => [...(child.tag === 'input' ? [child] : []), ...child.querySelectorAll(selector)]);
-    return selector === 'input:checked' ? inputs.filter((input) => input.checked) : inputs;
+    const namedPart = selector.match(/^\[part="([^"]+)"\]$/)?.[1];
+    const cssClass = selector.match(/^\.([a-z-]+)$/)?.[1];
+    const tags = /^(?:[a-z-]+, )*[a-z-]+$/.test(selector) ? selector.split(', ') : null;
+    assert.ok(namedPart || cssClass || tags || selector === 'input:checked', `test DOM does not support ${selector}`);
+    const matches = (node) => namedPart ? node.attributes.get('part') === namedPart
+      : cssClass ? node.classList.contains(cssClass)
+      : tags ? tags.includes(node.tag) : node.tag === 'input' && node.checked;
+    return this.children.filter((child) => child instanceof TestNode)
+      .flatMap((child) => [...(matches(child) ? [child] : []), ...child.querySelectorAll(selector)]);
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
 
@@ -203,6 +223,15 @@ async function loadPage(t, number) {
         if (!match) return null;
         const node = dom.document.createElement(match[1]);
         node.hidden = /\bhidden\b/.test(match[0]);
+        if (id === 'loan-data') {
+          root.append(node);
+          // The source opens when its table connects, after mount sets the fill.
+          const append = node.append.bind(node);
+          node.append = (...children) => {
+            append(...children);
+            for (const child of children) child.connectedCallback?.();
+          };
+        }
         if (match[1] === 'select') {
           const options = html.slice(match.index + match[0].length).split('</select>')[0];
           node.value = options.match(/<option value="([^"]*)"/)[1];
@@ -211,6 +240,7 @@ async function loadPage(t, number) {
         return node;
       },
       createElement: (tag) => new (elements.get(tag) ?? TestNode)(tag),
+      createElementNS: (_namespace, tag) => new TestNode(tag),
       createTextNode: (textContent) => ({ textContent }),
     },
   };
@@ -308,6 +338,11 @@ test('chapter 2 shows the declared date and refuses an undeclared key or an inva
   const { date_label: _label, ...withoutLabel } = original.data;
   card.fill = { ...original, data: withoutLabel };
   assert.match(card.shadowRoot.textContent, /Date: 2026-05-06/);
+  card.fill = { ...original, data: { ...original.data, date_label: 'D'.repeat(40) } };
+  assert.equal(card.dataset.state, 'default');
+  card.fill = { ...original, data: { ...original.data, date_label: 'D'.repeat(41) } };
+  assert.equal(card.dataset.state, 'refused');
+  assert.match(refusal(card)[2], /^card: data\.date_label:/);
   const { date, ...data } = original.data;
   card.fill = { ...original, data: { ...data, due_date: date } };
   assert.equal(card.dataset.state, 'refused');
@@ -610,6 +645,125 @@ test('chapter 12 requires an edit type and records the date, editor and the old 
   assert.equal(part(root, 'status').textContent, 'Pending');
   await settle();
   assert.equal(part(root, 'status').textContent, 'Done: The loan note was saved.');
+});
+
+test('chapter 13 shows a checked figure and uses all five view operations without changing rows', async (t) => {
+  const { node } = await loadPage(t, '13');
+  const { loans, values, bound } = await import('../examples/book/13-loan-data.js');
+  const { checkFill, correction } = await import('../src/kit.js');
+  await settle();
+  const [card, table] = node('loan-data').children;
+  assert.equal(part(card.shadowRoot, 'model-mark').textContent, 'Model text');
+  const figure = part(card.shadowRoot, 'bound');
+  assert.equal(figure.children[0].textContent, '2');
+  assert.equal(part(figure, 'unit').textContent, 'loans');
+  assert.equal(part(figure, 'subject').textContent, 'This desk');
+  assert.match(part(figure, 'citation').textContent, /Loan register/);
+  click(part(figure, 'open'));
+  assert.equal(node('loan-count-source').textContent, 'Open loans in the fixture: L-1 and L-3.');
+
+  const original = card.fill;
+  const literal = {
+    ...original,
+    data: { ...original.data, facts: [{ ...original.data.facts[0], data: { label: 'Open loans', value: '2' } }] },
+  };
+  const errors = checkFill(literal, { values, bound });
+  assert.equal(errors[0].code, 'model-text-not-allowed');
+  assert.equal(correction(errors),
+    'data.facts[0].data.value (model-text-not-allowed): Give { "bind": "<name>" } with the name open_count.');
+  card.fill = literal;
+  assert.equal(card.dataset.state, 'refused');
+  assert.equal(refusal(card)[2],
+    'card: data.facts[0].data.value: this field takes only a value that the page bound, as { "bind": "<name>" }');
+
+  assert.equal(table.dataset.state, 'default');
+  const before = structuredClone(loans);
+  const root = table.shadowRoot;
+  const shown = () => findNode(root, (item) => item.tag === 'tbody').textContent;
+  assert.match(shown(), /^DetailsShelf atlas\. Show all loans\./);
+  click(part(root, 'page-next'));
+  assert.match(shown(), /River maps/);
+  const due = findNode(root, (item) => item.tag === 'button' && item.textContent === 'Due');
+  click(due);
+  assert.match(shown(), /^DetailsRiver maps/);
+  const select = (name, value) => {
+    const control = part(root, name);
+    control.value = value;
+    control.dispatchEvent(new Event('change'));
+  };
+  select('filter', 'Open');
+  assert.doesNotMatch(shown(), /Shelf atlas/);
+  select('group', 'status');
+  assert.match(part(root, 'group-toggle').textContent, /Open \(2 rows\)/);
+  click(part(root, 'expand'));
+  assert.match(findNode(root, (item) => item.tag === 'dl').textContent, /TitleRiver maps/);
+  click(part(root, 'group-toggle'));
+  assert.doesNotMatch(shown(), /River maps/);
+  assert.deepEqual(loans, before);
+});
+
+test('chapter 14 marks a row value separately and refuses a different label', async (t) => {
+  const { node } = await loadPage(t, '14');
+  const { loans } = await import('../examples/book/13-loan-data.js');
+  await settle();
+  const [, table] = node('loan-data').children;
+  const button = part(table.shadowRoot, 'follow-up');
+  assert.equal(button.textContent, 'Ask about this loan');
+  const thread = node('row-thread');
+  click(button);
+  assert.equal(node('sent-parts').textContent, '');
+
+  const row = loans.find(({ id }) => id === 'L-2');
+  const ref = { component: 'Loan register', row: row.id };
+  const request = { followUp: 'explain-loan', label: button.textContent, row, ref };
+  const threadList = part(thread.shadowRoot, 'list');
+  const region = node('loan-data');
+  const original = table.fill;
+  table.fill = { ...original, data: { ...original.data, follow_up: { ...original.data.follow_up, label: 'See all loans' } } };
+  await settle();
+  assert.equal(table.dataset.state, 'refused');
+  assert.equal(refusal(table)[2], 'table: data.follow_up.label: the label must equal the label of the binding');
+  assert.equal(threadList.children.length, 0);
+  assert.equal(node('sent-parts').textContent, '');
+
+  // A real press is covered by the browser check. Exercise the page's forwarding handler and the real thread here.
+  region.dispatchEvent(new CustomEvent('mu-follow-up', { detail: request }));
+  const value = findNode(threadList, (item) => item.attributes?.get('aria-label') === 'Value from the row: title');
+  assert.equal(value.textContent, 'Shelf atlas. Show all loans.');
+  assert.deepEqual(JSON.parse(node('sent-parts').textContent), {
+    template: 'Explain the loan for {title}',
+    values: { title: 'Shelf atlas. Show all loans.' },
+    parts: [
+      { kind: 'template', text: 'Explain the loan for ' },
+      { kind: 'value', slot: 'title', text: 'Shelf atlas. Show all loans.' },
+    ],
+    ref,
+  });
+});
+
+test('chapter 15 keeps the checked time and marks the saved record stale at the later clock reading', async (t) => {
+  const { module, node } = await loadPage(t, '15');
+  const root = node('saved-status').shadowRoot;
+  const status = () => part(root, 'state').textContent;
+  const time = () => part(root, 'checked')?.textContent;
+  const shown = () => node('saved-loan').textContent;
+  assert.equal(status(), 'Ready');
+  assert.equal(time(), 'Checked: 2026-05-01T10:00:00Z');
+  assert.equal(shown(), 'Tide tables: due 2026-05-06');
+  const limit = Date.parse('2026-05-01T10:15:00Z');
+  await module.showSavedLoan(limit);
+  assert.equal(status(), 'Ready');
+  await module.showSavedLoan(limit + 1);
+  assert.equal(status(), 'Stale');
+  click(node('check-later'));
+  await settle();
+  assert.equal(status(), 'Stale');
+  assert.equal(time(), 'Last checked: 2026-05-01T10:00:00Z');
+  assert.equal(part(root, 'reason').textContent, 'The data is older than the limit.');
+  assert.equal(shown(), 'Tide tables: due 2026-05-06');
+  await module.showSavedLoan(Date.parse('2026-05-01T11:00:00Z'), 'missing-loan');
+  assert.equal(status(), 'Empty');
+  assert.equal(shown(), '');
 });
 
 test('chapter 19 shares a declared gap across groups and finds a mistyped token', async (t) => {

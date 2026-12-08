@@ -25,6 +25,12 @@ Chapter 9 starts from the single answer page of chapter 4 so the page can bind a
 11. [Ask for confirmation](../../docs/book/11-a-confirm-step.md). The [page](11-loan-desk.html) and [script](11-loan-desk.js) show the effect of the renewal and check that a person accepts it before the request goes out.
 12. [Record a typed edit](../../docs/book/12-a-form-with-typed-edits.md). The [page](12-loan-desk.html) and [script](12-loan-desk.js) send the chosen edit type with the note and show the result of the receipt.
 
+## Part 4. Data
+
+13. [Show the loan register](../../docs/book/13-a-source-for-the-loan-table.md). The [page](13-loan-desk.html) and [script](13-loan-desk.js) add a table and an open loan count from the [local data fixture](13-loan-data.js).
+14. [Ask about one row](../../docs/book/14-a-follow-up-from-a-row.md). The [page](14-loan-desk.html) and [script](14-loan-desk.js) add a row control and show the follow-up template and row value separately.
+15. [Read a saved loan](../../docs/book/15-an-offline-source.md). The [page](15-loan-desk.html) and [script](15-loan-desk.js) add a saved record, a fixed clock and a status that shows when the record is too old.
+
 ## Part 6. Look and access
 
 19. [Use the space and type scales](../../docs/book/19-tokens-and-scales.md). The [page](19-loan-desk.html) and [style sheet](19-loan-desk.css) group the answer and note form with one spacing token. The [script](19-loan-desk.js) loads the chapter 12 desk.

@@ -44,6 +44,14 @@ The [actor](#actor) credited for a component's content.
 
 A [slot](#slot) that carries the author's type and ID and can also carry a name.
 
+## Bound source
+
+A named set of rows and column definitions that page code supplies to a component. The loan table names the source `loans` to get its rows.
+
+## Bound value
+
+A checked figure or other value that page code supplies with a label and meaning. A fill can name it. For example, the loan card shows the open loan count with its unit and subject from the page.
+
 ## Card
 
 A [component](#component) that shows a title and can show a summary and other details.
@@ -152,6 +160,10 @@ Fixed test data or code that supplies a known result for an example. The loan de
 
 The current target of keyboard input. A visible focus mark helps a person find that target.
 
+## Follow-up
+
+A question that a person starts from displayed content. The loan desk asks for an explanation of the loan in the row that the person selects.
+
 ## Forced colors
 
 A browser mode that uses a limited set of system colors in place of page colors.
@@ -175,6 +187,10 @@ One item in an [envelope](#envelope), such as text or a component fill.
 ## Model
 
 Software that can generate an answer from input, such as a question and loan data. An application can ask it for values that fit a component.
+
+## Offline source
+
+Application code that can supply saved records for a read. It gives their state and, when it has records to show, their checked time.
 
 ## Override
 
@@ -228,6 +244,10 @@ Another attempt to send the same action after a receipt fails to arrive. The kit
 
 The kind of element the browser exposes to assistive software. For example, Renew has the role `button` and the name `Renew`.
 
+## Row key
+
+A column value that identifies one row in a source. Two loans can have the same title but have different loan IDs.
+
 ## Scale
 
 A set of named steps for a design choice. For example, the loan desk uses one step for gaps within a group and a larger step between groups.
@@ -240,6 +260,10 @@ Software that reads the names, text and states of page elements to a person.
 
 A program that supplies data or applies changes through its [API](#api).
 
+## Session
+
+The current use of part of an application. Page code can bind an identifier for that use and change it when a different person starts to use the desk.
+
 ## Slot
 
 A named place in a fill for information about its content. For example, the `authorship` slot credits Loan helper for the loan card.
@@ -248,6 +272,10 @@ A named place in a fill for information about its content. For example, the `aut
 
 An event that supplies a whole component fill for a message. For example, one snapshot gives the full return-date card.
 
+## Stale
+
+The state of a saved record that may be out of date. The loan desk can still show its date with the time of its last check.
+
 ## State
 
 A value that tells which condition a message, component or action is in. For example, the loan desk gives a complete message the state `final`.
@@ -255,6 +283,10 @@ A value that tells which condition a message, component or action is in. For exa
 ## Stream
 
 Events that a source supplies in order. The reader can use them as they arrive to build and update messages.
+
+## Template
+
+The fixed words of a follow-up, with named places for values. The loan desk uses `{title}` for the title from the selected row.
 
 ## Theme
 
@@ -279,3 +311,7 @@ A named operation that the application can ask its code or a service to perform.
 ## Typed edit
 
 A record of a field change. It gives the field, an edit type, the old and new values, the person and the time of the change.
+
+## View operation
+
+A change to the display of source rows, such as a sort or a filter. It changes what the person sees without changing the records.

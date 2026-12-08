@@ -6,7 +6,7 @@ Chapter 4 shows one checked answer. It fits under a fixed question on the page. 
 
 A [thread](glossary.md#thread) is an ordered list of messages. At this desk, the person asks when *Tide tables* is due. Loan helper answers with the card from chapter 4. The question comes from the person. The card comes from the helper. The thread shows a name and type for both, so a reader can see that the card belongs to the agent's reply.
 
-The message ID distinguishes one message from another. The [actor](glossary.md#actor) ID distinguishes one writer from another. The same helper can give several replies, so the helper ID cannot take the place of the message ID. The thread keeps each message at the position where it first appeared. Giving a value to a message that is already open does not move it to the end of the list.
+The message ID distinguishes one message from another. The [actor](glossary.md#actor) ID distinguishes one writer from another. The same helper can give several replies, so the helper ID cannot take the place of the message ID. In one conversation, the thread keeps each message at the position where it first appeared. Giving a value to a message that is already open does not move it to the end of the list.
 
 The desk has one question and one reply in this step. The thread can also show two questions from one person before a reply or a notice from the system. It shows the actor type `human` as **Person**, `agent` as **Agent** and `system` as **System**. A name helps the reader tell two people or two agents apart. If the actor has no name, the thread shows the actor ID in its place.
 
@@ -14,7 +14,7 @@ Chapter 4 gave the page an [envelope](glossary.md#envelope) directly and the pag
 
 ## Give the reader the question and the card
 
-An interface can get events from another program. This page uses a fixed list that it imports from a local file. The event keys in the list use a format called AG-UI 1.0. You only need four event types for this page. The first three open the question, give its text and end it. Each uses `loan-question-1`, so the reader knows which message the text belongs to. The `metadata` object carries information about the event. The opening event puts the writer in `metadata.mugham.actor`, where the reader looks for it. The next chapter shows what happens between the start and the end.
+An interface can get events from another program. This page uses a fixed list that it imports from a local file. The event keys in the list use a format called AG-UI 1.0. You only need four event types for this page. The first three open the question, give its text and end it. Each uses `loan-question-1`, so the reader knows which message the text belongs to. The `metadata` object carries information about the event. The opening event puts the writer in `metadata.mugham.actor`, where the reader looks for it. A [session](glossary.md#session) identifies the current use of the desk. If page code binds a session and then changes it or signs out, the thread clears the earlier messages. This example has one fixed conversation and binds no session. The next chapter shows what happens between the start and the end of a message.
 
 <!-- source: examples/book/05-events.js -->
 ```js

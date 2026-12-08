@@ -6,7 +6,7 @@ A person selects **Renew** for *Tide tables*. The service changes the return dat
 
 The kit shows [Pending](glossary.md#pending) as it sends the request. The request tells the service what the person wants to do. It carries no proof that the service did it. A [receipt](glossary.md#receipt) tells the page what the service reports for that action. The renewal button shows [Done](glossary.md#done) after it accepts a receipt with `ok: true`. A receipt with `ok: false` shows **Not done** and can give the reason. Without a receipt the outcome is still unknown.
 
-A [request ID](glossary.md#request-id) identifies one attempt. The kit makes a new ID when the person selects [Retry](glossary.md#retry). It keeps the same [idempotency key](glossary.md#idempotency-key) for both attempts. The key means that the person still wants the first renewal. A new renewal of the same book can use the same loan ID and tool, so neither the book title nor the loan ID can take the place of the key.
+A [request ID](glossary.md#request-id) identifies one attempt. The kit makes a new ID when the person selects [Retry](glossary.md#retry). It keeps the same [idempotency key](glossary.md#idempotency-key) for both attempts of this action. The key means that the person still wants the first renewal. A new renewal of the same book can use the same loan ID and tool, so neither the book title nor the loan ID can take the place of the key.
 
 A receipt can use the key to identify the action, or a request ID to identify an attempt. If it supplies both, both must match. The fixture stores the key and the result, with no request ID in the stored receipt. `onAction` adds the ID of the attempt for which it got the reply before it gives that reply to the button. The result can stay the same while the two request IDs differ.
 
@@ -78,6 +78,8 @@ The event list shows what the fixture saw, including the change made before it l
 Keep the result and the change together in the real service. The fixture uses one in-memory `Map` for one desk page. It loses its records on reload. A real service must keep results where each retry can find them, even if a different service process handles that request. It must check that the retry has the same caller and operation as the request that used the key. It must also handle two attempts that arrive close together. If it records the key after the change in a separate step, it can fail between those steps and apply the renewal again on retry.
 
 If a receipt gives the wrong key, the kit cannot use it to complete the renewal. If you select **Cancel** after the reply is lost, the kit ends the wait. The service can already have renewed the loan, so canceling the wait cannot undo the change.
+
+If the page changes a bound session while a renewal is pending, the old receipt cannot update the button. A service may already have changed the record. Keep the receipt and the key at the service so it can recognize a repeat of that request.
 
 ## What you know now
 

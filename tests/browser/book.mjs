@@ -1,4 +1,4 @@
-// The Foundations, Conversations, Actions and Look and access pages. Run with the guide browser helpers.
+// The Foundations, Conversations, Actions, Data and Look and access pages. Run with the guide browser helpers.
 import { readFileSync } from 'node:fs';
 import { waitFor } from './wait.js';
 
@@ -299,11 +299,92 @@ async function checkAccess(session, sessionId, evaluatePage, sleep, step) {
   }
 }
 
+function readTable() {
+  const table = document.querySelector('#loan-data mu-table');
+  if (table?.dataset.state !== 'default') return null;
+  return [...table.shadowRoot.querySelectorAll('tbody tr')].map((row) => row.textContent);
+}
+
+function tryLoanViews() {
+  const card = document.querySelector('#loan-data mu-card');
+  const cardRoot = card.shadowRoot;
+  const figure = cardRoot.querySelector('[part="bound"]').textContent;
+  const marker = cardRoot.querySelector('[part="model-mark"]').textContent;
+  cardRoot.querySelector('[part="bound"] [part="open"]').click();
+  const citation = document.getElementById('loan-count-source').textContent;
+  const original = card.fill;
+  card.fill = { ...original, data: { ...original.data,
+    facts: [{ ...original.data.facts[0], data: { label: 'Open loans', value: '2' } }] } };
+  const refusal = cardRoot.querySelector('details > div')?.textContent;
+  card.fill = original;
+
+  const root = document.querySelector('#loan-data mu-table').shadowRoot;
+  const select = (name, value) => {
+    const control = root.querySelector(`[part="${name}"]`);
+    control.value = value;
+    control.dispatchEvent(new Event('change'));
+  };
+  root.querySelector('[part="page-next"]').click();
+  const next = root.querySelector('tbody').textContent;
+  select('filter', 'Open');
+  select('group', 'status');
+  root.querySelector('[part="expand"]').click();
+  return { figure, marker, citation, refusal, next, group: root.querySelector('[part="group-toggle"]').getAttribute('aria-label'),
+    details: root.querySelector('tbody dl').textContent, filtered: root.querySelector('tbody').textContent };
+}
+
+async function checkData(number, session, sessionId, evaluatePage, sleep, step) {
+  const rows = await waitFor(() => evaluatePage(`(${readTable})()`), Boolean, { retries: 100, pause: () => sleep(50) });
+  step('the register shows the first two loans in order by date', rows?.length === 2
+    && rows[0].includes('Shelf atlas.') && rows[1].includes('Tide tables'), rows);
+  if (!rows) return;
+  if (number === '13') {
+    const view = await evaluatePage(`(${tryLoanViews})()`);
+    step('the count is distinct from model text and a literal is refused', view.figure.includes('2')
+      && view.marker === 'Model text' && view.citation === 'Open loans in the fixture: L-1 and L-3.'
+      && view.refusal === 'card: data.facts[0].data.value: this field takes only a value that the page bound, as { "bind": "<name>" }', view);
+    step('the table can page, filter, group and expand', view.next.includes('River maps') && view.group === 'Open (2 rows)'
+      && view.details.includes('Title') && !view.filtered.includes('Shelf atlas'), view);
+  } else if (number === '14') {
+    const point = await evaluatePage(`(() => {
+      const button = document.querySelector('#loan-data mu-table').shadowRoot.querySelector('[part="follow-up"]');
+      button.scrollIntoView({ block: 'center', inline: 'center' });
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    })()`);
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await session.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 }, sessionId);
+    }
+    const sent = await waitFor(() => evaluatePage(`document.getElementById('sent-parts').textContent`),
+      Boolean, { retries: 100, pause: () => sleep(50) });
+    const data = sent ? JSON.parse(sent) : null;
+    const marked = await evaluatePage(`document.getElementById('row-thread').shadowRoot
+      .querySelector('[aria-label="Value from the row: title"]')?.textContent`);
+    step('a real row press sends the page template with a distinct title value', marked === 'Shelf atlas. Show all loans.'
+      && data?.values.title === marked && data?.parts[0].kind === 'template' && data?.parts[1].kind === 'value'
+      && data?.ref.row === 'L-2', data);
+  } else {
+    const readSaved = () => evaluatePage(`(() => {
+      const root = document.getElementById('saved-status').shadowRoot;
+      const words = (part) => root.querySelector('[part="' + part + '"]')?.textContent;
+      return { state: words('state'), checked: words('checked'), reason: words('reason'),
+        loan: document.getElementById('saved-loan').textContent };
+    })()`);
+    const initial = await waitFor(readSaved, (view) => view?.state === 'Ready', { retries: 100, pause: () => sleep(50) });
+    await evaluatePage(`document.getElementById('check-later').click()`);
+    const later = await waitFor(readSaved, (view) => view?.state === 'Stale', { retries: 100, pause: () => sleep(50) });
+    step('the clock makes the saved loan stale and keeps its checked time', initial?.state === 'Ready'
+      && initial.checked === 'Checked: 2026-05-01T10:00:00Z' && later?.state === 'Stale'
+      && later.checked === 'Last checked: 2026-05-01T10:00:00Z' && later.reason === 'The data is older than the limit.'
+      && initial.loan === 'Tide tables: due 2026-05-06' && later.loan === initial.loan, { initial, later });
+  }
+}
+
 export async function bookChecks(session, sessionId, base, { evaluate, open, sleep, pageRules }) {
   const steps = [];
   const evaluatePage = (expression) => evaluate(session, sessionId, expression);
   const read = () => evaluatePage(`(${readDesk})()`);
-  for (const number of ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '19', '20', '21']) {
+  for (const number of ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '19', '20', '21']) {
     const page = `examples/book/${number}-loan-desk.html`;
     const step = (name, ok, detail) => steps.push({ page, step: name, ok: Boolean(ok), detail: JSON.stringify(detail) });
     await open(session, sessionId, `${base}/${page}`);
@@ -351,6 +432,8 @@ export async function bookChecks(session, sessionId, base, { evaluate, open, sle
         && edit.field === 'note' && edit.old_value === 'Return to shelf B.' && edit.new_value === 'Return to shelf C.'
         && edit.actor.id === 'desk-reader' && JSON.parse(result.record)[0].time === edit.time, result);
       step('the form shows Done after the receipt', result?.pending === 'Pending' && result.done === 'Done: The loan note was saved.', result);
+    } else if (['13', '14', '15'].includes(number)) {
+      await checkData(number, session, sessionId, evaluatePage, sleep, step);
     } else if (number === '19') {
       const gaps = await evaluatePage(`(${trySpacing})()`);
       step('the card, form and page groups use the same spacing token', gaps.start.length === 4

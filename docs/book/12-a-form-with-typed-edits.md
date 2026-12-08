@@ -18,7 +18,7 @@ The form asks for the type when the value of a typed field changes. The person s
 
 The catalog component is `editable-form`. The page binds `loan.save_note` and the ID of the loan. It also sets the form title, the save label and the allowed [editable field](glossary.md#editable-field). The `editable` map names `note` and its label. The `typed` list requires that this field record an edit type when it changes. The action binding names the [editor](glossary.md#editor). The author of the form content still comes from `actor` as in chapter 4. The desk credits Loan helper for the starting value and records the person's ID for the edit.
 
-The form's fill gives the initial value for `note` and sets `typed: true` on that field. The kit checks the flag against the binding. This lets the page require a typed edit even when another source supplied the starting value. The loan ID is a bound argument. It stays out of the editable fields, so a change to the note cannot select another loan.
+The form's fill gives the initial value for `note` and sets `typed: true` on that field. The kit checks the flag against the binding. This lets the page require a typed edit even when another source supplied the starting value. The loan ID comes from the action binding and goes to the service. The ID stays out of the editable fields, so a change to the note cannot select another loan.
 
 <!-- diagram -->
 ```text
@@ -93,6 +93,8 @@ The fixture reads the edits from the fourth argument of the handler and shows th
 The kit records no edit for a typed field if the person returns it to the value in the fill. The edit type group closes and clears its selection. If you want a later edit to start with a newly saved note, give the form a new fill with that saved value. The old value in the edit is the value from the current fill.
 
 Set the editor in application code from the identity of the person who can edit the loan. The fixture uses a fixed person ID. A real service must still check who can change the note and whether to accept the change. A receipt reports the outcome for the values the person sent. If the person edits the form again while a save is pending, the receipt for the earlier values does not mark the new values Done. [Typed edits](../../catalog/README.md#typed-edits) gives the fields and rules of the record.
+
+If the page changes a bound session, the form clears the person's unsaved input and choices. The kit discards a late receipt from the earlier session, as it does for the renewal in chapter 10.
 
 ## What you know now
 

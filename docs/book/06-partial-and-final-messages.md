@@ -6,7 +6,7 @@ In chapter 5 the desk could show the full loan card as soon as it received the f
 
 A [stream](glossary.md#stream) gives events in order. One event can give a small piece of a text reply while a later event gives the rest. The page passes the events to the same thread. The thread opens a [partial message](glossary.md#partial-message), adds each piece and keeps the same actor and message ID. The person can see the words that arrived and the label **Partial**. The label tells the person that there can be more text.
 
-Only a valid `TEXT_MESSAGE_END` for that message makes it [final](glossary.md#final-message). The next message does not finish the earlier one. The end of the source also does not finish it. A source can stop after giving a few events, and the message can still be partial. The kit keeps these two states apart. The source can have ended while the answer is still open.
+Only a valid `TEXT_MESSAGE_END` for that message makes it [final](glossary.md#final-message). The next message does not finish the earlier one. The end of the source also does not finish it. A source can stop after giving a few events, and the message can still be partial. The kit keeps these two states apart. The source can have ended while the answer is still open. If the page changes a bound session during a read, the thread clears the old message and discards subsequent events from that read.
 
 The message ID tells the reader where to put each piece. A text content event gives the new piece in `delta`. The reader adds it to the text already in that part. Give a space at the end or start of a piece if the space belongs in the answer. The reader joins the characters it receives. It does not insert punctuation or decide which words go together.
 

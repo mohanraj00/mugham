@@ -10,11 +10,11 @@ Suppose the answer gives a button with the words `View return date`. A person ex
 
 A [tool](glossary.md#tool) is a named operation. The desk uses `loan.renew` to request a new return date. The [arguments](glossary.md#arguments) give the inputs of that operation. This desk uses the loan ID `L-1`. The title helps a person recognize the book, but two loans can have the same title. The page takes the ID from the loan that it opened.
 
-The page sets the tool, arguments and button label in an [action binding](glossary.md#action-binding). A [fill](glossary.md#fill) gives the button data and never names a tool. This keeps model output on the same side of the page boundary as the title and summary in chapter 1. The developer can review the operation and its label together in code. A person sees the label and can choose whether to make the request.
+The page sets the tool, arguments and button label in an [action binding](glossary.md#action-binding). The arguments go to the service. [Chapter 13](13-a-source-for-the-loan-table.md) shows a binding whose value goes to the display. A [fill](glossary.md#fill) gives the button data and never names a tool. This keeps model output on the same side of the page boundary as the title and summary in chapter 1. The developer can review the operation and its label together in code. A person sees the label and can choose whether to make the request.
 
 The kit checks the same label in two places. The button contract needs a `label` in the fill so it can check the shape of the data. The binding supplies the exact words that the application permits. `Renew` is valid text for the label field, and so is `View return date`. Only `Renew` matches this binding.
 
-This is a case where the contract check from chapter 3 and the check on the element answer different questions. `checkFill` can tell you that `View return date` is text of the permitted length. It does not have the binding of this element. Only the element can tell that the label disagrees with the operation already bound to it. Test the button with its binding when you want to know what a person can actually press.
+This is a case where the contract check from chapter 3 and the check on the element answer different questions. `checkFill` can tell you that `View return date` is text of the permitted length. It does not have the binding of this element. The element checks whether the label disagrees with the operation bound to it. Test the button with its binding when you want to know what a person can actually press.
 
 ## How the request leaves the button
 

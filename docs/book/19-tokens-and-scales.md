@@ -1,6 +1,6 @@
 # Chapter 19. Tokens and scales
 
-The loan desk now has an answer, a renewal and a note form. It also has several places where the page can put space. The heading and its answer belong together. The note form and its saved record belong together. If each new piece of the page sets a gap in pixels, two groups with the same purpose can look different. A person then has to decide whether the difference in space says something about the content. The developer has to find each value again when the spacing needs to change.
+The styling example starts from the fixed page in [chapter 12](12-a-form-with-typed-edits.md). That page has an answer, a renewal and a note form. It lets you check the look of the same controls through this part. It also has several places where the page can put space. The heading and its answer belong together. The note form and its saved record belong together. If each new piece of the page sets a gap in pixels, two groups with the same purpose can look different. A person then has to decide whether the difference in space says something about the content. The developer has to find each value again when the spacing needs to change.
 
 ## Name the decision once
 

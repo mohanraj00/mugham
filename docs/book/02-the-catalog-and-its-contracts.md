@@ -17,7 +17,7 @@ The [catalog](glossary.md#catalog) gives you the list of components. To answer o
 | `title` | Required text, from 1 to 120 characters. | Give the book title. The card also uses it as its [accessible name](glossary.md#accessible-name), the name the browser gives to assistive software. |
 | `summary` | Optional text, up to 1,000 characters. | Leave it out in this step. |
 | `date` | Optional date in `YYYY-MM-DD` form. | Give `2026-05-06`. |
-| `date_label` | Optional text. | Give `Due` so the person knows what the date means. |
+| `date_label` | Optional text of up to 40 characters. | Give `Due` so the person knows what the date means. |
 
 The card contract uses the named size `title` for the title field. The [catalog defaults](../../catalog/schema/defaults.json) give that size a limit of 120 characters. A field with no `required` setting uses the default for fields, which is `false`. The kit applies these defaults before it checks the values. Read the defaults with the contract when a rule is not written out in the file.
 

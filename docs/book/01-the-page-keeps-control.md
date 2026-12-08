@@ -24,7 +24,7 @@ With the direct assignment, the person sees a due date followed by a clickable l
 
 ## Give the card data
 
-**The model gives data, and the page keeps control.** The developer reviews the page code one time. In this flow, nobody reviews each model answer before it shows. Put the decisions that the developer can review in page code. Give the model only the fields that need new values for each answer.
+**The model gives data, and the page keeps control.** The developer reviews the page code one time. In this flow, nobody reviews each model answer before it shows. Put the decisions that the developer can review in page code. In this first desk, give the model the title and summary fields. The page can also supply its own values when it has data to show.
 
 Use an answer [card](glossary.md#card). A card is a [component](glossary.md#component), a part of a page that the developer can use again. The page chooses the card and puts it below the question. The title and the summary are [fields](glossary.md#field) that the model can fill. If the title of a different book comes back, the page can show it in the same place. A string in the summary cannot add a payment control.
 

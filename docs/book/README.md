@@ -27,9 +27,9 @@ The book keeps the seven parts in the issue order. First you learn how the page 
 
 ## Part 4. Data
 
-13. A source for the loan table (not written yet). Learn how the page supplies rows and how the table sorts, filters and pages them.
-14. A follow-up from a row (not written yet). Learn how the page uses a template to send a question about one loan and marks the row values as data.
-15. An offline source (not written yet). Learn how the application can supply saved loan data when a fetch fails and how the kit marks old data as stale.
+13. [A source for the loan table](13-a-source-for-the-loan-table.md). Learn how the page supplies a checked figure and rows, and how the table changes its view without changing the source.
+14. [A follow-up from a row](14-a-follow-up-from-a-row.md). Learn how the page uses a template to send a question about one loan and marks the row values as data.
+15. [An offline source](15-an-offline-source.md). Learn how the application supplies saved loan data and how the kit marks old data as stale.
 
 ## Part 5. Adaptive screens
 

@@ -51,7 +51,7 @@ In the [full script](../../examples/book/11-loan-desk.js), add `confirm` to the 
 
 Open `/examples/book/11-loan-desk.html` and select **Renew**. You see the question and two controls. While the step is open the event list is empty. Select **Cancel**. The question closes, Renew is ready to use again, and the list stays empty. If you open the step again and press Escape from the group, you get the same result.
 
-A second press on the original Renew control while the group is open does not send the request. The kit waits for the control that accepts the question. This lets the person stop on the first press and read the question, even if they press the original control twice by mistake.
+A second press on the original Renew control while the group is open does not send the request. The kit waits for the control that accepts the question. If the page changes a bound session, the kit closes the open step. This lets the person stop on the first press and read the question, even if they press the original control twice by mistake.
 
 Open the confirm step once more and select **Confirm renewal**. The list now shows that request 1 reached the service. The fixture still loses the first reply, so the state becomes `Pending: No receipt came back.` Select **Retry** to get the stored receipt. Retry sends another attempt of the renewal that the person already accepted, with the same key. It does not open a new confirm step. When the receipt comes back, the button shows Done.
 
