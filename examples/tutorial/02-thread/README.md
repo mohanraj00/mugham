@@ -8,7 +8,7 @@ Show the person's question and the helper's return-date card in one conversation
 
 A [thread](../../../docs/book/glossary.md#thread) keeps messages in order and shows who wrote each one. This lets a person see which question the helper answered. The kit puts the actor and content of each message in an [envelope](../../../docs/book/glossary.md#envelope). A message ID identifies the message. An actor ID identifies the writer, who can write more than one message.
 
-The thread builds its envelopes from [events](../../../docs/book/glossary.md#event), the items that the page gives to its reader. You give three events for the person's text and one event for the helper's reply. The reply is a [snapshot](../../../docs/book/glossary.md#snapshot), an event that supplies a complete fill. The card from step 1 becomes a [message part](../../../docs/book/glossary.md#message-part) in the helper's reply.
+The thread builds its envelopes from [events](../../../docs/book/glossary.md#event) that the page gives it. You give three events for the person's text and one event for the helper's reply. The reply is a [snapshot](../../../docs/book/glossary.md#snapshot), an event that supplies a complete fill. The card from step 1 becomes a [message part](../../../docs/book/glossary.md#message-part) in the helper's reply.
 
 Read more in [Actors and envelopes](../../../docs/book/04-actors-and-envelopes.md) and [A thread for the loan desk](../../../docs/book/05-a-thread-for-the-loan-desk.md).
 
@@ -40,7 +40,7 @@ defineThread();
 
 Keep the `helper` and `answer` declarations. Remove the three lines before the closing script tag that start with `const card = document.getElementById('loan-card');` and end with `card.fill = answer;`. In their place, write the events for the person's question.
 
-The start event gives the actor in `metadata.mugham.actor`. The content event gives the text in `delta`. The end event completes the message. Use the same message ID in all three events so the reader can put the text in the correct message.
+The start event gives the actor in `metadata.mugham.actor`. The content event gives the text in `delta`. The end event completes the message. Use the same message ID in all three events so the thread can put the text in the correct message.
 
 <!-- source: index.html -->
 ```js
@@ -52,7 +52,7 @@ const question = [
 ];
 ```
 
-Below `question`, add the reply. Give it a new message ID and use Loan helper as its actor. The value `mugham.fill` tells the reader that the event contains a component fill. The value `format: 2` tells the reader how to read that fill. The `version` in `answer` still tells the card which contract version to use.
+Below `question`, add the reply. Give it a new message ID and use Loan helper as its actor. The value `mugham.fill` tells the thread that the event contains a component fill. The value `format: 2` tells the thread how to read that fill. The `version` in `answer` still tells the card which contract version to use.
 
 <!-- source: index.html -->
 ```js
