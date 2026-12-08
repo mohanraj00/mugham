@@ -344,7 +344,7 @@ async function main() {
     for (const width of [1000, 375]) {
       await session.send('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: false }, sessionId);
       for (const [key, expected] of Object.entries(expectations)) {
-        const page = 'examples/cookbook/index.html?product=' + key;
+        const page = 'examples/cookbook/try-it.html?product=' + key;
         const { samples } = products[key];
         const { refusal, fixed, answers } = expected;
         const correction = correctionText(refusal);

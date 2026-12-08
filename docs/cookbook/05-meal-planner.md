@@ -2,7 +2,7 @@
 
 A cook uses the planner to review a week of meals and the shopping list. The cook can ask what to check before adding an item or what can replace an ingredient.
 
-Start the example server from the repository root with `python3 -B tools/serve.py`. Open the page and select a sample question, or paste a JSON answer. [Try the recipe and meal planner](http://localhost:8000/examples/cookbook/?product=meal-planner).
+Start the example server from the repository root with `python3 -B tools/serve.py`. Open the page and select a sample question, or paste a JSON answer. [Try the recipe and meal planner](http://localhost:8000/examples/cookbook/try-it.html?product=meal-planner).
 
 ## Surface policy
 

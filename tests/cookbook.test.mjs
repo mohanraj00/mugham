@@ -89,6 +89,12 @@ test('all five products have a linked chapter and a common set of expectations',
   assert.equal(new Set(Object.values(expectations).map(({ refusal }) => refusal.code)).size, 5);
   assert.ok(readme.includes('No run of a system prompt on a model made them.'));
   for (const { chapter } of Object.values(expectations)) assert.ok(readme.includes('](' + chapter + '.md)'));
+  for (const [name, { chapter }] of Object.entries(expectations)) {
+    const [link, ...more] = read('docs/cookbook/' + chapter + '.md').matchAll(/\]\(http:\/\/localhost:8000\/([^?)]+)\?product=([^)]+)\)/g);
+    assert.equal(more.length, 0);
+    assert.ok(read(link[1]).includes('src="cookbook.js"'), 'the link of ' + chapter + ' opens the page');
+    assert.equal(link[2], name);
+  }
   const files = readdirSync(new URL('cases/', root)).filter((file) => file.startsWith('cookbook-'));
   assert.deepEqual(files.sort(), names.map((name) => name + '.json').sort());
 });

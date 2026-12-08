@@ -2,7 +2,7 @@
 
 A library member uses the desk to check loans and holds. The member can read what to do after an overdue notice or check renewal options before going to the desk.
 
-Start the example server from the repository root with `python3 -B tools/serve.py`. Open the page and select a sample question, or paste a JSON answer. [Try the library desk](http://localhost:8000/examples/cookbook/?product=library-desk).
+Start the example server from the repository root with `python3 -B tools/serve.py`. Open the page and select a sample question, or paste a JSON answer. [Try the library desk](http://localhost:8000/examples/cookbook/try-it.html?product=library-desk).
 
 ## Surface policy
 

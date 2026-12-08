@@ -2,7 +2,7 @@
 
 A traveler checks the legs of a trip and the bookings for them. The traveler can select a later departure after a review.
 
-Start the example server from the repository root with `python3 -B tools/serve.py`. Open the page and select a sample question, or paste a JSON answer. [Try the trip planner](http://localhost:8000/examples/cookbook/?product=trip-planner).
+Start the example server from the repository root with `python3 -B tools/serve.py`. Open the page and select a sample question, or paste a JSON answer. [Try the trip planner](http://localhost:8000/examples/cookbook/try-it.html?product=trip-planner).
 
 ## Surface policy
 

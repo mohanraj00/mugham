@@ -2,7 +2,7 @@
 
 A person checks energy use at home. The monitor shows daily readings and the total use and standby use for the same days.
 
-Start the example server from the repository root with `python3 -B tools/serve.py`. Open the page and select a sample question, or paste a JSON answer. [Try the home energy monitor](http://localhost:8000/examples/cookbook/?product=home-energy).
+Start the example server from the repository root with `python3 -B tools/serve.py`. Open the page and select a sample question, or paste a JSON answer. [Try the home energy monitor](http://localhost:8000/examples/cookbook/try-it.html?product=home-energy).
 
 ## Surface policy
 
