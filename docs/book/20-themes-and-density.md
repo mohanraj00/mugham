@@ -35,22 +35,40 @@ Copy the chapter 19 page to `20-loan-desk.html` and use the chapter 20 script. I
   <link rel="stylesheet" href="../../src/styles/theme-slate.css">
 ```
 
-Add two labeled select controls above the question. The first sets **Color mode**. Its options are System, Light and Dark. The empty value for System tells the script to remove the attribute. The second sets **Density** to Comfortable or Compact.
+Add the appearance section inside `main`, after the **Loan desk** heading and before the answer section. Use `loan-group` to give its parts the same gap as the page groups in chapter 19. **Color mode** has options for System, Light and Dark. The empty value for System tells the script to remove the attribute. **Density** has options for Comfortable and Compact.
 
 <!-- source: examples/book/20-loan-desk.html -->
 ```html
+    <section class="loan-group" aria-labelledby="appearance-heading">
+      <h2 id="appearance-heading">Appearance</h2>
+      <div>
         <label for="color-mode">Color mode</label>
         <select id="color-mode">
           <option value="">System</option>
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </select>
+      </div>
+      <div>
+        <label for="density">Density</label>
+        <select id="density">
+          <option value="comfortable">Comfortable</option>
+          <option value="compact">Compact</option>
+        </select>
+      </div>
+    </section>
 ```
 
-The [full script](../../examples/book/20-loan-desk.js) imports the previous desk and applies the two selected values. When a select changes, the script sets attributes on the page root. It makes no change to the loan or the controls inside the components.
+Start `20-loan-desk.js` with the import of chapter 19 so the same desk stays on the page. Find the page root and the two select controls. When a select changes, the script reads both controls and sets the attributes on that root. It makes no change to the loan or the controls inside the components.
 
 <!-- source: examples/book/20-loan-desk.js -->
 ```js
+import './19-loan-desk.js';
+
+const root = document.documentElement;
+const mode = document.getElementById('color-mode');
+const density = document.getElementById('density');
+
 function applyAppearance() {
   if (mode.value === '') root.removeAttribute('data-mu-mode');
   else root.setAttribute('data-mu-mode', mode.value);

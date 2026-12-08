@@ -33,12 +33,33 @@ The message group, the note group and the loan card take their gaps from `--mu-s
 
 ## Space the loan desk groups
 
-Copy the chapter 12 page to `19-loan-desk.html` and use the new module path. In the [full page](../../examples/book/19-loan-desk.html), keep the token and page style sheets first, then add the loan desk style sheet. Give the message article and the note section the class `loan-group`. Put the fixture note in `small`, which the default page style gives the caption type. Keep `id="fixture-note"` on the element that receives the text.
+Copy the chapter 12 page to `19-loan-desk.html` and use the new module path. In the [full page](../../examples/book/19-loan-desk.html), keep the token and page style sheets first, then add the loan desk style sheet. Keep the message article and note section in the answer section, in their original places.
 
 <!-- source: examples/book/19-loan-desk.html -->
 ```html
   <link rel="stylesheet" href="19-loan-desk.css">
   <script type="module" src="19-loan-desk.js"></script>
+```
+
+Add `loan-group` to the opening tag of the message article, just after the question heading. This lets the style sheet give the speaker, message text and card one gap.
+
+<!-- source: examples/book/19-loan-desk.html -->
+```html
+      <article class="loan-group" id="message" aria-labelledby="speaker" hidden>
+```
+
+Add the same class to the opening tag of the note section, after the renewal event list. This gives the parts of the note section the same gap as the message group.
+
+<!-- source: examples/book/19-loan-desk.html -->
+```html
+      <section class="loan-group" aria-labelledby="note-heading">
+```
+
+Between the note editor and the edit record, replace the original fixture note paragraph with the line below. Keep `id="fixture-note"` on `small` so the script can still find it. The default page style gives `small` the caption type.
+
+<!-- source: examples/book/19-loan-desk.html -->
+```html
+        <p><small id="fixture-note"></small></p>
 ```
 
 The [full script](../../examples/book/19-loan-desk.js) loads the desk from chapter 12. The CSS changes the layout around the same components and actions.

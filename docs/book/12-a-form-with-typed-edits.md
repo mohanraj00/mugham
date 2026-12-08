@@ -38,7 +38,7 @@ The page binds the tool, loan ID, editable field and editor. The person changes 
 
 ## Add the loan note form
 
-Copy the last page to `12-loan-desk.html` and change the script path to `12-loan-desk.js`. Keep the renewal controls. Add this section after the renewal event list in the [full page](../../examples/book/12-loan-desk.html). The last two elements show what the local fixture receives.
+Copy the last page to `12-loan-desk.html` and change the script path to `12-loan-desk.js`. Keep the renewal controls. Add this section inside the answer section, after the renewal event list in the [full page](../../examples/book/12-loan-desk.html). The last two elements show what the local fixture receives.
 
 <!-- source: examples/book/12-loan-desk.html -->
 ```html
@@ -50,10 +50,13 @@ Copy the last page to `12-loan-desk.html` and change the script path to `12-loan
       </section>
 ```
 
-The [full script](../../examples/book/12-loan-desk.js) imports the chapter 11 script for the answer and renewal controls. Use a separate binding and form for the note. The nested `field` fill gives the note value and the typed flag.
+Start `12-loan-desk.js` with the imports below. The first import keeps the answer and renewal controls from chapter 11. Use the kit helpers to make the form and connect it to the local service. The nested `field` fill gives the note value and the typed flag.
 
 <!-- source: examples/book/12-loan-desk.js -->
 ```js
+import './11-loan-desk.js';
+import { fill, mount, onAction } from '../../src/kit.js';
+
 const initialNote = 'Return to shelf B.';
 const noteBinding = {
   tool: 'loan.save_note',
@@ -75,18 +78,26 @@ const form = mount('editable-form', {
 });
 ```
 
-Open `/examples/book/12-loan-desk.html`. Change `Return to shelf B.` to `Return to shelf C.` The **Edit type** group appears. Select **Save note** before choosing a type. The field shows `Choose an edit type.` and sends no request. The fixture note stays at shelf B. Select **Correction** and save again. The fixture shows the changed note. The form shows `Done: The loan note was saved.` after it accepts the receipt.
-
-The edit record shows `field` as `note` and `type` as `correction`. `old_value` gives the note from the fill. `new_value` gives the same note as the request's `note` argument. `actor` identifies the editor as `desk-reader`. `time` gives the time of the last change of the value or the type in UTC. The value of `time` depends on when you make the edit.
-
-The fixture reads the edits from the fourth argument of the handler and shows them as text. It then gives the form a receipt.
+After you mount the form, find the two elements that display the fixture result. Show the starting note before the person edits it. The handler first checks the tool and loan ID. It returns a refusal if either is wrong. For a valid request, it shows the saved note and the edit record from the fourth argument, then returns a receipt.
 
 <!-- source: examples/book/12-loan-desk.js -->
 ```js
+const note = document.getElementById('fixture-note');
+const record = document.getElementById('edit-record');
+note.textContent = `Fixture note: ${initialNote}`;
+onAction(form, (tool, args, _id, request) => {
+  if (tool !== 'loan.save_note' || args.loan_id !== 'L-1') {
+    return { ok: false, message: 'The service cannot save this loan note.' };
+  }
   note.textContent = `Fixture note: ${args.note}`;
   record.textContent = JSON.stringify(request.edits, null, 2);
   return { ok: true, message: 'The loan note was saved.', reference: 'N-1' };
+});
 ```
+
+Open `/examples/book/12-loan-desk.html`. Change `Return to shelf B.` to `Return to shelf C.` The **Edit type** group appears. Select **Save note** before choosing a type. The field shows `Choose an edit type.` and sends no request. The fixture note stays at shelf B. Select **Correction** and save again. The fixture shows the changed note. The form shows `Done: The loan note was saved.` after it accepts the receipt.
+
+The edit record shows `field` as `note` and `type` as `correction`. `old_value` gives the note from the fill. `new_value` gives the same note as the request's `note` argument. `actor` identifies the editor as `desk-reader`. `time` gives the time of the last change of the value or the type in UTC. The value of `time` depends on when you make the edit.
 
 ## Limits and common errors
 

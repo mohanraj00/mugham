@@ -53,7 +53,14 @@ Keep the same question and checks for both answers. In the [case file](../../exa
 }
 ```
 
-In the [fixture command](../../examples/book/18-fixed-answer.mjs), import `readFileSync` from `node:fs` and the accepted and refused JSON trees from chapter 17. Then read the request. Its argument selects one of the two trees from chapter 17. It writes that tree as JSON and does no other work. This keeps the answer fixed while you compare the results of the checks.
+Start `18-fixed-answer.mjs` with this import so the command can read the request from standard input.
+
+<!-- source: examples/book/18-fixed-answer.mjs -->
+```js
+import { readFileSync } from 'node:fs';
+```
+
+Copy the two JSON imports for `accepted` and `refused` from the chapter 17 page script, then read the request. The command argument selects one of those trees. It writes that tree as JSON and does no other work. This keeps the answer fixed while you compare the results of the checks.
 
 <!-- source: examples/book/18-fixed-answer.mjs -->
 ```js

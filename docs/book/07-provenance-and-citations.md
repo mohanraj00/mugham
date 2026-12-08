@@ -12,10 +12,12 @@ Give a citation that points to the item a person must check. A source name of `L
 
 ## Give the card its citation
 
-Start with the card snapshot from chapter 5 and keep its actor, title and date. Add the citation to the fill's `slots` object. The snapshot still gives one component part. The citation describes the content of that component, so it travels with the card when the thread reads the snapshot.
+Start with the card snapshot from chapter 5 and keep its actor, title and date. In `07-cited-card.js`, import `cardAnswer` so you can add a citation to the existing fill. Add it to the fill's `slots` object. The snapshot still gives one component part. The citation describes the content of that component, so it travels with the card when the thread reads the snapshot.
 
 <!-- source: examples/book/07-cited-card.js -->
 ```js
+import { cardAnswer } from './05-events.js';
+
 const citation = {
   source: 'Loan register, record L-1',
   locator: 'https://example.invalid/loan-register#L-1',
@@ -44,7 +46,7 @@ The fill carries the authorship and citation. The thread shows the actor and the
 
 ## Let the person check the return date
 
-Copy the last page to `07-loan-desk.html` and give it the new script path. In the [full page](../../examples/book/07-loan-desk.html), replace Finish answer with a place for the local record. This page opens with all events for the answer, so the card and its citation are ready to check.
+Copy the last page to `07-loan-desk.html` and give it the new script path. In the [full page](../../examples/book/07-loan-desk.html), replace the **Finish answer** button after the thread with a place for the local record. This page opens with all events for the answer, so the card and its citation are ready to check.
 
 <!-- source: examples/book/07-loan-desk.html -->
 ```html
@@ -64,6 +66,22 @@ export function showLoanSource(thread, note) {
   });
 }
 ```
+
+Copy the chapter 6 script to `07-loan-desk.js`. Keep the imports of `define` and `reply`. Replace the chapter 5 fixture import with this line. This script uses the question and the actor check from that fixture. The card now comes from the cited snapshot.
+
+<!-- source: examples/book/07-loan-desk.js -->
+```js
+import { question, trustedActor } from './05-events.js';
+```
+
+After the `reply` import, bring in the cited snapshot and the handler for **Open source**.
+
+<!-- source: examples/book/07-loan-desk.js -->
+```js
+import { citedAnswer, showLoanSource } from './07-cited-card.js';
+```
+
+Keep the thread setup through the assignment to `actorFor`. Replace the first `read` call and the **Finish answer** handler with these lines. Set up the source handler before you read all the events.
 
 <!-- source: examples/book/07-loan-desk.js -->
 ```js

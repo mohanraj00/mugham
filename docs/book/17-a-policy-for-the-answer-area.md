@@ -22,20 +22,25 @@ The brief contains no tool names, source rows or contents of bound values. It do
 
 ## Make and check the area
 
-Copy the chapter 15 page to `17-loan-desk.html` and change the module path. In the [full page](../../examples/book/17-loan-desk.html), add the adaptive section with a fallback paragraph. The source note has its own attribute and sits outside the area. The page also provides two controls for the fixed trees and a status for the result.
+Copy the chapter 16 page to `17-loan-desk.html` and change the module path. Keep the adaptive answer section after the saved record. Replace everything below its heading and before the closing section tag with these lines. The buttons select the two fixed trees. The status shows the result. The area starts with a fallback paragraph, and the fixed source note sits outside the area.
 
 <!-- source: examples/book/17-loan-desk.html -->
 ```html
+      <button type="button" id="show-answer">Show valid tree</button>
+      <button type="button" id="try-refused">Try refused tree</button>
+      <pre id="adaptive-result" role="status"></pre>
       <div id="adaptive-area" data-mu-region="loan-answer">
         <p id="answer-fallback">Use the loan register while there is no adaptive answer.</p>
       </div>
       <p id="adaptive-source" data-mu-fixed="source-note">Source: Loan register fixture.</p>
 ```
 
-Read the [policy file](../../examples/book/17-loan-policy.js) beside the [full script](../../examples/book/17-loan-desk.js). The script binds the rows before it calls `surface`. The `policy` supplies the trusted actor from the page. The two trees have no authorship slots of their own.
+Create `17-loan-policy.js` beside the page script. Import `bound`, `helper` and `values` from the chapter 13 data file to reuse the same meaning rule, actor and count. The policy supplies the trusted actor. The two trees have no authorship slots of their own.
 
 <!-- source: examples/book/17-loan-policy.js -->
 ```js
+import { bound, helper, values } from './13-loan-data.js';
+
 export const policy = {
   compose: [{
     name: 'loan-answer',
@@ -53,13 +58,50 @@ export const policy = {
 };
 ```
 
-The script builds a brief from the permitted components and the restrictions on the bound value. It does not send the brief to a model. It uses the two fixed trees below. It passes the original diagnostic objects from a refusal to `correction`, just as chapter 3 passes original errors after a fill check.
+Copy `16-loan-desk.js` to `17-loan-desk.js`. Keep its first import, which loads the chapter 15 desk. Replace the other imports with the lines below. They supply the Compose helpers, the loan rows, the policy, and the two fixed trees that you save in this chapter.
+
+<!-- source: examples/book/17-loan-desk.js -->
+```js
+import { bindSource, brief, correction, surface } from '../../src/kit.js';
+import { loans } from './13-loan-data.js';
+import { policy } from './17-loan-policy.js';
+import accepted from './17-accepted.json' with { type: 'json' };
+import refused from './17-refused.json' with { type: 'json' };
+```
+
+Keep the `root` declaration from chapter 16 and replace the code after it. Bind the rows on the section that contains the area before calling `surface`. Give the source only the title and due date from each loan. The error check stops setup if the source does not bind.
+
+<!-- source: examples/book/17-loan-desk.js -->
+```js
+const { errors: sourceErrors } = bindSource(root, 'loans', {
+  columns: [{ name: 'title', type: 'text' }, { name: 'due', type: 'date' }],
+  rows: loans.map(({ title, due }) => ({ title, due })),
+});
+if (sourceErrors.length) throw new Error(sourceErrors.join('; '));
+```
+
+The script builds a brief from the permitted components and the restrictions on the bound value. It uses the two fixed trees in this chapter without a model call.
 
 <!-- source: examples/book/17-loan-desk.js -->
 ```js
 const desk = surface(root, policy);
 export const modelBrief = brief(policy.compose[0].allow, { values: policy.values, bound: policy.compose[0].bound });
 ```
+
+Handle the card's **Open source** event on the adaptive section. As in chapter 7, cancel the default open so the fixture can show its own record. This handler puts the two loan IDs in the fixed source note.
+
+<!-- source: examples/book/17-loan-desk.js -->
+```js
+const source = document.getElementById('adaptive-source');
+root.addEventListener('mu-open', (event) => {
+  event.preventDefault();
+  if (event.detail.locator === policy.values.open_count.citation.locator) {
+    source.textContent = 'Source: Loan register fixture. Open loans: L-1 and L-3.';
+  }
+});
+```
+
+Keep the `result` declaration from chapter 16 below this handler. Replace the old `show` function and button handlers with these lines. Each button passes its tree to the same function. Pass the original error objects to `correction`, as in chapter 3.
 
 <!-- source: examples/book/17-loan-desk.js -->
 ```js
@@ -68,9 +110,12 @@ function show(tree) {
   const details = errors.map(({ code, message }) => `${code}: ${message}`);
   result.textContent = [...details, correction(errors)].filter(Boolean).join('\n');
 }
+
+document.getElementById('show-answer').addEventListener('click', () => show(accepted));
+document.getElementById('try-refused').addEventListener('click', () => show(refused));
 ```
 
-The [accepted tree](../../examples/book/17-accepted.json) names the area and gives a stack as the root. The card names the checked count. The table names the register and the two columns. Select **Show valid tree** to replace the fallback with this arrangement. The status clears. The source note stays in place.
+Save the [accepted tree](../../examples/book/17-accepted.json) beside the script. It names the area and gives a stack as the root. The card names the checked count. The table names the register and the two columns.
 
 <!-- source: examples/book/17-accepted.json -->
 ```json
@@ -105,7 +150,7 @@ The [accepted tree](../../examples/book/17-accepted.json) names the area and giv
 
 ## Limits and common errors
 
-A name can make sense to the reader and still break the policy. In the [refused tree](../../examples/book/17-refused.json), the table asks for `shelf` and the card has no title. The tree fits the depth and node limits. It still fails because the card contract requires a title and the page did not declare that column.
+A name can make sense to the reader and still break the policy. Save the [refused tree](../../examples/book/17-refused.json) beside the script. In this tree the table asks for `shelf` and the card has no title. The tree fits the depth and node limits. It still fails because the card contract requires a title and the page did not declare that column.
 
 <!-- source: examples/book/17-refused.json -->
 ```json
@@ -137,7 +182,7 @@ A name can make sense to the reader and still break the policy. In the [refused 
 }
 ```
 
-Select **Try refused tree** before any valid answer. You see the fallback with the errors and the two correction lines. Now select **Show valid tree** and then **Try refused tree** again. You see the same errors, but the last valid stack stays in place with its card and table. The fixed note stays in both cases. The [test fixture](../../examples/book/17-refusal.txt) gives the exact output.
+Open `/examples/book/17-loan-desk.html` and select **Try refused tree** before any valid answer. You see the fallback with the errors and the two correction lines. Select **Show valid tree** to replace the fallback with the stack and clear the status. Select **Try refused tree** again. The same errors appear and the last valid stack stays in place with its card and table. The fixed note stays in both cases. The [test fixture](../../examples/book/17-refusal.txt) gives the exact output.
 
 <!-- source: examples/book/17-refusal.txt -->
 ```text

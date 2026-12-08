@@ -38,7 +38,7 @@ The basic Fill contract is stable. Arrange uses `surface().arrange` and `validat
 
 ## Add a region for the answer
 
-Copy the chapter 15 page to `16-loan-desk.html` and change the module path. Add the adaptive section at the end of the [full page](../../examples/book/16-loan-desk.html). The button labels are from page code. They choose which fixed fixture to give the kit.
+Copy the chapter 15 page to `16-loan-desk.html` and change the module path. Add the adaptive section inside `main`, after the saved record section. The button labels are from page code. They choose which fixed fixture to give the kit.
 
 <!-- source: examples/book/16-loan-desk.html -->
 ```html
@@ -51,10 +51,14 @@ Copy the chapter 15 page to `16-loan-desk.html` and change the module path. Add 
     </section>
 ```
 
-The [full script](../../examples/book/16-loan-desk.js) first mounts a fixed card in that place, as at Fill. It calls `surface` after the card is in the region so the card is the default content. The region name in the declaration must match the name in the HTML. The page supplies the actor for both cards in the list, so their fills give no authorship slot.
+Start `16-loan-desk.js` with the imports below. The chapter 15 import keeps the loan desk and its saved record on the page. Use the kit helpers and the shared helper actor to mount a fixed card in the new region, as at Fill. It calls `surface` after the card is in the region so the card is the default content. The region name in the declaration must match the name in the HTML. The page supplies the actor for both cards in the list, so their fills give no authorship slot.
 
 <!-- source: examples/book/16-loan-desk.js -->
 ```js
+import './15-loan-desk.js';
+import { fill, mount, surface } from '../../src/kit.js';
+import { helper } from './13-loan-data.js';
+
 const root = document.getElementById('adaptive-screen');
 const parent = document.getElementById('adaptive-area');
 mount('card', { title: 'Return date', date: '2026-05-06', date_label: 'Due' }, { parent, actor: helper });
@@ -65,14 +69,24 @@ const desk = surface(root, {
 });
 ```
 
-On a press, give the region name and the ordered items to `arrange`. The valid answer gives one card called **Return dates** and then one called **Renewal**. The method gives an empty list on success. This page puts any errors above the region.
+After the declaration, give the valid answer as an ordered list. The **Show list answer** button passes that list to `show`. **Try a long list** passes the same two cards with a third card added. Both buttons use the same `arrange` call and put its errors in `adaptive-result`.
 
 <!-- source: examples/book/16-loan-desk.js -->
 ```js
+const items = [
+  fill('card', { title: 'Return dates', summary: 'Use the Due column in the loan register.' }),
+  fill('card', { title: 'Renewal', summary: 'Use Renew next to the original answer.' }),
+];
+
+const result = document.getElementById('adaptive-result');
 function show(items) {
   const errors = desk.arrange({ arrange: 'loan-answer', items });
   result.textContent = errors.join('\n');
 }
+
+document.getElementById('show-answer').addEventListener('click', () => show(items));
+document.getElementById('try-refused').addEventListener('click', () =>
+  show([...items, fill('card', { title: 'Extra card' })]));
 ```
 
 Open `/examples/book/16-loan-desk.html`. First you see the single date card in the adaptive section. Select **Show list answer**. The two cards replace it. Renew and the note form still have their places outside this section.

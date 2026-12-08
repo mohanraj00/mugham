@@ -20,7 +20,7 @@ The reader can give the hook the message IDs, actor and other message informatio
 
 ## Give the desk a checked thread
 
-Copy the chapter 23 page to `24-loan-desk.html` and change the script path. In the [full page](../../examples/book/24-loan-desk.html), put a separate thread under **Checked messages** inside the production section. The first thread is still the session lesson. The second thread has two fixture controls so you can see what happens with and without the actor hook.
+Copy the chapter 23 page to `24-loan-desk.html` and change the script path. Inside the production section, add **Checked messages** and the controls and thread below, after `session-thread` and before the closing section tag. The first thread is still the session lesson. The second thread has two fixture controls so you can see what happens with and without the actor hook.
 
 <!-- source: examples/book/24-loan-desk.html -->
 ```html
@@ -30,7 +30,14 @@ Copy the chapter 23 page to `24-loan-desk.html` and change the script path. In t
       <mu-thread id="verified-thread" label="Checked loan messages"></mu-thread>
 ```
 
-The [full script](../../examples/book/24-loan-desk.js) keeps the chapter 23 session and queue. Set `requireActor` before the new thread reads an event. The two buttons use the same stated actor and text. The checked path supplies the hook from the application. The other path leaves it out.
+Start `24-loan-desk.js` with this import to keep the chapter 23 session and queue on the page.
+
+<!-- source: examples/book/24-loan-desk.js -->
+```js
+import './23-loan-desk.js';
+```
+
+Keep the `helper` import from chapter 23 after that line. Then set `requireActor` before the new thread reads an event. The two buttons use the same stated actor and text. The checked path supplies the hook from the application. The other path leaves it out.
 
 <!-- source: examples/book/24-loan-desk.js -->
 ```js

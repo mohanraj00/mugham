@@ -2,7 +2,7 @@
 // and a small DOM stand-in. The browser check uses the same HTML, module and kit in a browser.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -70,6 +70,70 @@ test('each book code sample is an exact part of a checked source', () => {
     }
   }
   assert.deepEqual(seen, new Set(checked.keys()));
+});
+
+// These chapters tell the reader to copy the whole shared file.
+const SHARED_FILES = ['09-renewal-service.js', '13-loan-data.js', '22-queue.js'];
+
+function checkExampleLineCoverage(chapters) {
+  const available = new Set();
+  const missing = [];
+  const exampleFiles = readdirSync(EXAMPLE, { recursive: true }).sort()
+    .filter((name) => /^\d{2}-/.test(name) && statSync(new URL(name, EXAMPLE)).isFile());
+
+  for (const number of CHAPTERS) {
+    const markdown = chapters.get(number);
+    assert.ok(markdown, `missing chapter ${number}`);
+    for (const [, , diagram, , code] of markdown.matchAll(BLOCK)) {
+      if (diagram) continue;
+      for (const line of code.split('\n')) available.add(line);
+    }
+
+    const files = exampleFiles.filter((name) => name.startsWith(`${number}-`))
+      .map((name) => ({ name, lines: sample(name).split('\n') }));
+    // The shared files are available in full when their chapter introduces them.
+    for (const { name, lines } of files) {
+      if (SHARED_FILES.includes(name)) {
+        for (const line of lines) available.add(line);
+      }
+    }
+
+    const moduleTag = `<script type="module" src="${number}-loan-desk.js"></script>`;
+    for (const { name, lines } of files) {
+      for (const [index, line] of lines.entries()) {
+        if (!line.trim() || available.has(line)) continue;
+        if (name.endsWith('.html') && line.trim() === moduleTag) continue;
+        missing.push(`examples/book/${name}:${index + 1}: ${line}`);
+      }
+    }
+    // Only earlier example files can supply lines that are absent from the book.
+    for (const { lines } of files) for (const line of lines) available.add(line);
+  }
+
+  assert.ok(!missing.length, `${missing.length} example lines are missing from the chapters:\n${missing.join('\n')}`);
+}
+
+function chapterText() {
+  return new Map(pages(BOOK).flatMap((page) => {
+    const number = label(page).match(/^docs\/book\/(\d{2})-/)?.[1];
+    return number ? [[number, read(page)]] : [];
+  }));
+}
+
+test('each example line is available by the chapter that uses it', () => {
+  checkExampleLineCoverage(chapterText());
+});
+
+test('line coverage reports a removed code line even if it appears in prose or later code', () => {
+  const chapters = chapterText();
+  const line = "const messageId = 'loan-explanation-1';";
+  const chapter = chapters.get('06');
+  const withoutLine = chapter.replace(`${line}\n`, '');
+  assert.notEqual(withoutLine, chapter);
+  chapters.set('06', `${withoutLine}\n${line}\n`);
+  chapters.set('07', `${chapters.get('07')}\n\`\`\`js\n${line}\n\`\`\`\n`);
+  assert.throws(() => checkExampleLineCoverage(chapters),
+    /examples\/book\/06-events\.js:3: const messageId = 'loan-explanation-1';/);
 });
 
 test('the contents number the chapters in order and link to each written chapter', () => {

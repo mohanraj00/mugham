@@ -14,7 +14,7 @@ The kit release version and the component's [contract version](glossary.md#contr
 
 The card in this checkout has contract version `1.1.0`. The same fields can appear in a saved fill labeled `1.0.0`. The kit can check that fill with its newer card contract because the rules allow the earlier minor version. If the fill claims `1.2.0`, that version can use fields or rules the card cannot know. The kit refuses the version even if the fields in that particular fill are familiar.
 
-Copy the chapter 24 page to `25-loan-desk.html` and change the script path. Add a version selector in the [complete page](../../examples/book/25-loan-desk.html). The element keeps the same actor, title, date and label when the person selects another version.
+Copy the chapter 24 page to `25-loan-desk.html` and change the script path. Add the version section inside `main`, after the production section. The element keeps the same actor, title, date and label when the person selects another version.
 
 <!-- source: examples/book/25-loan-desk.html -->
 ```html
@@ -30,10 +30,23 @@ Copy the chapter 24 page to `25-loan-desk.html` and change the script path. Add 
     </section>
 ```
 
-In the [full script](../../examples/book/25-loan-desk.js), use `createKit` with the helper from page code. Give the card the fill with the chosen version each time. This uses the same check the earlier card uses when it receives data.
+Start `25-loan-desk.js` with these imports. The first keeps the checked thread and the rest of the desk. The second gives the script `createKit` so it can make fills with the helper as the author.
 
 <!-- source: examples/book/25-loan-desk.js -->
 ```js
+import './24-loan-desk.js';
+import { createKit } from '../../src/kit.js';
+```
+
+Keep the `helper` import from chapter 24 next. Create the kit with that actor, find the version selector and card, and give the card the same actor so it can check the fill. Give the card a new fill each time the selected version changes. This uses the same check the earlier card uses when it receives data.
+
+<!-- source: examples/book/25-loan-desk.js -->
+```js
+const kit = createKit({ actor: helper });
+const version = document.getElementById('fill-version');
+const card = document.getElementById('version-card');
+card.actor = helper;
+
 function showSavedFill() {
   card.fill = kit.outer('card', { title: 'Saved return date', date: '2026-05-06', date_label: 'Due' }, {
     version: version.value,

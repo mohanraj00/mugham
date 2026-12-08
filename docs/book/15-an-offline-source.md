@@ -47,10 +47,13 @@ Copy the chapter 14 page to `15-loan-desk.html` and change the module path to `1
     </section>
 ```
 
-The [full script](../../examples/book/15-loan-desk.js) keeps chapter 14 and adds a fixed record. The source returns the same record and original checked time on each read of `L-1`. This simulates the application storage. The source itself does not recalculate age or try a service. The button causes a read with a later time while leaving the stored result alone.
+Start `15-loan-desk.js` with the chapter 14 import so the answer, register and follow-up stay on the page. Import `read` to check the local source result and `statusFill` to give that result to the status component. The source returns the same record and original checked time on each read of `L-1`. This simulates the application storage. The source itself does not recalculate age or try a service. The button causes a read with a later time while leaving the stored result alone.
 
 <!-- source: examples/book/15-loan-desk.js -->
 ```js
+import './14-loan-desk.js';
+import { read, statusFill } from '../../src/offline/source.js';
+
 const saved = { key: 'L-1', title: 'Tide tables', due: '2026-05-06' };
 const checked = '2026-05-01T10:00:00Z';
 const source = {
