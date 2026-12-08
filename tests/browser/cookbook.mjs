@@ -120,6 +120,8 @@ async function main() {
     const usable = async (name, width) => {
       const names = await run(`(${findControls})()`);
       assert.ok(names.includes('model-output') && names.includes('load-sample') && names.includes('render-answer'));
+      const tabs = 'document.querySelector("#preview > div:not([hidden]) mu-tabs")';
+      const selected = await run(`${tabs}?.selected ?? ''`);
       for (const [index, label] of names.entries()) {
         const node = `window.cookbookControls[${index}]`;
         const readControl = () => run(`(${controlState})(${node})`);
@@ -133,6 +135,8 @@ async function main() {
         step(`${name}: ${label} works on hover and focus at ${width} px`,
           [at, hovered, focused].every((value) => value.inside && value.fits)
           && hovered.hover && hovered.hit && focused.focus && focused.outline !== 'none', { at, hovered, focused });
+        // A focus on a tab selects it and hides the controls of the other panels.
+        if (selected) await run(`${tabs}.select(${JSON.stringify(selected)})`);
       }
     };
 
