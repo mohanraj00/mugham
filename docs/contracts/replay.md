@@ -100,7 +100,7 @@ The check does not throw. It refuses a record if one of these conditions is true
 
 - The record has more than 40 levels, 200,000 items, 4,000,000 characters, or 10,000 items in one list or object. The check stops at the limit during the copy.
 - A compose tree has more than 6 levels or more than 60 nodes. The check applies these limits before it reads the nodes. It does not know the smaller limits of the area.
-- A layout part has no child, `tabs` does not have one child for each tab, two tabs have the same name, or a component that is not a layout part has children.
+- A layout part has no child, `tabs` does not have one child for each tab, two tabs have the same name, or a component of the kit that is not a layout part has children. A component that the kit does not know can have children, because it can be a layout part of a later release.
 - A stored row does not agree with a stored filter, or an entry has more rows than one page.
 - A fill, a source reference or a group does not agree with its rules.
 
@@ -158,7 +158,9 @@ The record obeys the actor rule of the [thread](../../src/thread/README.md). In 
 | `components` does not name a registered component of a fill | `partial`. The fill shows as text. |
 | The theme is not the theme of the page | `partial`. Each fill shows as text. |
 
-In a compose tree, a component that shows as text stays in its place in the layout. If a layout part is not available, that part and each node below it show as text, in the order of the tree. For `tabs`, the label of each tab comes before the text of its child. If the kit cannot read the labels of a later version, it shows the stored data of the tabs, and then the children.
+In a compose tree, a component that shows as text stays in its place in the layout. If a layout part is not available, that part and each node below it show as text, in the order of the tree. The same rule applies to a component with children that the kit does not know. For `tabs`, the label of each tab comes before the text of its child. If the kit cannot read the labels of a later version, it shows the stored data of the tabs, and then the children.
+
+The density rules of a page do not reach into the replay. Thus, if a layout part has a `density`, `showReplay` copies the values of the [density tokens](../guides/theme.md#compact-density-and-full-width) from the place of the replay. To read them, it adds a hidden element to `parent` and removes it immediately. It copies the values one time. If the page changes these tokens later, show the replay again.
 
 The kit never shows a value that is not in the record. A version is available if the version rule of a fill accepts it ([catalog](../../catalog/README.md)).
 
