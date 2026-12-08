@@ -4,7 +4,8 @@
 import SCHEMA from './record-v1.schema.json' with { type: 'json' };
 import { BOUND_CONTEXT, bindingErrors, boundDiagnostics, contextOf, isBindValue } from '../render/bind.js';
 import { producerErrors } from '../envelope/envelope.js';
-import { errorTexts } from '../render/diagnostics.js';
+import { LAYOUT_PARTS, MAX_TREE_DEPTH, MAX_TREE_NODES, childListDiagnostics, limitDiagnostics, nodeProblem, tabsDiagnostics } from '../render/compose.js';
+import { diagnostic, errorTexts } from '../render/diagnostics.js';
 import { t } from '../locale.js';
 import { STORED_GROUPS, groupValue } from '../render/group.js';
 import { BRAND, CONTRACTS, registeredTag } from '../render/registry.js';
@@ -12,7 +13,7 @@ import { VIEW_OPERATIONS, bindSource, checkView, matches, sourceShapeErrors } fr
 import { authorErrors, fillErrors, schemaErrors, versionProblem } from '../render/validate.js';
 import { GIVEN, sessionClearing, sessionFits, sessionHolds, sessionLeft, sessionOf, sessionSame, sessionShows } from '../session.js';
 import { KIT_VERSION } from '../version.js';
-import { PART_NODES, inReplay, startOf } from './mark.js';
+import { PART_NODES, inReplay, startOf, treeOf } from './mark.js';
 
 const MAX_ERRORS = 20;
 const MAX_DEPTH = 40;
@@ -24,6 +25,11 @@ const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const list = (errors) => Object.freeze(errors.slice(0, MAX_ERRORS));
 
+// Each node of a compose tree, a parent before its children: { at, fill, children }. fill is the node without its children.
+function nodesOf({ children, ...fill }, at) {
+  return [{ at, fill, children }, ...(children ?? []).flatMap((child, index) => nodesOf(child, `${at}.children[${index}]`))];
+}
+
 // The outer fills of each content kind, with the path of each fill. A new kind needs one entry here and one branch
 // of content in the schema.
 export const CONTENT_KINDS = Object.freeze({
@@ -31,6 +37,7 @@ export const CONTENT_KINDS = Object.freeze({
   arrange: (content) => content.items.map((fill, index) => ({ at: `content.items[${index}]`, fill })),
   message: (content) => content.parts.flatMap((part, index) =>
     (part.type === 'component' ? [{ at: `content.parts[${index}].fill`, fill: part.fill }] : [])),
+  compose: (content) => nodesOf(content.root, 'content.root'),
 });
 
 // Each outer fill of a record: the content, then the fixed regions.
@@ -129,8 +136,18 @@ export function replayFill(fill, { view }) {
 // The spec that binds the stored rows of an entry.
 export const sourceSpec = ({ columns, key, rows, groups }) => ({ columns, rows, ...(key === undefined ? {} : { key }), [STORED_GROUPS]: groups });
 
-// The bound context of an entry of values, or null with no entry. A value that does not fit throws a TypeError.
-export const storedContext = (entry) => (entry ? contextOf(entry.values, entry.bound, CONTRACTS, 'values') : null);
+// The bound context of an entry of values, or null with no entry. A value that does not fit throws a TypeError. An area
+// gives one map to each of its nodes, so the map can name a field of a component that is not available here or that the
+// record does not use. No shown fill reads such a key, so the context does not have it.
+export function storedContext({ contracts }, entry) {
+  if (!entry) return null;
+  const used = Object.fromEntries(Object.entries(CONTRACTS).filter(([name]) => own(contracts, name) && available(name, contracts[name])));
+  const bound = Object.entries(entry.bound).filter(([key]) => {
+    const [name, ...field] = key.split('.');
+    return field.length !== 1 || own(used, name);
+  });
+  return contextOf(entry.values, Object.fromEntries(bound), used, 'values');
+}
 export const valuesAt = ({ values = [] }, at) => values.find((entry) => entry.at === at) ?? null;
 
 const fail = (errors) => ({ errors: list(errors), record: null });
@@ -140,6 +157,14 @@ const fail = (errors) => ({ errors: list(errors), record: null });
 function messageAuthorErrors(fill, actor) {
   const person = fill.slots?.authorship?.type === 'human' && actor.type !== 'human';
   return fill.component === 'card' && !person ? [] : authorErrors(fill, actor);
+}
+
+// surface.compose gives the actor of the surface to each node, so a tree has one author.
+function treeAuthorErrors(content) {
+  const authors = CONTENT_KINDS.compose(content).flatMap(({ at, fill }) => nested(fill)
+    .flatMap(({ slots }) => (slots?.authorship ? [{ at, author: slots.authorship }] : [])));
+  const differs = ({ author }) => ['type', 'id', 'name'].some((key) => author[key] !== authors[0].author[key]);
+  return authors.filter(differs).map(({ at }) => `${at}.slots.authorship: must be the author of the other nodes`);
 }
 
 // Read a record one time as JSON data. Gives { errors, record }: record is a copy, or null if the errors list is
@@ -158,7 +183,33 @@ export function readReplay(value) {
   }
 }
 
+// The limits of the kit for a compose tree. The check reads no more nodes than they permit, so it is before the schema.
+function treeLimitErrors(record) {
+  if (!isObject(record) || !isObject(record.content) || record.content.kind !== 'compose') return [];
+  return errorTexts(limitDiagnostics(record.content.root, { max_depth: MAX_TREE_DEPTH, max_nodes: MAX_TREE_NODES }))
+    .map((error) => `content.${error}`);
+}
+
+// The errors of the component and the children of each node, after the check of each fill. Only a layout part has
+// children. A component with no contract here can be a layout part of a later kit, and it shows as text.
+function treeErrors(record) {
+  if (record.content.kind !== 'compose') return [];
+  return errorTexts(CONTENT_KINDS.compose(record.content).flatMap(({ at, fill, children }) => {
+    const { component, data } = fill;
+    const node = children ? { children } : {};
+    const problem = own(CONTRACTS, component) ? nodeProblem(component, CONTRACTS) : null;
+    if (problem) return [diagnostic(`${at}.component`, 'not-allowed-value', problem)];
+    if (!LAYOUT_PARTS.includes(component)) {
+      return children && own(CONTRACTS, component) ? [diagnostic(`${at}.children`, 'child-not-permitted', `${component} does not take children`)] : [];
+    }
+    const checked = asTextReason(record, at, fill) ? null : fill;
+    return [...(checked && component === 'tabs' ? tabsDiagnostics(data, `${at}.data`) : []), ...childListDiagnostics(node, component, checked, at)];
+  }));
+}
+
 function checkRecord(record) {
+  const limits = treeLimitErrors(record);
+  if (limits.length) return fail(limits);
   const schema = schemaErrors(record, SCHEMA, SCHEMA, '', '(record)');
   if (schema.length) return fail(schema);
   const errors = [];
@@ -169,6 +220,7 @@ function checkRecord(record) {
   if (record.content.kind === 'message') for (const { at, fill } of CONTENT_KINDS.message(record.content)) {
     errors.push(...nested(fill).flatMap((each) => messageAuthorErrors(each, record.content.actor)).map((error) => `${at}.${error}`));
   }
+  if (record.content.kind === 'compose') errors.push(...treeAuthorErrors(record.content));
   if (errors.length) return fail(errors);
   const paths = new Set();
   (record.values ?? []).forEach((entry, index) => {
@@ -183,12 +235,13 @@ function checkRecord(record) {
     if (asTextReason(record, at, fill)) continue;
     const entry = valuesAt(record, at);
     try {
-      const found = entry ? errorTexts(boundDiagnostics(fill, CONTRACTS, storedContext(entry)).errors) : fillErrors(fill, CONTRACTS);
+      const found = entry ? errorTexts(boundDiagnostics(fill, CONTRACTS, storedContext(record, entry)).errors) : fillErrors(fill, CONTRACTS);
       errors.push(...found.map((error) => `${at}.${error}`));
     } catch (error) {
       errors.push(`${at}: ${error.message}`);
     }
   }
+  if (!errors.length) errors.push(...treeErrors(record));
   if (errors.length) return fail(errors);
   const withSource = new Map(fills.filter(({ fill }) => sourceOf(fill)).map(({ at, fill }) => [at, fill]));
   const seen = new Set();
@@ -212,11 +265,13 @@ export const distinct = (texts) => [...new Map(texts.map((text) => [`${text.key 
 
 // The reason to show a fill as text: the arguments of t(), or null. The check of a record shows no text, so it does not call t().
 function asTextReason(record, at, fill) {
-  const parts = nested(fill);
+  // A layout part takes no bound value and no fill in its data, so the fill check must refuse them.
+  const layout = LAYOUT_PARTS.includes(fill.component);
+  const parts = layout ? [fill] : nested(fill);
   const old = parts.find(({ component, version }) => !available(component, record.contracts[component]) || !available(component, version));
   if (old) return ['replay.no_component', { component: old.component, version: record.contracts[old.component] }];
   const known = valuesAt(record, at)?.values ?? {};
-  if (bindNames(fill).some((name) => !own(known, name))) return ['replay.no_value'];
+  if (!layout && bindNames(fill).some((name) => !own(known, name))) return ['replay.no_value'];
   return parts.some(({ component }) => component === 'image') ? ['replay.no_image'] : null;
 }
 
@@ -227,13 +282,14 @@ export function missingParts(record, { theme = 'default', components = [] } = {}
   const reasons = [];
   const asText = new Set();
   const other = theme === record.theme ? null : t('replay.no_theme', { theme: record.theme });
+  // A layout part that shows as text has no element for its children, so each node below it also shows as text.
+  const below = (at) => [...asText].some((path) => at.startsWith(`${path}.children[`));
   for (const { at, fill } of fillsOf(record)) {
     const code = nested(fill).find(({ component }) => registeredTag(component) && !components.includes(component));
     const problem = asTextReason(record, at, fill);
     const reason = problem ? t(...problem) : (code ? t('replay.not_permitted', { component: code.component }) : other);
-    if (!reason) continue;
-    reasons.push(reason);
-    asText.add(at);
+    if (reason) reasons.push(reason);
+    if (reason || below(at)) asText.add(at);
   }
   if (other) reasons.push(other);
   return { reasons: distinct(reasons), asText };
@@ -244,11 +300,11 @@ const isElement = (value) => value?.constructor?.[BRAND] === true;
 // The content of a target, the kit element of each fill path and the function that reads an element. A problem throws a text.
 function contentOf(target, messageId) {
   const elements = new Map();
-  const take = (element, at) => {
+  const take = (element, at, layout = false) => {
     if (!isElement(element) || !element.fill) throw new TypeError(`${at}: the element shows no valid fill`);
     if (inReplay(element)) throw new TypeError(`${at}: is in a replay`);
     // The page owns the child elements. They are not in the fill, so a record cannot show them again.
-    if (element.childElementCount) throw new TypeError(`${at}: the element has child elements, and a record has only fills`);
+    if (!layout && element.childElementCount) throw new TypeError(`${at}: the element has child elements, and a record has only fills`);
     elements.set(at, element);
     const fill = structuredClone(element.fill);
     // The record has only the parts of the start view that the first screen shows.
@@ -272,6 +328,24 @@ function contentOf(target, messageId) {
   if (isElement(target)) return { content: { kind: 'fill', fill: take(target, 'content.fill') }, elements, take };
   const region = target?.dataset?.muRegion;
   if (region === undefined) throw new TypeError('target: must be a kit element, a region of a surface or a thread');
+  const tree = treeOf(target);
+  if (tree && [...target.childNodes].includes(tree.element)) {
+    // The page can change the elements after surface.compose, so compare them with the tree.
+    const same = (parent, entries, slots, at) => {
+      const nodes = [...parent.childNodes];
+      if (nodes.length !== entries.length || nodes.some((each, index) => each !== entries[index].element || each.slot !== (slots[index] ?? ''))) {
+        throw new TypeError(`${at}: the page changed the elements of the tree`);
+      }
+    };
+    const node = ({ element, children }, at) => {
+      const fill = take(element, at, children !== null);
+      if (!children) return fill;
+      same(element, children, fill.component === 'tabs' ? fill.data.tabs.map(({ name }) => name) : [], at);
+      return { ...fill, children: children.map((child, index) => node(child, `${at}.children[${index}]`)) };
+    };
+    same(target, [tree], [], 'content.root');
+    return { content: { kind: 'compose', area: region, root: node(tree, 'content.root') }, elements, take };
+  }
   const items = [...target.children].map((element, index) => take(element, `content.items[${index}]`));
   return { content: { kind: 'arrange', region, items }, elements, take };
 }
@@ -315,8 +389,8 @@ function copyOptions({ fixed = [], ...data }) {
   return { ...copy, fixed: [...fixed].map(({ name, elements }) => ({ name: String(name), elements: [...elements] })) };
 }
 
-// Make the record of a target as it shows now: a kit element, a region element of a surface, or a thread with
-// options.messageId. The start page of each bound source must be open. options gives the values that only the page
+// Make the record of a target as it shows now: a kit element, a region or an area element of a surface, or a
+// thread with options.messageId. The start page of each bound source must be open. options gives the values that only the page
 // knows: versions (source name to version), theme, fixed ([{ name, elements }]) and producer. Gives { errors, record }.
 export function captureReplay(target, options = {}) {
   try {

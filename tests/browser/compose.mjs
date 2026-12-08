@@ -60,10 +60,37 @@ async function main() {
     step('each conformance case has the same codes with and with no page, and no tree changes the fixed region', cases.length >= 50 && !wrong.length, wrong);
 
     const capture = await call('capture');
-    step('a replay record is refused for an area with a layout part, and not for an area with one component', !capture.errors.length
-      && capture.layout.record === null && equal(capture.layout.errors, ['content.items[0]: the element has child elements, and a record has only fills'])
-      && !capture.leaf.errors.length && capture.leaf.content?.kind === 'arrange' && capture.leaf.content.region === 'answer'
-      && equal(capture.leaf.content.items.map(({ component }) => component), ['card']), capture);
+    step('an area gives no replay record after page code changes the elements of its tree', !capture.errors.length && capture.changed.length === 8
+      && capture.changed.every(([, none, errors]) => none && errors.length === 1 && errors[0].startsWith('content.root')), capture);
+    step('an area with one component gives a record of the kind compose, and the fallback view gives none', !capture.leaf.errors.length
+      && capture.fallback.length === 1 && capture.leaf.content?.kind === 'compose' && capture.leaf.content.area === 'answer'
+      && capture.leaf.content.root.component === 'card' && !Object.hasOwn(capture.leaf.content.root, 'children'), capture);
+
+    const replay = await call('replayTree');
+    const at = 'content.root.children[0].children[0]';
+    step('a source in a closed tab that is not open gives no record', !replay.errors.length && replay.closed.record === null
+      && equal(replay.closed.errors, [`${at}: the first page of the source payments is not open`]), replay.closed);
+    step('the record has the tree and the source of the closed tab, and no action', !replay.taken.errors.length && replay.taken.content.kind === 'compose'
+      && equal(replay.taken.at, [at]) && !JSON.stringify(replay.taken.content).includes('loans.')
+      && !JSON.stringify(replay.taken.content).includes('pay-now'), replay.taken);
+    const { full, leaf, layout, form, theme, notice } = replay;
+    step('the replay starts with the start tab, and a person can change the tab', full.state === 'full' && !full.errors.length && full.selected === 'two'
+      && full.after === 'one' && full.visible && full.words.includes('The record has 2 of 3 rows.'), full);
+    const inOrder = (text, ...words) => words.reduce((from, word) => (from < 0 ? -1 : text.indexOf(word, from)), 0) >= 0;
+    step('only a leaf that is not available shows as text in its tab', leaf.state === 'partial' && leaf.selected === 'two' && leaf.after === 'one' && leaf.tables === 0
+      && leaf.words.includes('The component table 9.0.0 is not available.') && inOrder(leaf.words, 'First view', 'Second view', 'table 9.0.0', '2026-12-01', 'The record has 2 of 3 rows.'), leaf);
+    step('tabs that are not available show each label and each child as text, in the order of the tree', layout.state === 'partial' && layout.selected === undefined
+      && layout.tables === 0 && inOrder(layout.words, 'The component tabs 9.0.0 is not available.', 'tabs 9.0.0', 'First view', 'table ', '2026-12-01', '2026-12-02',
+        'The record has 2 of 3 rows.', 'Second view', 'card ', 'In the second view'), layout);
+    step('tabs of an unknown form show their stored data, then each child', form.state === 'partial'
+      && inOrder(form.words, 'tabs 9.0.0', 'A later form', '2026-12-01', 'In the second view'), form);
+    step('a different theme shows each node as text', theme.state === 'partial' && theme.selected === undefined && theme.tables === 0
+      && inOrder(theme.words, 'The theme slate is not available.', 'stack ', 'tabs ', 'First view', '2026-12-01', 'Second view', 'In the second view', 'action-button '), theme);
+    step('a record with a tree that is not valid shows only a notice', notice.state === 'refused' && notice.elements === 1
+      && notice.words === 'The replay did not show because the record did not match the rules of the replay.', notice);
+    step('each action, confirm step, follow-up, upload and form of the tree is not active', full.controls[0] >= 6 && full.controls[1].length === 0
+      && equal(full.followUps, [['Ask', true]]) && full.confirm === 0, [full.controls, full.followUps, full.confirm]);
+    step('a replay of a tree calls no fetch and sends no event', replay.fetches === 0 && replay.sent.length === 0, [replay.fetches, replay.sent]);
 
     const kept = await call('identity');
     step('a node keeps its element at the same path, and an action also at a different path', !kept.errors.length && kept.collapsed === 'collapsed'
@@ -136,6 +163,13 @@ async function main() {
     for (const width of [1000, 375]) {
       await session.send('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: false }, sessionId);
       await open(session, sessionId, `${base}/${PAGE}`, problems);
+      const look = await call('replayLook');
+      const far = look.live.filter((item, index) => item[0] !== look.stored[index]?.[0]
+        || item.slice(1).some((value, part) => Math.abs(value - look.stored[index][part + 1]) > 1));
+      step(`the replay has the layout and the marks of the live tree at ${width} px`, !look.errors.length && look.state === 'full' && !look.overflow
+        && look.live.length === look.stored.length && look.live.length >= 10 && !far.length && equal(look.liveMarks, look.storedMarks)
+        && equal(look.storedMarks, ['Model text Answer', 'Model text Cards', 'Model text Row', 'Model text']), look);
+
       const sources = await run(SOURCES);
       const refused = await ask(2);
       step(`a refused tree before the first valid tree leaves the fallback view and the sources at ${width} px`, refused.startsWith('The tree is refused. root.children[0]')

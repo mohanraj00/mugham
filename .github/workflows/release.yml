@@ -1,8 +1,7 @@
 name: Release archive
-# This workflow attaches the build archive and the conformance set to a GitHub release. It publishes no package.
+# This workflow attaches the archives and the one-file kit to a GitHub release.
 # The owner makes the release by hand. See docs/decisions/0004-package.md.
-# The job makes a build provenance attestation of the two archives before it attaches them. A consumer verifies
-# an archive with "gh attestation verify". See docs/decisions/0011-release-provenance.md.
+# The job makes a build provenance attestation before it attaches the files.
 on:
   release:
     types: [published]
@@ -26,14 +25,18 @@ jobs:
           python-version: 3.14.6
       # Two builds of one commit must give the same bytes. The job stops if they differ.
       - name: Build two times and compare the bytes
-        run: python3 -B tools/build.py --check
-      - name: Build the archives
+        run: |
+          set -e
+          python3 -B tools/build.py --check
+          python3 -B tools/bundle.py --require-release
+      - name: Prepare the release files
         id: archives
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
           python3 -B tools/build.py --out "$RUNNER_TEMP/archive"
+          cp dist/mugham.js dist/mugham.css "$RUNNER_TEMP/archive/"
           cd "$RUNNER_TEMP/archive"
           # The name of the conformance archive has the kit release of its manifest. It must be the release of the tag.
           SET="mugham-conformance-${TAG#v}.tar"
@@ -43,15 +46,19 @@ jobs:
           fi
           sha256sum mugham.tar | tee mugham.tar.sha256
           sha256sum "$SET" | tee "$SET.sha256"
+          sha256sum mugham.js | tee mugham.js.sha256
+          sha256sum mugham.css | tee mugham.css.sha256
           echo "set=$SET" >> "$GITHUB_OUTPUT"
-      # If this step fails, the job stops and attaches nothing. Thus each attached archive has an attestation.
-      - name: Attest the two archives
+      # If this step fails, the job stops and attaches nothing.
+      - name: Attest the release files
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
             ${{ runner.temp }}/archive/mugham.tar
             ${{ runner.temp }}/archive/${{ steps.archives.outputs.set }}
-      - name: Attach the archives to the release
+            ${{ runner.temp }}/archive/mugham.js
+            ${{ runner.temp }}/archive/mugham.css
+      - name: Attach the files to the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -60,4 +67,5 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/archive"
           SET="mugham-conformance-${TAG#v}.tar"
-          gh release upload "$TAG" mugham.tar mugham.tar.sha256 "$SET" "$SET.sha256"
+          gh release upload "$TAG" mugham.tar mugham.tar.sha256 "$SET" "$SET.sha256" \
+            mugham.js mugham.js.sha256 mugham.css mugham.css.sha256

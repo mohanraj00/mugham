@@ -700,6 +700,8 @@ A bound source gives new rows each time it opens, so a past answer can show the 
 
     const { errors, record } = captureReplay(region, { versions: { payments: 'v7' }, theme: 'default' });
 
+The target can also be the area of a composed answer. The replay then shows the same layout with its start tab, and a person can change the tab.
+
 `captureReplay` is an export of `src/kit.js`. The record is JSON data. Keep it in the store of the application. The page knows the version of each source, so it gives the versions. With a session, make the record before the session changes. After a change, the page must fill the element again first.
 
 Later, check the access of the person, read the record from the store, and show it:
@@ -708,7 +710,7 @@ Later, check the access of the person, read the record from the store, and show 
 
 `showReplay` is an export of `src/replay/show.js`. The replay shows only the stored rows and never calls the fetch of the page. The section must be on the page. Each action, follow-up, upload and form is not active, and no kit event reaches the page. The state of the replay is `full`, `partial`, `refused` or `late`. If the kit does not have a stored component version, the replay shows the stored values as text, with the label "Partial replay". `replay.remove()` takes the replay off the page.
 
-`examples/apps/replay.html` shows a full replay, a partial replay and a damaged record.
+`examples/apps/replay.html` shows a full replay, a partial replay and a damaged record, for an arranged answer and for a composed answer.
 
 ## A complete example
 

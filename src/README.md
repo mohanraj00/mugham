@@ -37,6 +37,7 @@ If the fill has an error, the element shows a refusal as text and keeps no data.
 The guides give the full steps, with code that a check runs:
 
 - [Contracts](../docs/guides/contracts.md)
+- [Include the kit in a page](../docs/guides/one-file.md)
 - [Assemble a page](../docs/guides/assemble.md)
 - [Theme the kit](../docs/guides/theme.md)
 - [For coding agents](../docs/guides/agents.md)

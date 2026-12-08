@@ -44,6 +44,7 @@ const CSS = sheet(`
   .label, .text, .notice, .values { overflow-wrap: anywhere; }
   .label strong { font-weight: var(--mu-type-weight-strong); }
   .region { display: grid; gap: var(--mu-space-3); grid-template-columns: minmax(0, 1fr); }
+  .node { display: grid; grid-template-columns: minmax(0, 1fr); }
   .text { white-space: pre-wrap; }
   .muted, .notice, dt { color: var(--mu-color-text-muted); font: var(--mu-type-caption); }
   .values { display: grid; gap: var(--mu-space-2); }
@@ -92,6 +93,16 @@ function fillText(fill, entry = null, values = {}) {
     valueText(entry ? data : fill.data, values), entry ? rowsText(entry, t('replay.rows_label', { source: entry.name })) : null,
     fill.slots?.citation ? el('p', { class: 'muted' }, t('source.name_locator', fill.slots.citation)) : null,
     author ? el('p', { class: 'muted' }, authorLine(author)) : null);
+}
+
+// The stored values of a layout part as text, then the text of its children in their order. The text of a child in tabs
+// comes after the label of its tab. own gives the text of the fill with no children.
+function layoutText(fill, children, own) {
+  const { tabs, ...data } = fill.data;
+  const named = fill.component === 'tabs' && Array.isArray(tabs) && tabs.length === children.length
+    && tabs.every((tab) => typeof tab?.label === 'string');
+  return el('div', { class: 'values' }, own(named ? { ...fill, data } : fill),
+    ...children.map((child, index) => (named ? el('div', { role: 'group', 'aria-label': tabs[index].label }, el('p', {}, tabs[index].label), child) : child)));
 }
 
 // True if control only changes the view. The shadow root of control belongs to a kit component, or to the replay.
@@ -146,6 +157,30 @@ function deactivate(root) {
   const observer = new MutationObserver(() => mark(root));
   mark(root);
   return () => observer.disconnect();
+}
+
+// The density rules of the page do not reach into the shadow root of a replay. Copy the value of each density token from
+// the place of the replay, so that a layout part with a density has the tokens of the theme of the page.
+export const DENSITY_TOKENS = Object.freeze(['size-column-medium', 'size-column-narrow', 'size-column-wide', 'size-control', 'size-field',
+  'size-icon', 'space-1', 'space-2', 'space-3', 'space-4', 'type-body', 'type-caption'].map((name) => `--mu-${name}`));
+function copyDensity(parent, root) {
+  const names = new Set([...root.querySelectorAll('[data-mu-density]')].map((node) => node.dataset.muDensity));
+  if (!names.size) return;
+  const rules = new CSSStyleSheet();
+  for (const name of names) {
+    const probe = el('div');
+    probe.hidden = true;
+    probe.dataset.muDensity = name;
+    parent.append(probe);
+    try {
+      const values = getComputedStyle(probe);
+      const { style } = rules.cssRules[rules.insertRule(`[data-mu-density="${name}"] {}`)];
+      for (const token of DENSITY_TOKENS) style.setProperty(token, values.getPropertyValue(token));
+    } finally {
+      probe.remove();
+    }
+  }
+  root.adoptedStyleSheets = [...root.adoptedStyleSheets, rules];
 }
 
 // The versions of the record, for a person who checks it.
@@ -217,14 +252,33 @@ export function showReplay(parent, value, { theme = 'default', session, componen
     reasons = missing.reasons;
     const entries = new Map(record.sources.map((entry) => [entry.at, entry]));
     const shown = [];
-    const place = (at, fill) => {
+    const place = (at, fill, onlyText = missing.asText.has(at)) => {
       const entry = entries.get(at) ?? null;
       const box = el('div');
       const bound = valuesAt(record, at);
-      if (missing.asText.has(at)) box.append(fillText(fill, entry, bound?.values));
-      else shown.push({ box, entry, fill, bound });
+      const text = () => fillText(fill, entry, bound?.values);
+      if (onlyText) box.append(text());
+      else shown.push({ box, entry, fill, bound, text });
       if (entry && entry.total > entry.rows.length) {
         box.append(el('p', { class: 'muted' }, t('replay.rows', { stored: entry.rows.length, count: entry.total })));
+      }
+      return box;
+    };
+    // The box of a node of a compose tree. The boxes of its children go into the element of the layout part after that
+    // element shows its fill. If it does not show, the node and each node below it show as text.
+    const node = ({ children, ...fill }, at, onlyText = missing.asText.has(at)) => {
+      const each = (text) => children.map((child, index) => node(child, `${at}.children[${index}]`, text));
+      const text = () => layoutText(fill, each(true), (value) => place(at, value, true));
+      const box = children ? el('div') : place(at, fill, onlyText);
+      box.className = 'node';
+      if (!children) return box;
+      if (onlyText) box.append(text());
+      else {
+        shown.push({ box, entry: null, fill, bound: valuesAt(record, at), text, fillIn(element) {
+          const boxes = each();
+          if (fill.component === 'tabs') boxes.forEach((child, index) => { child.slot = fill.data.tabs[index].name; });
+          element.append(...boxes);
+        } });
       }
       return box;
     };
@@ -236,12 +290,14 @@ export function showReplay(parent, value, { theme = 'default', session, componen
       message: () => [region(t('replay.message'), el('p', { class: 'muted' }, t('replay.from', { who: who(content.actor) })),
         ...content.parts.map((part, index) => (part.type === 'component' ? place(`content.parts[${index}].fill`, part.fill)
           : el('p', { class: part.type }, part.type === 'notice' ? kitMessage(part.text, 'refusal') : part.text))))],
+      compose: () => [region(content.area, node(content.root, 'content.root'))],
     }[content.kind]();
     root.append(el('div', { class: 'replay' }, label, ...body,
       ...record.fixed.map(({ name, fills }, at) => region(name, ...fills.map((fill, index) => place(`fixed[${at}].fills[${index}]`, fill)))),
       details(record)));
     // Each element is below the marked host before it gets its fill, so it sends no event and reads no page binding.
-    for (const { box, entry, fill, bound } of shown) mountStored(box, entry, fill, bound, content.actor, (reason) => {
+    // A layout part adds its children to the end of the list, so the loop also shows them.
+    for (const each of shown) mountStored(record, each, (reason) => {
       reasons = distinct([...reasons, reason]);
       setLabel();
     });
@@ -249,7 +305,16 @@ export function showReplay(parent, value, { theme = 'default', session, componen
     guard(root);
     stopMarks = deactivate(root);
   }
-  if (here()) parent.append(host);
+  if (here()) {
+    parent.append(host);
+    try {
+      copyDensity(parent, root);
+    } catch (error) {
+      // The page gets no remove function after an error.
+      remove();
+      throw error;
+    }
+  }
   // The last read can also take the host out of the parent.
   if (!host.isConnected || !sessionStays(host, token) || !here() || host.parentNode !== parent) {
     remove();
@@ -258,10 +323,11 @@ export function showReplay(parent, value, { theme = 'default', session, componen
   return Object.freeze({ errors, get state() { return host.dataset.state; }, remove });
 }
 
-function mountStored(box, entry, fill, bound, messageActor, fail) {
+function mountStored(record, { box, entry, fill, bound, text, fillIn }, fail) {
+  const messageActor = record.content.actor;
   const asText = () => {
     box.querySelector(':scope > [data-replay]')?.remove();
-    box.prepend(fillText(fill, entry, bound?.values));
+    box.prepend(text());
     fail(t('replay.cannot_show', { component: fill.component }));
   };
   const tag = registeredTag(fill.component) ?? `mu-${fill.component}`;
@@ -276,7 +342,7 @@ function mountStored(box, entry, fill, bound, messageActor, fail) {
   markReplay(element);
   box.prepend(element);
   if (messageActor && ['card', 'card-grid'].includes(fill.component)) element[CARD_MESSAGE_ACTOR] = messageActor;
-  if (bound) element[BOUND_CONTEXT] = storedContext(bound);
+  if (bound) element[BOUND_CONTEXT] = storedContext(record, bound);
   if (fill.slots?.authorship) element.actor = fill.slots.authorship;
   element.fill = entry ? replayFill(fill, entry) : fill;
   const refused = () => element.dataset.state === 'refused';
@@ -284,6 +350,7 @@ function mountStored(box, entry, fill, bound, messageActor, fail) {
     asText();
     return;
   }
+  fillIn?.(element);
   // A component with a source can refuse the stored rows after it opens them.
   const observer = new MutationObserver(() => {
     if (!refused()) return;
