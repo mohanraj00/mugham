@@ -2,6 +2,8 @@
 
 Build a library loan desk one step at a time. Start with the first chapter and read the chapters in order. Use the [glossary](glossary.md) for terms and the [operation pages](../guides/README.md#operations) for API details. The [loan desk example](../../examples/book/README.md) lists the files of each step.
 
+To write the code yourself, use the [tutorial](../../examples/tutorial/README.md). It builds a loan desk in nine steps, and each step links to the chapters that explain it.
+
 The book has seven parts. First you learn how the page shows one answer. Then you use answers in a conversation, let a person act on them, and add data from the application. With those parts in place, you can let the model arrange part of a screen and check how the result looks and works. The last part applies these lessons to a deployed application.
 
 ## Part 1. Foundations
@@ -51,6 +53,12 @@ The book has seven parts. First you learn how the page shows one answer. Then yo
 25. [Versions, upgrades and conformance](25-versions-upgrades-and-conformance.md). Learn which contracts stay stable and how to check an upgrade with versioned test cases.
 
 ## Function imports
+
+The chapters import the modules of a repository checkout. If your page [includes the kit from the CDN](../guides/one-file.md), import the kit functions from `mugham`. Three names are different there:
+
+- `define` of the components is `defineComponents`.
+- `define` of the thread is `defineThread`.
+- `read` of the offline source is `readOfflineSource`.
 
 The paths in this table start at the repository root. From a script in `examples/book/`, use `../../src/` for kit modules and `./` for a module in the same directory. The thread module's `define` also defines the kit components. Browser methods and methods on an object such as a thread or queue need no separate import.
 

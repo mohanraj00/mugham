@@ -74,13 +74,13 @@ Start the example server.
 python3 tools/serve.py
 ```
 
-Open `http://localhost:8000/examples/` in the browser. To learn the kit in order, start with the [book](docs/book/README.md). The guided tour at `http://localhost:8000/examples/tour/` shows more examples. If port 8000 is in use, the server takes a free port and prints its URL. Then use that port in each URL. Each example has a docs panel with the element name, contract keys, events, actions and a sample fill.
+Open `http://localhost:8000/examples/` in the browser. To build your first page, start with the [tutorial](examples/tutorial/README.md). The guided tour at `http://localhost:8000/examples/tour/` shows more examples. If port 8000 is in use, the server takes a free port and prints its URL. Then use that port in each URL. Each example has a docs panel with the element name, contract keys, events, actions and a sample fill.
 
 The server listens on `127.0.0.1` only. It gives only the files of `src/`, `catalog/` and `examples/`, and the fixture APIs under `/api/`. It starts each API when an example first needs it, and stops each API when it stops. To select the port, use `python3 tools/serve.py --port 8001`. To list each API, its path and its state, use `python3 tools/serve.py --list`. In your application, you can serve `src/` and `catalog/` from the origin of your page.
 
 ## Docs
 
-If you are new to the kit, start with the [book](docs/book/README.md). Build a loan desk as you learn each concept. Use the [operation pages](docs/guides/README.md#operations) as the reference for API calls, examples and errors. The guides show how to build a page, and a check runs their code.
+If you are new to the kit, start with the [tutorial](examples/tutorial/README.md). You write a loan desk in nine steps, and each step has a check. Read the [book](docs/book/README.md) for the concepts and their reasons. Use the [operation pages](docs/guides/README.md#operations) as the reference for API calls, examples and errors. The guides show how to build a page, and a check runs their code.
 
 - [Include the kit in a page](docs/guides/one-file.md): the CDN include, its limits and the inline kit.
 - [Contracts](docs/guides/contracts.md): what a contract declares, how the kit refuses a fill, and how to register an application contract.
