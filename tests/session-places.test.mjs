@@ -29,11 +29,12 @@ class Page extends EventTarget {
   dataset = {};
   parentNode = null;
   hidden = false;
-  style = {};
+  style = { setProperty() {} };
   constructor(tag) { super(); this.tag = tag; }
   get nodeType() { return this.tag === '#text' ? 3 : 1; }
   get localName() { return this.tag; }
   get children() { return this.childNodes.filter((node) => node.nodeType === 1); }
+  get childElementCount() { return this.children.length; }
   #rows;
   #cells;
   get rows() {
@@ -107,11 +108,13 @@ class Page extends EventTarget {
   matches(selector) {
     if (selector === '*') return true;
     if (selector === '[data-mu-region]') return this.dataset.muRegion !== undefined;
+    if (selector === '[data-mu-density]') return this.dataset.muDensity !== undefined;
     if (selector.startsWith('.')) return this.classList.contains(selector.slice(1));
     const part = /^\[part="(.+)"\]$/.exec(selector);
     return part ? this.getAttribute('part') === part[1] : this.tag === selector;
   }
   querySelectorAll(selector) {
+    if (selector === ':scope > [data-replay]') return this.children.filter((node) => node.dataset.replay !== undefined);
     const [ancestor, ...rest] = selector.split(' ');
     const matches = this.children.flatMap((node) => [...(node.matches(ancestor) ? [node] : []), ...node.querySelectorAll(ancestor)]);
     if (!rest.length) return matches;
@@ -173,7 +176,7 @@ const { memoryStore, openQueue } = await import('../src/offline/queue.js');
 const { pressFollowUp } = await import('../src/render/follow-up-view.js');
 const { groupSelect, sourceViewRows } = await import('../src/render/group-view.js');
 const { captureReplay, validateReplay } = await import('../src/replay/record.js');
-const { showReplay } = await import('../src/replay/show.js');
+const { DENSITY_TOKENS, showReplay } = await import('../src/replay/show.js');
 define();
 
 const ANA = 'ana@north#1';
@@ -2781,6 +2784,10 @@ test('a surface can show grouped source rows and a bound value before and after 
 // The capture and the replay (docs/contracts/replay.md, "The session"). A record has only content of the present session of
 // its target, and a shown replay is an owner as a thread or a region is.
 const VERSIONS = { versions: { loans: 'v1', fixed: 'v1' } };
+const PARTS = ['stack', 'grid', 'card'];
+const composeIn = (box) => surface(box, { compose: [{ name: 'answer', allow: PARTS, children: { stack: PARTS, grid: PARTS }, max_depth: 4, max_nodes: 9 }], actor: AGENT });
+const answerTree = (title) => ({ compose: 'answer', root: { ...fill('stack', { label: 'Answer' }), children: [fill('card', { title: 'First' }),
+  { ...fill('grid', { label: 'Cards' }), children: [fill('card', { title }), fill('card', { title: 'Last' })] }] } });
 const TARGETS = {
   card: (desk) => {
     const node = kit.mount('card', { title: TEXT }, { parent: desk });
@@ -2798,6 +2805,13 @@ const TARGETS = {
     const on = valueSurface(box, due('80.00', TEXT));
     assert.deepEqual(on.arrange(DUE_ITEM, { session: value }), []);
     return { node: region, top: box, fillAgain: () => valueSurface(box).arrange({ arrange: 'answer', items: [fill('card', { title: 'Newer' })] }, { session: value }) };
+  },
+  area: (desk, value) => {
+    const { box, region } = regionIn(desk);
+    const on = composeIn(box);
+    const give = (title) => on.compose(answerTree(title), { session: value });
+    assert.deepEqual(give(TEXT), []);
+    return { node: region, top: box, fillAgain: () => give('Newer') };
   },
   thread: (desk, value) => {
     const node = thread(desk);
@@ -2952,6 +2966,56 @@ test('a capture of a region gives nothing if a read removes its item', () => {
   call = () => { call = null; target.node.children[0].remove(); };
   assert.equal(take(target).record, null);
   assert.equal(call, null);
+  leave(desk);
+});
+// The page can change the elements of a composed tree (docs/contracts/replay.md, "Make a record").
+const TREE_CHANGES = {
+  'adds an element to a layout part': (region) => region.children[0].append(new Page('p')),
+  'adds text to a layout part': (region) => region.children[0].append('Page text'),
+  'adds an element to the area': (region) => region.append(new Page('p')),
+  'removes a child': (region) => region.children[0].children[1].children[0].remove(),
+  'changes the order of the children': (region) => { const [stack] = region.children; stack.append(stack.children[0]); },
+  'moves a child to a different layout part': (region) => { const [stack] = region.children; stack.append(stack.children[1].children[0]); },
+  'changes the slot of a child': (region) => { region.children[0].children[0].slot = 'other'; },
+  'adds an element to a leaf': (region) => region.children[0].children[0].append(new Page('p')),
+};
+for (const [how, change] of Object.entries(TREE_CHANGES)) {
+  test(`a capture of an area gives no record if the page ${how}, before or during the capture`, () => {
+    const desk = plain();
+    let call = null;
+    bindSession(desk, { value: ANA, read: () => { call?.(); return ANA; } });
+    const first = TARGETS.area(desk, ANA);
+    assert.deepEqual(take(first).errors, []);
+    call = () => { call = null; change(first.node); };
+    assert.equal(take(first).record, null, 'during the capture');
+    assert.equal(call, null);
+    const later = take(first);
+    assert.equal(later.record, null, 'before the capture');
+    assert.match(later.errors.join(), /^content\.root/);
+    leave(desk);
+  });
+}
+test('a capture of an area keeps the tree of the area, also with one component, and the page content has the kind arrange', () => {
+  const desk = plain();
+  const { box, region } = regionIn(desk);
+  const on = composeIn(box);
+  assert.deepEqual(on.compose(answerTree('Middle')), []);
+  const { content } = take({ node: region }).record;
+  const { root } = answerTree('Middle');
+  const plainNode = ({ component, version, data, children }) => ({ component, version, data, ...(children ? { children: children.map(plainNode) } : {}) });
+  assert.deepEqual([content.kind, content.area, plainNode(content.root)], ['compose', 'answer', plainNode(root)]);
+  assert.deepEqual(content.root.children[0].slots, { authorship: AGENT });
+  assert.deepEqual(on.compose({ compose: 'answer', root: fill('card', { title: 'One' }) }), []);
+  const one = take({ node: region }).record.content;
+  assert.deepEqual([one.kind, one.root.data], ['compose', { title: 'One' }]);
+  // The record gives the area as it shows now. The compare reads the position of the elements, not their fills.
+  const [shownCard] = region.children;
+  shownCard.fill = { ...shownCard.fill, data: { title: 'A new fill' } };
+  const changed = take({ node: region }).record.content;
+  assert.deepEqual([changed.kind, changed.root.data], ['compose', { title: 'A new fill' }]);
+  region.replaceChildren(kit.mount('card', { title: 'Page card' }));
+  const other = take({ node: region }).record.content;
+  assert.deepEqual([other.kind, other.items.map(({ data }) => data.title)], ['arrange', ['Page card']]);
   leave(desk);
 });
 for (const what of ['target', 'fixed region']) {
@@ -3185,7 +3249,7 @@ test('the clear of a moved card does not visit the other cards', () => {
 async function stored() {
   const { desk } = open();
   const records = {};
-  for (const name of ['card', 'table', 'region with values', 'thread']) {
+  for (const name of ['card', 'table', 'region with values', 'area', 'thread']) {
     const part = new Page('div');
     desk.append(part);
     const target = TARGETS[name](part, ANA);
@@ -3198,6 +3262,114 @@ async function stored() {
   return { ...records, 'old component': old };
 }
 const PAST = await stored();
+test('a replay copies each token that a density changes', () => {
+  const css = readFileSync(new URL('../src/tokens/tokens.css', import.meta.url), 'utf8');
+  for (const density of ['compact', 'comfortable']) {
+    const [, block] = new RegExp(`\\[data-mu-density="${density}"\\][^{]*\\{([^}]*)\\}`).exec(css);
+    assert.deepEqual([...block.matchAll(/(--mu-[a-z0-9-]+):/g)].map(([, name]) => name).sort(), [...DENSITY_TOKENS].sort(), density);
+  }
+});
+test('a replay of a layout part with a density copies the tokens of the place and leaves no probe', () => {
+  const { desk } = open();
+  const value = structuredClone(PAST.area);
+  value.content.root.children[1].data.density = 'compact';
+  const { CSSStyleSheet: Sheet, getComputedStyle: computed } = globalThis;
+  const set = [];
+  const probes = [];
+  globalThis.CSSStyleSheet = class { cssRules = []; replaceSync() {}
+    insertRule(rule) { this.cssRules.unshift({ style: { setProperty: (name, token) => set.push([rule, name, token]) } }); return 0; } };
+  globalThis.getComputedStyle = (node) => {
+    probes.push([node.dataset.muDensity, node.parentNode === desk, node.hidden]);
+    return { getPropertyValue: (name) => `value of ${name}` };
+  };
+  try {
+    const replay = showReplay(desk, value, { session: ANA });
+    assert.deepEqual([replay.errors, replay.state], [[], 'full']);
+  } finally {
+    Object.assign(globalThis, { CSSStyleSheet: Sheet, getComputedStyle: computed });
+  }
+  assert.deepEqual(probes, [['compact', true, true]]);
+  assert.deepEqual(set, DENSITY_TOKENS.map((name) => ['[data-mu-density="compact"] {}', name, `value of ${name}`]));
+  assert.deepEqual(desk.children.map((node) => node.tag), ['mu-replay']);
+  leave(desk);
+});
+// The record is valid, but the element of the layout part is not defined, or it refuses the fill.
+for (const [how, change] of Object.entries({
+  'is not defined': () => undefined,
+  'refuses its fill': (type) => class extends type { check() { return ['data.label: refused in this test']; } },
+})) {
+  for (const [name, text, left] of [['grid', ['grid 1.1.0', 'card 1.1.0', TEXT, 'card 1.1.0', 'Last'], ['mu-stack', 'mu-card']],
+    ['stack', ['stack 1.1.0', 'card 1.1.0', 'First', 'grid 1.1.0', 'card 1.1.0', TEXT, 'card 1.1.0', 'Last'], []]]) {
+    test(`a ${name} that ${how} at the replay shows as text with each node below it`, () => {
+      const { desk } = open();
+      const tag = `mu-${name}`;
+      const type = elements.get(tag);
+      elements.set(tag, change(type));
+      let replay;
+      try {
+        replay = showReplay(desk, PAST.area, { session: ANA });
+      } finally {
+        elements.set(tag, type);
+      }
+      assert.deepEqual([replay.errors, replay.state], [[], 'partial']);
+      const words = shown(desk);
+      assert.ok(words.includes(`The component ${name} cannot show the stored values.`));
+      assert.deepEqual(deep(desk).map((node) => node.tag).filter((each) => ['mu-stack', 'mu-grid', 'mu-card'].includes(each)), left);
+      let from = 0;
+      for (const word of text) {
+        from = words.indexOf(word, from);
+        assert.ok(from >= 0, `${word}: ${words}`);
+        from += word.length;
+      }
+      for (const title of ['First', TEXT, 'Last']) assert.equal(words.split(title).length, 2, `${title} shows one time`);
+      leave(desk);
+    });
+  }
+}
+test('a replay leaves nothing in the parent if the density read gives an error', () => {
+  const { desk } = open();
+  const value = structuredClone(PAST.area);
+  value.content.root.children[1].data.density = 'compact';
+  const { CSSStyleSheet: Sheet, getComputedStyle: computed } = globalThis;
+  globalThis.CSSStyleSheet = class { cssRules = [{ style: { setProperty() {} } }]; replaceSync() {} insertRule() { return 0; } };
+  globalThis.getComputedStyle = () => { throw new Error('no style'); };
+  try {
+    assert.throws(() => showReplay(desk, value, { session: ANA }), /no style/);
+  } finally {
+    Object.assign(globalThis, { CSSStyleSheet: Sheet, getComputedStyle: computed });
+  }
+  assert.deepEqual(desk.children.map((node) => node.tag), []);
+  leave(desk);
+});
+test('a replay shows the bound value of a known node next to a component that is not available', () => {
+  const { desk } = open();
+  const value = structuredClone(PAST.area);
+  const { root } = value.content;
+  root.children = [{ ...root.children[0], data: { title: 'Loan', facts: [fill('fact', { value: { bind: 'amount_due' } })] } },
+    { component: 'old-panel', version: '1.0.0', data: { amount: 'A stored amount' } }];
+  Object.assign(value.contracts, { fact: CATALOG.fact.version, 'old-panel': '1.0.0' });
+  const bound = { 'fact.value': ['amount-due'], 'old-panel.amount': ['amount-due'] };
+  value.values = [{ at: 'content.root', values: {}, bound }, { at: 'content.root.children[0]', values: due('80.00', 'Loan L-20'), bound }];
+  const replay = showReplay(desk, value, { session: ANA });
+  assert.deepEqual([replay.errors, replay.state], [[], 'partial']);
+  const cards = deep(desk).filter((node) => node.tag === 'mu-card');
+  assert.equal(cards.length, 1);
+  assert.ok(shown(cards[0]).includes('80.00'));
+  assert.ok(shown(desk).includes('A stored amount'));
+  leave(desk);
+});
+test('a layout part of a later kit shows its own rows and its children as text', () => {
+  const { desk } = open();
+  const columns = [{ name: 'title', type: 'text' }];
+  const split = { component: 'split', version: '1.0.0', data: { label: 'Loans', source: { source: 'loans', columns: ['title'] } }, children: [PAST.card.content.fill] };
+  const replay = showReplay(desk, { ...PAST.area, contracts: { split: '1.0.0', card: PAST.card.contracts.card }, content: { kind: 'compose', area: 'answer', root: split },
+    sources: [{ at: 'content.root', name: 'loans', version: 'v1', columns, view: {}, rows: [{ title: 'A stored row' }], total: 4 }] }, { session: ANA });
+  assert.deepEqual([replay.errors, replay.state], [[], 'partial']);
+  const words = shown(desk);
+  const at = ['split 1.0.0', 'A stored row', 'The record has 1 of 4 rows.', TEXT].map((each) => words.indexOf(each));
+  assert.ok(at.every((from, index) => from >= 0 && (index === 0 || from > at[index - 1])), `${at} ${words}`);
+  leave(desk);
+});
 for (const [name, value] of Object.entries(PAST)) {
   for (const [how, end] of Object.entries(ENDS)) {
     if (how === 'a shared record of another tab') continue;
