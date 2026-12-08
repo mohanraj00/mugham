@@ -35,12 +35,14 @@ Press `Renew`. The button shows the receipt of the synthetic service. In an appl
 
 The one-file kit comes with release 1.3.0. Its files are `dist/mugham.js` and `dist/mugham.css`. The module contains the kit and its catalog. The stylesheet contains the tokens and page styles. The [entry module](../../src/mugham.js) lists the exports. Use `defineComponents()` for the kit elements and `defineThread()` for the thread.
 
-For the CDN include, put the module tag with `integrity` and `crossorigin="anonymous"` before the application module. In the application module, use `await import(...)` with the exact URL of the checked tag. Keep this import in the module body and keep the scripts in this order. The browser uses the same module for both scripts. When you change the release, use the URL and both integrity values from that release.
+For the CDN include, put the import map before the first module script. The map gives the pinned URL of `mugham` and the integrity value for that URL. Import from `mugham` in the application module. The integrity value applies also to an import of the full URL and to a later import after a failure. When you change the release, use the URLs and both integrity values from that release.
+
+The compatibility data lists support for the import map's `integrity` key from Chrome 127, Firefox 138 and Safari 18. The project tests this check only in Chromium. Chrome 123 through 126 and Safari 17.2 through 17.x can load the kit without the module integrity check. If your page needs checked files in every browser, verify your copy with the release attestation and serve it from the origin of the page.
 
 ## CDN limits
 
 - A third-party CDN gets a request from each visitor's browser when it loads the kit from that CDN.
-- If your page has a Content Security Policy, permit the CDN origin in the script and style directives. Permit the inline application script with a nonce or hash if the policy requires it.
+- If your page has a Content Security Policy, permit the CDN origin in the script and style directives. Permit the inline import map and application script with nonces or hashes.
 - Serve the offline service worker from the origin of the page. The [offline queue guide](operations/queue-an-action-offline.md) gives the queue and worker steps.
 - For a page with private data, serve your own copy of the files from the origin of the page.
 

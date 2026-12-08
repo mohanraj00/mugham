@@ -57,16 +57,14 @@ class ReleaseWorkflowTest(unittest.TestCase):
             self.assertEqual(CODE.count(word), 1, word)
         self.assertNotIn('write-all', CODE)
 
-    def test_each_uploaded_build_file_is_a_subject_of_the_attestation(self):
+    def test_only_the_archives_and_kit_files_are_attested(self):
         step = CODE[CODE.index('uses: ' + ATTEST):]
         step = step[:step.index('\n      - ')]
         subjects = [line.strip() for line in block(step, 'subject-path', 10).splitlines() if line.strip()]
         self.assertEqual(subjects, ['${{ runner.temp }}/archive/mugham.tar',
                                     '${{ runner.temp }}/archive/${{ steps.archives.outputs.set }}',
                                     '${{ runner.temp }}/archive/mugham.js',
-                                    '${{ runner.temp }}/archive/mugham.js.sha256',
-                                    '${{ runner.temp }}/archive/mugham.css',
-                                    '${{ runner.temp }}/archive/mugham.css.sha256'])
+                                    '${{ runner.temp }}/archive/mugham.css'])
         # The second subject is the conformance archive that the build step found and that the upload step names.
         self.assertIn('        id: archives\n', CODE)
         self.assertEqual(CODE.count('echo "set=$SET" >> "$GITHUB_OUTPUT"'), 1)

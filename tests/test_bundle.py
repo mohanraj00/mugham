@@ -1,6 +1,9 @@
 """Check the supported module forms and the release files."""
+import base64
+import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -127,8 +130,10 @@ export { local, other, template, pattern, inline, escaped };
             doc = (self.root / name).read_text()
             self.assertTrue(doc.startswith('Before\n'))
             self.assertTrue(doc.endswith('After\n'))
-            self.assertIn('@v1.3.0/dist/mugham.js', doc)
-            self.assertEqual(doc.count('integrity="sha256-'), 2)
+            self.assertEqual(bundle.BLOCK.findall(doc), [bundle.include(
+                'https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.3.0/dist', files)])
+        self.check_import_map(bundle.include('http://127.0.0.1:8145/files', files),
+                              'http://127.0.0.1:8145/files', files)
         path = self.root / bundle.DOCS[0]
         path.write_text(path.read_text().replace('sha256-', 'sha256-X', 1))
         with self.assertRaisesRegex(bundle.BundleError, 'marked block differs'):
@@ -139,3 +144,14 @@ export { local, other, template, pattern, inline, escaped };
         (self.root / 'dist/mugham.js').write_bytes(files['mugham.js'] + b' ')
         with self.assertRaisesRegex(bundle.BundleError, 'dist/mugham.js differs'):
             bundle.release_files(self.root, files)
+
+    def check_import_map(self, block, base, files):
+        url = base + '/mugham.js'
+        integrity = {base + '/' + name: 'sha256-' + base64.b64encode(hashlib.sha256(data).digest()).decode()
+                     for name, data in files.items()}
+        match = re.search(r'<script type="importmap">\s*(.*?)\s*</script>\s*<script type="module">', block, re.S)
+        self.assertIsNotNone(match)
+        self.assertEqual(json.loads(match[1]), {'imports': {'mugham': url}, 'integrity': {url: integrity[url]}})
+        self.assertIn("import { defineComponents, mount, onAction } from 'mugham';", block)
+        self.assertNotRegex(block, r'<script[^>]*\bsrc=')
+        self.assertIn(f'href="{base}/mugham.css"\n  integrity="{integrity[base + "/mugham.css"]}" crossorigin="anonymous"', block)

@@ -286,7 +286,7 @@ def run(folder, command, kit=None, since=None, kinds=None, full_text=False, time
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--kit', help='the folder of a kit, with its src and catalog folders')
-    parser.add_argument('--bundle', help='run the kit driver with this mugham.js module')
+    parser.add_argument('--bundle', help='run the kit driver with this conformance test bundle')
     parser.add_argument('--validator', help='the command of a second validator. It reads requests and writes answers')
     parser.add_argument('--set', default='v1', help='the folder of the set, for example v1')
     parser.add_argument('--since', help='run only the cases of this release and the earlier releases')

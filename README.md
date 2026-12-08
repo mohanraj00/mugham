@@ -51,6 +51,8 @@ The card shows `Field guide to moss` and `Author: agent, loan-helper`. Press `Re
 
 The one-file kit comes with release 1.3.0. For CDN limits, a local copy or an inline page, read the [one-file guide](docs/guides/one-file.md).
 
+The 1.3.0 CDN include uses an import map before the first module script. The compatibility data lists support for its `integrity` key from Chrome 127, Firefox 138 and Safari 18. The project tests this check only in Chromium. Chrome 123 through 126 and Safari 17.2 through 17.x can load the kit without the module integrity check. If your page needs checked files in every browser, verify a copy of the release files and serve it from the origin of the page. If your page has a Content Security Policy, permit the inline import map with a nonce or a hash.
+
 ### Run the local examples
 
 Clone the repository and go to its root.
@@ -170,7 +172,7 @@ Each fixture API also has its own command and default port. Run the command, and
 
 Each release has the archive `mugham.tar` and its `mugham.tar.sha256` file as release assets. Two builds of the same source give the same bytes. The release publishes no package ([decision 0004](docs/decisions/0004-package.md)).
 
-From release 1.3.0, the tag also has `dist/mugham.js`, `dist/mugham.css` and their manifest. The release assets include both kit files and their SHA-256 files. The release attestation covers them. [Decision 0015](docs/decisions/0015-one-file.md) gives the build and release steps.
+From release 1.3.0, the tag also has `dist/mugham.js`, `dist/mugham.css` and their manifest. The release assets include both kit files and their SHA-256 files. The release attestation covers the JavaScript and CSS files. [Decision 0015](docs/decisions/0015-one-file.md) gives the build and release steps.
 
 ### Verify a release archive
 

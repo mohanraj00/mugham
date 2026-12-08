@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 if (process.argv.length < 3 || process.argv.length > 4) {
-  console.error('usage: node kit.mjs path/to/kit [path/to/mugham.js]');
+  console.error('usage: node kit.mjs path/to/kit [path/to/test-bundle.mjs]');
   process.exit(2);
 }
 const kit = pathToFileURL(resolve(process.argv[2]) + '/');

@@ -23,4 +23,10 @@ The script accepts named imports, named export lists and re-exports, named const
 
 Use `dist/` in the GitHub tag from release 1.3.0. A normal change commits no generated distribution files. The constitution's rule against generated binaries applies. The two distribution files are text. Only the release preparation writes them to `dist/`, with a manifest and the matching CDN includes in the README and guide. See the [release preparation steps](../guides/one-file.md#prepare-a-release).
 
-The release workflow checks the files and the includes against a fresh build. It attaches the two kit files with their SHA-256 files. The existing build provenance attestation covers those files. The separate modules and the release archives stay available.
+The release workflow checks the files and the includes against a fresh build. It attaches the two kit files with their SHA-256 files. The existing build provenance attestation covers the JavaScript and CSS files. The separate modules and the release archives stay available.
+
+## CDN include
+
+Use an import map with an `integrity` entry for the pinned module URL. Put the map before the first module script. The application script uses a static import of `mugham`. The map applies the same check to each import of the URL, including an import after a failure.
+
+The rejected form had a module tag with `src` and `integrity`, then a separate `import()` of the URL. A browser can fetch the file again after a failed fetch. The later import has no integrity value of its own. The [HTML standard change](https://github.com/whatwg/html/pull/10327) permits a new fetch after an HTTP error. The project has no evidence that each browser keeps an integrity failure in the module map. The CDN include puts the integrity value on the URL in the map.

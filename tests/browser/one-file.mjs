@@ -1,23 +1,13 @@
-// The checked module loads once. A changed byte refuses both scripts. The inline page asks for no kit file.
+// The import map checks each import. The inline page asks for no kit file.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT, evaluate, newPage, open, sleep, startChrome } from '../../tools/browser_check.mjs';
 
-const integrity = (bytes) => 'sha256-' + createHash('sha256').update(bytes).digest('base64');
-const pageCode = `
-defineComponents();
-const card = mount('card', { title: 'Field guide to moss' }, { actor: { type: 'agent', id: 'loan-helper' }, parent: document.querySelector('main') });
-onAction(card, (tool) => ({ ok: tool === 'loan.renew', message: 'The service processed the request.' }));
-mount('action-button', { label: 'Renew' }, { parent: card, slot: 'actions', action: { tool: 'loan.renew', label: 'Renew' } });
-`;
-const page = (style, script) => `<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Library loan</title>
-${style}<main></main>${script}</html>`;
+const IMPORT_MAP = /<script type="importmap">\n([\s\S]*?)\n<\/script>/;
 const button = "document.querySelector('mu-action-button')?.shadowRoot.querySelector('button')";
 const steps = [];
 const step = (name, ok, detail) => steps.push({ name, ok: Boolean(ok), detail });
@@ -30,6 +20,29 @@ async function listen(handler, servers) {
     server.listen(0, '127.0.0.1', ready);
   });
   return `http://127.0.0.1:${server.address().port}`;
+}
+
+function htmlOf(block) {
+  const match = /^```html\n([\s\S]*?)^```$/m.exec(block);
+  assert(match, 'the release block has an HTML example');
+  return match[1];
+}
+
+async function retryImport(session, id, name) {
+  const source = `import(${JSON.stringify(name)}).then(() => finishKitImport(true), () => finishKitImport(false));`;
+  return evaluate(session, id, `new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    const timer = setTimeout(() => reject(new Error('the import did not finish')), 5000);
+    window.finishKitImport = (loaded) => {
+      clearTimeout(timer);
+      delete window.finishKitImport;
+      script.remove();
+      resolve(loaded);
+    };
+    script.type = 'module';
+    script.textContent = ${JSON.stringify(source)};
+    document.head.append(script);
+  })`);
 }
 
 async function showCard(session, id, name) {
@@ -72,36 +85,53 @@ async function main() {
   const servers = [];
   let chrome;
   try {
+    const files = new Map();
+    const cdn = await listen((req, res) => {
+      if (!files.has(req.url)) return res.writeHead(404).end();
+      res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store',
+        'Content-Type': req.url.endsWith('.css') ? 'text/css' : 'text/javascript' }).end(files.get(req.url));
+    }, servers);
     const out = join(work, 'out');
-    const built = spawnSync(process.env.PYTHON || 'python3', ['-B', 'tools/bundle.py', '--out', out], { cwd: ROOT, encoding: 'utf8' });
+    const built = spawnSync(process.env.PYTHON || 'python3', ['-B', '-c', `
+import json
+from pathlib import Path
+import sys
+sys.path.insert(0, 'tools')
+import bundle
+
+files = bundle.assets(bundle.build.ROOT)
+bundle.write_assets(Path(sys.argv[1]), files)
+print(json.dumps({mode: bundle.include(sys.argv[2] + '/' + mode, files) for mode in ('checked', 'changed')}))
+`, out, cdn], { cwd: ROOT, encoding: 'utf8' });
     assert.equal(built.status, 0, built.error?.message || built.stderr);
+    const blocks = JSON.parse(built.stdout);
     const js = readFileSync(join(out, 'mugham.js'));
     const css = readFileSync(join(out, 'mugham.css'));
+    assert.equal(js.subarray(0, 3).toString(), '// ');
+    // Change one byte in the first comment. The module can still run.
     const changed = Buffer.from(js);
     changed[3] ^= 1;
-    const cdn = await listen((req, res) => {
-      const files = { '/mugham.js': js, '/changed.js': changed, '/mugham.css': css };
-      if (!Object.hasOwn(files, req.url)) return res.writeHead(404).end();
-      res.writeHead(200, { 'Access-Control-Allow-Origin': '*',
-        'Content-Type': req.url.endsWith('.css') ? 'text/css' : 'text/javascript' }).end(files[req.url]);
-    }, servers);
+    files.set('/checked/mugham.js', js);
+    files.set('/changed/mugham.js', changed);
+    for (const mode of ['checked', 'changed']) files.set(`/${mode}/mugham.css`, css);
+    const changedURL = cdn + '/changed/mugham.js';
+    const pages = Object.fromEntries(Object.entries(blocks).map(([mode, block]) => ['/' + mode, htmlOf(block)]));
+    assert.match(pages['/changed'], IMPORT_MAP);
+    pages['/control'] = pages['/changed'].replace(IMPORT_MAP, (_, text) => {
+      const map = JSON.parse(text);
+      assert.equal(map.imports.mugham, changedURL);
+      assert(Object.hasOwn(map.integrity, changedURL));
+      delete map.integrity;
+      return `<script type="importmap">\n${JSON.stringify(map, null, 2)}\n</script>`;
+    });
+    pages['/inline'] = pages['/checked']
+      .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>\n${css}\n</style>`)
+      .replace(IMPORT_MAP, '')
+      .replace(/<script type="module">\nimport (\{[^}]+\}) from 'mugham';\n([\s\S]*?)<\/script>/,
+        (_, names, app) => `<script type="module">\n${js}\n{\nconst ${names} = mughamKit;\n${app}}\n</script>`);
     const site = await listen((req, res) => {
-      let html;
-      if (req.url === '/inline') {
-        html = page(`<style>${css}</style>`, `<script type="module">\n${js}\n{ const { defineComponents, mount, onAction } = mughamKit; ${pageCode} }\n</script>`);
-      } else if (req.url === '/checked' || req.url === '/changed') {
-        const url = cdn + (req.url === '/changed' ? '/changed.js' : '/mugham.js');
-        html = page(`<link rel="stylesheet" href="${cdn}/mugham.css" integrity="${integrity(css)}" crossorigin="anonymous">`,
-          `<script id="kit" type="module" src="${url}" integrity="${integrity(js)}" crossorigin="anonymous"></script>
-<script type="module">
-try {
-  const { defineComponents, mount, onAction } = await import(document.getElementById('kit').src);
-  ${pageCode}
-  window.result = 'loaded';
-} catch (error) { window.result = 'refused'; }
-</script>`);
-      } else return res.writeHead(404).end();
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
+      if (!Object.hasOwn(pages, req.url)) return res.writeHead(404).end();
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(pages[req.url]);
     }, servers);
 
     const started = await startChrome(join(work, 'profile'));
@@ -109,13 +139,6 @@ try {
     const { session } = started;
     const { sessionId: id } = await newPage(session);
     for (const domain of ['Page', 'Runtime', 'Network', 'Profiler']) await session.send(domain + '.enable', {}, id);
-    await session.send('Page.addScriptToEvaluateOnNewDocument', { source: `
-      for (const event of ['load', 'error']) {
-        document.addEventListener(event, ({ target }) => {
-          if (target.id === 'kit') window.kitEvent = event;
-        }, true);
-      }
-    ` }, id);
     await session.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 760, deviceScaleFactor: 1, mobile: false }, id);
     const requests = [];
     session.listeners.push(({ method, params, sessionId }) => {
@@ -128,24 +151,37 @@ try {
         item.functions.some((fn) => fn.ranges.some((range) => range.count > 0)));
     };
 
-    for (const mode of ['checked', 'changed', 'inline']) {
+    const defined = () => evaluate(session, id, "Boolean(customElements.get('mu-card') || document.querySelector('mu-card'))");
+    for (const mode of ['checked', 'changed', 'control', 'inline']) {
       requests.length = 0;
       await open(session, id, site + '/' + mode);
       if (mode !== 'inline') {
-        for (let tries = 0; tries < 100 && !await evaluate(session, id, 'window.result'); tries++) await sleep(50);
-        const { result, kitEvent } = await evaluate(session, id, '({ result: window.result, kitEvent: window.kitEvent })');
-        const url = cdn + (mode === 'changed' ? '/changed.js' : '/mugham.js');
-        const loads = requests.filter((request) => request === url).length;
+        const url = mode === 'checked' ? cdn + '/checked/mugham.js' : changedURL;
+        const count = () => requests.filter((request) => request === url).length;
+        const loads = count();
         const evaluated = await ran(url);
+        const card = await defined();
         if (mode === 'changed') {
-          const defined = await evaluate(session, id, "Boolean(customElements.get('mu-card') || document.querySelector('mu-card'))");
-          step('a changed byte refuses both scripts before the kit runs',
-            kitEvent === 'error' && loads === 1 && result === 'refused' && !evaluated && !defined,
-            { kitEvent, loads, result, evaluated, defined });
+          step('the static import refuses the changed bytes', loads > 0 && !evaluated && !card, { loads, evaluated, card });
+          for (const name of ['mugham', url]) {
+            const before = count();
+            const loaded = await retryImport(session, id, name);
+            const evaluated = await ran(url);
+            const card = await defined();
+            step('the retry refuses ' + name, !loaded && !evaluated && !card,
+              { loads: count() - before, loaded, evaluated, card });
+          }
           continue;
         }
-        step('the second script uses the same checked module',
-          kitEvent === 'load' && loads === 1 && evaluated && result === 'loaded', { kitEvent, loads, result, evaluated });
+        step(mode === 'checked' ? 'the documented include runs the checked bytes' : 'the control runs the changed bytes',
+          loads > 0 && evaluated && card, { loads, evaluated, card });
+        if (mode === 'control') {
+          for (const name of ['mugham', url]) {
+            const before = count();
+            const loaded = await retryImport(session, id, name);
+            step('the control can import ' + name, loaded, { loads: count() - before });
+          }
+        }
       } else {
         const files = requests.filter((url) => url !== site + '/inline' && url !== site + '/favicon.ico');
         step('the inline page asks for no kit file', files.length === 0, files);

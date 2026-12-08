@@ -57,9 +57,7 @@ jobs:
             ${{ runner.temp }}/archive/mugham.tar
             ${{ runner.temp }}/archive/${{ steps.archives.outputs.set }}
             ${{ runner.temp }}/archive/mugham.js
-            ${{ runner.temp }}/archive/mugham.js.sha256
             ${{ runner.temp }}/archive/mugham.css
-            ${{ runner.temp }}/archive/mugham.css.sha256
       - name: Attach the files to the release
         env:
           GH_TOKEN: ${{ github.token }}

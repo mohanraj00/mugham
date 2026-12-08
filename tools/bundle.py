@@ -451,10 +451,11 @@ def write_assets(out, files):
         (out / name).write_bytes(data)
 
 
-def include(release, files):
-    base = f'https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v{release}/dist'
+def include(base, files):
     integrity = {name: 'sha256-' + base64.b64encode(hashlib.sha256(data).digest()).decode('ascii')
                  for name, data in files.items()}
+    module = base + '/mugham.js'
+    import_map = json.dumps({'imports': {'mugham': module}, 'integrity': {module: integrity['mugham.js']}}, indent=2)
     return f'''Save this page as `loan.html`. Open it in a browser.
 
 ```html
@@ -466,10 +467,11 @@ def include(release, files):
 <link rel="stylesheet" href="{base}/mugham.css"
   integrity="{integrity['mugham.css']}" crossorigin="anonymous">
 <main></main>
-<script id="kit" type="module" src="{base}/mugham.js"
-  integrity="{integrity['mugham.js']}" crossorigin="anonymous"></script>
+<script type="importmap">
+{import_map}
+</script>
 <script type="module">
-const {{ defineComponents, mount, onAction }} = await import(document.getElementById('kit').src);
+import {{ defineComponents, mount, onAction }} from 'mugham';
 defineComponents();
 const card = mount('card', {{ title: 'Field guide to moss' }}, {{
   actor: {{ type: 'agent', id: 'loan-helper' }}, parent: document.querySelector('main')
@@ -499,7 +501,7 @@ def release_files(root, files, *, prepare=False, required=False):
     outputs = {**files, 'manifest.json': (json.dumps(manifest, indent=2, sort_keys=True) + '\n').encode('utf-8')}
     if dist.exists() and set(path.name for path in dist.iterdir()) - outputs.keys():
         raise BundleError('dist/ contains extra files')
-    block = include(release, files)
+    block = include(f'https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v{release}/dist', files)
     docs = {}
     for name in DOCS:
         source = tracked.text(name)

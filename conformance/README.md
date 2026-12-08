@@ -67,14 +67,14 @@ The runner prints a JSON report. The exit code is 0 if each case passed, 1 if a 
 
 In a checkout of the repository, the kit is the root folder: `python3 -I conformance/run.py --kit .`.
 
-To run the set with the one-file kit, add `--bundle path/to/mugham.js`. Keep `--kit` set to the same release so the runner can read the short contracts that are inputs to the `resolve` cases. The driver gets its validators and queue from the bundle.
+The one-file conformance test runs with `node --test tests/bundle/bundle.test.mjs`. It builds the same kit modules with an entry that also gives the test driver its validators. The driver runs that build in Node.js. The short contracts for the `resolve` cases come from the kit checkout.
 
 ## Options
 
 | Option | Result |
 |---|---|
 | `--kit FOLDER` | The folder of the kit, with its `src` and `catalog` folders. With no `--validator`, the runner tests this kit. |
-| `--bundle FILE` | Load `mugham.js` in the kit driver. Use with `--kit`. |
+| `--bundle FILE` | Load a conformance test bundle in the kit driver. Use with `--kit`. |
 | `--validator COMMAND` | The command of a second validator. The runner starts it one time, with no shell. |
 | `--since RELEASE` | Run only the cases that have a `since` value of this release or of an earlier release. |
 | `--kind KIND` | Run only one kind of case. You can give the option more than one time. |

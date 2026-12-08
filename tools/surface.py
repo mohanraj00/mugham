@@ -26,7 +26,6 @@ PART = re.compile(r'`([a-z0-9-]+)`(\\\*)?')
 EXPORTED = re.compile(r'^\| `(mu-[a-z0-9-]+)` \| `(mu-[a-z0-9-]+)` \| `([a-z0-9-]+)` \| `([a-z0-9-]+)` \|$', re.M)
 EXPORT_NAME = re.compile(r'^export (?:async )?(?:function|const|class) ([A-Za-z_$][\w$]*)', re.M)
 EXPORT_LIST = re.compile(r'^export \{([^}]*)\}', re.M)
-ONE_FILE = 'src/mugham.js'
 
 
 def read(name):
@@ -144,8 +143,6 @@ def refusal_errors(snapshot):
 
 def export_errors(snapshot):
     errors = []
-    if ONE_FILE not in snapshot['complete']:
-        errors.append('exports.json: the one-file module is new. ' + ADD)
     for path, names in snapshot['functions'].items():
         if not (ROOT / path).is_file():
             errors.append('exports.json: the module %s is not in the kit. %s' % (path, MAJOR))
@@ -191,9 +188,6 @@ def write():
     names['names'] = sorted(set(names['names']) | set(current_tokens()))
     (SURFACE / 'tokens.json').write_text(dump(names), encoding='utf-8')
     exports = read('exports.json')
-    if ONE_FILE not in exports['complete']:
-        exports['complete'].append(ONE_FILE)
-        exports['functions'][ONE_FILE] = []
     for path in exports['complete']:
         exports['functions'][path] = sorted(set(exports['functions'][path]) | set(exports_of(path)))
     (SURFACE / 'exports.json').write_text(dump(exports), encoding='utf-8')
