@@ -2,7 +2,7 @@
 // locale, and two actors are different also if their texts are equal. tests/browser/marked-locale.js covers the real page.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fill, setLocale } from '../src/kit.js';
+import { fill, setLocale, validateReplay } from '../src/kit.js';
 
 // Model the render tree. The browser checks cover the slot, keyboard and themes.
 class TestNode extends EventTarget {
@@ -71,6 +71,10 @@ globalThis.customElements = {
 
 const { define } = await import('../src/components/index.js');
 const { MuThread } = await import('../src/thread/index.js');
+// The check of a record shows no text, so the page can set the locale after it. Else the next call throws.
+const early = validateReplay({ format: 1, captured: '2026-12-05T10:00:00.000Z', kit: '1.2.1', theme: 'default', contracts: { 'old-panel': '1.0.0', image: '1.0.0' }, sources: [],
+  content: { kind: 'arrange', region: 'answer', items: [{ component: 'old-panel', version: '1.0.0', data: {}, slots: { authorship: { type: 'agent', id: 'a-1' } } },
+    { component: 'image', version: '1.0.0', data: { url: 'https://images.example/a.png', alt: 'A map', width: 4, height: 3 }, slots: { authorship: { type: 'agent', id: 'a-1' } } }] }, fixed: [] });
 setLocale('de-DE', { texts: { 'approval.approve': 'Genehmigen', 'approval.reject': 'Ablehnen', 'author.short': 'Von {type}s{id}', 'author.human': 'Person',
   'author.agent': 'Persons', 'run.steps': 'Laufschritte', 'run.earlier': { one: '{count} früher: {label}', other: '{count} früher: {label}' },
   'upload.remove': 'Entfernen', 'upload.remove_name': '{name} entfernen', 'upload.refused': '{reason} ({name})', 'upload.bad_type': 'Falscher Typ. Erlaubt: {types}.',
@@ -162,6 +166,10 @@ test('a translation puts the name of a file after the reason, and it names the R
   assert.match(shown(node.shadowRoot), /Falscher Typ\. Erlaubt: \.txt\. \(photo\.png\)/);
   const remove = part(node.shadowRoot, 'remove');
   assert.deepEqual([shown(remove), remove.getAttribute('aria-label')], ['Entfernen', 'report.txt entfernen']);
+});
+
+test('a page checks a replay record before it sets the locale', () => {
+  assert.deepEqual(early, []);
 });
 
 test('a translation puts the value of a chart point first', () => {

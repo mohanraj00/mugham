@@ -210,14 +210,14 @@ export function validateReplay(value) {
 // A list of texts with no text two times. Two keys can have the same words in a locale, and they are two texts.
 export const distinct = (texts) => [...new Map(texts.map((text) => [`${text.key ?? ''} ${text}`, text])).values()];
 
-// The reason to show a fill as text, or null.
+// The reason to show a fill as text: the arguments of t(), or null. The check of a record shows no text, so it does not call t().
 function asTextReason(record, at, fill) {
   const parts = nested(fill);
   const old = parts.find(({ component, version }) => !available(component, record.contracts[component]) || !available(component, version));
-  if (old) return t('replay.no_component', { component: old.component, version: record.contracts[old.component] });
+  if (old) return ['replay.no_component', { component: old.component, version: record.contracts[old.component] }];
   const known = valuesAt(record, at)?.values ?? {};
-  if (bindNames(fill).some((name) => !own(known, name))) return t('replay.no_value');
-  return parts.some(({ component }) => component === 'image') ? t('replay.no_image') : null;
+  if (bindNames(fill).some((name) => !own(known, name))) return ['replay.no_value'];
+  return parts.some(({ component }) => component === 'image') ? ['replay.no_image'] : null;
 }
 
 // What a replay of a valid record misses: { reasons, asText }. asText has the path of each fill that shows as text.
@@ -229,7 +229,8 @@ export function missingParts(record, { theme = 'default', components = [] } = {}
   const other = theme === record.theme ? null : t('replay.no_theme', { theme: record.theme });
   for (const { at, fill } of fillsOf(record)) {
     const code = nested(fill).find(({ component }) => registeredTag(component) && !components.includes(component));
-    const reason = asTextReason(record, at, fill) ?? (code ? t('replay.not_permitted', { component: code.component }) : other);
+    const problem = asTextReason(record, at, fill);
+    const reason = problem ? t(...problem) : (code ? t('replay.not_permitted', { component: code.component }) : other);
     if (!reason) continue;
     reasons.push(reason);
     asText.add(at);
