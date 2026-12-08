@@ -80,10 +80,11 @@ export async function replayTree() {
     { ...node('editable-form', { title: 'Change', submit_label: 'Save', fields: [fill('field', { name: 'person', label: 'Name', value: 'stored' })] }), action: 'change' }];
   const desk = surface(root, declaration({ sources: { payments: ['due', 'amount'] },
     actions: { 'pay-now': { tool: 'loans.pay', label: 'Pay now' }, close: { tool: 'loans.close', label: 'Close', confirm: { message: 'Close the loan?', label: 'Close it' } },
-      proof: { tool: 'loans.proof', label: 'Proof' },
+      proof: { tool: 'loans.proof', label: 'Proof', accept: ['.txt'], max_size: 1000, max_files: 1 },
       change: { tool: 'loans.change', label: 'Save', title: 'Change', arguments: {}, editable: { person: 'Name' } } },
     compose: [{ name: 'answer', allow, children: { stack: allow, grid: allow, tabs: allow }, max_depth: 6, max_nodes: 60 }] }));
   const errors = [desk.compose(tree(stack(views({ selected: 'two' }, payments('Payments'), card('In the second view', { summary: 'Text', follow_up: { followUp: 'ask', label: 'Ask' } })), ...controls)))];
+  if (errors.flat().length) throw new Error(texts(errors.flat()).join('; '));
   const options = { versions: { payments: 'v1' } };
   await pause();
   const closed = captureReplay(area, options);

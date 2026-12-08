@@ -108,6 +108,7 @@ class Page extends EventTarget {
   matches(selector) {
     if (selector === '*') return true;
     if (selector === '[data-mu-region]') return this.dataset.muRegion !== undefined;
+    if (selector === '[data-mu-density]') return this.dataset.muDensity !== undefined;
     if (selector.startsWith('.')) return this.classList.contains(selector.slice(1));
     const part = /^\[part="(.+)"\]$/.exec(selector);
     return part ? this.getAttribute('part') === part[1] : this.tag === selector;
@@ -3261,6 +3262,30 @@ test('a replay copies each token that a density changes', () => {
     const [, block] = new RegExp(`\\[data-mu-density="${density}"\\][^{]*\\{([^}]*)\\}`).exec(css);
     assert.deepEqual([...block.matchAll(/(--mu-[a-z0-9-]+):/g)].map(([, name]) => name).sort(), [...DENSITY_TOKENS].sort(), density);
   }
+});
+test('a replay of a layout part with a density copies the tokens of the place and leaves no probe', () => {
+  const { desk } = open();
+  const value = structuredClone(PAST.area);
+  value.content.root.children[1].data.density = 'compact';
+  const { CSSStyleSheet: Sheet, getComputedStyle: computed } = globalThis;
+  const set = [];
+  const probes = [];
+  globalThis.CSSStyleSheet = class { cssRules = []; replaceSync() {}
+    insertRule(rule) { this.cssRules.unshift({ style: { setProperty: (name, token) => set.push([rule, name, token]) } }); return 0; } };
+  globalThis.getComputedStyle = (node) => {
+    probes.push([node.dataset.muDensity, node.parentNode === desk, node.hidden]);
+    return { getPropertyValue: (name) => `value of ${name}` };
+  };
+  try {
+    const replay = showReplay(desk, value, { session: ANA });
+    assert.deepEqual([replay.errors, replay.state], [[], 'full']);
+  } finally {
+    Object.assign(globalThis, { CSSStyleSheet: Sheet, getComputedStyle: computed });
+  }
+  assert.deepEqual(probes, [['compact', true, true]]);
+  assert.deepEqual(set, DENSITY_TOKENS.map((name) => ['[data-mu-density="compact"] {}', name, `value of ${name}`]));
+  assert.deepEqual(desk.children.map((node) => node.tag), ['mu-replay']);
+  leave(desk);
 });
 test('a layout part of a later kit shows its own rows and its children as text', () => {
   const { desk } = open();

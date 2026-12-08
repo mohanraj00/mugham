@@ -168,7 +168,9 @@ function copyDensity(parent, root) {
   if (!names.size) return;
   const rules = new CSSStyleSheet();
   for (const name of names) {
-    const probe = el('div', { 'data-mu-density': name, hidden: '' });
+    const probe = el('div');
+    probe.hidden = true;
+    probe.dataset.muDensity = name;
     parent.append(probe);
     const values = getComputedStyle(probe);
     const { style } = rules.cssRules[rules.insertRule(`[data-mu-density="${name}"] {}`)];
