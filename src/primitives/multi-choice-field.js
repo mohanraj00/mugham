@@ -1,3 +1,4 @@
+import { t } from '../locale.js';
 import { el, sheet } from '../render/dom.js';
 import { multiChoiceCountLimit } from '../render/validate.js';
 import { ChoiceList, CHOICE_LIST_CSS } from './choice-list.js';
@@ -64,7 +65,7 @@ export class MuMultiChoiceField extends FieldElement {
     const limit = multiChoiceCountLimit(value.length, data);
     if (!limit) return null;
     const count = data[limit];
-    return `Select at ${limit === 'min_items' ? 'least' : 'most'} ${count} ${count === 1 ? 'choice' : 'choices'}.`;
+    return limit === 'min_items' ? t('field.choices_min', { count }) : t('field.choices_max', { count });
   }
 
   disconnectedCallback() {
@@ -109,7 +110,7 @@ export class MuMultiChoiceField extends FieldElement {
     const updateTags = () => {
       const buttons = [];
       const nodes = this.read().map((choice, index) => {
-        const button = el('button', { type: 'button', part: 'remove', 'aria-label': 'Remove ' + choice }, '×');
+        const button = el('button', { type: 'button', part: 'remove', 'aria-label': t('field.remove', { name: choice }) }, '×');
         button.disabled = Boolean(data.disabled);
         button.addEventListener('click', () => {
           if (button.disabled || !this.#selected.has(choice)) return;

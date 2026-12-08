@@ -6,6 +6,7 @@ import { BOUND_CONTEXT, bindingErrors, boundDiagnostics, contextOf, isBindValue 
 import { producerErrors } from '../envelope/envelope.js';
 import { LAYOUT_PARTS, MAX_TREE_DEPTH, MAX_TREE_NODES, childListDiagnostics, limitDiagnostics, nodeProblem, tabsDiagnostics } from '../render/compose.js';
 import { diagnostic, errorTexts } from '../render/diagnostics.js';
+import { t } from '../locale.js';
 import { STORED_GROUPS, groupValue } from '../render/group.js';
 import { BRAND, CONTRACTS, registeredTag } from '../render/registry.js';
 import { VIEW_OPERATIONS, bindSource, checkView, matches, sourceShapeErrors } from '../render/source.js';
@@ -259,35 +260,39 @@ export function validateReplay(value) {
   return readReplay(value).errors;
 }
 
-// The reason to show a fill as text, or null.
+// A list of texts with no text two times. Two keys can have the same words in a locale, and they are two texts.
+export const distinct = (texts) => [...new Map(texts.map((text) => [`${text.key ?? ''} ${text}`, text])).values()];
+
+// The reason to show a fill as text: the arguments of t(), or null. The check of a record shows no text, so it does not call t().
 function asTextReason(record, at, fill) {
   // A layout part takes no bound value and no fill in its data, so the fill check must refuse them.
   const layout = LAYOUT_PARTS.includes(fill.component);
   const parts = layout ? [fill] : nested(fill);
   const old = parts.find(({ component, version }) => !available(component, record.contracts[component]) || !available(component, version));
-  if (old) return `The component ${old.component} ${record.contracts[old.component]} is not available.`;
+  if (old) return ['replay.no_component', { component: old.component, version: record.contracts[old.component] }];
   const known = valuesAt(record, at)?.values ?? {};
-  if (!layout && bindNames(fill).some((name) => !own(known, name))) return 'The record does not contain each bound value.';
-  return parts.some(({ component }) => component === 'image') ? 'The record does not contain the image file.' : null;
+  if (!layout && bindNames(fill).some((name) => !own(known, name))) return ['replay.no_value'];
+  return parts.some(({ component }) => component === 'image') ? ['replay.no_image'] : null;
 }
 
 // What a replay of a valid record misses: { reasons, asText }. asText has the path of each fill that shows as text.
 // theme is the name of the theme that the page shows now. components has the names of the registered components that the page
 // permits in a replay. Each other one shows as text, because its element is page code.
 export function missingParts(record, { theme = 'default', components = [] } = {}) {
-  const reasons = new Set();
+  const reasons = [];
   const asText = new Set();
-  const other = theme === record.theme ? null : `The theme ${record.theme} is not available.`;
+  const other = theme === record.theme ? null : t('replay.no_theme', { theme: record.theme });
   // A layout part that shows as text has no element for its children, so each node below it also shows as text.
   const below = (at) => [...asText].some((path) => at.startsWith(`${path}.children[`));
   for (const { at, fill } of fillsOf(record)) {
     const code = nested(fill).find(({ component }) => registeredTag(component) && !components.includes(component));
-    const reason = asTextReason(record, at, fill) ?? (code ? `The page does not permit the component ${code.component} in a replay.` : other);
-    if (reason) reasons.add(reason);
+    const problem = asTextReason(record, at, fill);
+    const reason = problem ? t(...problem) : (code ? t('replay.not_permitted', { component: code.component }) : other);
+    if (reason) reasons.push(reason);
     if (reason || below(at)) asText.add(at);
   }
-  if (other) reasons.add(other);
-  return { reasons: [...reasons], asText };
+  if (other) reasons.push(other);
+  return { reasons: distinct(reasons), asText };
 }
 
 const isElement = (value) => value?.constructor?.[BRAND] === true;

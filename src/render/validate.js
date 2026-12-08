@@ -343,14 +343,14 @@ function outsideLimits(value, { earliest, latest }) {
 }
 
 export function dateRangeProblem([start, end], limits) {
-  for (const [index, label, date, message] of [
-    [0, 'start', start, 'Give a start date that exists.'],
-    [1, 'end', end, 'Give an end date that exists.'],
+  for (const [index, date, exists, outside] of [
+    [0, start, 'field.start_exists', 'field.start_outside'],
+    [1, end, 'field.end_exists', 'field.end_outside'],
   ]) {
-    if (!isDate(date)) return { index, message };
-    if (outsideLimits(date, limits)) return { index, message: 'The ' + label + ' date is outside the range.' };
+    if (!isDate(date)) return { index, key: exists };
+    if (outsideLimits(date, limits)) return { index, key: outside };
   }
-  return end < start ? { message: 'The end date is before the start date.' } : null;
+  return end < start ? { key: 'field.end_before_start' } : null;
 }
 
 function timeMinutes(value) {

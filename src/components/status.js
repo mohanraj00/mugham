@@ -1,12 +1,13 @@
 // One state from the application or service, with short text (catalog/status.json).
+import { t } from '../locale.js';
 import { MuElement } from '../primitives/base.js';
-import { el, sheet } from '../render/dom.js';
+import { authorLine, el, sheet } from '../render/dom.js';
 
 const STATES = Object.freeze({
-  pending: { label: 'Pending', className: 'label pending' },
-  passed: { label: 'Passed', className: 'label passed' },
-  failed: { label: 'Failed', className: 'label failed' },
-  unknown: { label: 'Unknown', className: 'label unknown' },
+  pending: { label: 'check.pending', className: 'label pending' },
+  passed: { label: 'check.passed', className: 'label passed' },
+  failed: { label: 'check.failed', className: 'label failed' },
+  unknown: { label: 'check.unknown', className: 'label unknown' },
 });
 
 export class MuStatus extends MuElement {
@@ -41,12 +42,10 @@ export class MuStatus extends MuElement {
 
   render(data) {
     const state = STATES[data.state];
-    const author = this.fill.slots.authorship;
-    const name = author.name ? ` (${author.name})` : '';
     // Validation accepts only the four fixed states. Text and author values make only text nodes.
     return [el('div', { class: 'status', role: 'group', 'aria-label': data.text, part: 'status' },
-      el('span', { class: state.className, part: 'label' }, state.label),
+      el('span', { class: state.className, part: 'label' }, t(state.label)),
       el('span', { class: 'text', part: 'text' }, data.text),
-      el('p', { class: 'authorship', part: 'authorship' }, `Author: ${author.type} ${author.id}${name}`))];
+      el('p', { class: 'authorship', part: 'authorship' }, authorLine(this.fill.slots.authorship)))];
   }
 }

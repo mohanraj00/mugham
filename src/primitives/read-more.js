@@ -1,6 +1,7 @@
 // Shared visual limit for text. The full text stays in the DOM and the accessibility tree.
 import { MuElement } from './base.js';
-import { el, sheet } from '../render/dom.js';
+import { t } from '../locale.js';
+import { el, setText, sheet } from '../render/dom.js';
 
 export const READ_MORE_LABELS = ['read-more-label', 'read-less-label'];
 export const READ_MORE_CSS = sheet(`
@@ -77,7 +78,7 @@ export class ReadMore {
 
   labels() {
     const key = this.#expanded ? 'read-less-label' : 'read-more-label';
-    this.button.textContent = this.#host.getAttribute(key)?.trim() || (this.#expanded ? 'Read less' : 'Read more');
+    setText(this.button, this.#host.getAttribute(key)?.trim() || (this.#expanded ? t('common.read_less') : t('common.read_more')));
   }
 
   update() {

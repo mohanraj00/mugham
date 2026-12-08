@@ -1,20 +1,22 @@
+import { t } from '../locale.js';
 import { MuElement } from '../primitives/base.js';
 import { BADGE_LABEL_CSS, badgeLabel } from '../primitives/badge.js';
-import { el, FLOATING_TOOLTIP_CSS, floatingTooltip, sheet } from '../render/dom.js';
+import { between, el, FLOATING_TOOLTIP_CSS, floatingTooltip, setText, sheet, showsText } from '../render/dom.js';
 
 const STATES = Object.freeze({
-  up: { text: 'Up', tone: 'success' },
-  refused: { text: 'Refused', tone: 'danger' },
-  unreachable: { text: 'Unreachable', tone: 'warning' },
+  up: { key: 'service.up', tone: 'success' },
+  refused: { key: 'service.refused', tone: 'danger' },
+  unreachable: { key: 'service.unreachable', tone: 'warning' },
 });
 
+// The detail lines of a service, as a list of texts. It is empty for a service with no detail.
 function metadata({ reason, checked, group, version }) {
-  return [
-    group && 'Group: ' + group,
-    version && 'Version: ' + version,
-    checked && 'Checked: ' + checked,
-    reason && 'Reason: ' + reason,
-  ].filter(Boolean).join('\n');
+  return between([
+    group && t('service.group', { group }),
+    version && t('service.version', { version }),
+    checked && t('source.checked', { time: checked }),
+    reason && t('service.reason', { reason }),
+  ].filter(Boolean), '\n');
 }
 
 export class MuServiceStatus extends MuElement {
@@ -68,14 +70,14 @@ export class MuServiceStatus extends MuElement {
   #makeRow(labelText, details) {
     const row = el('li', { part: 'service' });
     const label = el('span', { part: 'label' }, labelText);
-    if (!details) {
+    if (!details.length) {
       const summary = el('div', { class: 'summary' }, label, ' ');
       row.append(summary);
       return { row, summary };
     }
 
     const id = 'service-details-' + ++this.#panelCount;
-    const panel = el('div', { id, part: 'metadata', role: 'tooltip' }, details);
+    const panel = el('div', { id, part: 'metadata', role: 'tooltip' }, ...details);
     // As in the other kit tooltip, the trigger has no aria-expanded: it is not a disclosure.
     const trigger = el('button', { type: 'button', class: 'summary', part: 'trigger', 'aria-describedby': id }, label, ' ');
     row.append(trigger);
@@ -121,9 +123,9 @@ export class MuServiceStatus extends MuElement {
     const firstFill = this.#view === null;
     if (firstFill) {
       const list = el('ul', { role: 'list' });
-      const empty = el('p', { part: 'empty' }, 'No services. Check again later.');
+      const empty = el('p', { part: 'empty' }, t('service.none'));
       this.#view = {
-        strip: el('div', { role: 'group', part: 'strip', 'aria-label': 'Service status' }, list, empty),
+        strip: el('div', { role: 'group', part: 'strip', 'aria-label': t('service.label') }, list, empty),
         list, empty, announcement: el('div', { class: 'announcement', role: 'status', 'aria-live': 'polite' }),
       };
     }
@@ -142,17 +144,19 @@ export class MuServiceStatus extends MuElement {
       const key = name + count;
       const details = metadata(service);
       const old = this.#rows.get(key);
-      const entry = old && Boolean(old.panel) === Boolean(details) ? old : this.#makeRow(label, details);
-      const { text, tone } = STATES[state];
-      if (old && old.state !== state) changes.push(`${label}${group ? ' (' + group + ')' : ''}: ${text}.`);
+      const entry = old && Boolean(old.panel) === Boolean(details.length) ? old : this.#makeRow(label, details);
+      const { key: words, tone } = STATES[state];
+      if (old && old.state !== state) {
+        changes.push(t('service.change', { service: group ? `${label} (${group})` : label, state: t(words) }));
+      }
       if (entry.state !== state) {
-        const badge = badgeLabel(text, tone, { part: 'state' });
+        const badge = badgeLabel(t(words), tone, { part: 'state' });
         if (entry.badge) entry.badge.replaceWith(badge);
         else entry.summary.append(badge);
         entry.badge = badge;
         entry.state = state;
       }
-      if (entry.panel && entry.panel.textContent !== details) entry.panel.textContent = details;
+      if (entry.panel && !showsText(entry.panel, ...details)) setText(entry.panel, ...details);
       next.set(key, entry);
     }
     const active = this.shadowRoot.activeElement;
@@ -184,7 +188,7 @@ export class MuServiceStatus extends MuElement {
       refocus.focus({ preventScroll: true });
     }
     // Keep one live region in the DOM and write all changes from the fill at once.
-    if (changes.length) announcement.textContent = changes.join(' ');
+    if (changes.length) setText(announcement, ...between(changes, ' '));
     return firstFill ? [strip, announcement] : null;
   }
 }

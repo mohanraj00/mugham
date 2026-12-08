@@ -3,9 +3,10 @@
 // shows a text marker until the receipt comes back. The kit computes no formula: the application sends each
 // new value in a new fill. src/components/data-grid.md gives the rules. Instead of rows, a fill can name a
 // source that the page bound in code. Such a grid is read-only (mohanraj00/mugham#278).
+import { t } from '../locale.js';
 import { MuElement } from '../primitives/base.js';
 import { ActionState, BINDING_KEYS } from '../actions/action.js';
-import { el, setText, sheet } from '../render/dom.js';
+import { authorLine, between, el, setText, sheet, showsText } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { PLACE_ERRORS } from '../render/source.js';
 import { SourceView, cellText } from '../render/source-view.js';
@@ -24,10 +25,9 @@ const MAX_TEXT = 500;
 // The maximum number of UTF-16 units that a person can type in an editor.
 const MAX_INPUT = 1000;
 // The text marker of a changed cell. A pending change never shows as done.
-const MARKERS = Object.freeze({ changed: 'Changed', pending: 'Pending', error: 'Not done' });
-// The names of the values that a request sends for one change.
+const MARKERS = Object.freeze({ changed: 'grid.changed', pending: 'action.pending', error: 'action.not_done' });
+// The names of the values that a request sends for one change. A binding needs the labels, and no person sees them.
 const SENT = Object.freeze({ row: 'Row', column: 'Column', value: 'Value' });
-const READ_ONLY = 'This cell is read-only.';
 const TYPES = Object.freeze(['text', 'number', 'date', 'choice']);
 // The column type of a bound source that each cell type shows.
 const SOURCE_TYPES = Object.freeze({ text: 'text', number: 'number', date: 'date', choice: 'enum' });
@@ -102,19 +102,19 @@ function parse(column, raw) {
   if (column.type === 'text') {
     let count = 0;
     for (const _ of words) count += 1;
-    return count > MAX_TEXT ? { reason: `Give a text of ${MAX_TEXT} characters at most.` } : { value: words };
+    return count > MAX_TEXT ? { reason: t('grid.too_long', { count: MAX_TEXT }) } : { value: words };
   }
   if (column.type === 'number') {
     const number = NUMBER.test(words) ? Number(words) : NaN;
-    return Number.isFinite(number) ? { value: number } : { reason: 'Give a number, for example 12 or 12.5.' };
+    return Number.isFinite(number) ? { value: number } : { reason: t('field.number') };
   }
   if (column.type === 'date') {
-    return isDate(words) ? { value: words } : { reason: 'Give a date that exists, as YYYY-MM-DD, for example 2026-12-01.' };
+    return isDate(words) ? { value: words } : { reason: t('field.date') };
   }
   if (column.choices.includes(words)) return { value: words };
   // A typed text can differ from one choice only by the spaces at its start and its end.
   const near = column.choices.filter((choice) => choice.trim() === words);
-  return near.length === 1 ? { value: near[0] } : { reason: `Give one of these choices: ${column.choices.join(', ')}.` };
+  return near.length === 1 ? { value: near[0] } : { reason: t('grid.choice', { choices: between(column.choices, t('common.separator')) }) };
 }
 
 export class MuDataGrid extends MuElement {
@@ -338,10 +338,10 @@ export class MuDataGrid extends MuElement {
     const newer = this.#changes.get(change.id);
     if (cell && newer && newer !== change && newer.value === this.#base(cell)) this.#changes.delete(change.id);
     if (cell) this.#paint(cell);
-    const name = cell ? `${cell.row.label}, ${cell.column.label}` : 'a cell';
+    const name = cell ? `${cell.row.label}, ${cell.column.label}.` : [t('grid.cell'), '.'];
     // If a newer change of this cell stays, its marker shows the current state.
     if (ok && this.#changes.has(change.id)) this.#say('');
-    else this.#say([`${ok ? 'Done' : 'Not done'}: ${name}.`, ...(message.length ? [' ', ...message] : [])], ok ? 'done' : 'error', reference);
+    else this.#say([t('action.status', { state: ok ? t('action.done') : t('action.not_done'), message: name }), ...(message.length ? [' ', ...message] : [])], ok ? 'done' : 'error', reference);
     this.#flush();
     this.#sync();
     return true;
@@ -478,8 +478,8 @@ export class MuDataGrid extends MuElement {
     this.#status = el('p', { class: 'status', id: 'status', role: 'status', 'aria-live': 'polite', part: 'status' });
     this.#reference = el('div', { class: 'reference-row' });
     const detail = el('p', { class: 'muted', role: 'status', part: 'pending' });
-    const retry = el('button', { type: 'button', part: 'retry' }, 'Retry');
-    const cancel = el('button', { type: 'button', part: 'cancel' }, 'Cancel');
+    const retry = el('button', { type: 'button', part: 'retry' }, t('action.retry'));
+    const cancel = el('button', { type: 'button', part: 'cancel' }, t('action.cancel'));
     retry.addEventListener('click', () => {
       if (!this.fill || this.#pending?.retry !== retry) return;
       const request = this.#action.retry();
@@ -501,13 +501,11 @@ export class MuDataGrid extends MuElement {
       const button = this.#pending[heldExit];
       if (button.isConnected && !button.hidden) button.focus();
     });
-    const author = this.fill.slots.authorship;
-    const name = author.name ? ` (${author.name})` : '';
     return [el('div', { class: 'grid', role: 'group', 'aria-label': data.label, part: 'data-grid' },
       el('p', { class: 'title', part: 'title' }, data.label), this.#scroll,
-      data.rows.length ? null : el('p', { part: 'empty' }, 'No rows. Change the request, or try again later.'),
+      data.rows.length ? null : el('p', { part: 'empty' }, t('table.none')),
       this.#status, this.#reference, detail, exits,
-      el('p', { class: 'muted', part: 'authorship' }, `Author: ${author.type} ${author.id}${name}`))];
+      el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship)))];
   }
 
   // Make the columns, the rows, the cells and the table of data. #paint gives each cell its text.
@@ -590,15 +588,13 @@ export class MuDataGrid extends MuElement {
     this.#columns = [];
     this.#current = null;
     this.#rowsHost = el('div', { class: 'source-rows', part: 'source-rows' });
-    this.#empty = el('p', { part: 'empty' }, 'No rows. Change the filter, or try again later.');
+    this.#empty = el('p', { part: 'empty' }, t('table.none_filter'));
     this.#empty.hidden = true;
     this.#status = el('p', { class: 'status', id: 'status', role: 'status', 'aria-live': 'polite', part: 'status' });
     this.#reference = el('div', { class: 'reference-row' });
-    const author = this.fill.slots.authorship;
-    const name = author.name ? ` (${author.name})` : '';
     return [this.#source.bar, el('div', { class: 'grid', role: 'group', 'aria-label': data.label, part: 'data-grid' },
       el('p', { class: 'title', part: 'title' }, data.label), this.#rowsHost, this.#empty, this.#source.status,
-      this.#status, this.#reference, el('p', { class: 'muted', part: 'authorship' }, `Author: ${author.type} ${author.id}${name}`))];
+      this.#status, this.#reference, el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship)))];
   }
 
   #waitSource() {
@@ -617,7 +613,7 @@ export class MuDataGrid extends MuElement {
     const data = this.fill.data;
     const active = this.shadowRoot.activeElement;
     const keep = active && this.#current && this.#cellOf(active) ? { ...this.#current } : null;
-    const rows = result.rows.map((row, index) => ({ data: { key: String(result.keys[index]), label: cellText(result.keys[index]),
+    const rows = result.rows.map((row, index) => ({ data: { key: String(result.keys[index]), label: String(cellText(result.keys[index])),
       values: { ...Object.fromEntries(data.source.columns.map((name) => [name, row[name]])), [this.#keyColumn]: result.keys[index] },
       cells: data.columns.map(({ data: column }) => ({ component: `${column.type}-cell`,
         data: row[column.key] === null ? {} : { value: row[column.key] } })) } }));
@@ -626,7 +622,7 @@ export class MuDataGrid extends MuElement {
     const body = this.#scroll.querySelector('tbody');
     const lines = [...body.rows];
     const canExpand = this.#source.canExpand;
-    if (canExpand) this.#scroll.querySelector('thead td').after(el('th', { scope: 'col' }, 'Row details'));
+    if (canExpand) this.#scroll.querySelector('thead td').after(el('th', { scope: 'col' }, t('table.row_details')));
     const rendered = sourceViewRows(this.#source, result, {
       columns: data.columns.map(({ data: { key, label } }) => ({ name: key, label })),
       width: this.#columns.length + 1 + Number(canExpand),
@@ -681,7 +677,7 @@ export class MuDataGrid extends MuElement {
     const change = this.#changes.get(cell.id);
     cell.td.dataset.state = change ? change.state : 'default';
     cell.td.replaceChildren(el('span', { part: 'value' }, String(this.#shown(cell))),
-      change ? el('span', { class: 'marker', part: 'changed' }, MARKERS[change.state]) : '');
+      change ? el('span', { class: 'marker', part: 'changed' }, t(MARKERS[change.state])) : '');
   }
 
   // words is a text or a list of texts.
@@ -706,14 +702,15 @@ export class MuDataGrid extends MuElement {
     const active = this.shadowRoot.activeElement;
     const cell = change && this.#find(change.row, change.column);
     const name = cell ? `${cell.row.label}, ${cell.column.label}` : this.fill.data.label;
-    const words = wait ? (message.length ? ['Pending: ', ...message] : ['Pending']) : [];
-    if (detail.textContent !== words.join('')) setText(detail, ...words);
+    const state = t('action.pending');
+    const words = wait ? (message.length ? t('action.status', { state, message }) : state) : '';
+    if (!showsText(detail, words)) setText(detail, words);
     detail.hidden = !wait;
     retry.hidden = wait !== 'stalled';
     cancel.hidden = wait !== 'stalled' && wait !== 'queued';
     exits.hidden = cancel.hidden;
-    retry.setAttribute('aria-label', `Retry ${name}`);
-    cancel.setAttribute('aria-label', `Cancel ${name}`);
+    retry.setAttribute('aria-label', t('action.retry_name', { name }));
+    cancel.setAttribute('aria-label', t('action.cancel_name', { name }));
     if ((active === retry || active === cancel) && active.hidden) {
       if (!cancel.hidden) cancel.focus();
       else if (cell) this.#focus(cell);
@@ -810,7 +807,7 @@ export class MuDataGrid extends MuElement {
   #open(cell, text) {
     if (this.#editing || cell.column.followUp) return;
     if (!cell.editable) {
-      this.#say(READ_ONLY);
+      this.#say(t('grid.read_only'));
       return;
     }
     const input = el('input', { type: 'text', class: 'editor', part: 'editor', autocomplete: 'off',
@@ -819,7 +816,7 @@ export class MuDataGrid extends MuElement {
     input.value = text ?? String(this.#shown(cell));
     this.#editing = { cell, input };
     cell.td.replaceChildren(input);
-    this.#say(cell.column.type === 'choice' ? `Choices: ${cell.column.choices.join(', ')}.` : '');
+    this.#say(cell.column.type === 'choice' ? t('grid.choices', { choices: between(cell.column.choices, t('common.separator')) }) : '');
     input.focus();
     if (text === undefined) input.select();
   }
@@ -837,7 +834,7 @@ export class MuDataGrid extends MuElement {
     this.#editing = null;
     if (result.reason !== undefined) {
       this.#paint(cell);
-      this.#say('Not saved. ' + result.reason, 'error');
+      this.#say(t('grid.not_saved', { reason: result.reason }), 'error');
       return;
     }
     this.#say('');

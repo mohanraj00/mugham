@@ -1,4 +1,5 @@
 import { fill } from '../kit.js';
+import { t } from '../locale.js';
 import { MuElement } from '../primitives/base.js';
 import { el, sheet } from '../render/dom.js';
 import { navigationHref } from '../render/validate.js';
@@ -197,13 +198,13 @@ export class MuPagination extends MuElement {
       return button;
     };
     const previous = request(el('button', { type: 'button', part: 'previous-page', id: 'previous-page',
-      'aria-label': 'Previous page' }, 'Previous'), page - 1);
+      'aria-label': t('nav.previous_name') }, t('nav.previous')), page - 1);
     const next = request(el('button', { type: 'button', part: 'next-page', id: 'next-page',
-      'aria-label': 'Next page' }, 'Next'), page + 1);
+      'aria-label': t('nav.next_name') }, t('nav.next')), page + 1);
     const numbers = visiblePages(page, page_count).map((number) => number === null
       ? el('span', { part: 'gap', 'aria-hidden': 'true' }, '…')
       : request(el('button', { type: 'button', part: 'page', id: 'page-' + number,
-        'aria-label': 'Page ' + number, 'aria-current': number === page ? 'page' : null }, number), number));
+        'aria-label': t('nav.page', { page: number }), 'aria-current': number === page ? 'page' : null }, number), number));
     const controls = [previous, ...numbers, next];
     if (active) {
       this.#focusAfterRender = controls.find((node) => node.id === active.id && !node.disabled)
@@ -233,8 +234,8 @@ export class MuSteps extends MuElement {
     const list = el('ol', { part: 'list', role: 'list', 'aria-label': label });
     for (const [index, title] of labels.entries()) {
       const done = index < current;
-      const position = el('span', { part: 'position' }, `Step ${index + 1} of ${labels.length}`);
-      const state = el('span', { part: 'state' }, done ? 'Done' : index === current ? 'Current' : 'Next');
+      const position = el('span', { part: 'position' }, t('nav.step', { step: index + 1, steps: labels.length }));
+      const state = el('span', { part: 'state' }, done ? t('nav.done') : index === current ? t('nav.current') : t('nav.later'));
       const content = [position, '. ', title, '. ', state];
       const item = el('li', { part: 'step', 'aria-current': index === current ? 'step' : null });
       if (done) {

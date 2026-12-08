@@ -53,6 +53,7 @@ globalThis.HTMLElement = class extends TestNode {
   attachShadow() { return (this.shadowRoot = new TestNode()); }
 };
 globalThis.CSSStyleSheet = class { replaceSync() {} };
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
 globalThis.requestAnimationFrame = queueMicrotask;
 globalThis.document = {
   createElement: (tag) => elements.has(tag) ? Object.assign(new (elements.get(tag))(), { tag }) : new TestNode(tag),
@@ -605,4 +606,18 @@ test('rich text refuses an invalid approval list and reports each error with its
   rich.setApprovals(null, revision);
   rich.setApprovals([null], revision);
   assert.deepEqual(refused, [['approvals: must be a list'], ['approvals[0]: must be an object']]);
+});
+
+test('an empty date label of a card shows no word before the date', () => {
+  const actor = { type: 'agent', id: 'agent-check' };
+  const date = (data) => {
+    const card = document.createElement('mu-card');
+    card.actor = actor;
+    card.fill = fill('card', { title: 'Tray', date: '2026-12-01', ...data }, { slots: { authorship: actor } });
+    return descendant(card.shadowRoot, (node) => node.tag === 'p' && node.textContent.endsWith('2026-12-01')).textContent;
+  };
+  // The texts of release 1.2.1.
+  assert.equal(date({ date_label: '' }), ': 2026-12-01');
+  assert.equal(date({ date_label: 'Due' }), 'Due: 2026-12-01');
+  assert.equal(date({}), 'Date: 2026-12-01');
 });

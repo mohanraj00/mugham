@@ -1,7 +1,8 @@
 // A table of text. The application or the service gives each row status. Instead of rows, a fill can name a
 // source that the page bound in code. Then a person can sort, filter, group, page and open the rows (mohanraj00/mugham#278).
+import { t } from '../locale.js';
 import { MuElement } from '../primitives/base.js';
-import { EDGE, controlIcon, el, sheet } from '../render/dom.js';
+import { EDGE, authorLine, controlIcon, el, setText, sheet } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { PLACE_ERRORS } from '../render/source.js';
 import { SourceView, cellText } from '../render/source-view.js';
@@ -16,6 +17,8 @@ function followUpAt(node, data, key) {
   if (!data.follow_up) return { errors: [], slots: [] };
   return key ? checkFollowUp(node, data.follow_up, [...data.source.columns, key]) : { errors: [FOLLOW_UP_SOURCE], slots: [] };
 }
+
+const sorted = (column, order) => (order === 'ascending' ? t('table.sorted_ascending', { column }) : t('table.sorted_descending', { column }));
 
 export class MuTable extends MuElement {
   static component = 'table';
@@ -205,16 +208,14 @@ export class MuTable extends MuElement {
       body.replaceChildren(...rows.map(({ row }) => el('tr', {},
         ...row.data.cells.map((value) => el('td', {}, value)),
         hasStatus ? el('td', {}, row.data.status ?? '') : null)));
-      announcement.textContent = key === undefined ? '' : `Sorted by ${data.columns[key]}: ${direction}.`;
+      setText(announcement, key === undefined ? '' : sorted(data.columns[key], direction));
     };
     update();
-    const author = this.fill.slots.authorship;
-    const name = author.name ? ` (${author.name})` : '';
     return [el('div', { class: 'table', role: 'group', 'aria-label': data.label, tabindex: '0', part: 'table' },
       el('table', {}, el('caption', {}, data.label),
-        el('thead', {}, el('tr', {}, ...headers, hasStatus ? el('th', { scope: 'col' }, 'Status') : null)), body),
-      data.rows.length ? null : el('p', { part: 'empty' }, 'No rows. Change the request, or try again later.'), announcement,
-      el('p', { class: 'muted', part: 'authorship' }, `Author: ${author.type} ${author.id}${name}`))];
+        el('thead', {}, el('tr', {}, ...headers, hasStatus ? el('th', { scope: 'col' }, t('table.status')) : null)), body),
+      data.rows.length ? null : el('p', { part: 'empty' }, t('table.none')), announcement,
+      el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship)))];
   }
 
   // The rows come from the bound source. A header sorts with a view change, and the controls filter and page.
@@ -223,7 +224,7 @@ export class MuTable extends MuElement {
     const names = data.source.columns;
     const sorts = this.#source.operations.includes('sort');
     const body = el('tbody');
-    const empty = el('p', { part: 'empty' }, 'No rows. Change the filter, or try again later.');
+    const empty = el('p', { part: 'empty' }, t('table.none_filter'));
     empty.hidden = true;
     const announcement = el('p', { class: 'muted', role: 'status', 'aria-live': 'polite', part: 'sort-status' });
     const headers = data.columns.map((label, index) => {
@@ -241,7 +242,7 @@ export class MuTable extends MuElement {
       return el('th', { scope: 'col' }, button);
     });
     const followUp = data.follow_up;
-    const detailsHeader = el('th', { scope: 'col' }, 'Row details');
+    const detailsHeader = el('th', { scope: 'col' }, t('table.row_details'));
     const component = refText(data.label);
     // A view row has the shown columns. The key of the row comes from the keys of the view.
     const cells = (row, rowKey) => {
@@ -276,14 +277,12 @@ export class MuTable extends MuElement {
       body.replaceChildren(...rendered.lines);
       rendered.restore();
       empty.hidden = result.page.total > 0 || Boolean(result.groups?.length);
-      announcement.textContent = sort ? `Sorted by ${this.#label(sort.column)}: ${sort.order}.` : '';
+      setText(announcement, sort ? sorted(this.#label(sort.column), sort.order) : '');
     };
-    const author = this.fill.slots.authorship;
-    const name = author.name ? ` (${author.name})` : '';
     return [this.#source.bar, el('div', { class: 'table', role: 'group', 'aria-label': data.label, tabindex: '0', part: 'table' },
       el('table', {}, el('caption', {}, data.label),
         el('thead', {}, el('tr', {}, ...headers, followUp ? el('th', { scope: 'col' }, followUp.label) : null)), body),
       empty, this.#source.status, announcement,
-      el('p', { class: 'muted', part: 'authorship' }, `Author: ${author.type} ${author.id}${name}`))];
+      el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship)))];
   }
 }

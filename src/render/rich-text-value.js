@@ -1,7 +1,6 @@
 // A rich text value is a nested fill. The catalog agreement test is in tests/rich-text.test.mjs.
 export const RICH_TEXT_SCHEMES = Object.freeze(['https:', 'http:', 'mailto:']);
 export const RICH_TEXT_MAX_BLOCKS = 100;
-export const RICH_TEXT_EDIT_LIMIT = 'The edit does not fit the rich text rules. Use less text or formatting.';
 // The version of each rich text contract. A node needs the same major version and a minor version that is not
 // larger, as a fill does in src/render/validate.js.
 const VERSION = [1, 0];
@@ -210,8 +209,9 @@ export function richTextValueErrors(value, schemes = richTextLinkSchemes(), { ea
   return error ? [error] : richTextRules(value.data, schemes);
 }
 
+// The problem of an edit as the key of its text, or null. heading is the key of the heading that the text names.
 export function richTextEditProblem(value) {
-  if (shapeError(value) || contentError(value.data, richTextLinkSchemes())) return RICH_TEXT_EDIT_LIMIT;
+  if (shapeError(value) || contentError(value.data, richTextLinkSchemes())) return { key: 'rich_text.limit' };
   const heading = skippedHeading(value.data.blocks);
-  return heading ? `A heading cannot skip a level. Use Heading ${heading.maximum} first.` : '';
+  return heading ? { key: 'rich_text.heading_level', heading: heading.maximum === 1 ? 'rich_text.heading_one' : 'rich_text.heading_two' } : null;
 }

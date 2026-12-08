@@ -13,7 +13,7 @@ setLocale('de-DE', {
     'action.service': 'Dienst: {service}.',
     'bound.model_text': 'Modelltext',
     'refusal.reason': 'Dieser Inhalt entspricht nicht den Regeln der Anwendung.',
-    'upload.files': { one: '{count} Datei', other: '{count} Dateien' },
+    'upload.to_upload': { one: '{count} Datei zum Hochladen.', other: '{count} Dateien zum Hochladen.' },
   },
 });
 define();
@@ -68,8 +68,8 @@ function uploadChecks() {
   const node = mount('upload', { label }, { actor: ACTOR, parent: stage,
     action: { tool: 'garden.attach', arguments: { tray: 'A1' }, label, accept: ['.txt'], max_size: 1000, max_files: 2 } });
   const limits = part(node, 'limits');
-  check('locale: the file limit of an upload has its language and an isolated count', limits.textContent === 'Accepted types: .txt. Each file: 1 kB maximum. 2 Dateien maximum.'
-    && translated(limits) === ' Dateien' && limits.querySelector('bdi')?.textContent === '2', limits.innerHTML);
+  check('locale: the limits of an upload with no translation show in English with their language', limits.textContent === 'Accepted types: .txt. Each file: 1 kB maximum. 2 files maximum.'
+    && translated(limits) === '' && langOf(limits) === 'en', limits.innerHTML);
   let sent = null;
   node.addEventListener('mu-upload', (event) => { sent = event.detail; });
   const files = new DataTransfer();
@@ -77,13 +77,16 @@ function uploadChecks() {
   const input = node.shadowRoot.querySelector('input[type="file"]');
   input.files = files.files;
   input.dispatchEvent(new Event('change'));
+  const summary = part(node, 'status').querySelector('p');
+  check('locale: a text with a count shows its plural form with its language and an isolated count', summary.textContent === '1 Datei zum Hochladen.'
+    && translated(summary) === ' Datei zum Hochladen.' && summary.querySelector('bdi')?.textContent === '1', summary.innerHTML);
   part(node, 'send').click();
   node.receipt({ id: sent.id, ...REFUSAL });
   const state = part(node, 'state');
   check('locale: the receipt of an upload shows the kit text with its language', state.textContent === 'Not done: ' + RECEIPT
     && translated(state) === 'Dienst: .' && named(state), state.innerHTML);
-  const summary = part(node, 'status').querySelector('p');
-  check('locale: the summary of an upload shows the count with its language', summary.textContent === 'Not done: 1 Datei.' && translated(summary) === ' Datei', summary.innerHTML);
+  check('locale: the next summary with no translation shows in English with its language', summary.textContent === 'Not done: 1 file.'
+    && translated(summary) === '' && langOf(summary) === 'en', summary.innerHTML);
 }
 
 function gridChecks() {
@@ -101,8 +104,8 @@ function gridChecks() {
   enter(editor);
   node.hold({ key: sent.key, wait: 'stalled' });
   const pending = part(node, 'pending');
-  check('locale: the wait of a data grid shows the kit sentence with its language', pending.textContent === 'Pending: Es kam keine Quittung zurück.'
-    && translated(pending) === 'Es kam keine Quittung zurück.', pending.innerHTML);
+  check('locale: the wait of a data grid shows the kit sentence with its language', pending.textContent === 'Ausstehend: Es kam keine Quittung zurück.'
+    && translated(pending) === 'AusstehendEs kam keine Quittung zurück.', pending.innerHTML);
   node.receipt({ id: sent.id, ...REFUSAL });
   const status = part(node, 'status');
   check('locale: the receipt of a data grid shows the kit text with its language', status.textContent === 'Not done: Tray A1, Note. ' + RECEIPT

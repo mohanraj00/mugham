@@ -5,15 +5,15 @@ import { ReadMoreElement, READ_MORE_CSS } from '../primitives/read-more.js';
 import { define as definePrimitives, FIELDS } from '../primitives/index.js';
 import { ActionState, BINDING_KEYS, bindingErrors, copyActionValue, isActionValue, isEditType } from '../actions/action.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
-import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, EDGE, FLOATING_TOOLTIP_CSS, LIFT, compactControls, controlIcon, textDisplayOf,
-  el, floatingTooltip, icon, setDisclosure, setText, sheet } from '../render/dom.js';
+import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, EDGE, FLOATING_TOOLTIP_CSS, LIFT, authorLine, authorType, between, compactControls, controlIcon,
+  textDisplayOf, textNodes, el, floatingTooltip, icon, inText, setDisclosure, setText, sheet } from '../render/dom.js';
 import { ACTION_RESULT_CSS, REFERENCE_CSS, showReference } from './receipt.js';
 import { sameRichTextValue } from '../render/rich-text.js';
 import { fillErrors } from '../render/validate.js';
 import { openLocator, safeLocator } from '../render/locator.js';
 import { BOUND_CONTEXT, BOUND_VALUES } from '../render/bind.js';
 import TEXTS from '../locale/texts.json' with { type: 'json' };
-import { t } from '../locale.js';
+import { kitMessage, t } from '../locale.js';
 import { CONTRACTS, registeredTag } from '../render/registry.js';
 import { MuTable } from './table.js';
 import { PLACE_ERRORS } from '../render/source.js';
@@ -52,8 +52,6 @@ export { MuUpload } from './upload.js';
 
 const FIELD_NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 const boundError = (name) => `data.sections: the read-only field ${name} does not show the bound value`;
-const DIFF_EMPTY_PART = 'No changes. You do not need to review this part.';
-const DIFF_EMPTY = 'No changes. You do not need to review these versions.';
 // The thread gives this context before it sets the fill. The bound actor still checks the author claim.
 export const CARD_MESSAGE_ACTOR = Symbol('card message actor');
 // A kit element with icon controls reads control-display again when it gets this call.
@@ -144,35 +142,33 @@ const ACTION_CSS = sheet(`
 
 // The filled slots of a fill, as text (catalog/schema/README.md). The locator opens only after a person clicks
 // the button. The element first sends a cancelable mu-open event, so that the application can open the locator.
-export function provenance(slots, authorLine) {
+export function provenance(slots, author) {
   const { authorship, citation } = slots ?? {};
   if (!authorship && !citation) return null;
   const parts = [];
-  if (authorship) {
-    const name = authorship.name ? ` (${authorship.name})` : '';
-    parts.push(el('p', { class: 'muted', part: 'authorship' },
-      ...(authorLine ?? [`Author: ${authorship.type} ${authorship.id}${name}`])));
-  }
+  if (authorship) parts.push(el('p', { class: 'muted', part: 'authorship' }, ...(author ?? [authorLine(authorship)])));
   if (citation) {
-    const open = el('button', { type: 'button', part: 'open', 'aria-label': `Open source: ${citation.source}` }, 'Open source');
+    const open = el('button', { type: 'button', part: 'open', 'aria-label': t('source.open_name', { source: citation.source }) }, t('source.open'));
     open.addEventListener('click', () => openLocator(open, citation.locator));
     // Show the URL that the button opens. Thus a host that is not ASCII shows in its ASCII form (#233).
     const shown = safeLocator(citation.locator)?.href ?? citation.locator;
-    parts.push(el('p', { class: 'muted', part: 'citation' }, `Source: ${citation.source}`),
+    parts.push(el('p', { class: 'muted', part: 'citation' }, t('source.name', { source: citation.source })),
       el('p', { class: 'muted', part: 'locator' }, shown), el('div', {}, open));
   }
   return el('div', { class: 'provenance', part: 'provenance' }, ...parts);
 }
 
+function fullAuthor({ type, id, name }) {
+  const values = { type: authorType(type), id };
+  return name ? t('author.full', { ...values, name }) : t('author.short', values);
+}
+
 function cardAuthorLine({ type, id, name }, messageActor) {
-  const identity = `${type}, ${id}`;
   if (type === messageActor?.type && id === messageActor.id) {
-    const fullName = name ?? messageActor.name;
-    const fullLine = fullName ? `Author: ${fullName} (${identity})` : `Author: ${identity}`;
-    return [el('span', { 'aria-hidden': 'true' }, 'Author: same as the message'),
-      el('span', { class: 'full-author' }, fullLine)];
+    return [el('span', { 'aria-hidden': 'true' }, t('author.same')),
+      el('span', { class: 'full-author' }, fullAuthor({ type, id, name: name ?? messageActor.name }))];
   }
-  return name ? ['Author: ', el('span', { class: 'author-name' }, name), ` (${identity})`] : [`Author: ${identity}`];
+  return name ? textNodes('author.full', { name: el('span', { class: 'author-name' }, name), type: authorType(type), id }) : [fullAuthor({ type, id })];
 }
 
 // The key of the text of each state. A pending action never shows as done.
@@ -302,6 +298,12 @@ class ActionElement extends MuElement {
     return data.disabled ? 'disabled' : this.#action.state;
   }
 
+  // The label that a person sees. The label of a decision in an approval queue has a key.
+  shownLabel(label) {
+    const key = this[APPROVAL_CONTROL]?.label;
+    return key ? t(key) : label;
+  }
+
   // Returns the confirm area and the receipt text. Each subclass puts them in its shadow root.
   attach(control, status) {
     this.#control = control;
@@ -409,7 +411,7 @@ class ActionElement extends MuElement {
       if (focused) this.#control.focus();
       return;
     }
-    const name = this.fill.data[this.constructor.labelField];
+    const name = this.shownLabel(this.fill.data[this.constructor.labelField]);
     const icons = this.#stepIcons('exit');
     const retry = kind === 'stalled' ? el('button', { type: 'button', part: 'retry', 'aria-label': t('action.retry_name', { name }),
       'data-icon': icons ? 'retry' : null }, t('action.retry')) : null;
@@ -420,7 +422,7 @@ class ActionElement extends MuElement {
     nameControl?.(cancel, t('action.cancel_name', { name }));
     retry?.addEventListener('click', () => this.#retry());
     cancel.addEventListener('click', () => this.#cancel());
-    const step = el('div', { class: 'step', role: 'group', 'aria-label': t('action.pending_name', { name }), part: 'exit' }, retry, cancel);
+    const step = el('div', { class: 'step', role: 'group', 'aria-label': t('action.state_name', { state: t('action.pending'), name }), part: 'exit' }, retry, cancel);
     this.#compactStep(step, icons && [
       ...(retry ? [{ button: retry, label: t('action.retry'), graphic: icon('retry') }] : []),
       { button: cancel, label: t('action.cancel'), graphic: icon('cross') },
@@ -565,19 +567,20 @@ export class MuActionButton extends ActionElement {
     const iconDisplay = display === 'icon';
     this.#graphic = display === 'text' ? null : icon(data.icon);
     this.#doneGraphic = this.#graphic ? icon('check') : null;
-    this.#label = data.label;
+    const label = this.shownLabel(data.label);
+    this.#label = label;
     this.#iconDisplay = iconDisplay;
     this.#iconOnly = null;
     const button = el('button', { type: 'button', part: 'button', class: this.#graphic ? 'with-icon' : null,
-      'data-icon': this.#graphic ? data.icon : null }, ...(iconDisplay ? [] : [this.#graphic, data.label]));
+      'data-icon': this.#graphic ? data.icon : null }, ...(iconDisplay ? [] : [this.#graphic, label]));
     this.#button = button;
-    approval?.nameControl(button, data.label);
+    approval?.nameControl(button, label);
     // A click closes the tooltip, so that it does not cover the confirm step.
     button.addEventListener('click', () => {
       this.#dismissTooltip?.();
       this.send();
     });
-    const control = iconDisplay ? this.#withTooltip(button, data.label) : button;
+    const control = iconDisplay ? this.#withTooltip(button, label) : button;
     this[UPDATE_CONTROL_DISPLAY]();
     return [approval?.title, control,
       data.description ? el('span', { class: 'muted' }, data.description) : null, ...this.attach(button, status)];
@@ -622,14 +625,14 @@ export class MuActionButton extends ActionElement {
   }
 }
 
+// Each text is a key.
 const DECISIONS = Object.freeze({
-  approve: { label: 'Approve', confirm: 'Confirm approval', result: 'Approved', state: 'approved' },
-  reject: { label: 'Reject', confirm: 'Confirm rejection', result: 'Rejected', state: 'rejected' },
+  approve: { label: 'approval.approve', confirm: 'approval.confirm_approve', result: 'approval.approved', state: 'approved' },
+  reject: { label: 'approval.reject', confirm: 'approval.confirm_reject', result: 'approval.rejected', state: 'rejected' },
 });
 
-function approvalAuthor({ type, id, name }) {
-  return 'Author: ' + (name ? `${name} (${type}, ${id})` : `${type}, ${id}`);
-}
+// Two actors can have the same text in a locale, so compare their data.
+const sameActor = (one, other) => ['type', 'id', 'name'].every((key) => one?.[key] === other?.[key]);
 
 export class MuApprovalQueue extends MuElement {
   static component = 'approval-queue';
@@ -674,8 +677,8 @@ export class MuApprovalQueue extends MuElement {
     const entry = this.#rows.get(id);
     if (!this.fill || !entry || entry.bound) throw new TypeError('bind: give the id of an item with no binding');
     const bindings = Object.entries(DECISIONS).map(([kind, { label }]) => {
-      const binding = { ...decisions?.[kind], label };
-      if (!binding.confirm) throw new TypeError('bind: give a confirm step for ' + label);
+      const binding = { ...decisions?.[kind], label: TEXTS[label] };
+      if (!binding.confirm) throw new TypeError('bind: give a confirm step for ' + TEXTS[label]);
       if (binding.icon !== undefined || binding.display !== undefined || binding.description !== undefined) {
         throw new TypeError('bind: the queue gives the text of the control');
       }
@@ -686,7 +689,7 @@ export class MuApprovalQueue extends MuElement {
     for (const [kind, binding] of bindings) entry.actions[kind].action = binding;
     entry.bound = this.#snapshot(entry.proposal);
     entry.row.dataset.state = 'default';
-    entry.state.replaceChildren(badgeLabel('Awaiting decision'));
+    entry.state.replaceChildren(badgeLabel(t('approval.awaiting')));
   }
 
   // Each action checks the id and key of its own request.
@@ -724,12 +727,11 @@ export class MuApprovalQueue extends MuElement {
       label: el('p', { part: 'label' }),
       byline: el('p', { part: 'authorship' }),
       list: el('ul', { part: 'list', role: 'list' }),
-      empty: el('p', { part: 'empty' }, 'No items need a decision. Check again later.'),
+      empty: el('p', { part: 'empty' }, t('approval.none')),
       announcement: el('div', { part: 'announcement', role: 'status', 'aria-live': 'polite' }),
     };
     const view = this.#view;
-    const author = approvalAuthor(this.actor);
-    if (view.byline.textContent !== author) view.byline.textContent = author;
+    setText(view.byline, fullAuthor(this.actor));
     if (view.label.textContent !== label) {
       view.label.textContent = label;
       view.list.setAttribute('aria-label', label);
@@ -775,13 +777,12 @@ export class MuApprovalQueue extends MuElement {
     const current = this.#snapshot(entry.proposal);
     if (entry.row.dataset.state === 'pending') {
       // The list header shows the current label and actor. Keep the bound context on this row.
-      const author = approvalAuthor(bound.actor);
       const words = [
-        bound.label !== current.label ? bound.label : '',
-        author !== approvalAuthor(current.actor) ? author : '',
-      ].filter(Boolean).join('. ');
-      if (context.textContent !== words) context.textContent = words;
-      context.hidden = !words;
+        ...(bound.label !== current.label ? [bound.label] : []),
+        ...(sameActor(bound.actor, current.actor) ? [] : [fullAuthor(bound.actor)]),
+      ];
+      setText(context, ...between(words, '. '));
+      context.hidden = !words.length;
       return;
     }
     if (!context.hidden) {
@@ -804,7 +805,7 @@ export class MuApprovalQueue extends MuElement {
     context.hidden = true;
     const title = el('p', { part: 'title' });
     const summary = el('p', { part: 'summary' });
-    const state = el('p', { part: 'state' }, badgeLabel('Unavailable'));
+    const state = el('p', { part: 'state' }, badgeLabel(t('approval.unavailable')));
     const controls = el('div', { class: 'decisions' });
     const row = el('li', { part: 'item', 'data-state': 'disabled' }, context, title, summary, state, controls);
     const entry = { row, context, title, summary, state, actions: {}, views: {}, names: [], bound: null, proposal: null };
@@ -813,8 +814,10 @@ export class MuApprovalQueue extends MuElement {
       child.setAttribute('exportparts', 'button: action-button-button, accept: action-button-accept, cancel: action-button-cancel, confirm: action-button-confirm, copy: action-button-copy, copy-status: action-button-copy-status, exit: action-button-exit, reference: action-button-reference, retry: action-button-retry');
       const name = el('span', { id: 'proposal-title' });
       name.hidden = true;
+      // The fill and the binding have the English label, because the offline queue stores it. The control shows the key.
       child[APPROVAL_CONTROL] = {
         title: name,
+        label,
         // Start the name with the visible button label, then add the proposal title.
         nameControl(control, label) {
           control.id = 'decision-' + control.getAttribute('part');
@@ -823,7 +826,7 @@ export class MuApprovalQueue extends MuElement {
         },
         changed: (state, words, outcome) => this.#changed(entry, kind, state, words, outcome),
       };
-      child.fill = { component: 'action-button', version: '1.0.0', data: { label } };
+      child.fill = { component: 'action-button', version: '1.0.0', data: { label: TEXTS[label] } };
       entry.actions[kind] = child;
       entry.names.push(name);
       controls.append(child);
@@ -841,9 +844,9 @@ export class MuApprovalQueue extends MuElement {
       ({ state, words } = entry.views[other]);
     }
     const { confirm, result } = DECISIONS[kind];
-    if (state === 'confirm') words = [confirm];
-    if (state === 'done') words = [outcome.length ? t('action.status', { state: result, message: outcome }) : result];
-    if (!words.length) words = ['Awaiting decision'];
+    if (state === 'confirm') words = [t(confirm)];
+    if (state === 'done') words = [outcome.length ? t('action.status', { state: t(result), message: outcome }) : t(result)];
+    if (!words.length) words = [t('approval.awaiting')];
     const mark = state === 'done' ? approvalMark({ state: DECISIONS[kind].state }, words)
       : badgeLabel(words, state === 'error' ? 'danger' : undefined);
     if (entry.row.dataset.state === state && entry.state.textContent === mark.textContent) return;
@@ -865,7 +868,7 @@ export class MuApprovalQueue extends MuElement {
       action[BLOCK_ACTION](false);
     }
     entry.row.dataset.state = 'disabled';
-    entry.state.replaceChildren(badgeLabel('Unavailable'));
+    entry.state.replaceChildren(badgeLabel(t('approval.unavailable')));
   }
 
   #remove(entry) {
@@ -1018,8 +1021,9 @@ export class MuCard extends MuElement {
   #sync() {
     if (!this.#toggle) return;
     setDisclosure(this.#toggle, this.#body, !this.#collapsed);
-    this.#toggle.setAttribute('aria-label', `${this.#collapsed ? 'Expand' : 'Collapse'} ${this.fill.data.title}`);
-    this.#toggleLabel.textContent = this.#collapsed ? 'Expand' : 'Collapse';
+    const { title } = this.fill.data;
+    this.#toggle.setAttribute('aria-label', this.#collapsed ? t('card.expand_name', { title }) : t('card.collapse_name', { title }));
+    setText(this.#toggleLabel, this.#collapsed ? t('card.expand') : t('card.collapse'));
     this.#controls.refresh();
     if (this.#summary) this.#summary.hidden = !this.#collapsed;
   }
@@ -1041,7 +1045,7 @@ export class MuCard extends MuElement {
     this.#toggle = null;
     this.#body = null;
     this.#summary = null;
-    const date = data.date ? el('p', { class: 'muted' }, `${data.date_label ?? 'Date'}: ${data.date}`) : null;
+    const date = data.date ? el('p', { class: 'muted' }, data.date_label === undefined ? t('card.date', { date: data.date }) : `${data.date_label}: ${data.date}`) : null;
     // In a surface or a mount with bound values, the kit gives the binding of each bound field. A bound fact shows
     // the full binding from the frozen copy of the page. Each other text of the fill is model text, with a caption.
     const bound = this[BOUND_VALUES];
@@ -1188,7 +1192,7 @@ export class MuCardGrid extends MuElement {
 
   #renderSource(data) {
     this.#list = el('ul', { 'aria-label': data.label, part: 'list' });
-    this.#empty = el('p', { class: 'empty', part: 'empty' }, 'No rows. Change the filter, or try again later.');
+    this.#empty = el('p', { class: 'empty', part: 'empty' }, t('table.none_filter'));
     this.#empty.hidden = true;
     return [this.#source.bar, this.#list, this.#empty, this.#source.status];
   }
@@ -1209,9 +1213,9 @@ export class MuCardGrid extends MuElement {
     const card = CONTRACTS.card.version;
     const fact = CONTRACTS.fact.version;
     this.#list.replaceChildren(...result.rows.map((row) => this.#card({ component: 'card', version: card, data: {
-      title: cut(cellText(row[title]) || 'No value', 120),
+      title: cut(cellText(row[title]) || t('common.no_value'), 120),
       ...(names.length ? { facts: names.map((name, index) => ({ component: 'fact', version: fact, data: {
-        label: data.labels[index + 1], value: cut(cellText(row[name]) || 'No value', 200) } })) } : {}),
+        label: data.labels[index + 1], value: cut(cellText(row[name]) || t('common.no_value'), 200) } })) } : {}),
     } })));
     this.#list.hidden = result.rows.length === 0;
     this.#empty.hidden = result.rows.length > 0;
@@ -1225,16 +1229,16 @@ export class MuCardGrid extends MuElement {
     this.#controls = null;
     this.#list = null;
     if (data.source) return this.#renderSource(data);
-    if (data.cards.length === 0) return [el('p', { class: 'empty', part: 'empty' }, 'No cards. Change the request, or try again later.')];
+    if (data.cards.length === 0) return [el('p', { class: 'empty', part: 'empty' }, t('card.none'))];
     const list = el('ul', { 'aria-label': data.label, part: 'list' });
     // A nested card takes the slots and the actor of the grid, so each card shows them. With bound values, it also takes
     // the context of the grid and the fill with the name of each binding. Thus it shows the full binding and the model
     // text caption. A card of a source row has no context, because the page gives its texts.
     for (const item of this.fill.data.cards) list.append(this.#card(item, this[BOUND_CONTEXT]));
     if (!data.collapse_controls) return [list];
-    const controls = el('div', { class: 'collapse-controls', role: 'group', 'aria-label': `${data.label}: card controls` });
-    const expand = el('button', { type: 'button', part: 'expand-all', 'aria-label': 'Expand all' });
-    const collapse = el('button', { type: 'button', part: 'collapse-all', 'aria-label': 'Collapse all' });
+    const controls = el('div', { class: 'collapse-controls', role: 'group', 'aria-label': t('card.controls', { label: data.label }) });
+    const expand = el('button', { type: 'button', part: 'expand-all', 'aria-label': t('card.expand_all') });
+    const collapse = el('button', { type: 'button', part: 'collapse-all', 'aria-label': t('card.collapse_all') });
     const setCollapsed = (value) => {
       for (const card of list.querySelectorAll('mu-card')) card.collapsed = value;
     };
@@ -1243,8 +1247,8 @@ export class MuCardGrid extends MuElement {
     controls.append(expand, collapse);
     const tooltip = el('span', { part: 'tooltip', 'aria-hidden': 'true' });
     this.#controls = compactControls(this, controls, tooltip, [
-      { button: expand, label: 'Expand all', graphic: controlIcon('expand-all') },
-      { button: collapse, label: 'Collapse all', graphic: controlIcon('collapse-all') },
+      { button: expand, label: t('card.expand_all'), graphic: controlIcon('expand-all') },
+      { button: collapse, label: t('card.collapse_all'), graphic: controlIcon('collapse-all') },
     ]);
     return [controls, list];
   }
@@ -1421,7 +1425,7 @@ export class MuEditableForm extends ActionElement {
     this.#error.textContent = '';
     if (method && typeof node[method] === 'function') node[method]();
     else {
-      this.#error.textContent = message;
+      setText(this.#error, message);
       node?.focus();
     }
   }
@@ -1430,7 +1434,7 @@ export class MuEditableForm extends ActionElement {
     if (!this.fill || !['default', 'error'].includes(this.action.state)) return;
     const values = this.values();
     if (!Object.keys(values).length) {
-      this.#showError('The form needs at least one field that a person can edit.');
+      this.#showError(t('form.need_field'));
       return;
     }
     const edits = this.action.typed.length ? [] : undefined;
@@ -1443,7 +1447,7 @@ export class MuEditableForm extends ActionElement {
         return;
       }
       if (typeof message !== 'string' || !isActionValue(values[data.name])) {
-        this.#showError(`${data.label}: the value is not valid for the action.`, node);
+        this.#showError(t('form.bad_value', { label: data.label }), node);
         return;
       }
     }
@@ -1451,12 +1455,12 @@ export class MuEditableForm extends ActionElement {
       const value = values[data.name];
       if (!data.typed || sameFieldValue(initial, value)) continue;
       if (initial === undefined) {
-        this.#showError(`${data.label}: the initial value is not valid for the action.`, node);
+        this.#showError(t('form.bad_initial', { label: data.label }), node);
         return;
       }
       const type = node.editType;
       if (!isEditType(type)) {
-        this.#showError('Choose an edit type.', node, 'needType');
+        this.#showError(t('form.choose_type'), node, 'needType');
         return;
       }
       edits.push({ field: data.name, type, old_value: initial, time: editedAt ?? new Date().toISOString() });
@@ -1522,9 +1526,6 @@ export class MuEditableForm extends ActionElement {
     if (index !== -1) this.refuse([`data.fields[${index}]: the field refused its fill`]);
   }
 }
-
-const NO_CHANGES = 'No changes to send.';
-const OPEN_EDITOR = 'Save or cancel this field first.';
 
 // A long form as labels and values (catalog/form-card.json). A person reads the form first. A click or Enter
 // on a value opens the editor of that field. Save keeps the new value, and Cancel or Escape restores the old value.
@@ -1709,7 +1710,7 @@ export class MuFormCard extends ActionElement {
 
   // The value of a line as text. An empty value shows an empty marker.
   #text(value) {
-    return value === '' ? 'No value' : String(value);
+    return value === '' ? t('common.no_value') : String(value);
   }
 
   // The read state of a line: the value, a changed marker as text, and the help text.
@@ -1724,14 +1725,16 @@ export class MuFormCard extends ActionElement {
     const parts = [];
     if (line.readOnly) {
       value = el('span', { part: 'value', class: shown }, text);
-      parts.push(value, el('span', { class: 'hint', part: 'read-only' }, 'Read-only'));
+      parts.push(value, el('span', { class: 'hint', part: 'read-only' }, t('form.read_only')));
     } else {
+      const { label } = line.field.data;
       value = el('button', { type: 'button', part: 'value', class: shown,
-        'aria-label': `Edit ${line.field.data.label}: ${text}${change ? ', changed' : ''}` }, text);
+        'aria-label': change ? t('form.edit_changed', { label, value: text, state: inText(t('form.changed')) })
+          : t('form.edit_value', { label, value: text }) }, text);
       value.setAttribute('aria-disabled', this.#busy() ? 'true' : 'false');
       value.addEventListener('click', () => this.#open(name));
       parts.push(value);
-      if (change) parts.push(el('span', { class: 'changed', part: 'changed' }, 'Changed'));
+      if (change) parts.push(el('span', { class: 'changed', part: 'changed' }, t('form.changed')));
     }
     if (line.field.data.hint) parts.push(el('span', { class: 'hint' }, line.field.data.hint));
     line.value = value;
@@ -1750,9 +1753,9 @@ export class MuFormCard extends ActionElement {
     const node = document.createElement(FIELDS[line.field.component][0]);
     node.fill = { ...line.field, data: current === '' ? data : { ...data, value: current } };
     const reason = el('span', { class: 'error', part: 'reason' });
-    const save = el('button', { type: 'button', part: 'save' }, 'Save');
-    const cancel = el('button', { type: 'button', part: 'cancel', class: 'secondary' }, 'Cancel');
-    const editor = el('div', { role: 'group', 'aria-label': `Edit ${line.field.data.label}`, part: 'editor', class: 'editor' },
+    const save = el('button', { type: 'button', part: 'save' }, t('form.save'));
+    const cancel = el('button', { type: 'button', part: 'cancel', class: 'secondary' }, t('action.cancel'));
+    const editor = el('div', { role: 'group', 'aria-label': t('form.edit', { label: line.field.data.label }), part: 'editor', class: 'editor' },
       node, el('div', { class: 'actions' }, save, cancel), reason);
     save.addEventListener('click', () => this.#save(name));
     cancel.addEventListener('click', () => this.#show(name, true));
@@ -1817,12 +1820,12 @@ export class MuFormCard extends ActionElement {
       // A value in an open editor is not saved. The first open editor tells why and takes the focus.
       const open = [...this.#lines.values()].find((line) => line.editor);
       if (open) {
-        open.editor.reason.replaceChildren(OPEN_EDITOR);
+        setText(open.editor.reason, t('form.open_editor'));
         open.editor.node.focus();
         return;
       }
       if (!this.#changes.size) {
-        this.#note.replaceChildren(NO_CHANGES);
+        setText(this.#note, t('form.no_changes'));
         return;
       }
       // The card never sends while a read-only line shows a value that is not the bound value.
@@ -1890,16 +1893,16 @@ export class MuCitation extends MuElement {
   }
 
   refusal(errors) {
-    if (errors[0] === 'slots.citation: missing key locator') return 'The source address is missing.';
-    if (errors[0].startsWith('slots.citation.locator:')) return 'The source address is invalid.';
+    if (errors[0] === 'slots.citation: missing key locator') return t('source.no_address');
+    if (errors[0].startsWith('slots.citation.locator:')) return t('source.bad_address');
     return super.refusal();
   }
 
   render(data) {
     const quote = data.quote ? el('blockquote', { part: 'quote' }, data.quote) : null;
     // The authorship slot is required, so the author always shows. With no citation slot, the text tells it.
-    const empty = this.fill.slots.citation ? null : el('p', { class: 'muted', part: 'empty' }, 'No source given. Ask for the source before you use this text.');
-    return [el('figure', { role: 'group', 'aria-label': 'Citation', part: 'citation' }, quote, empty, provenance(this.fill.slots))];
+    const empty = this.fill.slots.citation ? null : el('p', { class: 'muted', part: 'empty' }, t('source.none'));
+    return [el('figure', { role: 'group', 'aria-label': t('source.citation'), part: 'citation' }, quote, empty, provenance(this.fill.slots))];
   }
 }
 
@@ -1944,11 +1947,11 @@ export class MuExcerpt extends ReadMoreElement {
 
   refusal(errors) {
     const [error] = errors;
-    if (error === 'data.span_end: outside the passage') return 'The marked text is outside the passage.';
-    if (error === 'data.span_start: must be less than span_end') return 'The marked text is empty.';
-    if (error === 'slots.citation: a required slot is missing') return 'The source and its address are missing.';
-    if (error === 'slots.citation: missing key locator') return 'The source address is missing.';
-    if (error.startsWith('slots.citation.locator:')) return 'The source address is invalid.';
+    if (error === 'data.span_end: outside the passage') return t('source.mark_outside');
+    if (error === 'data.span_start: must be less than span_end') return t('source.mark_empty');
+    if (error === 'slots.citation: a required slot is missing') return t('source.no_source');
+    if (error === 'slots.citation: missing key locator') return t('source.no_address');
+    if (error.startsWith('slots.citation.locator:')) return t('source.bad_address');
     return super.refusal();
   }
 
@@ -1958,14 +1961,14 @@ export class MuExcerpt extends ReadMoreElement {
     const passage = el('blockquote', { part: 'passage' }, points.slice(0, data.span_start).join(''),
       el('mark', { part: 'mark' }, span), points.slice(data.span_end).join(''));
     // The span shows again as text, so that the mark does not depend on its style only.
-    const marked = el('p', { class: 'span muted', part: 'span' }, `Marked text: ${span}`);
-    return [el('figure', { role: 'group', 'aria-label': 'Source excerpt', part: 'excerpt' },
+    const marked = el('p', { class: 'span muted', part: 'span' }, t('source.marked', { text: span }));
+    return [el('figure', { role: 'group', 'aria-label': t('source.excerpt'), part: 'excerpt' },
       ...this.readMore(passage, data.clamp), marked, provenance(this.fill.slots))];
   }
 }
 
-// The words of each state of an offline data source. The state shows as text, so it does not depend on color.
-const SOURCE_STATES = Object.freeze({ ready: 'Ready', stale: 'Stale', empty: 'Empty', error: 'Error' });
+// The key of each state of an offline data source. The state shows as text, so it does not depend on color.
+const SOURCE_STATES = Object.freeze({ ready: 'source.ready', stale: 'source.stale', empty: 'source.empty', error: 'source.error' });
 
 // The state of an offline data source of the application (docs/contracts/data-source.md). The application fills
 // it from a result of read in src/offline/source.js. The thread does not show it.
@@ -1997,30 +2000,32 @@ export class MuSourceStatus extends MuElement {
   }
 
   render(data) {
-    const time = data.checked ? el('p', { class: 'muted', part: 'checked' }, `${data.state === 'stale' ? 'Last checked' : 'Checked'}: ${data.checked}`) : null;
-    const empty = data.state === 'empty' ? el('p', { part: 'empty' }, 'No records. Add a record, or try again later.') : null;
-    const reason = data.reason ? el('p', { part: 'reason' }, data.reason) : null;
+    const time = data.checked ? el('p', { class: 'muted', part: 'checked' },
+      data.state === 'stale' ? t('source.last_checked', { time: data.checked }) : t('source.checked', { time: data.checked })) : null;
+    const empty = data.state === 'empty' ? el('p', { part: 'empty' }, t('source.no_records')) : null;
+    const reason = data.reason ? el('p', { part: 'reason' }, kitMessage(data.reason, 'source')) : null;
     return [el('div', { class: 'status', role: 'status', 'aria-label': data.label, part: 'source', 'data-state': data.state },
-      el('p', { class: 'muted', part: 'label' }, data.label), el('p', { class: 'state', part: 'state' }, SOURCE_STATES[data.state]),
+      el('p', { class: 'muted', part: 'label' }, data.label), el('p', { class: 'state', part: 'state' }, t(SOURCE_STATES[data.state])),
       empty, reason, time)];
   }
 }
 
-// The words of each state of an action in the offline queue. No state shows as done.
-const QUEUE_STATES = Object.freeze({ queued: 'Pending', sent: 'Pending', stalled: 'Pending', rejected: 'Not done', unreadable: 'Unreadable' });
-const QUEUE_NOTES = Object.freeze({ queued: 'Waiting for a connection.', sent: '', stalled: 'No receipt came back.', rejected: 'The service rejected the action.' });
+// The key of each state of an action in the offline queue, and of its note. No state shows as done.
+const QUEUE_STATES = Object.freeze({ queued: 'action.pending', sent: 'action.pending', stalled: 'action.pending',
+  rejected: 'action.not_done', unreadable: 'queue.unreadable' });
+const QUEUE_NOTES = Object.freeze({ queued: 'action.waiting', stalled: 'action.no_receipt', rejected: 'queue.rejected' });
 // The actions of the offline queue of the application (docs/contracts/offline-queue.md). The application fills it
 // with queueFill in src/offline/queue.js after each change of its queue. The thread does not show it. A button
 // sends a mu-queue-step event, and the queue does the step.
 export class MuActionQueue extends MuElement {
   static component = 'action-queue';
-  // The steps that a person can do for each state, with the word of each button.
+  // The steps that a person can do for each state, with the keys of the word and the name of each button.
   static #steps = Object.freeze({
-    queued: [[{ part: 'cancel' }, 'Cancel']],
+    queued: [[{ part: 'cancel' }, 'action.cancel', 'action.cancel_name']],
     sent: [],
-    stalled: [[{ part: 'retry' }, 'Retry'], [{ part: 'cancel' }, 'Cancel']],
-    rejected: [[{ part: 'dismiss' }, 'Dismiss']],
-    unreadable: [[{ part: 'dismiss' }, 'Dismiss']],
+    stalled: [[{ part: 'retry' }, 'action.retry', 'action.retry_name'], [{ part: 'cancel' }, 'action.cancel', 'action.cancel_name']],
+    rejected: [[{ part: 'dismiss' }, 'queue.dismiss', 'queue.dismiss_name']],
+    unreadable: [[{ part: 'dismiss' }, 'queue.dismiss', 'queue.dismiss_name']],
   });
   static styles = [sheet(`
     :host { display: block; }
@@ -2073,14 +2078,17 @@ export class MuActionQueue extends MuElement {
     const rejected = entries.filter((item) => item.data.state === 'rejected').length;
     const unreadable = entries.filter((item) => item.data.state === 'unreadable').length;
     const waiting = entries.length - rejected - unreadable;
-    const summary = entries.length === 0 ? 'No pending actions.'
-      : [waiting ? `${waiting} pending` : '', rejected ? `${rejected} not done` : '',
-        unreadable ? `${unreadable} unreadable` : ''].filter(Boolean).join(', ') + '.';
+    const counts = [[waiting, 'queue.count_pending'], [rejected, 'queue.count_not_done'], [unreadable, 'queue.count_unreadable']]
+      .filter(([count]) => count).map(([count, key]) => t(key, { count }));
+    const summary = counts.length ? t('queue.summary', { counts: between(counts, t('common.separator')) }) : t('queue.none');
     const items = entries.map(({ data: action }) => {
-      const note = action.message ?? QUEUE_NOTES[action.state];
-      const buttons = MuActionQueue.#steps[action.state].map(([attributes, word]) => {
+      // The queue writes English texts into the fill. A person sees them in the locale.
+      const label = action.state === 'unreadable' ? kitMessage(action.label, 'entry') : kitMessage(action.label, 'label');
+      const state = t(QUEUE_STATES[action.state]);
+      const note = action.message !== undefined ? kitMessage(action.message) : QUEUE_NOTES[action.state] && t(QUEUE_NOTES[action.state]);
+      const buttons = MuActionQueue.#steps[action.state].map(([attributes, word, name]) => {
         const step = attributes.part;
-        const button = el('button', { type: 'button', ...attributes, 'aria-label': `${word} ${action.label}` }, word);
+        const button = el('button', { type: 'button', ...attributes, 'aria-label': t(name, { name: label }) }, t(word));
         button.dataset.key = action.key;
         button.dataset.step = step;
         button.addEventListener('click', () => this.dispatchEvent(new CustomEvent('mu-queue-step',
@@ -2088,14 +2096,14 @@ export class MuActionQueue extends MuElement {
         return button;
       });
       return el('li', { part: 'action', 'data-state': action.state },
-        el('span', { class: 'name', part: 'name' }, action.label),
-        el('span', { class: 'state', part: 'state' }, [QUEUE_STATES[action.state], note].filter(Boolean).join(': ')),
-        action.queued ? el('span', { class: 'muted', part: 'queued' }, `Queued: ${action.queued}`) : null, ...buttons);
+        el('span', { class: 'name', part: 'name' }, label),
+        el('span', { class: 'state', part: 'state' }, note ? t('action.status', { state, message: note }) : state),
+        action.queued ? el('span', { class: 'muted', part: 'queued' }, t('queue.queued', { time: action.queued })) : null, ...buttons);
     });
     return [el('div', { class: 'queue', role: 'group', 'aria-label': data.label, part: 'queue' },
       el('p', { class: 'muted', part: 'label' }, data.label),
       el('p', { part: 'summary', role: 'status', tabindex: '-1' }, summary),
-      items.length ? el('ul', { part: 'actions', 'aria-label': 'Actions' }, ...items) : null)];
+      items.length ? el('ul', { part: 'actions', 'aria-label': t('queue.actions') }, ...items) : null)];
   }
 
   // A new fill makes new nodes. The focus goes back to the same step, or to the summary if the step is not there now.
@@ -2108,16 +2116,17 @@ export class MuActionQueue extends MuElement {
   }
 }
 
-// The words of each kind of change. The kind shows as text, so it does not depend on color.
-const KINDS = Object.freeze({ added: 'Added', removed: 'Removed', changed: 'Changed', unchanged: 'Unchanged' });
+// The keys of each kind of change and of its count. The kind shows as text, so it does not depend on color.
+const KINDS = Object.freeze({ added: 'diff.added', removed: 'diff.removed', changed: 'diff.changed', unchanged: 'diff.unchanged' });
+const KIND_COUNTS = Object.freeze({ added: 'diff.count_added', removed: 'diff.count_removed', changed: 'diff.count_changed', unchanged: 'diff.count_unchanged' });
 // A diff with more changes than this starts with each part closed.
 const OPEN_LIMIT = 20;
 
 function counts(changes) {
   const found = changes.map((item) => item.data.change);
   const words = Object.keys(KINDS).map((kind) => [kind, found.filter((value) => value === kind).length])
-    .filter(([, count]) => count > 0).map(([kind, count]) => `${count} ${kind}`);
-  return words.length ? words.join(', ') : 'no changes';
+    .filter(([, count]) => count > 0).map(([kind, count]) => t(KIND_COUNTS[kind], { count }));
+  return words.length ? between(words, t('common.separator')) : [t('diff.no_changes')];
 }
 
 export class MuDiff extends MuElement {
@@ -2173,16 +2182,16 @@ export class MuDiff extends MuElement {
   }
 
   render(data) {
-    const before = data.before_label ?? 'Before';
-    const after = data.after_label ?? 'After';
+    const before = data.before_label ?? t('diff.before');
+    const after = data.after_label ?? t('diff.after');
     const all = data.parts.flatMap((part) => part.data.changes);
     const head = [el('p', { class: 'title', part: 'title' }, data.title),
-      el('p', { class: 'muted', part: 'versions' }, `${before} to ${after}`)];
+      el('p', { class: 'muted', part: 'versions' }, t('diff.versions', { before, after }))];
     if (!all.length) {
-      head.push(el('p', { class: 'muted', part: 'empty' }, DIFF_EMPTY));
+      head.push(el('p', { class: 'muted', part: 'empty' }, t('diff.none')));
       return [el('div', { class: 'diff', role: 'group', 'aria-label': data.title, part: 'diff' }, ...head, provenance(this.fill.slots))];
     }
-    head.push(el('p', { class: 'muted', part: 'counts' }, `In all: ${counts(all)}.`));
+    head.push(el('p', { class: 'muted', part: 'counts' }, t('diff.total', { counts: counts(all) })));
     const parts = data.parts.map((part) => this.#part(part.data, before, after, all.length <= OPEN_LIMIT));
     return [el('div', { class: 'diff', role: 'group', 'aria-label': data.title, part: 'diff' }, ...head, ...parts, provenance(this.fill.slots))];
   }
@@ -2190,12 +2199,12 @@ export class MuDiff extends MuElement {
   // A part is a details element, so Enter and Space on its summary open and close it.
   #part(data, before, after, open) {
     const summary = el('summary', { part: 'summary' }, el('span', { class: 'name' }, data.title),
-      el('span', { class: 'muted', part: 'counts' }, counts(data.changes)));
+      el('span', { class: 'muted', part: 'counts' }, ...counts(data.changes)));
     const node = el('details', { part: 'part', 'data-state': data.changes.length ? 'default' : 'empty' }, summary);
     // A part with no difference starts closed.
     node.open = open && data.changes.some((item) => item.data.change !== 'unchanged');
     if (!data.changes.length) {
-      node.append(el('p', { class: 'muted', part: 'empty' }, DIFF_EMPTY_PART));
+      node.append(el('p', { class: 'muted', part: 'empty' }, t('diff.none_part')));
       return node;
     }
     const list = el('ul', { part: 'changes' });
@@ -2205,20 +2214,20 @@ export class MuDiff extends MuElement {
   }
 
   #change(item, before, after) {
-    const shown = (value) => (value === '' ? el('span', { class: 'muted' }, 'No value') : value);
+    const shown = (value) => (value === '' ? el('span', { class: 'muted' }, t('common.no_value')) : value);
     const row = el('li', { part: 'change', 'data-state': item.change },
-      el('p', { class: 'head' }, el('span', { class: 'kind', part: 'kind' }, KINDS[item.change]),
+      el('p', { class: 'head' }, el('span', { class: 'kind', part: 'kind' }, t(KINDS[item.change])),
         el('span', { part: 'label' }, item.label)));
     if (item.change === 'unchanged') {
       row.append(el('p', { class: 'value', part: 'value' }, shown(item.before)));
       return row;
     }
     if (item.before !== undefined) {
-      row.append(el('p', { class: 'value' }, el('span', { class: 'muted', part: 'version' }, `${before}: `),
+      row.append(el('p', { class: 'value' }, el('span', { class: 'muted', part: 'version' }, before, ': '),
         el('del', { part: 'before' }, shown(item.before))));
     }
     if (item.after !== undefined) {
-      row.append(el('p', { class: 'value' }, el('span', { class: 'muted', part: 'version' }, `${after}: `),
+      row.append(el('p', { class: 'value' }, el('span', { class: 'muted', part: 'version' }, after, ': '),
         el('ins', { part: 'after' }, shown(item.after))));
     }
     return row;
