@@ -1,0 +1,117 @@
+{
+  "case": 1,
+  "name": "cookbook-field-parts",
+  "level": "compose",
+  "prompt": "Show the parts and their state as cards.",
+  "policy": {
+    "areas": [
+      {
+        "name": "dispatch-board",
+        "allow": [
+          "stack",
+          "grid",
+          "table",
+          "card-grid"
+        ],
+        "children": {
+          "stack": [
+            "grid",
+            "table"
+          ],
+          "grid": [
+            "card-grid",
+            "table"
+          ]
+        },
+        "max_depth": 3,
+        "max_nodes": 5,
+        "width": "wide"
+      }
+    ],
+    "fixed": [
+      "dispatch-info"
+    ]
+  },
+  "bindings": {
+    "sources": {
+      "orders": {
+        "columns": [
+          "order",
+          "work",
+          "site",
+          "trade",
+          "state"
+        ]
+      },
+      "schedule": {
+        "columns": [
+          "day",
+          "shift",
+          "area"
+        ]
+      },
+      "parts": {
+        "columns": [
+          "part",
+          "state"
+        ]
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-compose"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "rules"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "card-grid",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "check": "sources",
+      "require": {
+        "parts": [
+          "part",
+          "state"
+        ]
+      }
+    }
+  ],
+  "example": {
+    "compose": "dispatch-board",
+    "root": {
+      "component": "card-grid",
+      "version": "1.1.0",
+      "data": {
+        "label": "Parts",
+        "labels": [
+          "Part",
+          "State"
+        ],
+        "source": {
+          "source": "parts",
+          "columns": [
+            "part",
+            "state"
+          ]
+        }
+      }
+    }
+  }
+}

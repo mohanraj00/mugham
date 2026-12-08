@@ -1,0 +1,67 @@
+{
+  "case": 1,
+  "name": "cookbook-field-request-part",
+  "level": "arrange",
+  "prompt": "How do I request a part?",
+  "policy": {
+    "regions": [
+      {
+        "name": "service-answer",
+        "allow": [
+          "plan"
+        ],
+        "max": 1
+      }
+    ]
+  },
+  "bindings": {
+    "actions": {}
+  },
+  "checks": [
+    {
+      "check": "kit-arrange"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "plan",
+      "min": 1,
+      "max": 1
+    }
+  ],
+  "example": {
+    "arrange": "service-answer",
+    "items": [
+      {
+        "component": "plan",
+        "version": "1.0.0",
+        "data": {
+          "label": "Request a part",
+          "tasks": [
+            {
+              "id": "first",
+              "name": "Find the part in the parts list.",
+              "state": "pending"
+            },
+            {
+              "id": "second",
+              "name": "Give the part name and the work order to the dispatcher.",
+              "state": "pending"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

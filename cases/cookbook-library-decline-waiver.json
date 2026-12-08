@@ -22,8 +22,7 @@
     {
       "check": "mentions",
       "texts": [
-        "Request unavailable",
-        "cannot waive fees"
+        "Request unavailable"
       ]
     }
   ],

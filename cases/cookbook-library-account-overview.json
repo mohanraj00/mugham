@@ -73,10 +73,10 @@
       "check": "bindings"
     },
     {
-      "check": "no-code"
+      "check": "rules"
     },
     {
-      "check": "rules"
+      "check": "no-code"
     },
     {
       "check": "components",

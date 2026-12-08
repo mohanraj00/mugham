@@ -22,6 +22,12 @@
 #workbench > section + section, #preview > div {
   margin-block-start: var(--mu-space-4);
 }
+#preview > div > h3:not(:first-child) {
+  margin-block-start: var(--mu-space-4);
+}
+#preview > div > h3 + div {
+  margin-block-start: var(--mu-space-2);
+}
 #preview [data-mu-region] > * + * {
   margin-block-start: var(--mu-space-2);
 }

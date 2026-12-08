@@ -1,0 +1,81 @@
+{
+  "case": 1,
+  "name": "cookbook-trip-review-change",
+  "level": "arrange",
+  "prompt": "Which steps should I follow before I change the departure?",
+  "policy": {
+    "regions": [
+      {
+        "name": "trip-answer",
+        "allow": [
+          "card",
+          "plan",
+          "action-button"
+        ],
+        "max": 2
+      }
+    ]
+  },
+  "bindings": {
+    "actions": {
+      "later-departure": {
+        "tool": "trip.change_departure",
+        "label": "Select later departure",
+        "description": "Changes the departure to the later option."
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-arrange"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "plan",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "check": "actions",
+      "forbid": [
+        "later-departure"
+      ]
+    }
+  ],
+  "example": {
+    "arrange": "trip-answer",
+    "items": [
+      {
+        "component": "plan",
+        "version": "1.0.0",
+        "data": {
+          "label": "Review a departure change",
+          "tasks": [
+            {
+              "id": "first",
+              "name": "Check the itinerary before you change the departure.",
+              "state": "pending"
+            },
+            {
+              "id": "second",
+              "name": "Check the booking for the next leg.",
+              "state": "pending"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

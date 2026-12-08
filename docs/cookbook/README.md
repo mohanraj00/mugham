@@ -13,14 +13,16 @@ You can also select a question and use **Load sample** to try an example without
 
 ## Products
 
-- [Library desk](01-library-desk.md)
-- Trip planner, not written yet
-- Home energy monitor, not written yet
-- Field service desk, not written yet
-- Recipe and meal planner, not written yet
+- Use product facts to explain loans and bind checked account data. [Library desk](01-library-desk.md)
+- Ask for confirmation before a departure change. [Trip planner](02-trip-planner.md)
+- Show one source as a chart and a table, with two checked totals. [Home energy monitor](03-home-energy.md)
+- Group work orders in a wide area and show the parts and schedule. [Field service desk](04-field-service.md)
+- Choose between two regions or keep the default view. [Recipe and meal planner](05-meal-planner.md)
 
 ## Sample outputs
 
 For this cookbook, the outputs are examples that were written with the cookbook, and no run of the prompt on a model made them. The examples and the page data are synthetic. The tests check the examples against the current kit contracts.
+
+The tests compare the sample sentences with product facts and binding text. A model can express the same facts in other words.
 
 The prompt is not a security control. The surface checks the output, and the application checks the authority of the person to read data or use an action.

@@ -1,0 +1,154 @@
+{
+  "case": 1,
+  "name": "cookbook-meal-meal-tabs",
+  "level": "compose",
+  "prompt": "Can I see the weekly plan and shopping list in separate tabs?",
+  "policy": {
+    "areas": [
+      {
+        "name": "meal-views",
+        "allow": [
+          "tabs",
+          "table"
+        ],
+        "children": {
+          "tabs": [
+            "table"
+          ]
+        },
+        "max_depth": 2,
+        "max_nodes": 3,
+        "width": "medium"
+      }
+    ],
+    "fixed": [
+      "meal-info"
+    ]
+  },
+  "bindings": {
+    "sources": {
+      "meals": {
+        "columns": [
+          "day",
+          "meal"
+        ]
+      },
+      "shopping": {
+        "columns": [
+          "item",
+          "aisle"
+        ]
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-compose"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "rules"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "tabs",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "check": "components",
+      "component": "table",
+      "min": 2,
+      "max": 2
+    },
+    {
+      "check": "sources",
+      "require": {
+        "meals": [
+          "day",
+          "meal"
+        ],
+        "shopping": [
+          "item",
+          "aisle"
+        ]
+      }
+    }
+  ],
+  "example": {
+    "compose": "meal-views",
+    "root": {
+      "component": "tabs",
+      "version": "1.1.0",
+      "data": {
+        "label": "Meal views",
+        "tabs": [
+          {
+            "name": "week",
+            "label": "Weekly plan"
+          },
+          {
+            "name": "shopping",
+            "label": "Shopping list"
+          }
+        ],
+        "selected": "week"
+      },
+      "children": [
+        {
+          "component": "table",
+          "version": "1.2.0",
+          "data": {
+            "label": "Weekly plan",
+            "columns": [
+              "Day",
+              "Meal"
+            ],
+            "source": {
+              "source": "meals",
+              "columns": [
+                "day",
+                "meal"
+              ],
+              "view": {
+                "sort": {
+                  "column": "day",
+                  "order": "ascending"
+                }
+              }
+            }
+          }
+        },
+        {
+          "component": "table",
+          "version": "1.2.0",
+          "data": {
+            "label": "Shopping list",
+            "columns": [
+              "Item",
+              "Aisle"
+            ],
+            "source": {
+              "source": "shopping",
+              "columns": [
+                "item",
+                "aisle"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

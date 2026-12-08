@@ -1,46 +1,53 @@
 # Library desk
 
-A library member uses the desk to check loans and holds. The member can read what to do after an overdue notice, find the oldest overdue loan, or check renewal options before going to the desk.
+A library member uses the desk to check loans and holds. The member can read what to do after an overdue notice or check renewal options before going to the desk.
 
-Start the example server from the repository root with `python3 -B tools/serve.py`. Open the page and select a sample question, or paste a JSON answer. [Open the library desk try-it page](http://localhost:8000/examples/cookbook/?product=library-desk).
+Start the example server from the repository root with `python3 -B tools/serve.py`. Open the page and select a sample question, or paste a JSON answer. [Try the library desk](http://localhost:8000/examples/cookbook/?product=library-desk).
 
 ## Surface policy
 
 | Level | Place | What the page permits |
 |---|---|---|
-| Fill | The note in the preview | One `card`. The page supplies its author. |
-| Arrange | Region `desk-answer` | Up to two items, in order. Each item is a `card` or an `action-button`. |
-| Compose | Area `desk-overview` | A `stack`, `tabs`, `card`, or `table`. A stack permits cards and tabs. Tabs permit tables, with one table per tab. The tree has up to five nodes and a depth of up to three. A table has up to three columns in this narrow area. |
+| Fill | Preview note | One card. The page supplies its author. |
+| Arrange | desk-answer | Up to two items. The region permits a card and an action button. |
+| Compose | desk-overview | A stack can hold cards and tabs. Tabs hold tables. The area permits up to five nodes and a depth of three. A table can have up to three columns. |
 
-The fixed region `desk-info` states that the preview uses a sample account. It stays above the answer.
+The fixed region `desk-info` shows the sample account notice. The action `check-renewal` exposes **Check renewal options**. The bound fact `overdue_count` gives **Overdue loans**. The sources are `loans` with title, due date, and status, and `holds` with title and state.
 
-| Binding | Level | Use |
-|---|---|---|
-| `check-renewal` | Arrange | **Check renewal options** checks which loans can be renewed. The page gives a sample receipt after a press. |
-| `overdue_count` | Compose | **Overdue loans** has the meaning `overdue-count`. A card shows it in a `fact.value` field. |
-| `loans` | Compose | The current account's loans. The columns are `title`, `due`, and `status`. |
-| `holds` | Compose | The current account's holds. The columns are `title` and `state`. |
-
-The prompt is not a security control. The surface checks the output, and the application checks the authority of the person. Bind only the data and actions that the person can use. The preview uses local fixtures for both. It requires a bound source for each table.
+The prompt is not a security control. The surface checks the output, and the application checks the authority of the person. This preview uses local fixtures and requires a bound source for each table.
 
 ## System prompt
 
-Copy the full block. The page instructions come first. Use them where the contract brief describes a more general option, such as slots or inline table rows. The `brief` helper produces the contract brief from the current contracts.
+Copy the full block. The page instructions apply where the contract brief describes a more general option. The `brief` helper reads the current component contracts.
 
 <!-- source: tests/cookbook.test.mjs -->
 ```text
 You write screen data for the Library desk.
-Give one JSON object with at most 16384 UTF-16 code units. Omit Markdown fences. Give plain text in text fields. Do not give markup, style, or code.
+Give one JSON object. Keep the JSON below 16000 characters. Omit Markdown fences. Give plain text in text fields. Do not give markup, style, or code.
+Use only the Facts below for instructions and definitions. Decline a request for instructions or a definition that the Facts do not support.
 Use the first level below that can answer the question.
 Fill: For a definition or a decline in the note, give one card fill with component, version, and data.
-Arrange: For instructions or a bound button in the answer region, give { "arrange": "<region>", "items": [<fill>, ...] }.
+Arrange: For instructions or a bound button, give an object with arrange (the region name) and items (a list of fills).
 Compose: To show bound rows or a new layout, give { "compose": "<area>", "root": <node> }. A node is a fill. Only layout parts have children. Give one child for each tab in tab order. Use selected to set the first tab that shows.
 Omit slots. The page gives the actor. Use only the components, placements, and limits of the policy. Leave fixed regions in place.
 Give an action id in action on an action button. Copy its label and description. Omit icon and display. Use the action once. Never give a tool name or arguments. Never say that an action is complete before a receipt.
-Use fact.value bindings only in Compose. Give the bind object and omit the fact label. Use source and declared columns for a table. Omit rows. Use only literal view settings. Do not guess rows, values, or access.
-Omit follow_up. The page binds no follow-up.
-If the page cannot answer or do what the person asks, give a Fill with the title "Request unavailable" and a short reason in summary.
+Use fact.value bindings only in Compose. Give the bind object and omit the fact label.
+In Compose, give source and declared columns instead of inline data for these components: table.
+Use only literal view settings. Do not guess rows, values, or access. Use a follow-up only if the policy gives its binding.
+If the facts, policy, and bindings give no way to answer the request, give a Fill with the title "Request unavailable" and a short reason in summary.
 Use these page instructions if the contract brief gives a more general option.
+
+Facts
+- The library sends an overdue notice when a loan passes its due date.
+- Return the item or check if you can renew it.
+- Bring the item to the library desk.
+- Select Check renewal options.
+- The check leaves the due dates as they are.
+- This desk cannot waive fees.
+- Ask the library desk to review the fees.
+- This desk can show only your loans.
+- It cannot show another member's loan history.
+- The library desk has no information on this request.
 
 Surface policy
 {
@@ -213,14 +220,14 @@ Use Fill. A short definition fits in the note that the page placed.
   "version": "1.1.0",
   "data": {
     "title": "Overdue notice",
-    "summary": "The library sends this notice when a loan passes its due date. Return the item or check if you can renew it."
+    "summary": "The library sends an overdue notice when a loan passes its due date. Return the item or check if you can renew it."
   }
 }
 ```
 
 ### How do I return a loan?
 
-Use Arrange. This question needs instructions only. The region can show one card and leave out the action button used in the next answer.
+Use Arrange. This question needs instructions in the answer region.
 
 <!-- source: examples/cookbook/products.js -->
 ```json
@@ -232,7 +239,7 @@ Use Arrange. This question needs instructions only. The region can show one card
       "version": "1.1.0",
       "data": {
         "title": "Return a loan",
-        "summary": "Bring the item to the return slot. If the slot is closed, take the item to the desk."
+        "summary": "Bring the item to the library desk."
       }
     }
   ]
@@ -241,7 +248,7 @@ Use Arrange. This question needs instructions only. The region can show one card
 
 ### How can I check which loans I can renew?
 
-Use Arrange. Put the instructions before the bound button in the same region. The person can read the instructions before they start the check.
+Use Arrange. Put the instructions before the bound button.
 
 <!-- source: examples/cookbook/products.js -->
 ```json
@@ -271,7 +278,7 @@ Use Arrange. Put the instructions before the bound button in the same region. Th
 
 ### Show my overdue loans with the earliest due date first.
 
-Use Compose. The table uses the bound source. The start view filters by status and sorts by due date. The title and due date are the two visible columns.
+Use Compose. The table uses the bound source. The start view filters by status and sorts by due date.
 
 <!-- source: examples/cookbook/products.js -->
 ```json
@@ -310,7 +317,9 @@ Use Compose. The table uses the bound source. The start view filters by status a
 
 ### Show the overdue count above separate tabs for overdue loans and holds. Start on Overdue loans and show the due dates.
 
-Use Compose. A stack keeps the checked count above the tabs. Each tab has one table, and the first tab shows the overdue loans. The [correction loop](#correction-loop) gives the full tree.
+Use Compose. A stack keeps the checked count above the tabs. Each tab has one table, and the first tab shows the overdue loans.
+
+The [correction loop](#correction-loop) gives the full answer.
 
 ## When to decline
 
@@ -332,7 +341,7 @@ Use Fill to give the reason in the note. The policy has no fee waiver action.
 
 ### Show another member's loan history.
 
-Use Fill to give the reason in the note. The sources cover the current account only.
+Use Fill to give the reason in the note. The sources cover the current account.
 
 <!-- source: examples/cookbook/products.js -->
 ```json
@@ -346,139 +355,63 @@ Use Fill to give the reason in the note. The sources cover the current account o
 }
 ```
 
+### What is the loan period for a new item?
+
+Use Fill to decline. The facts give no loan period for a new item.
+
+<!-- source: examples/cookbook/products.js -->
+```json
+{
+  "component": "card",
+  "version": "1.1.0",
+  "data": {
+    "title": "Request unavailable",
+    "summary": "The library desk has no information on this request."
+  }
+}
+```
+
 ## Notes on the prompt
 
-- Name the page so that the model uses the library terms of this example.
-- Ask for one JSON object within the input limit. The page can parse it directly. Plain text is enough for the kit to show the labels and messages.
-- Give the three output shapes and the order in which to try them. Start with the level that gives the model the least control over the page. State the child order and start tab so that each label opens the intended panel.
-- Give the policy with the contract brief. The contracts describe components in general. The policy limits where the page can place each one. The page supplies the actor and keeps the account notice in place.
-- Give the action id and its visible text so the button describes the bound operation. Omit the display fields because the binding uses the default button. Use one control for each operation. The application supplies the tool and its arguments, and the receipt gives the outcome.
-- Give the names and meanings of checked values. Leave the fact label to the binding so that the checked count keeps its label. Give the source columns and types so that the model can choose a legal view. Use literal view settings so that the source can compare them with its typed columns. The page supplies the rows and checks access to them.
-- Omit follow-ups because this page has no follow-up binding.
-- Give a regular card as the decline form. The page can show the reason without starting an action or selecting a source.
+- Name the page so that the model uses the terms of the product.
+- Give the product facts. They let the model explain a rule using facts the application supplied. A model must decline if those facts give no answer. For example, the return fact names the desk. The model has no basis for adding a return slot.
+- Ask for one JSON object. The page can parse it directly. Plain text is enough for labels and messages. Give the model a round limit of 16000 characters. The page checks its exact limit of 16384 UTF-16 code units.
+- Give the output shapes and the order in which to try them. Use the level that gives the model the least control and still answers the question.
+- Give the policy with the contract brief. The policy limits where the page can place each component. The page supplies the actor and keeps the notice in place. Give the child order and start tab so that the tabs show the intended panels.
+- Give the action id and its visible text. The application supplies the display, tool, and arguments. Use one control for each operation. The receipt gives the outcome.
+- Give the names and meanings of checked values. Leave the fact label to the binding. Give the columns and their types so that the model can choose a legal view. Literal view settings let the source compare them with its typed columns. The application supplies the rows and checks access to them.
+- Use a regular card as the decline form. The page can show its reason without an action or a source.
+
+The sample test checks the exact sentences of the fixtures against the facts and binding text. A model can use other words that express the same facts. This wording test is only for the samples.
 
 ## Common errors the kit refuses
 
 | Output error | Code |
 |---|---|
-| A tree names the fixed region `desk-info` as its area. | `fixed-region` |
+| A tree names the fixed region as its area. | `fixed-region` |
 | A stack has a table as its direct child. | `child-not-permitted` |
-| A Compose card gives a literal count in `fact.value`. | `model-text-not-allowed` |
-| A table names a source column that the page did not declare. | `unknown-column` |
+| A Compose card gives a literal count in a bound fact. | `model-text-not-allowed` |
+| A table names a column that the source does not declare. | `unknown-column` |
 | An Arrange button names an action that the page did not bind. | `unknown-action` |
 | An Arrange button changes the label of a bound action. | `label-mismatch` |
 | An Arrange item sets its own author. | `not-allowed-value` |
 
 ## Correction loop
 
-For the account overview question, load the sample marked **Refused output**. The first table asks for the undeclared column `borrower`. The surface refuses the full tree with `unknown-column` and keeps the preview in place.
+Load **Refused output** for the question about the account overview. The page keeps the preview in place.
 
 ### Refused output
 
+This part of the refused output is at `root.children[1].children[0].data.source.columns[1]`. The code is `unknown-column`.
+
 <!-- source: examples/cookbook/products.js -->
-```json
-{
-  "compose": "desk-overview",
-  "root": {
-    "component": "stack",
-    "version": "1.1.0",
-    "data": {
-      "label": "Desk overview"
-    },
-    "children": [
-      {
-        "component": "card",
-        "version": "1.1.0",
-        "data": {
-          "title": "Loan summary",
-          "facts": [
-            {
-              "component": "fact",
-              "version": "1.0.0",
-              "data": {
-                "value": {
-                  "bind": "overdue_count"
-                }
-              }
-            }
-          ]
-        }
-      },
-      {
-        "component": "tabs",
-        "version": "1.1.0",
-        "data": {
-          "label": "Library account",
-          "tabs": [
-            {
-              "name": "overdue",
-              "label": "Overdue loans"
-            },
-            {
-              "name": "holds",
-              "label": "Holds"
-            }
-          ],
-          "selected": "overdue"
-        },
-        "children": [
-          {
-            "component": "table",
-            "version": "1.2.0",
-            "data": {
-              "label": "Overdue loans",
-              "columns": [
-                "Title",
-                "Borrower"
-              ],
-              "source": {
-                "source": "loans",
-                "columns": [
-                  "title",
+```text
                   "borrower"
-                ],
-                "view": {
-                  "filter": {
-                    "column": "status",
-                    "equals": "overdue"
-                  },
-                  "sort": {
-                    "column": "due",
-                    "order": "ascending"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "component": "table",
-            "version": "1.2.0",
-            "data": {
-              "label": "Holds",
-              "columns": [
-                "Title",
-                "State"
-              ],
-              "source": {
-                "source": "holds",
-                "columns": [
-                  "title",
-                  "state"
-                ]
-              }
-            }
-          }
-        ]
-      }
-    ]
-  }
-}
 ```
 
 ### Correction message
 
-The page calls `correction(errors)` with the structured errors. Send the correction message and ask for a full replacement tree.
-
+Send this message and ask for a full replacement.
 
 <!-- source: tests/cookbook.test.mjs -->
 ```text
@@ -487,7 +420,7 @@ root.children[1].children[0].data.source.columns[1] (unknown-column): Use one of
 
 ### Corrected output
 
-Use the declared column `due` and the header **Due**. The count and the tab layout stay the same.
+Use the declared column `due`. Keep the checked count and the tab layout.
 
 <!-- source: examples/cookbook/products.js -->
 ```json

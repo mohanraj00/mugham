@@ -22,8 +22,7 @@
     {
       "check": "mentions",
       "texts": [
-        "Request unavailable",
-        "only your loans"
+        "Request unavailable"
       ]
     }
   ],
