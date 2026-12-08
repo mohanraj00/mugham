@@ -6,7 +6,7 @@
     "catalog/fills.json": "54279f24713b1d2f8d290007b4dbff4aec8994709031a4b85f1f235e18290aad",
     "catalog/resolved.json": "c538142d7d5c0437a5bb19153f9dcd687ff47a401f190e7d3f2372dc47ae8783",
     "catalog/short.json": "2cef44d7477f6ba81a39bfb1fe8b80a01cc3daf3ea7e5b064ad609811a8daa91",
-    "compose/composes.json": "d9536a9d251aaca5349e51e234f859e11b51be67986e4fd4368c7ddc6cc86c2c",
+    "compose/composes.json": "a27c6ea72c6f3deb8dce8110624ddabcb2ce0f8f55ce1acb485fcdbb1e1e7c24",
     "envelope/envelopes.json": "b418e96502fb6ae5aa105b57f467db9d764fd81d06148db7392694ca26c90857",
     "envelope/generate.py": "4e3307c0afaadfa1b333830d9c3bf65173ac0d4169057266ae882fd86bd5e505",
     "envelope/streams.json": "387871b05479859ef01cf13ad2287a02d5c1b5557727748e40789550d8982235",
