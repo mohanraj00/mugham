@@ -10,6 +10,7 @@ Each guide states facts that the code proves. The code of each guide is in [exam
 - [Include the kit in a page](one-file.md): the CDN include, its limits and the inline kit.
 - [Assemble a page](assemble.md): the tokens, `define`, a stack and a grid of cards, an action with a receipt, a thread with an event source, and an image origin policy.
 - [Adaptive screens](adaptive.md): how a model shows an answer as a screen of kit components inside the bounds of the page: the levels of control, a surface policy, the answers that the kit accepts, the refusal texts, a data source with its view operations, and a follow-up action.
+- [Prompt cookbook](../cookbook/README.md): system prompts, sample questions and correction loops for two synthetic products.
 - [Theme the kit](theme.md): each token, the light and dark themes, forced colors, reduced motion, a second theme, and what a page must not change.
 - [Design](design.md): how the look of a page stays the same across screens: the design scale, the theme packs, the gallery and the screenshot check.
 - [For coding agents](agents.md): the rules, the file to read for each task, and a checklist to verify a page.
@@ -35,5 +36,5 @@ Each page gives the purpose, the API call, a minimal example, the result and the
 | [Show run steps](operations/show-run-steps.md) | `createRunSteps` |
 | [Check narration](operations/check-narration.md) | `checkNarration` |
 | [Theme a page](operations/theme-a-page.md) | `tokens.css`, `--mu-` properties |
-| [Set a locale](operations/set-a-locale.md) | `setLocale`, `kitTexts` |
+| [Set a locale](operations/set-a-locale.md) | `setLocale`, `kitTexts`, `formatValue` |
 | [Score a model](operations/score-a-model.md) | `tools/run_cases.py`, the composition cases in `cases/` |

@@ -13,11 +13,11 @@ import { fillErrors } from '../render/validate.js';
 import { openLocator, safeLocator } from '../render/locator.js';
 import { BOUND_CONTEXT, BOUND_VALUES } from '../render/bind.js';
 import TEXTS from '../locale/texts.json' with { type: 'json' };
-import { kitMessage, t } from '../locale.js';
+import { kitMessage, t, valueText } from '../locale.js';
 import { CONTRACTS, registeredTag } from '../render/registry.js';
 import { MuTable } from './table.js';
 import { PLACE_ERRORS } from '../render/source.js';
-import { SourceView, cellText, cut } from '../render/source-view.js';
+import { SourceView, cut } from '../render/source-view.js';
 import { checkFollowUp, followUpButton, markFollowUp, refText } from '../render/follow-up-view.js';
 export { MuTable } from './table.js';
 import { MuDialog, MuDrawer } from './dialog.js';
@@ -1045,7 +1045,9 @@ export class MuCard extends MuElement {
     this.#toggle = null;
     this.#body = null;
     this.#summary = null;
-    const date = data.date ? el('p', { class: 'muted' }, data.date_label === undefined ? t('card.date', { date: data.date }) : `${data.date_label}: ${data.date}`) : null;
+    const date = data.date ? el('p', { class: 'muted' }) : null;
+    const day = valueText(data.date, { type: 'date' });
+    if (date) setText(date, ...(data.date_label === undefined ? [t('card.date', { date: day })] : typeof day === 'string' ? [`${data.date_label}: ${day}`] : [`${data.date_label}: `, day]));
     // In a surface or a mount with bound values, the kit gives the binding of each bound field. A bound fact shows
     // the full binding from the frozen copy of the page. Each other text of the fill is model text, with a caption.
     const bound = this[BOUND_VALUES];
@@ -1213,9 +1215,9 @@ export class MuCardGrid extends MuElement {
     const card = CONTRACTS.card.version;
     const fact = CONTRACTS.fact.version;
     this.#list.replaceChildren(...result.rows.map((row) => this.#card({ component: 'card', version: card, data: {
-      title: cut(cellText(row[title]) || t('common.no_value'), 120),
+      title: cut(this.#source.text(title, row[title]) || t('common.no_value'), 120),
       ...(names.length ? { facts: names.map((name, index) => ({ component: 'fact', version: fact, data: {
-        label: data.labels[index + 1], value: cut(cellText(row[name]) || t('common.no_value'), 200) } })) } : {}),
+        label: data.labels[index + 1], value: cut(this.#source.text(name, row[name]) || t('common.no_value'), 200) } })) } : {}),
     } })));
     this.#list.hidden = result.rows.length === 0;
     this.#empty.hidden = result.rows.length > 0;

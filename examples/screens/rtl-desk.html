@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>Right to left desk</title>
+  <link rel="stylesheet" href="../../src/tokens/tokens.css">
+  <link rel="stylesheet" href="../../src/styles/page.css">
+  <link rel="stylesheet" href="screens.css">
+  <script type="module" src="rtl-desk.js"></script>
+  <script type="module" src="../frame.js"></script>
+</head>
+<body>
+  <mu-app-shell>
+    <strong slot="top">חדר קריאה</strong>
+    <nav slot="top" class="screen-themes" aria-label="ערכת נושא"></nav>
+    <a slot="side" href="#loans" aria-current="page">השאלות</a>
+    <h1>השאלות</h1>
+    <section id="loans" class="screen-panel" aria-label="השאלות"></section>
+    <section id="fees" class="screen-panel" aria-label="עמלות"></section>
+  </mu-app-shell>
+</body>
+</html>

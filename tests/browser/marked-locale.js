@@ -197,8 +197,8 @@ async function messages() {
   stage.append(box);
   const replay = showReplay(box, record, { theme: 'default' });
   check('marked: the replay shows', replay.state === 'full', replay.errors.join());
-  // The names of the theme and the components in the record details are data of the page.
-  clean('a replay', box, ['default', 'card', 'fact', 'UTC']);
+  // The names of the theme, the locale and the components in the record details are data of the page.
+  clean('a replay', box, ['default', TAG, 'card', 'fact', 'UTC']);
   // The record has the English texts of the kit: the notice of an unknown part and the label of the run steps.
   const stored = document.createElement('div');
   stage.append(stored);
@@ -206,7 +206,7 @@ async function messages() {
   const message = showReplay(stored, { ...record, contracts: { 'run-steps': steps.version }, content: { kind: 'message', messageId: 'M3', actor: ACTOR,
     parts: [{ type: 'notice', text: kitTexts()['refusal.part_type'] }, { type: 'component', fill: steps }] } }, { theme: 'default' });
   check('marked: the replay of a message shows', message.state === 'full' && parts(stored, 'step').length === 1, message.errors.join());
-  clean('a replay of a message', stored, ['default', 'run-steps', 'UTC']);
+  clean('a replay of a message', stored, ['default', TAG, 'run-steps', 'UTC']);
   const refused = document.createElement('div');
   stage.append(refused);
   showReplay(refused, {});

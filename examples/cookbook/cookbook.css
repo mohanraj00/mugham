@@ -1,0 +1,38 @@
+.cookbook-samples, .cookbook-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--mu-space-2);
+}
+.cookbook-samples select, .cookbook-input textarea {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.cookbook-input textarea {
+  resize: vertical;
+  padding: var(--mu-space-2);
+  font: var(--mu-type-code);
+}
+.cookbook-input textarea:hover {
+  outline: 1px solid var(--mu-color-border);
+}
+.cookbook-input textarea:focus-visible {
+  outline: 2px solid var(--mu-color-focus);
+}
+#workbench > section + section, #preview > div {
+  margin-block-start: var(--mu-space-4);
+}
+#preview > div > h3:not(:first-child) {
+  margin-block-start: var(--mu-space-4);
+}
+#preview > div > h3 + div {
+  margin-block-start: var(--mu-space-2);
+}
+#preview [data-mu-region] > * + * {
+  margin-block-start: var(--mu-space-2);
+}
+.examples-frame a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mu-size-control);
+}

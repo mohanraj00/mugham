@@ -2,6 +2,7 @@
 // The page binds each source in code. A fill names a source, its shown columns and a view state.
 // The view state can only narrow the rows that the page resolved. It never contains code.
 
+import { FORMATS, formatProblem } from '../format.js';
 import { discardResult, sessionCurrent, sessionGiven, sessionKeeps, sessionSame, sessionToken, showRows } from '../session.js';
 import { countHint, diagnostic, errorTexts } from './diagnostics.js';
 import { STORED_GROUPS, groupRows, groupValue, pageGroups, storedGroups } from './group.js';
@@ -262,11 +263,13 @@ function columnsOf(columns) {
   if (empty >= 0) throw new SourceError(`columns[${empty}]: ${EMPTY_PLACE}`);
   const result = new Map();
   const choices = new Map();
+  const formats = new Map();
   columns.forEach((column, index) => {
     const path = `columns[${index}]`;
     if (!isPlain(column)) throw new SourceError(`${path}: must be an object`);
     for (const key of Object.keys(column)) {
-      if (key !== 'name' && key !== 'type' && !(key === 'values' && column.type === 'enum')) {
+      if (key !== 'name' && key !== 'type' && !(key === 'values' && column.type === 'enum')
+        && !((key === 'format' || key === 'currency') && Object.hasOwn(FORMATS, column.type))) {
         throw new SourceError(`${path}: unknown key ${shown(key)}`);
       }
     }
@@ -286,9 +289,14 @@ function columnsOf(columns) {
       }
       choices.set(column.name, Object.freeze([...values]));
     }
+    // The format changes only the shown text. Each operation of a view uses the raw value.
+    const { format, currency } = column;
+    const problem = Object.hasOwn(FORMATS, column.type) ? formatProblem(column, FORMATS[column.type]) : null;
+    if (problem) throw new SourceError(`${path}.${problem.key}: ${problem.detail}`);
+    formats.set(column.name, { ...(format === undefined ? {} : { format }), ...(currency === undefined ? {} : { currency }) });
     result.set(column.name, column.type);
   });
-  return { types: result, choices };
+  return { types: result, choices, formats };
 }
 
 // Give the problems of a list of rows. Each row has each declared column, and only those.
@@ -392,7 +400,7 @@ function bind(root, name, spec) {
   const fetch = hasFetch ? spec.fetch : null;
   const columns = snapshot(fields.columns);
   if (!columns) throw new SourceError(`columns: ${NOT_DATA}`);
-  const { types, choices } = columnsOf(columns.copy);
+  const { types, choices, formats } = columnsOf(columns.copy);
   const key = fields.key;
   if (hasKey && !(typeof key === 'string' && types.has(key) && ['text', 'number', 'date'].includes(types.get(key)))) {
     throw new SourceError('key: must name a declared column of type text, number or date');
@@ -405,7 +413,7 @@ function bind(root, name, spec) {
     types,
     choices,
     columns: Object.freeze([...types].map(([column, type]) => Object.freeze(
-      choices.has(column) ? { name: column, type, values: choices.get(column) } : { name: column, type }))),
+      choices.has(column) ? { name: column, type, values: choices.get(column) } : { name: column, type, ...formats.get(column) }))),
   };
   if (hasRows) {
     source.rows = checkedRows(source, fields.rows);

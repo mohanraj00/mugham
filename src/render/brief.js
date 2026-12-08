@@ -2,6 +2,7 @@
 // contracts, so it agrees with the fill check and with toolSchema. It never has a tool name, a row or a bound value.
 import FILL_SCHEMA from '../../catalog/schema/fill.schema.json' with { type: 'json' };
 import CONTRACT_SCHEMA from '../../catalog/schema/contract.schema.json' with { type: 'json' };
+import { formatWords } from '../format.js';
 import { LABEL_FIELDS } from './arrange.js';
 import { contextOf, fieldBinding } from './bind.js';
 import { CONTRACTS } from './registry.js';
@@ -64,16 +65,17 @@ function accepted(field, selected) {
 // The type and the limits of a field, as a list of short texts. scope has the selected names, the view words and use,
 // which gets the name of each component that the field takes.
 function typeWords(field, scope, many = false) {
+  const formatted = [formatWords(field)].filter(Boolean);
   switch (field.type) {
     case 'text': {
-      if (field.format !== 'name') return ['text', ...range(field.min_length, field.max_length, ' characters')];
+      if (field.format !== 'name') return ['text', ...range(field.min_length, field.max_length, ' characters'), ...formatted];
       return ['text', ...range(field.min_length, Math.min(field.max_length, CONTRACT_SCHEMA.$defs.field_name.maxLength), ' characters'),
         'lowercase words with _ between them'];
     }
     case 'date': return ['date as YYYY-MM-DD'];
     case 'enum': return [`one of ${field.values.join(', ')}`];
     case 'number':
-    case 'integer': return [field.type, ...numberRange(field)];
+    case 'integer': return [field.type, ...numberRange(field), ...formatted];
     case 'boolean': return ['true or false'];
     case 'number-or-pair': return ['number or list of 2 numbers'];
     case 'list': {

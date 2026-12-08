@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prompt cookbook</title>
+  <link rel="stylesheet" href="../../src/tokens/tokens.css">
+  <link rel="stylesheet" href="../../src/styles/page.css">
+  <link rel="stylesheet" href="cookbook.css">
+  <script type="module" src="../frame.js"></script>
+  <script type="module" src="cookbook.js"></script>
+</head>
+<body>
+  <main>
+    <h1 id="title">Prompt cookbook</h1>
+    <div id="workbench" hidden>
+      <section aria-labelledby="input-heading">
+        <h2 id="input-heading">Try an answer</h2>
+        <div class="cookbook-samples">
+          <label for="samples">Sample question</label>
+          <select id="samples"></select>
+          <button type="button" id="load-sample">Load sample</button>
+        </div>
+        <div class="cookbook-input">
+          <label for="model-output">Model output</label>
+          <textarea id="model-output" rows="8" spellcheck="false" aria-describedby="output-limit"></textarea>
+          <small id="output-limit"></small>
+          <button type="button" id="render-answer">Render answer</button>
+        </div>
+        <p id="result" role="status"></p>
+        <section id="refusal" aria-labelledby="errors-heading" hidden>
+          <h3 id="errors-heading">Validation errors</h3>
+          <ul id="errors"></ul>
+          <section id="correction-section" aria-labelledby="correction-heading">
+            <h3 id="correction-heading">Correction message</h3>
+            <pre id="correction"></pre>
+          </section>
+        </section>
+      </section>
+      <section id="preview" aria-labelledby="preview-heading">
+        <h2 id="preview-heading">Preview</h2>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

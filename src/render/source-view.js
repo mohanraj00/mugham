@@ -2,7 +2,7 @@
 // The page binds the source in code. The fill names the source, the shown columns and the start view. The
 // component finds the source above it on the page, and a person changes the view with the controls here. A change
 // never calls the model and never fetches again.
-import { t } from '../locale.js';
+import { t, valueText } from '../locale.js';
 import { el, setText } from './dom.js';
 import { inReplay, keepStart } from '../replay/mark.js';
 import { SourceError, checkView, openView, sourceColumns, sourceRoot } from './source.js';
@@ -11,10 +11,6 @@ import { discardResult, onSessionChange, sessionCurrent, sessionShows, sessionTo
 // The page size that a component uses when it declares the operation page and the fill gives no page state.
 export const DEFAULT_PAGE_SIZE = 25;
 const ALL = '';
-
-// The text of a cell of a source. A null cell is empty.
-export const cellText = (value) => (value === null || value === undefined ? ''
-  : typeof value === 'boolean' ? (value ? t('common.yes') : t('common.no')) : String(value));
 
 // Cut a text to max characters, with an ellipsis, so that it fits the text field of a nested fill. The result is a plain
 // string, because a fill has no kit text.
@@ -105,6 +101,15 @@ export class SourceView {
   // The current view state, or null before the rows come.
   get view() {
     return this.#view ? this.#view.value().view ?? {} : null;
+  }
+
+  // The shown text of a value of a column, with the format that the page gave for the column. A null value is empty.
+  text(name, value) {
+    return valueText(value, this.column(name));
+  }
+
+  column(name) {
+    return this.#columns?.columns.find((each) => each.name === name);
   }
 
   // The declared columns of the source: { key, columns }, or null before the rows come.

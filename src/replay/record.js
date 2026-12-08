@@ -6,7 +6,7 @@ import { BOUND_CONTEXT, bindingErrors, boundDiagnostics, contextOf, isBindValue 
 import { producerErrors } from '../envelope/envelope.js';
 import { LAYOUT_PARTS, MAX_TREE_DEPTH, MAX_TREE_NODES, childListDiagnostics, limitDiagnostics, nodeProblem, tabsDiagnostics } from '../render/compose.js';
 import { diagnostic, errorTexts } from '../render/diagnostics.js';
-import { t } from '../locale.js';
+import { localeTag, t } from '../locale.js';
 import { STORED_GROUPS, groupValue } from '../render/group.js';
 import { BRAND, CONTRACTS, registeredTag } from '../render/registry.js';
 import { VIEW_OPERATIONS, bindSource, checkView, matches, sourceShapeErrors } from '../render/source.js';
@@ -207,11 +207,20 @@ function treeErrors(record) {
   }));
 }
 
+function isTag(text) {
+  try {
+    return Boolean(new Intl.Locale(text));
+  } catch {
+    return false;
+  }
+}
+
 function checkRecord(record) {
   const limits = treeLimitErrors(record);
   if (limits.length) return fail(limits);
   const schema = schemaErrors(record, SCHEMA, SCHEMA, '', '(record)');
   if (schema.length) return fail(schema);
+  if (record.locale !== undefined && !isTag(record.locale)) return fail(['locale: must be a language tag, for example de-DE']);
   const errors = [];
   const fills = fillsOf(record);
   const names = new Set(fills.flatMap(({ fill }) => nested(fill).map(({ component }) => component)));
@@ -297,12 +306,24 @@ export function missingParts(record, { theme = 'default', components = [] } = {}
 
 const isElement = (value) => value?.constructor?.[BRAND] === true;
 
+// The outer kit element that has the element in its shadow root, or null. The element of a registered component is page code.
+function outerElement(element) {
+  let outer = null;
+  for (let { host } = element.getRootNode(); host; { host } = host.getRootNode()) {
+    if (isElement(host) && !registeredTag(host.constructor.component)) outer = host;
+  }
+  return outer;
+}
+
 // The content of a target, the kit element of each fill path and the function that reads an element. A problem throws a text.
 function contentOf(target, messageId) {
   const elements = new Map();
   const take = (element, at, layout = false) => {
     if (!isElement(element) || !element.fill) throw new TypeError(`${at}: the element shows no valid fill`);
     if (inReplay(element)) throw new TypeError(`${at}: is in a replay`);
+    // The outer element made this fill from its own fill, with the texts that show. Only the outer fill has the raw values.
+    const outer = outerElement(element);
+    if (outer) throw new TypeError(`${at}: is in the shadow root of ${outer.localName}. Use that element as the target`);
     // The page owns the child elements. They are not in the fill, so a record cannot show them again.
     if (!layout && element.childElementCount) throw new TypeError(`${at}: the element has child elements, and a record has only fills`);
     elements.set(at, element);
@@ -419,7 +440,9 @@ export function captureReplay(target, options = {}) {
     if (!sessionShows(target)) throw new TypeError('target: the session is not current');
     belong(sessionHolds);
     const { theme = 'default' } = given;
-    const result = readReplay({ format: SCHEMA.properties.format.const, captured: new Date().toISOString(), kit: KIT_VERSION, theme, ...parts });
+    const locale = localeTag();
+    const result = readReplay({ format: SCHEMA.properties.format.const, captured: new Date().toISOString(), kit: KIT_VERSION, theme,
+      ...(locale === null ? {} : { locale }), ...parts });
     // The checks call the read function of the page. It can change a session, or move, fill or replace an element, also with
     // equal data. Each fill of each element has its own token. No page code runs after this compare.
     const now = collect(target, given);

@@ -12,6 +12,7 @@ check:
 	$(PYTHON) -B tools/tokens.py
 	$(NODE) --test 'tests/**/*.test.mjs'
 	$(NODE) tests/browser/book.mjs
+	$(NODE) tests/browser/cookbook.mjs
 	$(NODE) tools/browser_check.mjs
 	$(NODE) tests/browser/approval.mjs
 	$(NODE) tests/browser/apps.mjs

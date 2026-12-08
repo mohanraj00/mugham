@@ -1,0 +1,37 @@
+{
+  "case": 1,
+  "name": "cookbook-library-decline-loan-period",
+  "level": "fill",
+  "prompt": "What is the loan period for a new item?",
+  "policy": {
+    "components": [
+      "card"
+    ]
+  },
+  "bindings": {},
+  "checks": [
+    {
+      "check": "kit-fill"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "mentions",
+      "texts": [
+        "Request unavailable"
+      ]
+    }
+  ],
+  "example": {
+    "component": "card",
+    "version": "1.1.0",
+    "data": {
+      "title": "Request unavailable",
+      "summary": "The library desk has no information on this request."
+    }
+  }
+}

@@ -144,7 +144,7 @@
         "deprecated": {"$ref": "#/$defs/deprecated"},
         "required": {"type": "boolean"},
         "editable": {"type": "boolean"},
-        "format": {"const": "name"},
+        "format": {"enum": ["name", "date-time"]},
         "model_text": {"type": "boolean"},
         "bind": {"$ref": "#/$defs/bind"},
         "min_length": {"type": "integer", "minimum": 0, "maximum": 10000},
@@ -162,7 +162,9 @@
         "required": {"type": "boolean"},
         "editable": {"type": "boolean"},
         "minimum": {"type": "number"},
-        "maximum": {"type": "number"}
+        "maximum": {"type": "number"},
+        "format": {"enum": ["number", "percent", "currency"]},
+        "currency": {"type": "string", "pattern": "^[A-Z]{3}$"}
       }
     },
     "number_or_pair_field": {
@@ -227,7 +229,8 @@
         "label": {"$ref": "#/$defs/label"},
         "deprecated": {"$ref": "#/$defs/deprecated"},
         "required": {"type": "boolean"},
-        "editable": {"type": "boolean"}
+        "editable": {"type": "boolean"},
+        "format": {"const": "date"}
       }
     },
     "enum_field": {

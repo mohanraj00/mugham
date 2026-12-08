@@ -367,8 +367,9 @@ export class MuLongTextField extends FieldElement {
 
 // The text of a range with two limits, with only the low one or with only the high one.
 function range(low, high, [between, min, max]) {
-  if (low !== undefined && high !== undefined) return t(between, { low, high });
-  return low !== undefined ? t(min, { low }) : t(max, { high });
+  // The input accepts only the raw form of a number, so a limit has no form of the locale.
+  if (low !== undefined && high !== undefined) return t(between, { low: String(low), high: String(high) });
+  return low !== undefined ? t(min, { low: String(low) }) : t(max, { high: String(high) });
 }
 
 export class MuNumberField extends FieldElement {

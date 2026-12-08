@@ -7,6 +7,7 @@
 // - A row with no value for a slot has a disabled button that sends nothing.
 // - The page forwards a follow-up of its own region to the thread. thread.followUp makes the message from the binding
 //   of the thread: a wrong label or an unknown id makes no message, and a text in the request is not used.
+// - A follow-up of a row with formatted values sends the raw values (docs/contracts/locale.md, "Numbers and dates").
 // - A fill with an unknown id, a different label, a slot that is not a column, or a table follow-up with no source
 //   is refused. A slot value with markup shows as text.
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -15,6 +16,7 @@ import { join } from 'node:path';
 import { coverSteps, evaluate, newPage, open, pageRules, serve, sleep, startChrome } from '../../tools/browser_check.mjs';
 
 const PAGE = 'examples/apps/loans-follow-up.html';
+const FORMATS_PAGE = 'tests/browser/formats.html';
 const MARKUP = '<img src=x onerror="window.muUnsafe=1">';
 
 // Helpers in the page. deep() finds a node through the open shadow roots.
@@ -267,6 +269,14 @@ async function main() {
 
     steps.push(...await pageRules(session, sessionId, PAGE));
     steps.push(...await coverSteps(session, sessionId));
+
+    // A page with a locale shows 1234.5 as an amount with Arabic digits. The message of the person has the raw values.
+    await open(session, sessionId, `http://127.0.0.1:${server.address().port}/${FORMATS_PAGE}`, problems);
+    await until('Boolean(window.muChecks)');
+    await run(HELPERS);
+    await click('muFollowUpButton()');
+    const formatted = await run('muFollowUps.map(({ row, ref }) => [row.fee, row.due, ref.row])');
+    step('a follow-up of a row with formatted values sends the raw row and the raw key', JSON.stringify(formatted) === '[[1234.5,"2026-12-01","12"]]', formatted);
     for (const problem of problems) step('no page error', false, problem);
   } catch (error) {
     steps.push({ step: 'the check ran to the end', ok: false, detail: String(error.stack || error) });

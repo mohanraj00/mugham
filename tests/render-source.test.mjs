@@ -868,3 +868,52 @@ test('a bind reads each field of the spec one time', () => {
   assert.equal(reads, 1);
   assert.deepEqual(handle.columns, [{ name: 'title', type: 'text' }]);
 });
+
+// The format of a column (mohanraj00/mugham#316). It changes only the text that a component shows.
+const FORMATTED = LOAN_COLUMNS.map((column) => ({ ...column,
+  ...({ fee: { format: 'currency', currency: 'EUR' }, due: { format: 'date' } })[column.name] }));
+
+test('a column of a source has a format for its type', () => {
+  const handle = bindSource({}, 'loans', { columns: [...FORMATTED, { name: 'share', type: 'number', format: 'percent' },
+    { name: 'sent', type: 'text', format: 'date-time' }], rows: [] }).source;
+  assert.deepEqual(handle.columns.slice(2), [{ name: 'due', type: 'date', format: 'date' },
+    { name: 'status', type: 'enum', values: ['overdue', 'open', 'returned'] }, { name: 'fee', type: 'number', format: 'currency', currency: 'EUR' },
+    { name: 'share', type: 'number', format: 'percent' }, { name: 'sent', type: 'text', format: 'date-time' }]);
+  assert.ok(Object.isFrozen(handle.columns[4]));
+});
+
+test('a source refuses a format of a different type, an unknown format and a wrong currency', () => {
+  for (const [column, error] of [
+    [{ type: 'number', format: 'date' }, 'columns[0].format: must be one of number, percent, currency'],
+    [{ type: 'number', format: 'money' }, 'columns[0].format: must be one of number, percent, currency'],
+    [{ type: 'date', format: 'date-time' }, 'columns[0].format: must be one of date'],
+    [{ type: 'text', format: 'name' }, 'columns[0].format: must be one of date-time'],
+    [{ type: 'number', format: 'currency' }, 'columns[0].currency: must be a currency code of 3 capital letters'],
+    [{ type: 'number', format: 'currency', currency: 'eur' }, 'columns[0].currency: must be a currency code of 3 capital letters'],
+    [{ type: 'number', format: 'percent', currency: 'EUR' }, 'columns[0].currency: only the format currency has a currency code'],
+    [{ type: 'number', currency: 'EUR' }, 'columns[0].currency: only the format currency has a currency code'],
+  ]) assert.equal(bindError({}, 'loans', { columns: [{ name: 'x', ...column }], rows: [] }), error);
+  for (const column of [{ type: 'boolean', format: 'number' }, { type: 'enum', values: ['a'], format: 'date' }, { type: 'boolean', currency: 'EUR' }]) {
+    assert.match(bindError({}, 'loans', { columns: [{ name: 'x', ...column }], rows: [] }), /^columns\[0\]: unknown key/);
+  }
+});
+
+test('a fill cannot set a format', () => {
+  for (const key of ['format', 'currency', 'timeZone']) {
+    assert.ok(sourceShapeDiagnostics({ source: 'loans', columns: ['fee'], [key]: 'EUR' }, ALL, 'value').length > 0, key);
+  }
+});
+
+test('a format does not change a row of a view: sort, filter, group and page use the raw values', () => {
+  for (const [view, ids] of [[{ sort: { column: 'fee', order: 'descending' } }, ['L-4', 'L-2', 'L-1', 'L-3', 'L-5']], [{ filter: { column: 'fee', equals: 1.5 } }, ['L-2']],
+    [{ filter: { column: 'due', equals: '2026-12-10' } }, ['L-1']], [{ group: { column: 'fee' } }, ['L-1', 'L-3', 'L-5', 'L-2', 'L-4']],
+    [{ sort: { column: 'due', order: 'ascending' }, page: { size: 2, index: 1 } }, ['L-5', 'L-1']]]) {
+    const results = [LOAN_COLUMNS, FORMATTED].map((columns) => {
+      const root = {};
+      bindSource(root, 'loans', { columns, key: 'id', rows: LOANS });
+      return applied(root, LOANS, { source: 'loans', columns: ['title', 'due', 'fee'], view }, ALL);
+    });
+    assert.deepEqual(results[1].rows.map(({ title }) => LOANS.find((loan) => loan.title === title).id), ids, JSON.stringify(view));
+    assert.deepEqual(results[1], results[0], JSON.stringify(view));
+  }
+});

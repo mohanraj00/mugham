@@ -1,6 +1,7 @@
 // The locale and the text table of the kit (mohanraj00/mugham#316). The expected results are hand-written from the issue.
 // The kit has one locale for each document, so each case loads its own copy of the module.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CONTRACTS } from '../src/render/registry.js';
 
@@ -185,6 +186,16 @@ test('a placeholder is in a text one time only', async () => {
   for (const form of ['one', 'other']) {
     assert.match(await refusal({ 'queue.count_pending': { other: '{count} offen', [form]: 'Warten {count}{count}' } }), /\{count\} must be in the text one time only/);
   }
+});
+
+test('a language tag has the maximum length of the locale in a replay record', async () => {
+  const schema = JSON.parse(readFileSync(new URL('../src/replay/record-v1.schema.json', import.meta.url), 'utf8'));
+  assert.equal(schema.properties.locale.maxLength, 255);
+  // en-x- and 27 groups of 8 letters with a hyphen have 248 characters. The last group completes the length.
+  const tag = (last) => `en-x-${'aaaaaaaa-'.repeat(27)}${last}`;
+  assert.equal(tag('bbbbbbb').length, 255);
+  assert.equal(await refusal({}, tag('bbbbbbb')), null);
+  for (const long of [tag('bbbbbbbb'), tag('bbbbbbbb-cccccccc')]) assert.match(await refusal({}, long), /the locale must be a language tag of 255 characters or less/);
 });
 
 test('a name cannot complete the type of an actor', async () => {

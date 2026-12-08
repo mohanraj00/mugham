@@ -16,7 +16,8 @@ const SELECT_CSS = sheet(`
   }
   [part="control"]::after {
     content: ""; flex: none; inline-size: 0.45em; block-size: 0.45em;
-    border-inline-end: 2px solid; border-block-end: 2px solid; transform: rotate(45deg);
+    /* The rotation does not follow the direction of the page, so the border also does not. */
+    border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg);
   }
   [part="control"][aria-expanded="true"]::after { transform: rotate(225deg); }
   [part="control"][aria-invalid="true"] { border-color: var(--mu-color-danger); border-width: 2px; }

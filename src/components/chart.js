@@ -1,11 +1,11 @@
 // SVG charts use fixed shapes and numeric coordinates. Each label stays text. Instead of series, a fill can name a
 // source that the page bound in code. Then a person can sort, filter and page the categories (mohanraj00/mugham#278).
 import { MuElement } from '../primitives/base.js';
-import { t } from '../locale.js';
+import { localeTag, t, valueText } from '../locale.js';
 import { EDGE, authorLine, el, setText, sheet, text } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { PLACE_ERRORS } from '../render/source.js';
-import { SourceView, cellText, cut } from '../render/source-view.js';
+import { SourceView, cut } from '../render/source-view.js';
 import { fillErrors } from '../render/validate.js';
 import { MuTable } from './table.js';
 
@@ -25,6 +25,8 @@ function columnErrors(data, { columns }) {
 }
 
 const SERIES = ['series-1', 'series-2', 'series-3', 'series-4', 'series-5', 'series-6'];
+// A label of the plot is plain text that goes from left to right. A value from right to left keeps its own direction with isolate characters.
+const plotText = (value) => (value.dir === 'rtl' ? `\u2067${value}\u2069` : String(value));
 const svg = (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag);
 const number = (value) => {
   if (!Number.isFinite(value)) throw new TypeError('chart: a coordinate must be finite');
@@ -71,7 +73,8 @@ export class MuChart extends MuElement {
     h3 { margin: 0; font: inherit; font-weight: var(--mu-type-weight-strong); }
     p { margin: var(--mu-space-2) 0; }
     h3, p, li { overflow-wrap: anywhere; }
-    .plot { overflow-x: auto; }
+    /* The plot goes from left to right in each language, and the arrow keys follow it. */
+    .plot { overflow-x: auto; direction: ltr; }
     svg { display: block; color: var(--mu-color-text); }
     svg text { fill: var(--mu-color-text); font: var(--mu-type-caption); text-anchor: middle; }
     line, rect, circle { stroke: var(--mu-color-text); stroke-width: 2; fill: var(--mu-color-surface); }
@@ -208,18 +211,29 @@ export class MuChart extends MuElement {
       this.#host.replaceChildren();
       return;
     }
-    const shown = { ...data, categories: result.rows.map((row) => cut(cellText(row[first]) || t('common.no_value'), 80)), series };
-    this.#host.replaceChildren(...this.#plot(shown));
+    const shown = { ...data, categories: result.rows.map((row) => cut(this.#source.text(first, row[first]) || t('common.no_value'), 80)), series };
+    this.#host.replaceChildren(...this.#plot(shown, names.map((name) => this.#source.column(name))));
   }
 
-  #plot(data) {
+  // columns has the source column of each series. The formats change only the labels, and each coordinate uses the raw value.
+  #plot(data, columns = []) {
     const series = data.series.map((item) => item.data);
+    const forms = series.map((_, index) => ({ type: 'number', format: columns[index]?.format, currency: columns[index]?.currency }));
+    const local = localeTag() !== null;
+    // With a locale, a percent and an amount have the sign of their column, so the units of the fill do not come after them.
+    // The raw text of an amount has the currency code in the place of the sign.
+    const signed = ({ format }) => local && ['percent', 'currency'].includes(format);
+    const textOf = (value, form) => {
+      const words = valueText(value, form);
+      return typeof words === 'string' && signed(form) && form.currency ? `${words} ${form.currency}` : words;
+    };
+    const shown = series.map((item, index) => item.values.map((value) => textOf(value, forms[index])));
+    const withUnits = (at, index) => (signed(forms[at]) ? plotText(shown[at][index]) : `${plotText(shown[at][index])} ${data.units}`);
     const stacked = data.type === 'stacked_bar';
-    const step = Math.max(140, series.length * 62);
-    const width = Math.max(640, data.categories.length * step + 140);
-    const left = 100;
-    const right = width - 40;
-    const slot = (right - left) / data.categories.length;
+    // A text with a format can be longer than the raw value. Then the columns and the left side are wider.
+    const space = (texts) => (local ? Math.max(0, ...texts.map((each) => String(each).length)) * 8 : 0);
+    const longest = space(shown.flat());
+    const step = Math.max(140, series.length * 62, longest ? (longest + 32) * (data.type === 'bar' ? series.length : 1) / 0.8 : 0);
     const top = 40;
     const bottom = 310;
     const positive = data.categories.map(() => 0);
@@ -238,6 +252,15 @@ export class MuChart extends MuElement {
     const high = Math.max(0, ...ends);
     // Divide before multiplication so that very small finite values stay finite.
     const span = high - low || 1;
+    // The ends of the axis have a format only if each series has the same one.
+    const same = forms.every((each) => each.format === forms[0].format && each.currency === forms[0].currency);
+    const axisText = (value) => textOf(value, same ? forms[0] : { type: 'number' });
+    const axisEnds = [axisText(low), axisText(high === low ? 1 : high)];
+    const axisX = Math.max(45, space(axisEnds) / 2 + 5);
+    const left = axisX + 55;
+    const width = Math.max(640, data.categories.length * step + left + 40);
+    const right = width - 40;
+    const slot = (right - left) / data.categories.length;
     const y = (value) => bottom - ((value - low) / span) * (bottom - top);
     const x = (index) => left + slot * (index + 0.5);
     const plot = svg('svg');
@@ -248,8 +271,8 @@ export class MuChart extends MuElement {
     axis.setAttribute('class', 'axis');
     plot.append(axis, line(left, top, left, bottom));
     // Endpoint labels and the zero line state the scale. Values stay in their original units.
-    plot.append(label(String(low), 45, bottom), label(String(high === low ? 1 : high), 45, top));
-    if (low < 0 && high > 0) plot.append(label('0', 45, y(0)));
+    plot.append(label(plotText(axisEnds[0]), axisX, bottom), label(plotText(axisEnds[1]), axisX, top));
+    if (low < 0 && high > 0) plot.append(label(plotText(axisText(0)), axisX, y(0)));
     data.categories.forEach((category, index) => {
       // Short lines keep long category labels inside their category column.
       const chars = [...category];
@@ -260,7 +283,7 @@ export class MuChart extends MuElement {
 
     const points = [];
     const descriptions = [];
-    const valueText = el('p', { part: 'value', role: 'status', 'aria-live': 'polite' });
+    const pointText = el('p', { part: 'value', role: 'status', 'aria-live': 'polite' });
     series.forEach((item, seriesIndex) => {
       const group = svg('g');
       item.values.forEach((value, index) => {
@@ -275,7 +298,7 @@ export class MuChart extends MuElement {
         const point = svg('g');
         const title = svg('title');
         const id = `point-${points.length}`;
-        const description = t('chart.point', { series: item.label, category: data.categories[index], value: `${value} ${data.units}` });
+        const description = t('chart.point', { series: item.label, category: data.categories[index], value: withUnits(seriesIndex, index) });
         title.setAttribute('id', id);
         title.append(text(String(description)));
         point.setAttribute('role', 'img');
@@ -286,12 +309,12 @@ export class MuChart extends MuElement {
           : bar(center - (stacked ? slot * 0.3 : slot * 0.35 / series.length), Math.min(y(start), y(end)),
             stacked ? slot * 0.6 : slot * 0.7 / series.length, Math.abs(y(end) - y(start)));
         shape.setAttribute('class', SERIES[seriesIndex]);
-        point.append(title, shape, label(`${seriesIndex + 1}: ${value}`, center,
+        point.append(title, shape, label(`${seriesIndex + 1}: ${plotText(shown[seriesIndex][index])}`, center,
           Math.max(18, y(end) - 9 - (stacked ? seriesIndex * 16 : 0))));
         const position = points.length;
         point.addEventListener('focus', () => {
           points.forEach((node, i) => node.setAttribute('tabindex', i === position ? '0' : '-1'));
-          setText(valueText, description);
+          setText(pointText, description);
         });
         point.addEventListener('click', () => point.focus());
         point.addEventListener('keydown', (event) => {
@@ -307,7 +330,7 @@ export class MuChart extends MuElement {
       });
       plot.append(group);
     });
-    setText(valueText, descriptions[0]);
+    setText(pointText, descriptions[0]);
 
     // The table is the existing component. It gets the same trusted actor and provenance.
     const table = document.createElement('mu-table');
@@ -317,7 +340,7 @@ export class MuChart extends MuElement {
     table.fill = { component: 'table', version: '1.0.0', slots: this.fill.slots, data: {
       label: data.title, columns: [data.x_label, ...series.map((item) => item.label)],
       rows: data.categories.map((category, index) => ({ component: 'table-row', version: '1.0.0',
-        data: { cells: [category, ...series.map((item) => `${item.values[index]} ${data.units}`)] } })),
+        data: { cells: [category, ...series.map((_, at) => withUnits(at, index))] } })),
     } };
     table.hidden = true;
     const toggle = el('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'chart-table' }, t('chart.show'));
@@ -328,10 +351,10 @@ export class MuChart extends MuElement {
     });
     return [el('figure', { role: 'group', 'aria-labelledby': 'chart-title', part: 'chart' },
       el('h3', { id: 'chart-title' }, data.title),
-      el('p', {}, `${data.y_label} (${data.units})`),
+      el('p', {}, forms.every(signed) ? data.y_label : `${data.y_label} (${data.units})`),
       el('ul', {}, ...series.map((item, index) => el('li', {}, `${index + 1}. ${item.label}`))),
       el('p', { class: 'muted' }, t('chart.help')),
-      el('div', { class: 'plot' }, plot), el('p', {}, data.x_label), valueText, toggle, table,
+      el('div', { class: 'plot' }, plot), el('p', {}, data.x_label), pointText, toggle, table,
       el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship)))];
   }
 }

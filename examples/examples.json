@@ -102,6 +102,7 @@
         {"name": "Status page", "path": "screens/service-status.html", "components": ["app-shell", "drawer", "service-status", "source-status", "chart", "table", "skeleton"], "text": "A status page with the services, the data sources with an error, a chart and a section that loads."},
         {"name": "Grouped loans", "path": "screens/grouped-loans.html", "components": ["app-shell", "drawer", "table"], "text": "Group the loan rows by state or open one loan to see its details."},
         {"name": "Composed loan", "path": "screens/composed-loan.html", "components": ["app-shell", "drawer", "stack", "grid", "tabs", "card", "chart", "table", "action-button"], "text": "A model composed the state of a loan with bound values, a chart and a table. The sources are a fixed region of the page."},
+        {"name": "Right to left desk", "path": "screens/rtl-desk.html", "components": ["app-shell", "drawer", "table", "chart"], "text": "A loan desk in Hebrew, from right to left. The table and the chart show dates, amounts and percentages in the form of the locale."},
         {"name": "Grant approvals", "path": "screens/approval-queue.html", "components": ["app-shell", "drawer", "progress", "approval-queue", "action-button", "card", "status", "diff", "empty-state"], "text": "An approval queue with the progress, the open request with a failed check and its changes, and no escalations."},
         {"name": "Arranged answers", "path": "screens/arranged-answers.html", "components": ["card", "table", "editable-form", "field"], "text": "A model arranges the answer region for each question. A fill that is not valid is refused, and the region keeps its earlier content."},
         {"name": "Composed answer", "path": "screens/composed-answer.html", "components": ["stack", "grid", "tabs", "card", "table", "chart", "action-button"], "text": "A model composes the layout of an answer for each question. No tree changes the fixed region with the sources."}
@@ -158,6 +159,13 @@
         {"name": "The trust boundary", "path": "book/23-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread", "source-status", "stack", "action-queue"], "text": "Switch readers and see which earlier results the kit discards."},
         {"name": "Check the actor", "path": "book/24-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread", "source-status", "stack", "action-queue"], "text": "Require the page actor check and see a refusal when the hook is missing."},
         {"name": "Versions upgrades and checks", "path": "book/25-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread", "source-status", "stack", "action-queue"], "text": "Try three fill versions on the same saved loan card."}
+      ]
+    },
+    {
+      "id": "cookbook",
+      "title": "Cookbook",
+      "examples": [
+        {"name": "Prompt cookbook", "path": "cookbook/try-it.html", "components": ["card", "action-button", "plan", "table", "stack", "tabs"], "text": "Paste the answer of a model and see the screen, or the errors and the correction message."}
       ]
     }
   ]

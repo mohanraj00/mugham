@@ -1,6 +1,7 @@
 import FILL_SCHEMA from '../catalog/schema/fill.schema.json' with { type: 'json' };
 import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type: 'json' };
 import { deliverReceipt, refuseAction } from './actions/action.js';
+import { formatWords } from './format.js';
 import { BRAND, CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/validate.js';
 import { BOUND_CONTEXT, boundDiagnostics, contextOf, fieldBinding, resolveBindings, valuesOf } from './render/bind.js';
@@ -622,17 +623,19 @@ function sourceSchema(title, operations) {
 
 function fieldSchema(field, reference) {
   const { type, label: title, min_length, max_length, minimum, maximum } = field;
+  const description = formatWords(field);
+  const described = description ? { description } : {};
   switch (type) {
     case 'text': {
       const name = CONTRACT_SCHEMA.$defs.field_name;
       return { title, type: 'string', maxLength: field.format === 'name' ? Math.min(max_length, name.maxLength) : max_length,
         ...(min_length === undefined ? {} : { minLength: min_length }),
-        ...(field.format === 'name' ? { pattern: name.pattern } : {}) };
+        ...(field.format === 'name' ? { pattern: name.pattern } : {}), ...described };
     }
     case 'date': return { title, type: 'string', format: 'date', pattern: '^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$' };
     case 'enum': return { title, type: 'string', enum: [...field.values] };
     case 'number':
-    case 'integer': return { title, type, ...(minimum === undefined ? {} : { minimum }), ...(maximum === undefined ? {} : { maximum }) };
+    case 'integer': return { title, type, ...(minimum === undefined ? {} : { minimum }), ...(maximum === undefined ? {} : { maximum }), ...described };
     case 'boolean': return { title, type };
     case 'number-or-pair': return { title, oneOf: [{ type: 'number' },
       { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number' } }] };
@@ -735,7 +738,7 @@ export function brief(names, options) {
 }
 
 // The locale of the kit and its text table (#316).
-export { kitTexts, setLocale } from './locale.js';
+export { formatValue, kitTexts, setLocale } from './locale.js';
 export { createRunSteps } from './envelope/run-steps-events.js';
 export { receiptFromResponse, serviceHandler } from './actions/service.js';
 export { bindSource } from './render/source.js';
