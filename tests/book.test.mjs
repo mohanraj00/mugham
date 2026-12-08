@@ -72,6 +72,21 @@ test('each book code sample is an exact part of a checked source', () => {
   assert.deepEqual(seen, new Set(checked.keys()));
 });
 
+// A reader joins the samples of one file. A second import or declaration of a name is then a syntax error.
+test('the samples of one script in a chapter give each import and each top-level declaration one time', () => {
+  for (const page of pages(BOOK)) {
+    const given = new Set();
+    for (const [, source, , language, code] of read(page).matchAll(BLOCK)) {
+      if (language !== 'js') continue;
+      for (const [line] of code.matchAll(/^(?:import|export|const|let|class|(?:async )?function)\b.*$/gm)) {
+        const key = `${source}: ${line}`;
+        assert.ok(!given.has(key), `${label(page)} gives a line two times: ${key}`);
+        given.add(key);
+      }
+    }
+  }
+});
+
 // These chapters tell the reader to copy the whole shared file.
 const SHARED_FILES = ['09-renewal-service.js', '13-loan-data.js', '22-queue.js'];
 
