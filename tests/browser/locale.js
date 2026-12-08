@@ -2,7 +2,7 @@
 // media mode and reads window.muChecks. The expected results come from mohanraj00/mugham#316: a kit text shows its
 // translation with its language, a key with no translation shows the English text, and the data of the page does not change.
 import { define } from '../../src/components/index.js';
-import { fill, mount, setLocale } from '../../src/kit.js';
+import { fill, mount, setLocale, surface } from '../../src/kit.js';
 
 setLocale('de-DE', {
   texts: {
@@ -43,6 +43,25 @@ const REFUSAL = { ok: false, message: 'The tray is full', service: 'Seed orders'
 const RECEIPT = 'The tray is full. Dienst: Seed orders.';
 const translated = (node) => [...node.querySelectorAll('[lang="de-DE"]')].map((item) => item.textContent).join('');
 const named = (node) => [...node.querySelectorAll('bdi')].some((item) => item.textContent === 'Seed orders');
+
+// In a surface with values, the layout parts of a compose tree show the mark of a model text.
+function composeChecks() {
+  const root = document.createElement('div');
+  const area = document.createElement('section');
+  area.dataset.muRegion = 'answer';
+  root.append(area);
+  stage.append(root);
+  const desk = surface(root, { actor: ACTOR, values: { beds: { value: '4', label: 'Beds', meaning: 'bed-count' } },
+    compose: [{ name: 'answer', allow: ['stack', 'tabs', 'card'], children: { stack: ['card'], tabs: ['card'] }, max_depth: 2, max_nodes: 4 }] });
+  const show = (name, data) => desk.compose({ compose: 'answer', root: { ...fill(name, data), children: [fill('card', { title: 'Tray C3' })] } });
+  for (const [name, data, caption] of [['stack', { label: 'Beds to water' }, 'Modelltext Beds to water'],
+    ['tabs', { label: 'Views', tabs: [{ name: 'beds', label: 'Beds' }] }, 'Modelltext']]) {
+    const errors = show(name, data);
+    const shown = errors.length ? null : part(area.children[0], 'caption');
+    check(`locale: the mark of a ${name} in a compose tree shows the translation with its language`, shown?.textContent === caption
+      && translated(shown) === 'Modelltext', errors.map(({ message }) => message).join() || shown?.innerHTML);
+  }
+}
 
 function uploadChecks() {
   const label = 'Attach notes';
@@ -140,6 +159,7 @@ function run() {
   check('locale: the mark of a model text shows the translation, and the text does not change', part(card, 'model-mark')?.textContent === 'Modelltext'
     && card.shadowRoot.textContent.includes('Water the tray.'), card.shadowRoot.textContent);
 
+  composeChecks();
   uploadChecks();
   gridChecks();
   approvalChecks();

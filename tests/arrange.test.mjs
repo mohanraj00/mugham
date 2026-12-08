@@ -33,6 +33,13 @@ test('the check refuses a component that the region does not permit, too many it
     ['arrange: no region has the name sidebar']);
 });
 
+test('an error text does not show the items of a list that is in the place of a name', () => {
+  assert.deepEqual(validateArrange({ arrange: ['answer', 'sidebar'], items: [card('a')] }, DESK),
+    ['arrange: no region has the name [object Array]']);
+  assert.deepEqual(validateArrange({ arrange: 'answer', items: [{ ...form(), action: ['renew-due'] }] }, DESK),
+    ['items[0].action: the page bound no action with the id [object Array]']);
+});
+
 test('one item that is not valid refuses the full fill', () => {
   assert.deepEqual(validateArrange({ arrange: 'answer', items: [card('a'), fill('card', {})] }, DESK),
     ['items[1].data.title: a required field is missing']);

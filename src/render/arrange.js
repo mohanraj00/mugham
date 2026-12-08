@@ -12,19 +12,19 @@ export const ACTION_COMPONENTS = new Set(Object.keys(BINDING_KEYS));
 export const LABEL_FIELDS = { 'action-button': 'label', 'editable-form': 'submit_label', 'form-card': 'submit_label', upload: 'label' };
 // A component with no model content that a region can still permit, because the binding of the page fixes each
 // of its visible texts. An item of it must agree with its binding.
-const BOUND_TEXT = new Set(['action-button']);
+export const BOUND_TEXT = new Set(['action-button']);
 export const MAX_REGIONS = 20;
 export const MAX_ITEMS = 20;
 export const MAX_ACTIONS = 40;
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
-const MAX_NAME = 40;
-const DECLARATION_KEYS = new Set(['regions', 'actions', 'actor', 'values']);
+export const MAX_NAME = 40;
+const DECLARATION_KEYS = new Set(['regions', 'compose', 'fixed', 'sources', 'actions', 'actor', 'values']);
 const REGION_KEYS = new Set(['name', 'allow', 'max', 'width', 'bound']);
 const ARRANGE_KEYS = new Set(['arrange', 'items']);
 
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
-const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const isName = (value) => typeof value === 'string' && value.length <= MAX_NAME && NAME.test(value);
+export const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+export const isName = (value) => typeof value === 'string' && value.length <= MAX_NAME && NAME.test(value);
 // The text of a value with its keys in order, so that two equal values give the same text.
 export function stable(value) {
   if (Array.isArray(value)) return '[' + value.map(stable).join(',') + ']';
@@ -38,18 +38,25 @@ export function operationOf(tool, args) {
   return stable({ tool, arguments: args ?? {} });
 }
 
-const shown = (value) => (typeof value === 'string' ? value.slice(0, MAX_NAME) : String(value));
-const isCount = (value, limit) => Number.isInteger(value) && value >= 1 && value <= limit;
+// A short text for an error. An object never gives its own text, because a fill can have a key toString.
+export const shown = (value) => {
+  if (typeof value === 'string') return value.slice(0, MAX_NAME);
+  return value !== null && typeof value === 'object' ? Object.prototype.toString.call(value) : String(value);
+};
+export const isCount = (value, limit) => Number.isInteger(value) && value >= 1 && value <= limit;
 
 // The errors of a surface declaration { regions, actions, actor, values }. catalog maps each component name to its
-// contract. contextOf in bind.js checks values and the key bound of each region.
+// contract. contextOf in bind.js checks values and the key bound of each region. areaErrors in compose.js checks the
+// keys compose, fixed and sources. A surface with compose areas can have no region.
 // A page gets these errors as a TypeError from surface(), before a model can send an arrange fill.
 export function declarationErrors(declaration, catalog) {
   if (!isObject(declaration)) return ['(surface): must be an object'];
   const errors = Object.keys(declaration).filter((key) => !DECLARATION_KEYS.has(key))
     .map((key) => `${shown(key)}: unknown key`);
   const { regions, actions } = declaration;
-  if (!Array.isArray(regions) || regions.length < 1 || regions.length > MAX_REGIONS) {
+  if (regions === undefined && declaration.compose !== undefined) {
+    // Only compose areas.
+  } else if (!Array.isArray(regions) || regions.length < 1 || regions.length > MAX_REGIONS) {
     errors.push(`regions: must be a list of 1 to ${MAX_REGIONS} regions`);
   } else {
     const names = new Set();
@@ -104,6 +111,84 @@ export function withActor(item, contract, actor) {
   return { ...item, slots: { ...(isObject(item.slots) ? item.slots : {}), authorship: value } };
 }
 
+// The check of one item of an arrange fill or one node of a compose tree, without the children of the node:
+// - permits(name, path) gives the error of a component that the place does not permit, or null.
+// - named is one map for the full fill, from each operation to its action id. One bound operation has one element on
+//   the page. Two elements would have two idempotency keys, so two presses could send the same request two times. The
+//   check compares the operation, not only the action id, because the page can bind two ids to one tool and the same
+//   arguments.
+// - bound and width come from the region or the area.
+// Returns { errors, fill }. fill is the fill that the kit shows, or null if an error stopped the check before it.
+export function itemDiagnostics(item, path, { declaration, catalog, permits, named, bound, width }) {
+  const errors = [];
+  const refuse = (error) => {
+    errors.push(error);
+    return { errors, fill: null };
+  };
+  const actions = isObject(declaration.actions) ? declaration.actions : {};
+  if (!isObject(item)) return refuse(diagnostic(path, 'type-mismatch', 'must be an object'));
+  const { action, ...rest } = item;
+  const name = rest.component;
+  // The page gives the actor of each item. A model cannot set it.
+  if (isObject(rest.slots) && own(rest.slots, 'authorship')) {
+    return refuse(diagnostic(path + '.slots.authorship', 'not-allowed-value', 'the page gives the actor, so a fill cannot set it'));
+  }
+  const forbidden = typeof name === 'string' && own(catalog, name) ? permits(name, path) : null;
+  if (forbidden) return refuse(forbidden);
+  const given = withActor(rest, own(catalog, name) ? catalog[name] : undefined, declaration.actor);
+  // The other checks read the fill that the kit shows, with the value and the label of each binding.
+  const { errors: found, fill } = boundDiagnostics(given, catalog, { values: declaration.values, bound }, path);
+  errors.push(...found);
+  if (found.length) return { errors, fill: null };
+  // The composition rules of docs/contracts/composition.md, in the item. The caller checks the group of the items.
+  const ruled = fillRuleDiagnostics(fill, path, width);
+  errors.push(...ruled);
+  if (ruled.length) return { errors, fill: null };
+  if (!ACTION_COMPONENTS.has(name)) {
+    if (own(item, 'action')) refuse(diagnostic(path + '.action', 'not-allowed-value', `${name} does not take an action`));
+    return { errors, fill };
+  }
+  // A data grid with a bound source is read-only, so it is not an action item and it takes no action.
+  if (name === 'data-grid' && own(fill.data, 'source')) {
+    if (own(item, 'action')) {
+      refuse(diagnostic(path + '.action', 'not-allowed-value', 'a data-grid with a source does not take an action'));
+    }
+    return { errors, fill };
+  }
+  if (!own(item, 'action')) return refuse(diagnostic(path + '.action', 'missing-required', `a bound action is necessary for ${name}`));
+  if (typeof action !== 'string' || !own(actions, action)) {
+    return refuse(diagnostic(path + '.action', 'unknown-action', `the page bound no action with the id ${shown(action)}`));
+  }
+  // An item can use only a binding whose keys its component uses. Thus a model cannot put a form, upload or
+  // data grid binding on an action button, which would send the action with no fields and no file.
+  const unused = Object.keys(actions[action])
+    .find((key) => actions[action][key] !== undefined && !BINDING_KEYS[name].includes(key));
+  if (unused !== undefined) {
+    return refuse(diagnostic(path + '.action', 'not-allowed-value',
+      `${name} does not use the key ${shown(unused)} of the binding of the action ${action}`));
+  }
+  const operation = operationOf(actions[action].tool, actions[action].arguments);
+  const first = named.get(operation);
+  if (first === action) return refuse(diagnostic(path + '.action', 'duplicate-value', `the fill names the action ${action} two times`));
+  if (first !== undefined) {
+    return refuse(diagnostic(path + '.action', 'duplicate-value', `the action ${action} has the tool and the arguments of the action ${first}`));
+  }
+  named.set(operation, action);
+  const label = actions[action].label;
+  const field = LABEL_FIELDS[name];
+  if (field && label !== undefined && fill.data[field] !== label) {
+    refuse(diagnostic(`${path}.data.${field}`, 'label-mismatch', `must be equal to the label of the bound action ${action}`));
+  }
+  // An action button shows its description. With no description in the binding, a description of the fill
+  // would be model text as content of the page.
+  const description = actions[action].description ?? null;
+  if (name === 'action-button' && (own(fill.data, 'description') || description !== null)
+    && (fill.data.description ?? null) !== description) {
+    refuse(diagnostic(path + '.data.description', 'description-mismatch', `must be equal to the description of the bound action ${action}`));
+  }
+  return { errors, fill };
+}
+
 // The errors of an arrange fill { arrange, items } for a valid declaration. An empty list means that the kit can
 // show the items. A fill with an error shows no item.
 export function arrangeErrors(value, declaration, catalog) {
@@ -115,7 +200,7 @@ export function arrangeDiagnostics(value, declaration, catalog) {
   const errors = Object.keys(value).filter((key) => !ARRANGE_KEYS.has(key)).map((key) =>
     diagnostic(shown(key), 'unknown-field', 'unknown key', { correctionPath: '(arrange)' }));
   const region = typeof value.arrange === 'string'
-    ? declaration.regions.find((each) => each.name === value.arrange) : undefined;
+    ? (declaration.regions ?? []).find((each) => each.name === value.arrange) : undefined;
   if (!own(value, 'arrange')) errors.push(diagnostic('arrange', 'missing-required', 'a required field is missing'));
   else if (!region) errors.push(diagnostic('arrange', 'unknown-region', `no region has the name ${shown(value.arrange)}`));
   if (!own(value, 'items')) {
@@ -129,75 +214,11 @@ export function arrangeDiagnostics(value, declaration, catalog) {
     return errors;
   }
   if (!region) return errors;
-  const actions = isObject(declaration.actions) ? declaration.actions : {};
-  // One bound operation has one element on the page. Two elements would have two idempotency keys, so two
-  // presses could send the same request two times. The check compares the operation, not only the action id,
-  // because the page can bind two ids to one tool and the same arguments.
   const named = new Map();
+  const permits = (name, path) => (region.allow.includes(name) ? null
+    : diagnostic(path + '.component', 'not-allowed-value', `the region ${region.name} does not permit ${name}`));
   value.items.forEach((item, index) => {
-    const path = `items[${index}]`;
-    if (!isObject(item)) return errors.push(diagnostic(path, 'type-mismatch', 'must be an object'));
-    const { action, ...rest } = item;
-    const name = rest.component;
-    // The page gives the actor of each item. A model cannot set it.
-    if (isObject(rest.slots) && own(rest.slots, 'authorship')) {
-      return errors.push(diagnostic(path + '.slots.authorship', 'not-allowed-value', 'the page gives the actor, so a fill cannot set it'));
-    }
-    if (typeof name === 'string' && own(catalog, name) && !region.allow.includes(name)) {
-      return errors.push(diagnostic(path + '.component', 'not-allowed-value', `the region ${region.name} does not permit ${name}`));
-    }
-    const given = withActor(rest, own(catalog, name) ? catalog[name] : undefined, declaration.actor);
-    // The other checks read the fill that the kit shows, with the value and the label of each binding.
-    const { errors: found, fill } = boundDiagnostics(given, catalog, { values: declaration.values, bound: region.bound }, path);
-    errors.push(...found);
-    if (found.length) return;
-    // The composition rules of docs/contracts/composition.md, in the item. The region is a group too: the check
-    // after the items gives the rule one-primary for it.
-    const ruled = fillRuleDiagnostics(fill, path, region.width);
-    errors.push(...ruled);
-    if (ruled.length) return;
-    if (!ACTION_COMPONENTS.has(name)) {
-      if (own(item, 'action')) errors.push(diagnostic(path + '.action', 'not-allowed-value', `${name} does not take an action`));
-      return;
-    }
-    // A data grid with a bound source is read-only, so it is not an action item and it takes no action.
-    if (name === 'data-grid' && own(fill.data, 'source')) {
-      if (own(item, 'action')) {
-        errors.push(diagnostic(path + '.action', 'not-allowed-value', 'a data-grid with a source does not take an action'));
-      }
-      return;
-    }
-    if (!own(item, 'action')) return errors.push(diagnostic(path + '.action', 'missing-required', `a bound action is necessary for ${name}`));
-    if (typeof action !== 'string' || !own(actions, action)) {
-      return errors.push(diagnostic(path + '.action', 'unknown-action', `the page bound no action with the id ${shown(action)}`));
-    }
-    // An item can use only a binding whose keys its component uses. Thus a model cannot put a form, upload or
-    // data grid binding on an action button, which would send the action with no fields and no file.
-    const unused = Object.keys(actions[action])
-      .find((key) => actions[action][key] !== undefined && !BINDING_KEYS[name].includes(key));
-    if (unused !== undefined) {
-      return errors.push(diagnostic(path + '.action', 'not-allowed-value',
-        `${name} does not use the key ${shown(unused)} of the binding of the action ${action}`));
-    }
-    const operation = operationOf(actions[action].tool, actions[action].arguments);
-    const first = named.get(operation);
-    if (first === action) return errors.push(diagnostic(path + '.action', 'duplicate-value', `the fill names the action ${action} two times`));
-    if (first !== undefined) {
-      return errors.push(diagnostic(path + '.action', 'duplicate-value', `the action ${action} has the tool and the arguments of the action ${first}`));
-    }
-    named.set(operation, action);
-    const label = actions[action].label;
-    const field = LABEL_FIELDS[name];
-    if (field && label !== undefined && fill.data[field] !== label) {
-      errors.push(diagnostic(`${path}.data.${field}`, 'label-mismatch', `must be equal to the label of the bound action ${action}`));
-    }
-    // An action button shows its description. With no description in the binding, a description of the fill
-    // would be model text as content of the page.
-    const description = actions[action].description ?? null;
-    if (name === 'action-button' && (own(fill.data, 'description') || description !== null)
-      && (fill.data.description ?? null) !== description) {
-      errors.push(diagnostic(path + '.data.description', 'description-mismatch', `must be equal to the description of the bound action ${action}`));
-    }
+    errors.push(...itemDiagnostics(item, `items[${index}]`, { declaration, catalog, permits, named, bound: region.bound, width: region.width }).errors);
   });
   // The items of the region are one group for the rule one-primary.
   if (!errors.length) errors.push(...groupDiagnostics(value.items, 'items'));

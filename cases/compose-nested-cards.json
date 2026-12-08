@@ -1,0 +1,202 @@
+{
+  "case": 1,
+  "name": "compose-nested-cards",
+  "level": "compose",
+  "prompt": "Show the amount that I owe and my number of open payments next to each other, with all payments below them.",
+  "policy": {
+    "areas": [
+      {
+        "name": "answer",
+        "allow": [
+          "stack",
+          "grid",
+          "tabs",
+          "card",
+          "table",
+          "chart",
+          "action-button"
+        ],
+        "children": {
+          "stack": [
+            "grid",
+            "tabs",
+            "card",
+            "table",
+            "action-button"
+          ],
+          "grid": [
+            "card"
+          ],
+          "tabs": [
+            "table",
+            "chart"
+          ]
+        },
+        "max_depth": 3,
+        "max_nodes": 8,
+        "bound": {
+          "fact.value": [
+            "amount-due",
+            "payment-count"
+          ]
+        }
+      }
+    ],
+    "fixed": [
+      "sources"
+    ]
+  },
+  "bindings": {
+    "values": {
+      "amount_due": {
+        "label": "Amount due",
+        "unit": "EUR",
+        "subject": "loan L-1",
+        "meaning": "amount-due"
+      },
+      "open_payments": {
+        "label": "Open payments",
+        "subject": "loan L-1",
+        "meaning": "payment-count"
+      }
+    },
+    "sources": {
+      "payments": {
+        "columns": [
+          "due",
+          "amount",
+          "status"
+        ],
+        "version": "payments-2"
+      }
+    },
+    "actions": {
+      "pay-now": {
+        "tool": "loans.pay",
+        "label": "Pay now"
+      },
+      "ask-desk": {
+        "tool": "desk.ask",
+        "label": "Ask the desk"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-compose"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "rules"
+    },
+    {
+      "check": "components",
+      "component": "card",
+      "min": 2
+    },
+    {
+      "check": "values",
+      "require": [
+        "amount_due",
+        "open_payments"
+      ]
+    },
+    {
+      "check": "sources",
+      "require": {
+        "payments": [
+          "due",
+          "amount"
+        ]
+      }
+    }
+  ],
+  "example": {
+    "compose": "answer",
+    "root": {
+      "component": "stack",
+      "version": "1.1.0",
+      "data": {
+        "label": "Overview of the loan"
+      },
+      "children": [
+        {
+          "component": "grid",
+          "version": "1.1.0",
+          "data": {
+            "label": "Balance"
+          },
+          "children": [
+            {
+              "component": "card",
+              "version": "1.1.0",
+              "data": {
+                "title": "Balance",
+                "facts": [
+                  {
+                    "component": "fact",
+                    "version": "1.0.0",
+                    "data": {
+                      "value": {
+                        "bind": "amount_due"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "card",
+              "version": "1.1.0",
+              "data": {
+                "title": "Payments",
+                "facts": [
+                  {
+                    "component": "fact",
+                    "version": "1.0.0",
+                    "data": {
+                      "value": {
+                        "bind": "open_payments"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "component": "table",
+          "version": "1.2.0",
+          "data": {
+            "label": "Payments",
+            "columns": [
+              "Due",
+              "Amount",
+              "Status"
+            ],
+            "source": {
+              "source": "payments",
+              "columns": [
+                "due",
+                "amount",
+                "status"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

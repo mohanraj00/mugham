@@ -71,6 +71,7 @@ DEVELOPER = {
     'src/narration/check.js': 'A type name of JavaScript.',
     'src/render/bind.js': 'The hints of a fill check.',
     'src/render/brief.js': 'The brief of a model.',
+    'src/render/compose.js': 'The hints of a tree check.',
     'src/render/diagnostics.js': 'The hints of a fill check.',
     'src/render/source.js': 'The hints of a source check.',
     'src/render/validate.js': 'The hints of a fill check.',

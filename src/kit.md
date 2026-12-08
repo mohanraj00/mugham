@@ -122,6 +122,37 @@ const desk = surface(main, {
 const errors = desk.arrange({ arrange: 'answer', items: [fill('card', { title: 'Renew a loan' })] });
 ```
 
+### `surface.compose(value, { session })`
+
+Check a compose tree `{ compose, root }` and show it in its area. This method, the declaration keys below and `validateCompose` are experimental in release 1.3. The [tree contract](../docs/contracts/tree.md#compose) gives the format, the checks and the codes.
+
+The declaration of `surface` takes three more keys, and `regions` is then optional:
+
+- `compose`: a list of areas `{ name, allow, children, max_depth, max_nodes, width, bound }`. `children` gives the permitted children of each layout part: `stack`, `grid` and `tabs`. The element of an area has the attribute `data-mu-region` with the name of the area. Its children are the fallback view.
+- `fixed`: the names of the fixed regions. The element of each has the attribute `data-mu-fixed` with its name. No tree changes it.
+- `sources`: the columns that a tree can name for each source, for example `{ payments: ['due', 'amount'] }`. Bind the rows with `bindSource` at or above the area before you show a tree.
+
+`surface.areas` gives the names of the areas. With a valid tree, the area shows the tree, and the method gives an empty list. With an error, the area keeps its earlier content, and the method gives a list of errors `{ path, code, message }`. Pass that list to `correction` to ask the model for a new tree. Discard a tree that gets the code `late-result`. A tree that gets the code `page-state` can be valid later, for example after the page binds a source. With a session bound above the area, give the session value of the call that asked for the tree, as for `arrange`.
+
+```js
+const answers = surface(main, {
+  compose: [{ name: 'answer', allow: ['stack', 'card'], children: { stack: ['card'] }, max_depth: 2, max_nodes: 5 }],
+  actor: { type: 'agent', id: 'desk-helper' },
+});
+const refused = answers.compose({ compose: 'answer', root: { ...fill('stack', { label: 'Loans' }), children: [fill('card', { title: 'Renew a loan' })] } });
+```
+
+### `validateCompose(value, declaration)`
+
+Check a compose tree against a surface declaration with no page. Get the same list of errors as `surface.compose`, without the errors that need the page. An invalid declaration causes a `TypeError`.
+
+```js
+const codes = validateCompose({ compose: 'sidebar', root: fill('card', { title: 'Loan' }) }, {
+  compose: [{ name: 'answer', allow: ['card'], max_depth: 1, max_nodes: 1 }], actor: { type: 'agent', id: 'desk-helper' },
+}).map(({ code }) => code);
+// ['unknown-area']
+```
+
 ## `validateArrange(value, declaration)`
 
 Check an arrange fill against a surface declaration `{ regions, actions, actor, values }`, with no page. Get the same list of errors as `surface.arrange`. An invalid declaration causes a `TypeError`.
@@ -141,7 +172,7 @@ Binds a data source to a node of the page. The spec gives `columns`, an optional
 
 ## `bindSession(root, { value, read })`
 
-Binds an opaque session value on a node of the page, for example the id of the person, the tenant and the sign-in. The function gives `{ errors, session }`. Call `session.change(next)` when the person or the tenant changes, and `session.end()` at a sign-out. The kit then discards each late result of the old session below the node: stream events and snapshots of `mu-thread`, rows of a bound source, queue receipts, follow-ups of old rows and arrange fills. Each region of a surface shows its default content again. The kit sends `mu-session-discard` with the kind of each discarded result. With a session, give the session value to `thread.push(event, { session })` and to `surface(...).arrange(value, { session })`. The optional `read` function gives the session value of the origin for several tabs. [Session change](../docs/contracts/session.md) gives the rules.
+Binds an opaque session value on a node of the page, for example the id of the person, the tenant and the sign-in. The function gives `{ errors, session }`. Call `session.change(next)` when the person or the tenant changes, and `session.end()` at a sign-out. The kit then discards each late result of the old session below the node: stream events and snapshots of `mu-thread`, rows of a bound source, queue receipts, follow-ups of old rows, arrange fills and compose trees. Each region and each compose area of a surface shows its default content again. The kit sends `mu-session-discard` with the kind of each discarded result. With a session, give the session value to `thread.push(event, { session })` and to `surface(...).arrange(value, { session })`. The optional `read` function gives the session value of the origin for several tabs. [Session change](../docs/contracts/session.md) gives the rules.
 
 ## `captureReplay(target, options)` and `validateReplay(record)`
 
@@ -173,7 +204,7 @@ const errors = checkFill(fill('button', {}));
 
 ## `correction(errors, { maxErrors } = {})`
 
-Pass the error objects from `checkFill` to get one line per error, in order. Each line gives a path, a code and the applicable contract limit or rule. The helper uses the containing path for an undeclared key. It omits values and undeclared keys from the fill. For a field that needs a different bound value, the line gives the names of the bindings that the field accepts, and never their values. Pass the original error objects so the helper can use their contract details. A copied or deserialized object has no correction line.
+Pass the error objects from `checkFill`, `validateCompose` or `surface.compose` to get one line per error, in order. An error with the code `late-result` or `page-state` gets no line, because a model cannot correct it. Each line gives a path, a code and the applicable contract limit or rule. The helper uses the containing path for an undeclared key. It omits values and undeclared keys from the fill. For a field that needs a different bound value, the line gives the names of the bindings that the field accepts, and never their values. Pass the original error objects so the helper can use their contract details. A copied or deserialized object has no correction line.
 
 `maxErrors` is a nonnegative integer and defaults to 10. An invalid limit causes a `RangeError`. An empty list or a limit of zero gives an empty string.
 

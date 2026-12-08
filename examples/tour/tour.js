@@ -41,7 +41,7 @@ section.append(el('iframe', { className: 'tour-live', src: '../' + step.page, ti
 // A step gives its own fill, or it shows the sample of its component.
 const sample = step.sample ?? DOCS.components[step.component]?.sample;
 if (sample) {
-  const summary = step.component ? `The fill of the ${step.component} component` : 'The arrange fill of this step';
+  const summary = step.component ? `The fill of the ${step.component} component` : `The ${step.id} fill of this step`;
   section.append(el('details', { className: 'tour-fill' }, el('summary', {}, summary),
     el('pre', {}, el('code', {}, JSON.stringify(sample, null, 2)))));
 }

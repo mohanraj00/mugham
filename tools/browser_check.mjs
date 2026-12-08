@@ -144,6 +144,8 @@ const EXAMPLES = {
     ['group', 'Household'], ['button', 'Edit Children: 1'], ['button', 'Send changes']]],
   'examples/screens/arranged-answers.html': [0, 0, [['heading', 'Library desk'], ['group', 'Ask the desk'],
     ['button', 'Which loans are due this week?'], ['region', 'Answer']]],
+  'examples/screens/composed-answer.html': [0, 0, [['heading', 'Loan desk'], ['group', 'Ask about the loan'],
+    ['button', 'What do I owe?'], ['region', 'Answer'], ['region', 'Sources']]],
   'examples/thread/producers.html': [1, 0, [['list', 'Thread'], ['article', 'Message from Library helper, Agent'],
     ['group', 'Ask the library'], ['button', 'Network available']]],
   'examples/cards/register.html': [4, 1, [['article', 'Tray A1'], ['list', 'Thread'], ['article', 'Message from Garden helper, Agent'], ['article', 'Tray B2']]],

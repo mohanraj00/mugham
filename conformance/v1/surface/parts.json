@@ -436,10 +436,12 @@
    "value": false
   },
   "mu-grid": {
+   "caption": true,
    "copy": true,
    "copy-status": true,
    "details": true,
    "layout": false,
+   "model-mark": true,
    "next": true,
    "reason": true
   },
@@ -670,10 +672,12 @@
    "state": true
   },
   "mu-stack": {
+   "caption": true,
    "copy": true,
    "copy-status": true,
    "details": true,
    "layout": false,
+   "model-mark": true,
    "next": true,
    "reason": true
   },
@@ -725,9 +729,11 @@
    "view-status": true
   },
   "mu-tabs": {
+   "caption": true,
    "copy": true,
    "copy-status": true,
    "details": true,
+   "model-mark": true,
    "next": true,
    "panel": true,
    "reason": true,

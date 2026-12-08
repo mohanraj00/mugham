@@ -230,7 +230,7 @@ function fieldsOf(contract) {
 
 // The component names that a component field accepts: its name, or each item of its names.
 export const targets = (field) => (own(field, 'names') ? field.names : [field.name]);
-const references = (contract) => fieldsOf(contract).filter(([, field]) => field.type === 'component' && !field.field)
+export const references = (contract) => fieldsOf(contract).filter(([, field]) => field.type === 'component' && !field.field)
   .flatMap(([path, field]) => targets(field).map((target) => [path, target]));
 
 function reaches(catalog, start, goal) {

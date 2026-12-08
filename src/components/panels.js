@@ -1,4 +1,6 @@
 import { MuElement } from '../primitives/base.js';
+import { t } from '../locale.js';
+import { BOUND_VALUES } from '../render/bind.js';
 import { el, setDisclosure, sheet } from '../render/dom.js';
 
 const PANEL_CSS = sheet(`
@@ -51,6 +53,8 @@ export class MuTabs extends MuElement {
   static observedAttributes = ['selected'];
   static styles = [PANEL_CSS, sheet(`
     [part="tablist"] { display: flex; flex-wrap: wrap; gap: var(--mu-space-2); }
+    [part="caption"] { margin: 0 0 var(--mu-space-2); font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
+    [part="model-mark"] { border: 1px dashed var(--mu-color-border); border-radius: var(--mu-radius-2); padding: 0 var(--mu-space-1); }
     button[aria-selected="true"] { border-block-end: 3px solid var(--mu-color-accent); font-weight: bold; }
     @media (forced-colors: active) {
       button[aria-selected="true"] { border-block-end-color: Highlight; }
@@ -185,7 +189,9 @@ export class MuTabs extends MuElement {
     const requested = fresh && this.#previous !== null ? start : this.#previous ?? this.getAttribute('selected') ?? start;
     this.#selected = this.#tabs.has(requested) ? requested : tabs[0].name;
     for (const [name, tab] of this.#tabs) this.#setTab(tab, name === this.#selected);
-    return [list, ...Array.from(this.#tabs.values(), ({ panel }) => panel)];
+    // In a surface with bound values, one mark before the list says that the tab labels are model text.
+    const mark = this[BOUND_VALUES] ? [el('p', { part: 'caption' }, el('span', { part: 'model-mark' }, t('bound.model_text')))] : [];
+    return [...mark, list, ...Array.from(this.#tabs.values(), ({ panel }) => panel)];
   }
 
   rendered() {

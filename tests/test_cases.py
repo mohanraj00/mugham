@@ -59,6 +59,14 @@ def accept_release(report, minimum=0.95):
     return summary['cases']['error'] == 0 and (summary['case_score'] or 0) >= minimum
 
 
+def source_grid(source, column):
+    """Return a data grid that shows one text column of a bound source."""
+    return {'component': 'data-grid', 'version': '1.2.0', 'data': {
+        'label': 'Rows', 'source': {'source': source, 'columns': [column]},
+        'columns': [{'component': 'data-grid-column', 'version': '1.0.0',
+                     'data': {'key': column, 'label': 'Column', 'type': 'text'}}]}}
+
+
 class CaseFilesTest(unittest.TestCase):
     def test_the_set_has_twenty_valid_cases_at_least(self):
         cases = load()
@@ -66,13 +74,12 @@ class CaseFilesTest(unittest.TestCase):
         self.assertEqual({case['level'] for case in cases.values()}, set(run_cases.LEVELS))
 
     def test_each_case_has_an_example_that_passes_each_check(self):
-        # With a kit that has validateArrange, each Arrange example must also pass it.
         for name, case in load().items():
             with self.subTest(case=name):
                 found = results(case, case['example'])
-                arrange = found.pop('kit-arrange', [])
                 self.assertTrue(all(result == 'pass' for kind in found.values() for result in kind), found)
-                self.assertTrue(all(result in ('pass', 'skip') for result in arrange), arrange)
+                if case['level'] != 'fill':
+                    self.assertIn('kit-' + case['level'], found)
 
     def test_the_case_errors(self):
         case = copy.deepcopy(load()['arrange-ask-follow-up'])
@@ -89,13 +96,28 @@ class CaseFilesTest(unittest.TestCase):
         case['checks'][-1] = {'check': 'components', 'component': 'card'}
         self.assertIn('checks.%d: the keys of the check components are not valid' % last,
                       run_cases.case_errors(case, case['name']))
-        case['policy']['max_depth'] = 3
-        self.assertIn('policy.max_depth: the key does not apply to the level arrange',
+        case['policy']['areas'] = []
+        self.assertIn('policy.areas: the key does not apply to the level arrange',
                       run_cases.case_errors(case, case['name']))
         case['bindings']['actions']['renew-loan']['tool'] = 'Loans Renew'
         self.assertIn('bindings.actions: the value is not valid', run_cases.case_errors(case, case['name']))
         del case['policy']['regions']
         self.assertIn('policy: the level arrange needs the key regions', run_cases.case_errors(case, case['name']))
+
+    def test_a_compose_case_needs_the_kit_check(self):
+        case = load()['compose-sort-view']
+        self.assertEqual(run_cases.case_errors(case, case['name']), [])
+        wanted = ['checks: the level compose needs the check kit-compose']
+        case['checks'] = [check for check in case['checks'] if check['check'] != 'kit-compose']
+        self.assertEqual(run_cases.case_errors(case, case['name']), wanted)
+        case['checks'] = [{'check': 'format'}]
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / 'compose-sort-view.json').write_text(json.dumps(case), encoding='utf-8')
+            with self.assertRaisesRegex(run_cases.Stop, wanted[0]):
+                run_cases.load_cases(folder)
+        # The kit check is enough. The other levels do not need it.
+        case['checks'] = [{'check': 'kit-compose'}]
+        self.assertEqual(run_cases.case_errors(case, case['name']), [])
 
     def test_a_bad_case_folder_stops_the_run(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -113,7 +135,7 @@ class CaseFilesTest(unittest.TestCase):
         self.assertEqual(request['bindings']['actions']['ask-about-loan'], {'label': 'Ask about this loan'})
         self.assertNotIn('thread.ask_about_loan', json.dumps(request))
         self.assertEqual(run_cases.request_of(load()['fill-shelf-card'])['output'], 'fill')
-        self.assertEqual(run_cases.request_of(load()['compose-sort-view'])['output'], 'tree')
+        self.assertEqual(run_cases.request_of(load()['compose-sort-view'])['output'], 'compose')
 
     def test_the_declaration_of_an_arrange_case(self):
         case = load()['arrange-action-label']
@@ -122,6 +144,26 @@ class CaseFilesTest(unittest.TestCase):
         self.assertEqual(declaration['actor'], run_cases.PAGE_ACTOR)
         self.assertEqual(declaration['actions']['renew-loan'], {'tool': 'loans.renew', 'label': 'Renew loan',
                                                                 'description': 'Renews the loan for 14 days.'})
+
+    def test_the_declaration_of_a_compose_case(self):
+        case = load()['compose-pay-action']
+        declaration = run_cases.declaration_of(case)
+        self.assertEqual(declaration['compose'], case['policy']['areas'])
+        self.assertEqual(declaration['fixed'], ['sources'])
+        self.assertEqual(declaration['sources'], {'payments': ['due', 'amount', 'status']})
+        self.assertEqual(declaration['values']['open_payments'], {
+            'label': 'Open payments', 'subject': 'loan L-1', 'meaning': 'payment-count', 'value': '1'})
+        self.assertNotIn('loans.pay', json.dumps(run_cases.request_of(case)))
+
+    def test_the_errors_of_an_area(self):
+        case = load()['compose-pay-action']
+        for change in ({'max_depth': 7}, {'max_nodes': 61}, {'name': 'Answer'}, {'children': {'stack': ['card']}},
+                       {'children': {'stack': ['upload'], 'grid': ['card'], 'tabs': ['table']}}, {'bound': {'value': ['x']}},
+                       {'width': 'huge'}, {'style': 'red'}):
+            with self.subTest(change=change):
+                changed = copy.deepcopy(case)
+                changed['policy']['areas'][0].update(change)
+                self.assertEqual(run_cases.case_errors(changed, case['name']), ['policy.areas: the value is not valid'])
 
 
 class ArrangeChecksTest(unittest.TestCase):
@@ -178,6 +220,17 @@ class ArrangeChecksTest(unittest.TestCase):
             'items.3.action: a bound action is necessary for action-button',
         ])
 
+    def test_a_data_grid_with_a_source_takes_no_action(self):
+        case, value = self.arranged()
+        case['policy']['regions'][1]['allow'].append('data-grid')
+        grid = source_grid('loans', 'title')
+        value['items'].append(grid)
+        found = results(case, value)
+        self.assertEqual((found['kit-arrange'], found['bindings']), (['pass'], ['pass']))
+        grid['action'] = 'renew-loan'
+        self.assertEqual(run_cases.arrange_bindings_errors(value, case),
+                         ['items.2.action: a data-grid with a source does not take an action'])
+
     def test_button_texts_come_from_the_binding(self):
         case, value = self.arranged('arrange-button-description')
         self.assertEqual(results(case, value)['bindings'], ['pass'])
@@ -229,79 +282,151 @@ class TreeChecksTest(unittest.TestCase):
         case = load()[name]
         return case, copy.deepcopy(case['example'])
 
+    def refused(self, case, tree, *kinds):
+        """Check that each kind fails, and that the kit also refuses the tree."""
+        found = results(case, tree)
+        self.assertEqual({kind: found[kind] for kind in ('kit-compose', *kinds)},
+                         {kind: ['fail'] for kind in ('kit-compose', *kinds)})
+
     def test_format(self):
         case, tree = self.tree()
         tree['style'] = 'red'
-        tree['root']['children'][0]['data']['label'] = {'expression': 'a + b'}
-        tree['root']['children'][1]['view'] = {'script': {}}
-        tree['root']['children'][1]['data']['width'] = 4
-        tree['root']['children'].append({'component': 'action-button', 'data': {
-            'action': {'action': 'renew-loan', 'label': 'Renew loan'}}})
-        errors = run_cases.tree_format_errors(tree, CONTRACTS)
-        self.assertIn('(tree): unknown key style', errors)
-        self.assertIn('root.children.0.data.label: the value is not in the tree contract', errors)
-        self.assertIn('root.children.1.view: script is not a view operation', errors)
-        self.assertIn('root.children.1.data: the component table has no field width', errors)
-        self.assertIn('root.children.2.data: the component action-button has no field action', errors)
-        self.assertEqual(results(case, tree)['format'], ['fail'])
+        tree['root']['children'][0]['slots'] = {'authorship': {'type': 'human', 'id': 'someone'}}
+        tree['root']['children'][1]['view'] = {'sort': {'column': 'due'}}
+        tree['root']['children'].append({'component': 'action-button', 'data': 'x', 'action': {'id': 'renew-loan'}})
+        tree['root']['children'].append('text')
+        self.assertEqual(run_cases.tree_format_errors(tree), [
+            '(compose): unknown key style',
+            'root.children.0.slots.authorship: the page gives the actor, so a fill cannot set it',
+            'root.children.1: unknown key view',
+            'root.children.2.action: give the id of a bound action',
+            'root.children.2.data: give an object',
+            'root.children.3: a node is a JSON object',
+        ])
+        self.refused(case, tree, 'format', 'policy')
 
     def test_format_needs_a_root(self):
         _, tree = self.tree()
         del tree['root']
-        self.assertEqual(run_cases.tree_format_errors(tree, CONTRACTS), ['root: a Compose tree has a root node'])
-        self.assertIn('(tree): the tree is not a JSON object', run_cases.tree_format_errors([], CONTRACTS))
+        self.assertEqual(run_cases.tree_format_errors(tree), ['root: a compose tree has a root node'])
+        self.assertEqual(run_cases.tree_format_errors([]), ['(compose): the tree is not a JSON object'])
         deep = {'component': 'stack', 'data': {'label': 'x'}}
         for _ in range(run_cases.MAX_TREE_DEPTH + 2):
             deep = {'component': 'stack', 'data': {'label': 'x'}, 'children': [deep]}
-        errors = run_cases.tree_format_errors({'tree': 1, 'surface': 'orders', 'root': deep}, CONTRACTS)
+        errors = run_cases.tree_format_errors({'compose': 'orders', 'root': deep})
         self.assertTrue(any('the tree is deeper than' in error for error in errors))
 
     def test_policy(self):
         case, tree = self.tree('compose-depth-limit')
-        tree['root']['children'][0]['children'][0] = {'component': 'stack', 'data': {'label': 'x'}, 'children': [
-            {'component': 'card', 'data': {'title': 'Small'}}]}
-        tree['root']['children'].append({'component': 'card', 'data': {'title': 'Large'}})
-        tree['root']['children'].append({'component': 'fact', 'data': {'label': 'Orders', 'value': '12'}})
-        tree['root']['children'].append({'component': 'table', 'data': {'label': 'x'}, 'view': {'group': {}}})
-        tree['surface'] = 'answer'
-        errors = run_cases.policy_errors(tree, case)
-        self.assertEqual(errors[0], 'surface: the page declared the surface orders')
-        self.assertIn('root.children.0.children.0: grid does not permit the child stack', errors)
-        self.assertIn('root.children.0.children.0.children.0: the depth 4 is more than the maximum 3', errors)
-        self.assertIn('root.children.1: stack does not permit the child card', errors)
-        self.assertIn('root.children.2.data.value: this field accepts only a value that the page bound', errors)
-        self.assertIn('root.children.3.view: table does not declare the operation group', errors)
+        card = tree['root']['children'][0]['children'][0]
+        tree['root']['children'][0]['children'][0] = dict(tree['root'], children=[card])
+        tree['root']['children'].append(dict(tree['root'], children=[]))
+        fact = {'component': 'fact', 'version': '1.0.0', 'data': {'label': 'Orders', 'value': '12'}}
+        tree['root']['children'].append(dict(card, data={'title': 'Today', 'facts': [fact]}, children=[]))
+        self.assertEqual(run_cases.policy_errors(tree, case), [
+            'root.children.1: stack does not permit the child stack',
+            'root.children.0.children.0: grid does not permit the child stack',
+            'root.children.0.children.0.children.0: the depth 4 is more than the maximum 3',
+            'root.children.2.children: card is not a layout part of this area',
+            'root.children.2.data.facts.0.data.value: this field accepts only a value that the page bound',
+        ])
+        self.refused(case, tree, 'policy')
+
+    def test_the_kit_checks_the_data_of_each_node(self):
+        changes = {
+            'a value that is not a text': lambda card, table: card['data'].update(title={'expression': 'a + b'}),
+            'a field that is not in the contract': lambda card, table: table['data'].update(width=4),
+            'an unknown component': lambda card, table: card.update(component='timeline'),
+            'an unknown view operation': lambda card, table: table['data']['source'].update(view={'script': {}}),
+            'a view state with a wrong form': lambda card, table: table['data']['source'].update(view={'page': {'column': ['due']}}),
+        }
+        for name, change in changes.items():
+            with self.subTest(change=name):
+                case, tree = self.tree()
+                change(*tree['root']['children'])
+                self.refused(case, tree)
+
+    def test_the_area_and_its_limits(self):
+        case, tree = self.tree('compose-fixed-sources')
+        tree['compose'] = 'sources'
+        self.assertEqual(run_cases.policy_errors(tree, case), ['compose: a tree cannot name the fixed region sources'])
+        self.refused(case, tree, 'policy')
+        tree['compose'] = 'sidebar'
+        self.assertEqual(run_cases.policy_errors(tree, case), ['compose: the surface has no area sidebar'])
+        self.refused(case, tree, 'policy')
+        case, tree = self.tree('compose-node-limit')
+        tree['root']['children'] *= 12
+        self.assertEqual(run_cases.policy_errors(tree, case), ['root: 13 nodes, more than the maximum 8'])
+        self.refused(case, tree, 'policy', 'components')
 
     def test_bindings(self):
         case, tree = self.tree()
-        tree['root']['children'][0]['data']['value'] = {'bind': 'fee_before_waiver'}
-        tree['root']['children'][1]['data']['rows']['columns'].append('borrower')
-        tree['root']['children'][1]['view'] = {'sort': {'column': 'shelf'}, 'page': {'column': ['due']}}
-        tree['root']['children'].append({'component': 'fact', 'data': {'label': 'x', 'value': {'bind': 'nothing'}}})
+        card, table = tree['root']['children']
+        card['data']['facts'][0]['data'] = {'value': {'bind': 'fee_before_waiver'}}
+        card['data']['facts'].append(dict(card['data']['facts'][0], data={'value': {'bind': 'nothing'}}))
+        table['data']['source']['columns'].append('borrower')
+        table['data']['source']['view'] = {'sort': {'column': 'shelf', 'order': 'ascending'},
+                                           'filter': [{'column': 'status', 'equals': 'open'}, {'column': 'room', 'equals': 'A'}]}
         self.assertEqual(run_cases.tree_bindings_errors(tree, case), [
-            'root.children.0.data.value: the field accepts amount-due or loan-count, not fee-before-waiver',
-            'root.children.1.data.rows: the source loans has no column borrower',
-            'root.children.1.view.sort: the bound source has no column shelf',
-            'root.children.1.view.page: give the column as a name',
-            'root.children.2.data.value: the page bound no value nothing',
+            'root.children.0.data.facts.0.data.value: the field accepts amount-due or loan-count, not fee-before-waiver',
+            'root.children.0.data.facts.1.data.value: the page bound no value nothing',
+            'root.children.1.data.source: the source loans has no column borrower',
+            'root.children.1.data.source.view.sort: the source loans has no column shelf',
+            'root.children.1.data.source.view.filter.1: the source loans has no column room',
         ])
+        self.refused(case, tree, 'bindings')
+        table['data']['source'] = {'source': 'holds', 'columns': ['title']}
+        self.assertIn('root.children.1.data.source: the page bound no source holds', run_cases.tree_bindings_errors(tree, case))
+
+    def test_actions(self):
+        case, tree = self.tree('compose-pay-action')
+        button = tree['root']['children'][1]
+        button['data']['label'] = 'Pay later'
+        self.assertEqual(run_cases.tree_bindings_errors(tree, case),
+                         ['root.children.1.data.label: must be equal to the label of the bound action, Pay now'])
+        self.refused(case, tree, 'bindings')
+        button.update(action='ask-desk', data={'label': 'Ask the desk'})
+        found = results(case, tree)
+        self.assertEqual((found['kit-compose'], found['bindings'], found['actions']), (['pass'], ['pass'], ['fail']))
+
+    def test_a_data_grid_with_a_source_takes_no_action(self):
+        case, tree = self.tree('compose-pay-action')
+        area = case['policy']['areas'][0]
+        area['allow'].append('data-grid')
+        area['children']['stack'].append('data-grid')
+        grid = source_grid('payments', 'status')
+        tree['root']['children'].append(grid)
+        found = results(case, tree)
+        self.assertEqual({kind for each in found.values() for kind in each}, {'pass'}, found)
+        grid['action'] = 'ask-desk'
+        self.assertEqual(run_cases.tree_bindings_errors(tree, case),
+                         ['root.children.2.action: a data-grid with a source does not take an action'])
+        self.refused(case, tree, 'bindings')
+        # A data grid with its own rows can send an edit, so it needs an action.
+        del grid['action'], grid['data']['source']
+        grid['data']['rows'] = []
+        self.assertEqual(run_cases.tree_bindings_errors(tree, case),
+                         ['root.children.2.action: a bound action is necessary for data-grid'])
 
     def test_values_sources_and_views(self):
         case, tree = self.tree()
-        tree['root']['children'][0]['data']['value'] = {'bind': 'books_on_loan'}
-        tree['root']['children'][1]['data']['rows']['columns'] = ['title']
+        tree['root']['children'][0]['data']['facts'][0]['data'] = {'value': {'bind': 'books_on_loan'}}
+        tree['root']['children'][1]['data']['source']['columns'] = ['title']
         found = results(case, tree)
         self.assertEqual(found['values'], ['fail'])
         self.assertEqual(found['sources'], ['fail'])
         self.assertEqual(run_cases.sources_errors(tree, {'require': {'loans': ['due'], 'holds': []}}),
                          ['the tree does not show the column due of loans', 'the tree does not show the source holds'])
         case, tree = self.tree('compose-sort-view')
-        tree['root']['children'][0]['view']['sort']['order'] = 'descending'
+        tree['root']['children'][0]['data']['source']['view']['sort']['order'] = 'descending'
         self.assertEqual(results(case, tree)['views'], ['fail'])
-        # The filter check requires the selected value, not only the column.
+        # The filter check requires the selected value, not only the column. A view can have a list of filters.
         case, tree = self.tree('compose-filter-view')
+        view = tree['root']['children'][0]['data']['source']['view']
+        view['filter'] = [{'column': 'due', 'at-most': '2026-12-31'}, view['filter']]
+        self.assertEqual(results(case, tree)['views'], ['pass'])
         for state in ({'column': 'status', 'equals': 'returned'}, {'column': 'status'}):
-            tree['root']['children'][0]['view']['filter'] = state
+            view['filter'] = state
             self.assertEqual(results(case, tree)['views'], ['fail'])
 
 
@@ -409,14 +534,25 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn('the command cannot start', err)
 
-    def test_the_arrange_check_waits_for_the_kit(self):
+    def test_a_kit_check_skips_a_kit_with_no_function(self):
         with tempfile.TemporaryDirectory() as folder:
             kit = fake_kit(Path(folder))
             report = self.report(FAKE, kit=kit, names=['arrange-ask-follow-up'])
             check = report['cases'][0]['checks'][0]
             self.assertEqual(check, {'index': 0, 'check': 'kit-arrange', 'result': 'skip',
-                                     'detail': [run_cases.ARRANGE_MISSING]})
+                                     'detail': [run_cases.KIT_MISSING % 'validateArrange']})
             self.assertEqual(report['cases'][0]['result'], 'pass')
+            report = self.report(FAKE, kit=kit, names=['compose-sort-view'])
+            check = report['cases'][0]['checks'][0]
+            self.assertEqual((check['result'], check['detail']), ('skip', [run_cases.KIT_MISSING % 'validateCompose']))
+            # Only the kit checks the data of each node of a tree, so the case is skipped and is not a pass.
+            self.assertEqual({each['result'] for each in report['cases'][0]['checks'][1:]}, {'pass'})
+            self.assertEqual(report['cases'][0]['result'], 'skip')
+            self.assertEqual(report['summary']['cases'], {'pass': 0, 'fail': 0, 'error': 0, 'skip': 1})
+            self.assertIsNone(report['summary']['case_score'])
+            # A check that fails still gives a failed case.
+            context = {'catalog': CONTRACTS, 'kit': kit, 'node': 'node', 'timeout': 30}
+            self.assertEqual(run_cases.run_case(load()['compose-sort-view'], {}, context)['result'], 'fail')
 
     @unittest.skipUnless(shutil.which('node'), 'Node.js is not available')
     def test_the_arrange_check_runs_validate_arrange(self):

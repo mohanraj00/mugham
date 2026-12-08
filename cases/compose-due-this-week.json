@@ -4,48 +4,35 @@
   "level": "compose",
   "prompt": "Which of my loans are due this week, and what do I owe?",
   "policy": {
-    "surface": "answer",
-    "components": [
-      "stack",
-      "grid",
-      "fact",
-      "card",
-      "table",
-      "empty-state"
-    ],
-    "max_depth": 3,
-    "max_nodes": 8,
-    "children": {
-      "stack": [
-        "fact",
-        "table",
-        "card",
-        "grid"
-      ],
-      "grid": [
-        "card"
-      ]
-    },
-    "bound_fields": {
-      "fact": [
-        "value"
-      ]
-    },
-    "meanings": {
-      "fact": {
-        "value": [
-          "amount-due",
-          "loan-count"
-        ]
+    "areas": [
+      {
+        "name": "answer",
+        "allow": [
+          "stack",
+          "grid",
+          "card",
+          "table"
+        ],
+        "children": {
+          "stack": [
+            "grid",
+            "card",
+            "table"
+          ],
+          "grid": [
+            "card"
+          ]
+        },
+        "max_depth": 3,
+        "max_nodes": 8,
+        "bound": {
+          "fact.value": [
+            "amount-due",
+            "loan-count"
+          ]
+        }
       }
-    },
-    "views": {
-      "table": [
-        "sort",
-        "filter",
-        "page"
-      ]
-    }
+    ]
   },
   "bindings": {
     "values": {
@@ -81,6 +68,9 @@
   },
   "checks": [
     {
+      "check": "kit-compose"
+    },
+    {
       "check": "format"
     },
     {
@@ -112,25 +102,36 @@
     }
   ],
   "example": {
-    "tree": 1,
-    "surface": "answer",
+    "compose": "answer",
     "root": {
       "component": "stack",
+      "version": "1.1.0",
       "data": {
         "label": "Answer"
       },
       "children": [
         {
-          "component": "fact",
+          "component": "card",
+          "version": "1.1.0",
           "data": {
-            "label": "Amount due",
-            "value": {
-              "bind": "amount_due"
-            }
+            "title": "Amount due",
+            "facts": [
+              {
+                "component": "fact",
+                "version": "1.0.0",
+                "data": {
+                  "label": "Amount due",
+                  "value": {
+                    "bind": "amount_due"
+                  }
+                }
+              }
+            ]
           }
         },
         {
           "component": "table",
+          "version": "1.2.0",
           "data": {
             "label": "Open loans",
             "columns": [
@@ -138,19 +139,19 @@
               "Due",
               "Fee"
             ],
-            "rows": {
+            "source": {
               "source": "loans",
               "columns": [
                 "title",
                 "due",
                 "fee"
-              ]
-            }
-          },
-          "view": {
-            "sort": {
-              "column": "due",
-              "order": "ascending"
+              ],
+              "view": {
+                "sort": {
+                  "column": "due",
+                  "order": "ascending"
+                }
+              }
             }
           }
         }

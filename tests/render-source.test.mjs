@@ -51,13 +51,10 @@ function caseOf(name) {
   return JSON.parse(readFileSync(new URL(`../cases/${name}.json`, import.meta.url), 'utf8'));
 }
 
-// The table node of a case example, as a fill value and the operations that the policy declares.
-function tableOf(item) {
-  const table = item.example.root.children.find((node) => node.component === 'table');
-  return {
-    value: { source: table.data.rows.source, columns: table.data.rows.columns, view: table.view },
-    operations: item.policy.views.table,
-  };
+// The source value of the table in a case example, and the operations that the table contract declares.
+function tableOf({ example }) {
+  const { data } = example.root.children.find(({ component }) => component === 'table');
+  return { value: data.source, operations: CATALOG.table.data.source.operations };
 }
 
 test('a page binds a source one time on each root', () => {
@@ -630,7 +627,7 @@ test('the sort view of the composition case orders by pickup', () => {
   ];
   bindSource(root, 'orders', { columns, rows });
   assert.deepEqual(applied(root, rows, value, operations).rows.map((row) => row.customer), ['Ben', 'Cy', 'Ana']);
-  assert.deepEqual(checkView(root, { ...value, view: { filter: { column: 'item', equals: 'Rye' } } }, operations),
+  assert.deepEqual(checkView(root, { ...value, view: { filter: { column: 'item', equals: 'Rye' } } }, ['sort', 'page']),
     ['value.view.filter: the component does not declare the operation filter']);
 });
 

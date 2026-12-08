@@ -4,48 +4,35 @@
   "level": "compose",
   "prompt": "Show only my overdue loans.",
   "policy": {
-    "surface": "answer",
-    "components": [
-      "stack",
-      "grid",
-      "fact",
-      "card",
-      "table",
-      "empty-state"
-    ],
-    "max_depth": 3,
-    "max_nodes": 8,
-    "children": {
-      "stack": [
-        "fact",
-        "table",
-        "card",
-        "grid"
-      ],
-      "grid": [
-        "card"
-      ]
-    },
-    "bound_fields": {
-      "fact": [
-        "value"
-      ]
-    },
-    "meanings": {
-      "fact": {
-        "value": [
-          "amount-due",
-          "loan-count"
-        ]
+    "areas": [
+      {
+        "name": "answer",
+        "allow": [
+          "stack",
+          "grid",
+          "card",
+          "table"
+        ],
+        "children": {
+          "stack": [
+            "grid",
+            "card",
+            "table"
+          ],
+          "grid": [
+            "card"
+          ]
+        },
+        "max_depth": 3,
+        "max_nodes": 8,
+        "bound": {
+          "fact.value": [
+            "amount-due",
+            "loan-count"
+          ]
+        }
       }
-    },
-    "views": {
-      "table": [
-        "sort",
-        "filter",
-        "page"
-      ]
-    }
+    ]
   },
   "bindings": {
     "values": {
@@ -80,6 +67,9 @@
     }
   },
   "checks": [
+    {
+      "check": "kit-compose"
+    },
     {
       "check": "format"
     },
@@ -116,16 +106,17 @@
     }
   ],
   "example": {
-    "tree": 1,
-    "surface": "answer",
+    "compose": "answer",
     "root": {
       "component": "stack",
+      "version": "1.1.0",
       "data": {
         "label": "Answer"
       },
       "children": [
         {
           "component": "table",
+          "version": "1.2.0",
           "data": {
             "label": "Overdue loans",
             "columns": [
@@ -133,19 +124,19 @@
               "Due",
               "Status"
             ],
-            "rows": {
+            "source": {
               "source": "loans",
               "columns": [
                 "title",
                 "due",
                 "status"
-              ]
-            }
-          },
-          "view": {
-            "filter": {
-              "column": "status",
-              "equals": "overdue"
+              ],
+              "view": {
+                "filter": {
+                  "column": "status",
+                  "equals": "overdue"
+                }
+              }
             }
           }
         }
