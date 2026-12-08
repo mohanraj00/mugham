@@ -165,7 +165,8 @@
       "id": "cookbook",
       "title": "Cookbook",
       "examples": [
-        {"name": "Prompt cookbook", "path": "cookbook/try-it.html", "components": ["card", "action-button", "plan", "table", "chart", "stack", "grid", "tabs"], "text": "Paste the answer of a model and see the screen, or the errors and the correction message."}
+        {"name": "Prompt cookbook", "path": "cookbook/try-it.html", "components": ["card", "action-button", "plan", "table", "chart", "stack", "grid", "tabs"], "text": "Paste the answer of a model and see the screen, or the errors and the correction message."},
+        {"name": "Use an answer in your own page", "path": "cookbook/own-page.html", "components": ["table"], "text": "Show overdue loans from rows that the page binds."}
       ]
     }
   ]

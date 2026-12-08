@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Library desk</title>
+  <link rel="stylesheet" href="../../src/tokens/tokens.css">
+  <link rel="stylesheet" href="../../src/styles/page.css">
+  <script type="importmap">
+    { "imports": { "mugham": "../../src/mugham.js" } }
+  </script>
+  <script type="module" src="../frame.js"></script>
+</head>
+<body>
+  <main id="desk">
+    <h1>Library desk</h1>
+    <p data-mu-fixed="desk-info">This preview uses a sample library account.</p>
+    <div data-mu-region="desk-overview"></div>
+    <pre id="correction" role="status" hidden></pre>
+  </main>
+<script type="module">
+import { bindSource, correction, defineComponents, surface } from 'mugham';
+
+defineComponents();
+const desk = document.getElementById('desk');
+const message = document.getElementById('correction');
+
+bindSource(desk, 'loans', {
+  columns: [
+    { name: 'title', type: 'text' },
+    { name: 'due', type: 'date' },
+    { name: 'status', type: 'enum', values: ['open', 'overdue'] },
+  ],
+  rows: [
+    { title: 'Rain Clocks of Fern Hollow', due: '2026-11-25', status: 'overdue' },
+    { title: 'Lantern Seeds of the Salt Marsh', due: '2026-11-20', status: 'overdue' },
+    { title: 'Moth Paths under Blue Slate', due: '2026-12-18', status: 'open' },
+  ],
+});
+bindSource(desk, 'holds', {
+  columns: [{ name: 'title', type: 'text' }, { name: 'state', type: 'enum', values: ['ready', 'waiting'] }],
+  rows: [
+    { title: 'Cloud Nets for Reed Boats', state: 'ready' },
+    { title: 'Clay Bells of the Dune Garden', state: 'waiting' },
+  ],
+});
+
+const screen = surface(desk, {
+  compose: [{
+    name: 'desk-overview', allow: ['stack', 'tabs', 'card', 'table'],
+    children: { stack: ['card', 'tabs'], tabs: ['table'] },
+    max_depth: 3, max_nodes: 5, width: 'narrow',
+    bound: { 'fact.value': ['overdue-count'] },
+  }],
+  fixed: ['desk-info'],
+  sources: { loans: ['title', 'due', 'status'], holds: ['title', 'state'] },
+  values: { overdue_count: { label: 'Overdue loans', meaning: 'overdue-count', value: '2' } },
+  actor: { type: 'agent', id: 'desk-helper', name: 'Desk helper' },
+});
+
+function renderAnswer(text) {
+  let answer;
+  try {
+    answer = JSON.parse(text);
+  } catch {
+    message.textContent = 'The answer is not valid JSON. Give one JSON object.';
+    message.hidden = false;
+    return;
+  }
+  const errors = screen.compose(answer);
+  message.textContent = correction(errors) || errors[0]?.message || '';
+  message.hidden = !message.textContent;
+}
+
+// Pass the text of the model to renderAnswer at run time.
+renderAnswer(`{
+  "compose": "desk-overview",
+  "root": {
+    "component": "table", "version": "1.2.0",
+    "data": {
+      "label": "Overdue loans", "columns": ["Title", "Due"],
+      "source": { "source": "loans", "columns": ["title", "due"], "view": {
+        "filter": { "column": "status", "equals": "overdue" },
+        "sort": { "column": "due", "order": "ascending" }
+      } }
+    }
+  }
+}`);
+</script>
+</body>
+</html>
