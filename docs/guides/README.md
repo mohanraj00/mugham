@@ -2,6 +2,8 @@
 
 Release: v1.2.1
 
+If you are new to the kit, start with the [book](../book/README.md) and build the loan desk one step at a time. Use the [operation pages](#operations) as the API reference.
+
 Each guide states facts that the code proves. The code of each guide is in [examples/guides/](../../examples/guides/). `tools/browser_check.mjs` runs each guide page and checks the expected results. `tests/test_guides.py` checks that each code block is part of a checked file. `tests/adaptive-guide.test.mjs` checks each code block of the adaptive screens guide and the design guide.
 
 - [Contracts](contracts.md): what a contract declares, how the kit checks and refuses a fill, the slots, the action binding and an application contract.

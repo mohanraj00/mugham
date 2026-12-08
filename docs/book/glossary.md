@@ -24,6 +24,10 @@ The data for one attempt to send an action. It gives the tool, the arguments, a 
 
 The identity of a person, agent or system in the application. An actor has a type and an ID. For example, Loan helper has type `agent` and ID `loan-helper`.
 
+## Actor hook
+
+A function from the application that gives the expected actor for a message. The checked loan thread uses the known local helper.
+
 ## Agent
 
 A program that takes a request and can send messages or propose actions. It can use a [model](#model) to make an answer.
@@ -31,6 +35,10 @@ A program that takes a request and can send messages or propose actions. It can 
 ## API
 
 An interface that code uses to request data or an operation. A page can call the API of a [service](#service) to request a loan renewal.
+
+## Age limit
+
+The maximum time that the application permits a queued action to wait before the device refuses to send it.
 
 ## Arguments
 
@@ -51,6 +59,10 @@ The [actor](#actor) credited for a component's content.
 ## Authorship slot
 
 A [slot](#slot) that carries the author's type and ID and can also carry a name.
+
+## Authority
+
+Permission to read data or to request a change. The loan service checks whether the person can renew the loan.
 
 ## Bound source
 
@@ -103,6 +115,10 @@ The level that lets a model give a [tree](#tree) of permitted components and gro
 ## Confirm step
 
 A step that shows a message from the page and asks the person to accept or cancel before the kit sends the request.
+
+## Conformance set
+
+Versioned inputs and expected results that a runner uses to check an implementation against a contract.
 
 ## Contract
 
@@ -232,6 +248,10 @@ Software that can generate an answer from input, such as a question and loan dat
 
 Text that the kit makes from selected component contracts to tell a model which fields and rules apply.
 
+## Offline queue
+
+A list of checked action requests that the device keeps until it can send them or remove them. For example, a renewal can wait here during a loss of connection.
+
 ## Offline source
 
 Application code that can supply saved records for a read. It gives their state and, when it has records to show, their checked time.
@@ -255,6 +275,10 @@ The state of an action that waits for a [receipt](#receipt). If the reply is mis
 ## Policy
 
 A declaration in page code that sets the choices and limits for answers. The loan desk policy permits a stack with a card and a table.
+
+## Principal
+
+An identifier for the person or account whose credentials the application uses to send an action. A loan queue can belong to one member of one library.
 
 ## Producer
 
@@ -284,9 +308,17 @@ The result of rejecting data that fails a check. For example, if the loan card g
 
 A named part of the page where an [Arrange](#arrange) fill can put an ordered list of permitted items.
 
+## Replay record
+
+Saved data for a read-only view of earlier content. For example, it can keep a loan card and the source rows it showed.
+
 ## Request ID
 
 A value that identifies one attempt to send an action. A retry gets a new request ID and keeps the same [idempotency key](#idempotency-key).
+
+## Retention
+
+The time after which the queue can remove eligible records from the store.
 
 ## Retry
 
@@ -323,6 +355,10 @@ A named place in a fill for information about its content. For example, the `aut
 ## Snapshot
 
 An event that supplies a whole component fill for a message. For example, one snapshot gives the full return-date card.
+
+## Stable contract
+
+The interface whose changes follow the compatibility rules of the kit release.
 
 ## Stale
 
@@ -363,6 +399,10 @@ A named operation that the application can ask its code or a service to perform.
 ## Tree
 
 A group of nodes that starts with one root. A layout node can hold child nodes. For example, a loan desk stack can hold a card and a table.
+
+## Trust boundary
+
+A place where data crosses into code that must decide what to accept.
 
 ## Typed edit
 

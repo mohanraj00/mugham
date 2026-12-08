@@ -1,5 +1,9 @@
 // The book example pages. Run with the guide browser helpers.
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { evaluate, newPage, open, pageRules, serve, sleep, startChrome } from '../../tools/browser_check.mjs';
 import { waitFor } from './wait.js';
 
 const example = new URL('../../examples/book/', import.meta.url);
@@ -401,16 +405,192 @@ function tryAdaptiveAnswer() {
     scores: [...document.querySelectorAll('#case-results li')].map((item) => item.textContent) };
 }
 
+function collectControls() {
+  const selector = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [contenteditable="true"]';
+  const controls = [];
+  function walk(root) {
+    for (const node of root.querySelectorAll('*')) {
+      if (node.matches(selector) && node.checkVisibility({ visibilityProperty: true })
+        && node.getBoundingClientRect().width > 0 && node.getBoundingClientRect().height > 0) controls.push(node);
+      if (node.shadowRoot) walk(node.shadowRoot);
+    }
+  }
+  walk(document);
+  window.bookControls = controls;
+  return controls.map((node) => node.getAttribute('aria-label') || node.textContent.trim()
+    || node.labels?.[0]?.textContent.trim() || node.getAttribute('part') || node.localName);
+}
+
+function inspectControl(index, phase) {
+  const node = window.bookControls[index];
+  if (!node?.isConnected) return null;
+  if (phase === 'place') node.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+  if (phase === 'focus') node.focus({ preventScroll: true, focusVisible: true });
+  const box = node.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  let hit = document.elementFromPoint(x, y);
+  while (hit?.shadowRoot) {
+    const child = hit.shadowRoot.elementFromPoint(x, y);
+    if (!child || child === hit) break;
+    hit = child;
+  }
+  const width = document.documentElement.clientWidth;
+  const style = getComputedStyle(node);
+  return { x, y, width: innerWidth, fits: box.left >= -1 && box.right <= width + 1 && y >= 0 && y < innerHeight,
+    hovered: node.matches(':hover'), hit: hit === node || node.contains(hit), disabled: node.matches(':disabled'),
+    focused: node.getRootNode().activeElement === node, focusVisible: node.matches(':focus-visible'),
+    ring: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0 };
+}
+
+async function checkControls(session, sessionId, run, step, stage) {
+  const controls = await run(`(${collectControls})()`);
+  const problems = [];
+  for (const [index, name] of controls.entries()) {
+    const inspect = (phase) => run(`(${inspectControl})(${index}, ${JSON.stringify(phase)})`);
+    const at = await inspect('place');
+    if (!at) {
+      problems.push({ name, at });
+      continue;
+    }
+    await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y }, sessionId);
+    const hover = await inspect('hover');
+    await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 }, sessionId);
+    const focus = await inspect('focus');
+    if (!(at.width === 375 && at.fits && hover?.fits && hover.hovered && hover.hit && focus?.fits
+      && (focus.disabled ? !focus.focused : focus.focused && focus.focusVisible && focus.ring))) {
+      problems.push({ name, at, hover, focus });
+    }
+  }
+  step(`${stage} controls fit at 375 px and pass hover and focus checks`,
+    controls.length > 0 && problems.length === 0, { count: controls.length, problems });
+}
+
+function showDeskControls(stage) {
+  const part = (root, name) => root?.querySelector(`[part="${name}"]`);
+  const renewal = document.querySelector('#renewal mu-action-button');
+  const renew = renewal?.shadowRoot;
+  if (stage === 'bad-card') {
+    const card = document.querySelector('#answer mu-card');
+    card.fill = { ...card.fill, data: { ...card.fill.data, title: 6 } };
+  }
+  if (stage === 'bad-button') {
+    renewal.fill = { ...renewal.fill, data: { ...renewal.fill.data, label: 'View return date' } };
+  }
+  if (stage === 'confirm') part(renew, 'button')?.click();
+  if (stage === 'pending') (part(renew, 'accept') ?? part(renew, 'button'))?.click();
+  if (stage === 'edit') {
+    const form = document.querySelector('#note-editor mu-editable-form')?.shadowRoot;
+    const input = part(form?.querySelector('mu-field')?.shadowRoot, 'input');
+    if (input) {
+      input.value = 'Return to shelf C.';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+  if (stage === 'queue') part(document.querySelector('#queued-renewal mu-action-button')?.shadowRoot, 'button')?.click();
+  if (stage === 'next page' || stage === 'group') {
+    const root = document.querySelector('#loan-data mu-table')?.shadowRoot;
+    if (stage === 'next page') part(root, 'page-next')?.click();
+    const select = part(root, 'group');
+    if (stage === 'group' && select) {
+      select.value = 'status';
+      select.dispatchEvent(new Event('change'));
+      part(root, 'expand')?.click();
+    }
+  }
+  if (stage === 'details') {
+    const walk = (root) => {
+      for (const node of root.querySelectorAll('*')) {
+        if (node.matches('details') && node.checkVisibility()) node.open = true;
+        if (node.shadowRoot) walk(node.shadowRoot);
+      }
+    };
+    walk(document.querySelector('main'));
+  }
+}
+
+async function checkProduction(number, run, reopen, sleep, step) {
+  const wait = (read, matches) => waitFor(() => run(read), matches, { retries: 100, pause: () => sleep(50) });
+  const click = (id) => run(`document.getElementById(${JSON.stringify(id)}).click()`);
+  const beginRenewal = () => run(`document.querySelector('#queued-renewal mu-action-button').shadowRoot.querySelector('[part="button"]').click()`);
+  const queueStatus = `document.getElementById('pending-actions').shadowRoot.querySelector('[part="summary"]').textContent`;
+  const actionStatus = `document.querySelector('#queued-renewal mu-action-button').shadowRoot.querySelector('[part="status"]').textContent`;
+  const queued = async () => {
+    await beginRenewal();
+    return wait(queueStatus, (view) => view === '1 pending.');
+  };
+  if (number === '22') {
+    const waiting = await queued();
+    const before = await run(actionStatus);
+    await click('age-queue');
+    const refused = await wait(actionStatus, (view) => view.startsWith('Not done:'));
+    step('an offline action stays pending and the age limit refuses an unsent action', waiting === '1 pending.'
+      && before === 'Pending: Waiting for a connection.'
+      && refused === 'Not done: The action waited too long. The device did not send it.', { waiting, before, refused });
+    await reopen();
+    await queued();
+    await click('go-online');
+    const done = await wait(actionStatus, (view) => view.startsWith('Done:'));
+    step('only the receipt shows Done and the queue becomes empty', done === 'Done: Return River maps by 2026-05-26.'
+      && await run(queueStatus) === 'No pending actions.', done);
+  } else if (number === '23') {
+    const answer = `document.getElementById('session-thread').shadowRoot.querySelector('[part="list"]').textContent`;
+    const first = await wait(answer, (view) => view.includes('Reader A'));
+    await queued();
+    await click('switch-reader');
+    const second = await wait(answer, (view) => view.includes('Reader B'));
+    await click('deliver-answer');
+    const notice = await run(`document.getElementById('session-result').textContent`);
+    step('the new reader has no old queue entry and the old answer is discarded', first.includes('Reader A') && second.includes('Reader B')
+      && !second.includes('Reader A') && await run(queueStatus) === 'No pending actions.'
+      && notice === 'The kit discarded a late stream result.' && !(await run(answer)).includes('Reader A'), { first, second, notice });
+  } else if (number === '24') {
+    const verified = `document.getElementById('verified-thread').shadowRoot`;
+    await click('omit-hook');
+    const error = await wait(`${verified}.querySelector('[part="reason"]')?.textContent`, Boolean);
+    await click('check-writer');
+    const answer = await wait(`${verified}.querySelector('[data-state="final"]')?.textContent`, Boolean);
+    step('a missing hook refuses the claim and the trusted actor passes', error === 'Actor check failed.'
+      && answer?.includes('Loan helper') && answer.includes('The register lists the due date for each loan.'), { error, answer });
+  } else {
+    const choose = (version) => run(`(() => {
+      const select = document.getElementById('fill-version');
+      select.value = ${JSON.stringify(version)};
+      select.dispatchEvent(new Event('change'));
+      const card = document.getElementById('version-card');
+      return { state: card.dataset.state, text: card.shadowRoot.textContent,
+        detail: card.shadowRoot.querySelector('details > div')?.textContent };
+    })()`);
+    const earlier = await choose('1.0.0');
+    const patch = await choose('1.1.9');
+    const later = await choose('1.2.0');
+    step('a previous minor and a different patch pass but a later minor fails', [earlier, patch].every(({ state, text }) =>
+      state === 'default' && text.includes('Due: 2026-05-06')) && later.state === 'refused'
+      && later.detail === 'card: version: must have the major version 1 and a minor version of 1 maximum', { earlier, patch, later });
+  }
+}
+
 export async function bookChecks(session, sessionId, base, { evaluate, open, sleep, pageRules }) {
   const steps = [];
   const evaluatePage = (expression) => evaluate(session, sessionId, expression);
   const read = () => evaluatePage(`(${readDesk})()`);
-  for (const number of ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21']) {
+  await session.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false }, sessionId);
+  for (const number of Array.from({ length: 25 }, (_, index) => String(index + 1).padStart(2, '0'))) {
     const page = `examples/book/${number}-loan-desk.html`;
     const step = (name, ok, detail) => steps.push({ page, step: name, ok: Boolean(ok), detail: JSON.stringify(detail) });
-    await open(session, sessionId, `${base}/${page}`);
+    const reopen = () => open(session, sessionId, `${base}/${page}`);
+    await reopen();
+    await waitFor(() => evaluatePage(`Boolean(document.querySelector('body > header.examples-frame'))`), Boolean,
+      { retries: 100, pause: () => sleep(50) });
+    await checkControls(session, sessionId, evaluatePage, step, 'Initial');
+    if (number === '03') {
+      await evaluatePage(`(${showDeskControls})('details')`);
+      await checkControls(session, sessionId, evaluatePage, step, 'Initial refusal details');
+    }
     if (Number(number) >= 5 && Number(number) <= 8) {
       await checkConversation(number, evaluatePage, sleep, step);
+      await evaluatePage(`(${showDeskControls})('details')`);
+      await checkControls(session, sessionId, evaluatePage, step, 'After the conversation');
       steps.push(...await pageRules(session, sessionId, page));
       continue;
     }
@@ -490,6 +670,8 @@ export async function bookChecks(session, sessionId, base, { evaluate, open, sle
       } finally {
         await session.send('Emulation.setTouchEmulationEnabled', { enabled: false }, sessionId);
       }
+    } else if (Number(number) >= 22) {
+      await checkProduction(number, evaluatePage, reopen, sleep, step);
     } else if (number === '21') {
       await checkAccess(session, sessionId, evaluatePage, sleep, step);
     } else {
@@ -515,7 +697,73 @@ export async function bookChecks(session, sessionId, base, { evaluate, open, sle
         }
       }
     }
+    await evaluatePage(`(${showDeskControls})('details')`);
+    await checkControls(session, sessionId, evaluatePage, step, 'After the chapter step');
     steps.push(...await pageRules(session, sessionId, page));
+
+    if (number === '01' || Number(number) >= 9) {
+      await reopen();
+      const stages = [
+        ...(number === '01' ? ['bad-card', 'details'] : []),
+        ...(number === '09' ? ['bad-button', 'details'] : []),
+        ...(Number(number) >= 11 ? ['confirm'] : []),
+        ...(Number(number) >= 10 ? ['pending'] : []),
+        ...(Number(number) >= 12 ? ['edit'] : []),
+        ...((Number(number) >= 13 && Number(number) <= 18) || Number(number) >= 22 ? ['next page', 'group'] : []),
+        ...(Number(number) >= 22 ? ['queue'] : []),
+      ];
+      for (const stage of stages) {
+        if (stage === 'next page') {
+          await waitFor(() => evaluatePage(`(${readTable})()`), Boolean, { retries: 100, pause: () => sleep(50) });
+        }
+        await evaluatePage(`(${showDeskControls})(${JSON.stringify(stage)})`);
+        if (stage === 'queue') {
+          await waitFor(() => evaluatePage(`document.querySelector('#pending-actions').shadowRoot.querySelector('[part="cancel"]') !== null`),
+            Boolean, { retries: 100, pause: () => sleep(50) });
+        }
+        await checkControls(session, sessionId, evaluatePage, step, stage);
+      }
+    }
   }
+  await session.send('Emulation.clearDeviceMetricsOverride', {}, sessionId);
   return steps;
 }
+
+async function main() {
+  const profile = mkdtempSync(join(tmpdir(), 'mugham-book-'));
+  let chrome;
+  let server;
+  let steps = [];
+  const problems = [];
+  try {
+    server = await serve();
+    const started = await startChrome(profile);
+    chrome = started.chrome;
+    const { session } = started;
+    const { sessionId } = await newPage(session);
+    session.listeners.push((message) => {
+      if (message.sessionId !== sessionId) return;
+      if (message.method === 'Runtime.exceptionThrown') {
+        const { exceptionDetails } = message.params;
+        problems.push(exceptionDetails.exception?.description ?? exceptionDetails.text);
+      }
+      if (message.method === 'Log.entryAdded' && message.params.entry.level === 'error') problems.push(message.params.entry.text);
+    });
+    for (const method of ['Page.enable', 'Runtime.enable', 'Log.enable']) await session.send(method, {}, sessionId);
+    await session.send('Emulation.setFocusEmulationEnabled', { enabled: true }, sessionId);
+    const base = `http://127.0.0.1:${server.address().port}`;
+    steps = await bookChecks(session, sessionId, base, { evaluate, open, sleep, pageRules });
+  } catch (error) {
+    problems.push(String(error.stack ?? error));
+  } finally {
+    if (chrome) chrome.kill();
+    if (server) server.close();
+    await sleep(200);
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  }
+  steps.push(...problems.map((detail) => ({ step: 'No browser error', ok: false, detail })));
+  const passed = steps.length > 0 && steps.every(({ ok }) => ok);
+  process.stdout.write(JSON.stringify({ passed, steps }, null, 2) + '\n', () => process.exit(passed ? 0 : 1));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

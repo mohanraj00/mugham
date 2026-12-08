@@ -77,6 +77,6 @@ If the application knows the producer but has no model or content version to giv
 
 ## What you know now
 
-The actor gives the writer's identity. A producer record gives information about how the application made an agent reply. The citation still gives the person a place to check the answer.
+The actor names the credited writer. A producer record gives information about how the application made an agent reply. The citation still gives the person a place to check the answer.
 
 [Chapter 9](09-a-button-with-a-binding.md) returns to the single answer page from chapter 4 to show how a person can request a renewal.

@@ -100,4 +100,4 @@ If the page changes a bound session, the form clears the person's unsaved input 
 
 The page binds what the form can change and names the editor. The person chooses an edit type for a changed value. The service gets the new value and the record of how and why it changed.
 
-Chapter 13 will use a table whose loan rows come from the application.
+[Chapter 13](13-a-source-for-the-loan-table.md) uses a table whose loan rows come from the application.

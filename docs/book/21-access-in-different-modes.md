@@ -65,4 +65,4 @@ The [accessible name contract test](../../tests/test_accessible_names.py) checks
 
 The kit declares and provides access within its components. The page supplies the names, structure and routes around them. Check the whole task with each way that a person can read and operate the desk.
 
-Chapter 22 will show how an action stays pending when the device cannot reach the service.
+[Chapter 22](22-the-offline-queue.md) shows how an action stays pending when the device cannot reach the service.

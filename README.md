@@ -35,7 +35,7 @@ python3 tools/serve.py
 
    The server prints `http://127.0.0.1:8000/examples/`. It listens on `127.0.0.1` only. It gives only the files of `src/`, `catalog/` and `examples/`, and the fixture APIs of the examples below `/api/`. Each other path gives 404. If port 8000 is in use, it takes a free port and prints that URL. To choose the port, use `python3 tools/serve.py --port 8001`. You start no other command: the server starts each fixture API the first time that a page needs it, and it stops each API when it stops. `python3 tools/serve.py --list` prints each API, its path and its state.
 
-3. Open `http://localhost:8000/examples/` in the browser. The index lists each example in groups. To learn the kit in order, open the guided tour at `http://localhost:8000/examples/tour/`. Each example page has a docs panel with the element name, the contract keys, the events, the actions and a sample fill.
+3. Open `http://localhost:8000/examples/` in the browser. The index lists each example in groups. To learn the kit in order, start with the [book](docs/book/README.md). The guided tour at `http://localhost:8000/examples/tour/` shows more examples. Each example page has a docs panel with the element name, the contract keys, the events, the actions and a sample fill.
 
 4. Make your first page. Save this HTML as `examples/hello.html`, then open `http://localhost:8000/examples/hello.html`. The function in `onAction` acts as a synthetic API. In an application, return the receipt of your API.
 
@@ -58,7 +58,7 @@ To use the kit in your own application, serve `src/` and `catalog/` from the ori
 
 ## Docs
 
-The [guides](docs/guides/README.md) show how to build a page. A check runs the code of each guide.
+If you are new to the kit, start with the [book](docs/book/README.md). Build a loan desk as you learn each concept. Use the [operation pages](docs/guides/README.md#operations) as the reference for API calls, examples and errors. The guides show how to build a page, and a check runs their code.
 
 - [Contracts](docs/guides/contracts.md): what a contract declares, how the kit refuses a fill, and how to register an application contract.
 - [Assemble a page](docs/guides/assemble.md): a stack, a grid of cards, an action with a receipt and a thread.
@@ -135,6 +135,8 @@ All examples use synthetic data. With `python3 tools/serve.py`, open these pages
 - Thread and media: [rich text](examples/thread/rich-text.html), [run steps](examples/thread/run-steps.html), [two producers](examples/thread/producers.html), [image](examples/media/image.html), [charts](examples/media/chart.html).
 - Apps: [library staff](examples/apps/library.html), [research](examples/apps/research.html), [note editor](examples/apps/library-note.html), [bound loans](examples/apps/loans-source.html), [loan follow-ups](examples/apps/loans-follow-up.html), [session change](examples/apps/session-change.html), [replay](examples/apps/replay.html), [newsletter](examples/apps/newsletter.html), [town services](examples/apps/services.html).
 - Screens: [library desk](examples/screens/library-desk.html), [status page](examples/screens/service-status.html), [grant approvals](examples/screens/approval-queue.html), [grouped loans](examples/screens/grouped-loans.html), [composed loan](examples/screens/composed-loan.html), [arranged answers](examples/screens/arranged-answers.html), [composed answer](examples/screens/composed-answer.html). The first five screens show the default theme and the theme packs, in light and dark mode.
+
+- Book chapters: [1](examples/book/01-loan-desk.html), [2](examples/book/02-loan-desk.html), [3](examples/book/03-loan-desk.html), [4](examples/book/04-loan-desk.html), [5](examples/book/05-loan-desk.html), [6](examples/book/06-loan-desk.html), [7](examples/book/07-loan-desk.html), [8](examples/book/08-loan-desk.html), [9](examples/book/09-loan-desk.html), [10](examples/book/10-loan-desk.html), [11](examples/book/11-loan-desk.html), [12](examples/book/12-loan-desk.html), [13](examples/book/13-loan-desk.html), [14](examples/book/14-loan-desk.html), [15](examples/book/15-loan-desk.html), [16](examples/book/16-loan-desk.html), [17](examples/book/17-loan-desk.html), [18](examples/book/18-loan-desk.html), [19](examples/book/19-loan-desk.html), [20](examples/book/20-loan-desk.html), [21](examples/book/21-loan-desk.html), [22](examples/book/22-loan-desk.html), [23](examples/book/23-loan-desk.html), [24](examples/book/24-loan-desk.html), [25](examples/book/25-loan-desk.html).
 
 Some examples need a fixture API. `python3 tools/serve.py` mounts each API on a path of the same origin, and the `needs` field of [examples/examples.json](examples/examples.json) gives the list. The server starts an API on its first request. If an API does not start, the request gives an error with the command of the API.
 

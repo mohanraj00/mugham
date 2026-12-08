@@ -10,9 +10,9 @@ An [actor](glossary.md#actor) has a type and an ID. The type says whether the wr
 
 The actor identifies the writer of the full message. The [author](glossary.md#author) is the actor credited on content such as the card. The card's [authorship slot](glossary.md#authorship-slot) is a [slot](glossary.md#slot) that carries that credit. Chapter 1 set `actor` from page code and `mount` used it to fill the slot. In this example the page reads a complete message and sets the card's actor before it applies the card fill. The element checks the authorship slot against that setting. Matching the card with the actor keeps the card from taking credit from one writer while it appears inside a message from another.
 
-An [envelope](glossary.md#envelope) keeps the message together. It has its own version and message ID. The message ID names this message. The actor ID names the writer and can be the same on many messages. The envelope also has a [state](glossary.md#state) and a list of [message parts](glossary.md#message-part) in order. The loan desk uses `final` for the complete sample answer. It puts an opening sentence first and a component part with the card fill second. The envelope tells you who wrote the message and the fill tells the card what to show.
+An [envelope](glossary.md#envelope) keeps the message together. It has its own version and message ID. The message ID names this message. The actor ID states who wrote it and can be the same on many messages. The envelope also has a [state](glossary.md#state) and a list of [message parts](glossary.md#message-part) in order. The loan desk uses `final` for the complete sample answer. It puts an opening sentence first and a component part with the card fill second. The envelope carries the actor claim. The fill tells the card what to show.
 
-## Check the actor at the application boundary
+## Check the actor in the application
 
 The kit can check the form of an actor. For example, it can see that the type is `agent` and that the ID is text. Those checks cannot prove that the message came from the loan helper. An input can contain a valid actor field and still claim someone else's identity. The application needs a source of identity that the message cannot set, such as the identity of the person who signed in or the identity attached by trusted application code to an answer from its own helper.
 

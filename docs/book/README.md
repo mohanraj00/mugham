@@ -45,7 +45,7 @@ The book keeps the seven parts in the issue order. First you learn how the page 
 
 ## Part 7. Production
 
-22. The offline queue (not written yet). Learn how a pending action stays with its principal and how the age limit and retention control stored records.
-23. The trust boundary (not written yet). Learn which inputs the kit checks and which claims and requests the application must verify.
-24. Check the actor (not written yet). Learn how `requireActor` makes an actor check necessary for each message.
-25. Versions, upgrades and conformance (not written yet). Learn which contracts stay stable and how to check an upgrade with versioned test cases.
+22. [The offline queue](22-the-offline-queue.md). Learn how a pending action stays with its principal and how the age limit and retention control stored records.
+23. [The trust boundary](23-the-trust-boundary.md). Learn which inputs the kit checks, which claims the application must verify, and what happens to a late result after a session change.
+24. [Check the actor](24-check-the-actor.md). Learn how `requireActor` makes an actor check necessary for each message.
+25. [Versions, upgrades and conformance](25-versions-upgrades-and-conformance.md). Learn which contracts stay stable and how to check an upgrade with versioned test cases.

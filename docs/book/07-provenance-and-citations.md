@@ -83,6 +83,6 @@ The contract checks the form of the locator before the card shows. On a press, t
 
 ## What you know now
 
-Authorship tells the person who wrote the answer. A citation names a source and gives a place to check it. A valid citation gives the reader a way to check the claim.
+Authorship gives the actor credited for the answer. A citation names a source and gives a place to check it. A valid citation gives the reader a way to check the claim.
 
 [Chapter 8](08-the-producer-record.md) shows how two replies from the same helper can name different producers.

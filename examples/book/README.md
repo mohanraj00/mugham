@@ -42,3 +42,10 @@ Chapter 9 starts from the single answer page of chapter 4 so the page can bind a
 19. [Use the space and type scales](../../docs/book/19-tokens-and-scales.md). The [page](19-loan-desk.html) and [style sheet](19-loan-desk.css) group the answer and note form with one spacing token. The [script](19-loan-desk.js) loads the chapter 12 desk.
 20. [Change the look and density](../../docs/book/20-themes-and-density.md). The [page](20-loan-desk.html) loads a theme pack and the [script](20-loan-desk.js) sets the color mode and density from the page controls.
 21. [Check access in different modes](../../docs/book/21-access-in-different-modes.md). The [page](21-loan-desk.html) adds a route to the loan actions. The [script](21-loan-desk.js) keeps the same desk for the keyboard, screen reader, forced colors and reduced motion checks.
+
+## Part 7. Production
+
+22. [Keep a renewal pending](../../docs/book/22-the-offline-queue.md). The [page](22-loan-desk.html) and [script](22-loan-desk.js) use a [local queue fixture](22-queue.js) and a fixed clock to show pending, expired and accepted requests.
+23. [Switch readers](../../docs/book/23-the-trust-boundary.md). The [page](23-loan-desk.html) and [script](23-loan-desk.js) show the new reader's thread and queue and discard the old reader's late answer.
+24. [Require the actor hook](../../docs/book/24-check-the-actor.md). The [page](24-loan-desk.html) and [script](24-loan-desk.js) compare an answer from the checked helper with a refusal when the hook is missing.
+25. [Check an upgrade](../../docs/book/25-versions-upgrades-and-conformance.md). The [complete page](25-loan-desk.html) and [script](25-loan-desk.js) try three card fill versions. The [checked command](25-conformance.txt) runs the selected conformance cases.

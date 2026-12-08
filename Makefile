@@ -10,6 +10,7 @@ check:
 	$(PYTHON) -B tools/catalog.py
 	$(PYTHON) -B tools/tokens.py
 	$(NODE) --test 'tests/**/*.test.mjs'
+	$(NODE) tests/browser/book.mjs
 	$(NODE) tools/browser_check.mjs
 	$(NODE) tests/browser/approval.mjs
 	$(NODE) tests/browser/apps.mjs

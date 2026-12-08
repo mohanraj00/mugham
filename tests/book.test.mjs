@@ -11,7 +11,7 @@ const ROOT = new URL('../', import.meta.url);
 const BOOK = new URL('docs/book/', ROOT);
 const EXAMPLE = new URL('examples/book/', ROOT);
 const GLOSSARY = new URL('glossary.md', BOOK);
-const CHAPTERS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21'];
+const CHAPTERS = Array.from({ length: 25 }, (_, index) => String(index + 1).padStart(2, '0'));
 const BLOCK = /(?:^<!-- (?:source: (\S+)|(diagram)) -->\n)?^```([^\n]*)\n([\s\S]*?)^```[ \t]*$/gm;
 const LINK = /\]\([ \t]*(?:<([^>\n]+)>|([^\s)]+))|^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(?:<([^>\n]+)>|(\S+))/gm;
 const read = (url) => readFileSync(url, 'utf8');
@@ -48,6 +48,7 @@ test('each book code sample is an exact part of a checked source', () => {
     ['17-loan-policy.js', ['js']], ['17-accepted.json', ['json']], ['17-refused.json', ['json']], ['17-refusal.txt', ['text']],
     ['18-cases/loan-answer.json', ['json']], ['18-fixed-answer.mjs', ['js']], ['18-case-commands.txt', ['sh']], ['18-case-scores.json', ['json']],
     ['19-loan-desk.css', ['css']],
+    ['22-queue.js', ['js']], ['25-conformance.txt', ['sh']],
   ].map(([file, types]) => [`examples/book/${file}`, types]));
   const seen = new Set();
   for (const page of documents) {
@@ -74,12 +75,7 @@ test('the contents number the chapters in order and link to each written chapter
   for (const [index, [, number, entry]] of entries.entries()) {
     assert.equal(Number(number), index + 1);
     const prefix = number.padStart(2, '0');
-    if (CHAPTERS.includes(prefix)) {
-      assert.match(entry, new RegExp(`^\\[[^\\]]+\\]\\(${prefix}-[a-z-]+\\.md\\)\\.`));
-    } else {
-      assert.match(entry, /\(not written yet\)/);
-      assert.doesNotMatch(entry, /\]\(/);
-    }
+    assert.match(entry, new RegExp(`^\\[[^\\]]+\\]\\(${prefix}-[a-z-]+\\.md\\)\\.`));
   }
 });
 
@@ -206,6 +202,11 @@ class TestNode extends EventTarget {
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
 
   dispatchEvent(event) {
+    if (event.bubbles && !Object.hasOwn(event, 'composedPath')) {
+      const path = [];
+      for (let at = this; at; at = at.parent ?? (event.composed ? at.host : null)) path.push(at);
+      Object.defineProperty(event, 'composedPath', { value: () => path });
+    }
     const allowed = super.dispatchEvent(event);
     const parent = this.parent ?? (event.composed ? this.host : null);
     if (event.bubbles && !event.cancelBubble && parent) return parent.dispatchEvent(event) && allowed;
@@ -263,6 +264,13 @@ async function loadPage(t, number) {
           }
           const fallback = this.getElementById('answer-fallback');
           if (fallback) this.getElementById('adaptive-area').append(fallback);
+        }
+        if (id === 'production-root') {
+          root.append(node);
+          for (const childId of ['queued-renewal', 'pending-actions', 'session-thread', 'verified-thread']) {
+            const child = this.getElementById(childId);
+            if (child) node.append(child);
+          }
         }
         if (['answer-fallback', 'adaptive-source'].includes(id)) {
           node.textContent = html.slice(match.index + match[0].length).split('</p>')[0];
@@ -959,4 +967,100 @@ test('chapter 21 names its controls and gives the skip link a heading outside th
   assert.equal(part(renew.shadowRoot, 'button').textContent, 'Renew');
   const [form] = node('note-editor').children;
   assert.equal(part(form.shadowRoot, 'form').attributes.get('aria-label'), 'Loan note for Tide tables');
+});
+
+test('chapter 22 shows pending offline and refuses an old action', async (t) => {
+  const { node } = await loadPage(t, '22');
+  const button = node('queued-renewal').firstElementChild;
+  const pending = node('pending-actions');
+  const start = () => click(part(button.shadowRoot, 'button'));
+  const status = () => part(button.shadowRoot, 'status').textContent;
+  start();
+  await settle();
+  assert.equal(part(pending.shadowRoot, 'state').textContent, 'Pending: Waiting for a connection.');
+  assert.equal(status(), 'Pending: Waiting for a connection.');
+  click(node('age-queue'));
+  await settle();
+  assert.equal(status(), 'Not done: The action waited too long. The device did not send it.');
+  assert.equal(part(pending.shadowRoot, 'summary').textContent, 'No pending actions.');
+});
+
+test('chapter 22 shows Done only after the offline action gets a receipt', async (t) => {
+  const fresh = await loadPage(t, '22');
+  const renew = fresh.node('queued-renewal').firstElementChild;
+  click(part(renew.shadowRoot, 'button'));
+  await settle();
+  click(fresh.node('go-online'));
+  await settle();
+  assert.equal(part(renew.shadowRoot, 'status').textContent, 'Done: Return River maps by 2026-05-26.');
+  assert.equal(part(fresh.node('pending-actions').shadowRoot, 'summary').textContent, 'No pending actions.');
+});
+
+test('chapter 23 replaces the visible session and discards the earlier answer without sending the old action', async (t) => {
+  const { module, node } = await loadPage(t, '23');
+  const thread = node('session-thread');
+  const visible = () => part(thread.shadowRoot, 'list').textContent;
+  await settle();
+  assert.match(visible(), /Reader A can see this loan message/);
+  const renew = node('queued-renewal').firstElementChild;
+  click(part(renew.shadowRoot, 'button'));
+  await settle();
+  const [old] = await module.queues.store.all();
+  assert.equal(old.principal, 'desk-reader');
+  assert.equal(old.tries, 0);
+  click(node('switch-reader'));
+  await settle();
+  await settle();
+  assert.equal(node('current-reader').textContent, 'Reader B');
+  assert.match(visible(), /Reader B can see this loan message/);
+  assert.doesNotMatch(visible(), /Reader A/);
+  assert.equal(part(node('pending-actions').shadowRoot, 'summary').textContent, 'No pending actions.');
+  click(node('deliver-answer'));
+  click(node('go-online'));
+  await settle();
+  assert.equal(node('session-result').textContent, 'The kit discarded a late stream result.');
+  assert.doesNotMatch(visible(), /Reader A/);
+  assert.deepEqual(await module.queues.store.all(), [old]);
+});
+
+test('chapter 24 requires the page actor hook before it shows a message', async (t) => {
+  const { node } = await loadPage(t, '24');
+  const list = part(node('verified-thread').shadowRoot, 'list');
+  click(node('omit-hook'));
+  await settle();
+  const [refused] = list.children;
+  assert.equal(refused.dataset.state, 'refused');
+  assert.equal(part(refused, 'reason').textContent, 'Actor check failed.');
+  assert.doesNotMatch(refused.textContent, /The register lists/);
+  click(node('check-writer'));
+  await settle();
+  const [, accepted] = list.children;
+  assert.equal(accepted.dataset.state, 'final');
+  assert.match(accepted.textContent, /Loan helper.*The register lists the due date for each loan\./);
+});
+
+test('chapter 25 accepts older fills and checks stable error paths and codes with conformance', async (t) => {
+  const { node } = await loadPage(t, '25');
+  await settle();
+  const card = node('version-card');
+  assert.equal(card.fill.version, '1.0.0');
+  assert.match(card.shadowRoot.textContent, /Due: 2026-05-06/);
+  const select = node('fill-version');
+  select.value = '1.1.9';
+  select.dispatchEvent(new Event('change'));
+  assert.equal(card.dataset.state, 'default');
+  select.value = '1.2.0';
+  select.dispatchEvent(new Event('change'));
+  assert.equal(card.dataset.state, 'refused');
+  assert.equal(refusal(card)[2], 'card: version: must have the major version 1 and a minor version of 1 maximum');
+  const report = spawnSync('sh', ['-c', sample('25-conformance.txt').trimEnd()], {
+    cwd: fileURLToPath(ROOT), encoding: 'utf8', timeout: 10_000,
+  });
+  assert.ifError(report.error);
+  assert.equal(report.status, 0, report.stderr);
+  const { passed, cases, compared, failed } = JSON.parse(report.stdout);
+  assert.equal(passed, true);
+  assert.deepEqual(cases, { fill: 149 });
+  assert.equal(compared, 'error paths and codes');
+  assert.deepEqual(failed, []);
 });
