@@ -24,6 +24,7 @@
    "surface",
    "toolSchema",
    "validateArrange",
+   "validateCompose",
    "validateComposition",
    "validateFill",
    "validateFollowUp",

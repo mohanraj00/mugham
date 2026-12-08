@@ -3,6 +3,9 @@ import HINTS from './error-codes.json' with { type: 'json' };
 // Keep correction text separate from the readable error. The readable error can contain input.
 const guidance = new WeakMap();
 
+// The page causes these errors, so a model cannot correct them.
+const PAGE_CODES = new Set(['late-result', 'page-state']);
+
 export function diagnostic(path, code, detail, { hint, correctionPath = path, message = `${path}: ${detail}` } = {}) {
   if (!Object.hasOwn(HINTS, code)) throw new Error('unknown validation error code ' + code);
   const error = { path, code, message };
@@ -18,7 +21,7 @@ export function correctionText(errors, { maxErrors = 10 } = {}) {
   for (const error of errors) {
     if (lines.length >= maxErrors) break;
     const entry = guidance.get(error);
-    if (entry) lines.push(`${entry.path} (${entry.code}): ${entry.hint}`);
+    if (entry && !PAGE_CODES.has(entry.code)) lines.push(`${entry.path} (${entry.code}): ${entry.hint}`);
   }
   return lines.join('\n');
 }

@@ -4,27 +4,31 @@ A model composes a screen from the components that a page permits. These rules k
 
 ## Validation error codes
 
-Each fill, contract and Arrange validation error has one code from this list. The path identifies the location of the error. The message gives details for a person. Use the path and code to compare errors across validators. The code list is part of the stable contract. A minor release can add a code. It keeps the name and meaning of each existing code.
+Each fill, contract, Arrange and Compose validation error has one code from this list. The path identifies the location of the error. The message gives details for a person. Use the path and code to compare errors across validators. The code list is part of the stable contract. A minor release can add a code. It keeps the name and meaning of each existing code.
 
 | Code | Condition |
 |---|---|
+| `child-not-permitted` | The layout part does not permit the child, or the component takes no children. |
 | `conflicting-fields` | The fields cannot occur together, or a field needs a related field. |
 | `count-mismatch` | A list must match the count of a related list. |
 | `description-mismatch` | The description differs from the bound description. |
 | `duplicate-value` | An item, name, ID or bound operation occurs more than once. |
 | `empty-section` | A section has no content. |
+| `fixed-region` | A compose tree names a fixed region of the page. |
 | `grid-columns` | A table or grid has too many columns for its region. |
 | `heading-order` | A heading skips a level. |
 | `invalid-data` | A value is not plain data or looks like an expression. |
 | `invalid-format` | The input does not match the required form or order. |
 | `invalid-limits` | The bounds, step or order of a range are invalid. |
 | `label-mismatch` | The label differs from the bound label. |
+| `late-result` | A compose tree is for an older surface or for an earlier session, so the page discards it. |
 | `meaning-mismatch` | The meaning of the bound value is not a meaning that the field accepts here. |
 | `missing-required` | A field, key, slot or binding is required. |
 | `model-text-not-allowed` | The field takes only a value that the page bound, and the fill gives text. |
 | `not-allowed-value` | A value is outside the permitted set, or the rules forbid a value here. |
 | `one-primary` | A group has more than one primary action. |
 | `out-of-range` | A value is outside its bounds or off a permitted step. |
+| `page-state` | The page cannot show a valid compose tree now, for example during an open action or before it binds a source. The same tree can be valid later. |
 | `recursive-contract` | A contract refers to itself through the catalog. |
 | `slot-not-declared` | The fill gives an undeclared slot. |
 | `too-deep` | The input exceeds the depth limit. |
@@ -35,10 +39,13 @@ Each fill, contract and Arrange validation error has one code from this list. Th
 | `too-short` | Text is blank or has too few characters. |
 | `type-mismatch` | A value has the wrong type or object shape. |
 | `unknown-action` | The page did not bind the action. |
+| `unknown-area` | The page did not declare the compose area. |
 | `unknown-binding` | The page did not bind a value with this name. |
+| `unknown-column` | The page did not declare the column of the source. |
 | `unknown-component` | The catalog has no contract for the component name. |
 | `unknown-field` | A field, key or operator is undeclared. |
 | `unknown-region` | The page did not declare the region. |
+| `unknown-source` | The page did not declare the source. |
 | `unknown-version` | The component contract does not accept the requested version. |
 
 The [kit helpers](../../src/kit.md#checkfillvalue--values-bound---) give structured fill errors and correction text. The [conformance set](../../conformance/README.md) records the expected codes.
@@ -65,7 +72,7 @@ The kit checks four rules. An arrange fill or a Compose tree that breaks a rule 
 
 | Code | Rule | Where the kit checks it |
 |---|---|---|
-| `one-primary` | A group has one declared primary action at most. | The items of an arrange fill, the children of a Compose node and each list of components in a fill. |
+| `one-primary` | A group has one declared primary action at most. | The items of an arrange fill, the full tree of a compose fill and each list of components in a fill. |
 | `heading-order` | A heading cannot skip a level. The first heading of a rich text has level 1, and each later heading has the level of the heading before it plus 1 at most. | Each `rich-text` fill. |
 | `empty-section` | A section has content. A `form-section` has one line or more. A layout part of a Compose tree, `stack` or `grid`, has one child or more. | Each `form-section` fill and each layout part of a tree. |
 | `grid-columns` | A table or a data grid has a maximum number of columns for the declared width of its region. | Each `table` and `data-grid` fill in a region with a `width`. |
@@ -88,7 +95,7 @@ A region with no width has no column limit. The contract of each component keeps
 |---|---|
 | Fill | `fillErrors` and `validateFill` keep the checks of release 1.1, because a new rule that refuses a valid fill needs a major release. The page can opt in: `validateComposition(fill, { width })` checks the fill and then the four rules. The `rich-text` element refuses a heading that skips a level since release 1.0, and the rule `heading-order` gives that check its code. |
 | Arrange | New in release 1.2. `validateArrange` and `surface.arrange` apply the four rules to each item, and the rule `one-primary` to the items of the region as one group. The optional key `width` of a region gives its declared width. |
-| Compose | Draft. The `rules` check of the composition cases applies the four rules to each node of a tree, and the rule `one-primary` to the children of each node. The optional key `width` of the policy gives the declared width. |
+| Compose | New in release 1.3. `validateCompose` and `surface.compose` apply the four rules to each node, and the rule `one-primary` to the full tree as one group. The optional key `width` of an area gives its declared width. |
 
 A test reads each fill case of the conformance set of release 1.1 and checks that the fill check gives the same errors.
 

@@ -3,11 +3,19 @@
 import { MuElement } from '../primitives/base.js';
 import { EDGE, controlIcon, el, sheet } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
+import { PLACE_ERRORS } from '../render/source.js';
 import { SourceView, cellText } from '../render/source-view.js';
 import { GROUP_VIEW_CSS, groupSelect, sourceViewRows } from '../render/group-view.js';
 import { checkFollowUp, followUpButton, refText } from '../render/follow-up-view.js';
 
 const FOLLOW_UP_SOURCE = 'data.follow_up: a table gives a follow-up only with a source that has a key column';
+
+// The check of the follow-up of a table with a source, for the bindings at or above node. A row of a follow-up has the
+// shown columns and the key column.
+function followUpAt(node, data, key) {
+  if (!data.follow_up) return { errors: [], slots: [] };
+  return key ? checkFollowUp(node, data.follow_up, [...data.source.columns, key]) : { errors: [FOLLOW_UP_SOURCE], slots: [] };
+}
 
 export class MuTable extends MuElement {
   static component = 'table';
@@ -61,6 +69,10 @@ export class MuTable extends MuElement {
       .sort-mark { opacity: 1; }
     }
   `), GROUP_VIEW_CSS];
+
+  static [PLACE_ERRORS](data, place, declared) {
+    return declared ? followUpAt(place, data, declared.key).errors : [];
+  }
 
   #source = new SourceView(this, CONTRACTS.table?.data.source?.operations ?? [], {
     show: (result) => this.#showSource(result),
@@ -129,14 +141,10 @@ export class MuTable extends MuElement {
     super.refuse(errors);
   }
 
-  // A row of a follow-up has the shown columns and the key column. The binding is above the element.
+  // The binding of the follow-up is above the element.
   #sourceErrors({ key }) {
-    const data = this.fill.data;
     this.#key = key ?? null;
-    this.#slots = [];
-    if (!data.follow_up) return [];
-    if (!key) return [FOLLOW_UP_SOURCE];
-    const { errors, slots } = checkFollowUp(this, data.follow_up, [...data.source.columns, key]);
+    const { errors, slots } = followUpAt(this, this.fill.data, key);
     this.#slots = slots;
     return errors;
   }

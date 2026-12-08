@@ -7,6 +7,7 @@ import { MuElement } from '../primitives/base.js';
 import { ActionState, BINDING_KEYS } from '../actions/action.js';
 import { el, sheet } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
+import { PLACE_ERRORS } from '../render/source.js';
 import { SourceView, cellText } from '../render/source-view.js';
 import { GROUP_VIEW_CSS, groupSelect, sourceViewRows } from '../render/group-view.js';
 import { checkFollowUp, followUpButton, markFollowUp, pressFollowUp, refText } from '../render/follow-up-view.js';
@@ -44,6 +45,25 @@ const MAX_TITLE = 120;
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const short = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max * 2 && [...value].length <= max;
 const sameList = (left, right) => left.length === right.length && left.every((item, index) => item === right[index]);
+
+// The source needs a key column: the key and the label of each row are its key cell. Each column of the grid shows a
+// source column of the same type, and a choice column has the values of an enum column. The check of the element compares
+// the column keys with the source, so a column with a different key has no error here.
+function columnErrors(data, { key, columns }) {
+  if (key === null) return ['data.source.source: a grid needs a source with a key column'];
+  const types = new Map(columns.map((column) => [column.name, column]));
+  return data.columns.flatMap(({ data: column }, index) => {
+    const source = types.get(column.key);
+    const at = `data.columns[${index}].data`;
+    if (!source) return [];
+    if (source.type !== SOURCE_TYPES[column.type]) return [`${at}.type: the source column ${column.key} has the type ${source.type}`];
+    return column.type === 'choice' && !sameList(column.choices ?? [], source.values)
+      ? [`${at}.choices: must be the values of the source column ${column.key}`] : [];
+  });
+}
+
+// The names of the values in a row of a follow-up. With a source, a row has the shown columns and the key column.
+const rowValues = (data, declared = null) => (declared ? [...data.source.columns, declared.key] : data.columns.map(({ data: column }) => column.key));
 
 // The errors of the title, the rows and the columns of a binding. The application gives the title of the grid,
 // and the key, the label and the type of each row and each column that a person can edit. Thus a fill cannot
@@ -188,6 +208,11 @@ export class MuDataGrid extends MuElement {
   #pending = null;
   #timer = new ReceiptTimer();
   #patience = PATIENCE;
+  static [PLACE_ERRORS](data, place, declared) {
+    const errors = declared ? columnErrors(data, declared) : [];
+    return errors.length || !data.follow_up ? errors : checkFollowUp(place, data.follow_up, rowValues(data, declared)).errors;
+  }
+
   #source = new SourceView(this, CONTRACTS['data-grid']?.data.source?.operations ?? [], {
     show: (result) => this.#showSource(result),
     wait: () => this.#waitSource(),
@@ -354,7 +379,7 @@ export class MuDataGrid extends MuElement {
       return [];
     }
     if (data.follow_up && this.isConnected) {
-      const errors = this.#followUpErrors(data, data.columns.map(({ data: column }) => column.key));
+      const errors = this.#followUpErrors(data, rowValues(data));
       if (errors.length) return errors;
     }
     const rows = new Set();
@@ -397,7 +422,7 @@ export class MuDataGrid extends MuElement {
     if (data?.source) this.#source.open(data.source);
     else if (data?.follow_up && this.dataset.state !== 'refused') {
       // A grid gets its fill before it connects, so the binding above it is checked here.
-      const errors = this.#followUpErrors(data, data.columns.map(({ data: column }) => column.key));
+      const errors = this.#followUpErrors(data, rowValues(data));
       if (errors.length) this.refuse(errors);
       else for (const button of this.shadowRoot.querySelectorAll('[part="follow-up"]')) markFollowUp(button);
     }
@@ -419,27 +444,10 @@ export class MuDataGrid extends MuElement {
     this.#source.open(this.fill?.data.source ?? null);
   }
 
-  // The source needs a key column: the key and the label of each row are its key cell. Each column of the
-  // grid shows a source column of the same type, and a choice column has the values of an enum column.
   #sourceErrors(declared) {
-    if (declared.key === null) return ['data.source.source: a grid needs a source with a key column'];
-    this.#keyColumn = declared.key;
-    const types = new Map(declared.columns.map((column) => [column.name, column]));
-    const errors = [];
-    for (const [index, { data: column }] of this.fill.data.columns.entries()) {
-      const source = types.get(column.key);
-      const at = `data.columns[${index}].data`;
-      if (source.type !== SOURCE_TYPES[column.type]) {
-        errors.push(`${at}.type: the source column ${column.key} has the type ${source.type}`);
-      } else if (column.type === 'choice' && !sameList(column.choices, source.values)) {
-        errors.push(`${at}.choices: must be the values of the source column ${column.key}`);
-      }
-    }
-    // A row of a follow-up has the shown columns and the key column.
-    if (!errors.length && this.fill.data.follow_up) {
-      return this.#followUpErrors(this.fill.data, [...this.fill.data.source.columns, declared.key]);
-    }
-    return errors;
+    const errors = columnErrors(this.fill.data, declared);
+    if (declared.key !== null) this.#keyColumn = declared.key;
+    return errors.length || !this.fill.data.follow_up ? errors : this.#followUpErrors(this.fill.data, rowValues(this.fill.data, declared));
   }
 
   render(data) {

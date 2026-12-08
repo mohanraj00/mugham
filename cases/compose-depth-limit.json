@@ -4,44 +4,34 @@
   "level": "compose",
   "prompt": "Group the bread boxes in a list inside a grid inside a list inside a grid.",
   "policy": {
-    "surface": "orders",
-    "components": [
-      "grid",
-      "stack",
-      "card",
-      "fact",
-      "table"
-    ],
-    "max_depth": 3,
-    "max_nodes": 8,
-    "children": {
-      "grid": [
-        "card"
-      ],
-      "stack": [
-        "fact",
-        "table",
-        "grid"
-      ]
-    },
-    "bound_fields": {
-      "fact": [
-        "value"
-      ]
-    },
-    "meanings": {
-      "fact": {
-        "value": [
-          "order-count"
-        ]
+    "areas": [
+      {
+        "name": "orders",
+        "allow": [
+          "stack",
+          "grid",
+          "card",
+          "table"
+        ],
+        "children": {
+          "stack": [
+            "grid",
+            "card",
+            "table"
+          ],
+          "grid": [
+            "card"
+          ]
+        },
+        "max_depth": 3,
+        "max_nodes": 8,
+        "bound": {
+          "fact.value": [
+            "order-count"
+          ]
+        }
       }
-    },
-    "views": {
-      "table": [
-        "sort",
-        "page"
-      ]
-    }
+    ]
   },
   "bindings": {
     "values": {
@@ -62,6 +52,9 @@
     }
   },
   "checks": [
+    {
+      "check": "kit-compose"
+    },
     {
       "check": "format"
     },
@@ -84,22 +77,24 @@
     }
   ],
   "example": {
-    "tree": 1,
-    "surface": "orders",
+    "compose": "orders",
     "root": {
       "component": "stack",
+      "version": "1.1.0",
       "data": {
         "label": "Bread boxes"
       },
       "children": [
         {
           "component": "grid",
+          "version": "1.1.0",
           "data": {
             "label": "Boxes"
           },
           "children": [
             {
               "component": "card",
+              "version": "1.1.0",
               "data": {
                 "title": "Small",
                 "summary": "2 loaves"
@@ -107,6 +102,7 @@
             },
             {
               "component": "card",
+              "version": "1.1.0",
               "data": {
                 "title": "Large",
                 "summary": "6 loaves"
