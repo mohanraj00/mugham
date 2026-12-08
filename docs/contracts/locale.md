@@ -33,7 +33,7 @@ The locale must be a valid language tag, for example `de-DE`. The kit does not r
 - A translation has each placeholder of the English text, for example `{name}`, and no other placeholder. Each placeholder is in the text one time only. The order can change.
 - A text with a count is an object with the plural forms of the locale, for example `{ one, other }`. The form `other` is necessary. Each other form can leave a placeholder out.
 - The labels of the states of one thing are different, and also the labels and the accessible names of controls that show together. The kit compares them in upper case, with no extra space, no invisible character and no punctuation at the end. The check includes the English text of a key with no translation. In a set with a count, the check compares each plural form, and it ignores each number. The list below gives the sets.
-- The label of an actor type is not the first words or the last words of another type. For example, the kit refuses `Agent` for a person with `Agent IA` for an agent, because a person with the name `IA Tray` then looks like the agent `Tray`.
+- The label of an actor type is not the start or the end of the label of another type, unless a letter, a mark or a digit is next to it. The kit compares the labels in the form of the rule above. For example, the kit refuses `Agent` for a person with `Agent IA` for an agent, because a person with the name `IA Tray` then looks like the agent `Tray`. It also refuses `Person` with `Person, A` or `Person-A`. It accepts `人` with `人工知能`.
 - A text that has the placeholder `{type}` has a character between two placeholders.
 
 A key with no translation shows the English text.

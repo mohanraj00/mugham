@@ -190,12 +190,13 @@ test('a placeholder is in a text one time only', async () => {
 test('a name cannot complete the type of an actor', async () => {
   for (const group of ['actor', 'author']) {
     const at = (human, agent) => refusal({ [`${group}.human`]: human, [`${group}.agent`]: agent }, 'fr-FR');
-    for (const [human, agent] of [['Agent', 'Agent IA'], ['Agent', 'IA Agent'], ['agent', 'AGENT\u00a0 IA'], ['IA Agent', 'Agent']]) {
+    for (const [human, agent] of [['Agent', 'Agent IA'], ['Agent', 'IA Agent'], ['agent', 'AGENT\u00a0 IA'], ['IA Agent', 'Agent'],
+      ['Person', 'Person, A'], ['Person', 'A, Person'], ['Person', 'Person-A'], ['Person', 'A-Person'], ['Person-A', 'Person'], ['Person', 'Person+A']]) {
       assert.match(await at(human, agent), new RegExp(`texts\\.${group}\\.(human|agent): must not start or end with the label of ${group}\\.`), `${human}, ${agent}`);
     }
     // The English label of a key with no translation is a part of the check.
     assert.match(await refusal({ [`${group}.human`]: 'System user' }), /must not start or end/);
-    for (const [human, agent] of [['Employé', 'Agent IA'], ['人', '人工智能'], ['Agente', 'Agent']]) assert.equal(await at(human, agent), null, `${human}, ${agent}`);
+    for (const [human, agent] of [['Employé', 'Agent IA'], ['人', '人工智能'], ['人', '人工知能'], ['人', '代理人'], ['Agente', 'Agent'], ['Person', 'Person2'], ['Person-A', 'Agent-A']]) assert.equal(await at(human, agent), null, `${human}, ${agent}`);
   }
 });
 

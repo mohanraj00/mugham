@@ -71,8 +71,8 @@ globalThis.customElements = {
 
 const { define } = await import('../src/components/index.js');
 const { MuThread } = await import('../src/thread/index.js');
-setLocale('de-DE', { texts: { 'approval.approve': 'Genehmigen', 'approval.reject': 'Ablehnen', 'author.short': 'Von {type}-{id}', 'author.human': 'Person',
-  'author.agent': 'Person-A', 'run.steps': 'Laufschritte', 'run.earlier': { one: '{count} früher: {label}', other: '{count} früher: {label}' },
+setLocale('de-DE', { texts: { 'approval.approve': 'Genehmigen', 'approval.reject': 'Ablehnen', 'author.short': 'Von {type}s{id}', 'author.human': 'Person',
+  'author.agent': 'Persons', 'run.steps': 'Laufschritte', 'run.earlier': { one: '{count} früher: {label}', other: '{count} früher: {label}' },
   'upload.remove': 'Entfernen', 'upload.remove_name': '{name} entfernen', 'upload.refused': '{reason} ({name})', 'upload.bad_type': 'Falscher Typ. Erlaubt: {types}.',
   'chart.point': '{value} für {category}, {series}', 'refusal.message': 'Nachricht abgelehnt.', 'refusal.message_said': 'Nachricht abgelehnt.' } });
 define();
@@ -122,10 +122,10 @@ test('a pending decision shows its author if a different actor has the same text
   const context = () => descendant(node.shadowRoot, (child) => child.getAttribute?.('class') === 'bound-context');
   show({ type: 'agent', id: 'T1' });
   assert.equal(context().hidden, true);
-  show({ type: 'human', id: 'A-T1' });
-  assert.equal(shown(part(node.shadowRoot, 'authorship')), 'Von Person-A-T1');
+  show({ type: 'human', id: 'sT1' });
+  assert.equal(shown(part(node.shadowRoot, 'authorship')), 'Von PersonssT1');
   assert.equal(context().hidden, false);
-  assert.equal(shown(context()), 'Von Person-A-T1');
+  assert.equal(shown(context()), 'Von PersonssT1');
   // The receipt stops the timer of the action.
   assert.equal(node.receipt({ id: request.id, ok: true }), true);
 });

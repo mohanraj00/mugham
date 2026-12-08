@@ -211,10 +211,15 @@ function stateErrors(texts) {
       return first < index ? [`texts.${key}: must be different from ${keys[first]}`] : [];
     });
   });
-  // If one type is the start or the end of another type, a name can complete it: Agent and IA Tray, or Agent IA and Tray.
+  // If one type is the start or the end of another type, a name or an id can complete it: Agent and IA Tray, or Agent IA and
+  // Tray. A letter, a mark or a digit next to the type makes a different word, for example in a compound.
   const parts = TYPE_SETS.flatMap((keys) => keys.flatMap((key) => {
     const label = seen(entryOf(key));
-    const part = keys.find((other) => label.startsWith(`${seen(entryOf(other))} `) || label.endsWith(` ${seen(entryOf(other))}`));
+    const part = keys.find((other) => {
+      const type = seen(entryOf(other));
+      return (label.startsWith(type) && /^[^\p{L}\p{M}\p{N}]/u.test(label.slice(type.length)))
+        || (label.endsWith(type) && /[^\p{L}\p{M}\p{N}]$/u.test(label.slice(0, label.length - type.length)));
+    });
     return part ? [`texts.${key}: must not start or end with the label of ${part}`] : [];
   }));
   return [...new Set([...equal, ...parts])];
