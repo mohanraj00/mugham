@@ -72,6 +72,14 @@ class SnapshotTest(unittest.TestCase):
         self.assertLessEqual({'openQueue', 'memoryStore', 'indexedDbStore', 'queueFill'}, set(functions['src/offline/queue.js']))
         self.assertLessEqual({'read', 'statusFill'}, set(functions['src/offline/source.js']))
 
+    def test_the_one_file_snapshot_keeps_only_stable_exports(self):
+        snapshot = surface.read('exports.json')
+        names = set(snapshot['functions']['src/mugham.js'])
+        self.assertNotIn('src/mugham.js', snapshot['complete'])
+        self.assertLessEqual({'defineComponents', 'defineThread', 'readOfflineSource', 'mount'}, names)
+        self.assertFalse(names & {'bindFollowUp', 'validateFollowUp', 'bindSession', 'captureReplay', 'validateReplay',
+                                  'showReplay', 'fillDiagnostics', 'MuCard'})
+
     def test_the_contract_lists_each_error_code_in_the_snapshot(self):
         docs = (ROOT / 'docs/contracts/composition.md').read_text(encoding='utf-8')
         section = docs.split('## Validation error codes', 1)[1].split('\n## ', 1)[0]
