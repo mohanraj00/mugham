@@ -5,7 +5,8 @@
 // of the person: a script call such as button.click() sends nothing.
 import { followUpBinding, refText, validateFollowUp } from '../actions/follow-up.js';
 import { el } from './dom.js';
-import { GIVEN, discardResult, sessionCurrent, sessionToken } from '../session.js';
+import { inReplay } from '../replay/mark.js';
+import { GIVEN, discardResult, sendAction, sessionCurrent, sessionHolds, sessionToken } from '../session.js';
 
 // The engine cuts a reference text to its own limit.
 export { refText };
@@ -26,6 +27,8 @@ export function followUpRoot(node, id) {
 // Check the follow-up reference of a fill for an element. columns gives the names of the row values. Returns
 // { errors, slots }: slots are the template slots of the binding.
 export function checkFollowUp(host, reference, columns) {
+  // A replay has no binding. Its buttons show the stored label and are not active.
+  if (inReplay(host)) return { errors: [], slots: [] };
   const root = followUpRoot(host, reference.followUp);
   if (!root) return { errors: ['data.follow_up.followUp: no follow-up has this id above this element'], slots: [] };
   const errors = validateFollowUp(root, reference).map((error) => 'data.follow_up.' + error);
@@ -35,9 +38,9 @@ export function checkFollowUp(host, reference, columns) {
     .map((slot) => `data.follow_up: the template slot ${slot} is not a column of the rows`), slots };
 }
 
-// Send the follow-up of one row from the host element.
+// Send the follow-up of one row from the host element. The session of the press stays with the event.
 export function sendFollowUp(host, reference, row, ref) {
-  host.dispatchEvent(new CustomEvent('mu-follow-up', { bubbles: true, composed: true,
+  sendAction(host, new CustomEvent('mu-follow-up', { bubbles: true, composed: true,
     detail: { followUp: reference.followUp, label: reference.label, row: { ...row }, ref: { ...ref } } }));
 }
 
@@ -52,8 +55,8 @@ const presses = new WeakMap();
 // session sends nothing and one follow-up discard (src/session.js).
 export function pressFollowUp(button, event) {
   const press = presses.get(button);
-  if (!press || !event.isTrusted) return false;
-  if (!sessionCurrent(press.host, press.session)) {
+  if (!press || !event.isTrusted || inReplay(press.host)) return false;
+  if (!press.current(press.host, press.session)) {
     discardResult(press.host, press.session, 'follow-up');
     return false;
   }
@@ -68,7 +71,7 @@ export function pressFollowUp(button, event) {
 export function markFollowUp(button) {
   const press = presses.get(button);
   if (!press) return;
-  if (followUpReady(press.slots(), press.row())) button.removeAttribute('aria-disabled');
+  if (!inReplay(press.host) && followUpReady(press.slots(), press.row())) button.removeAttribute('aria-disabled');
   else button.setAttribute('aria-disabled', 'true');
 }
 
@@ -78,9 +81,9 @@ export function followUpButton(host, reference, slots, row, ref, rowLabel) {
   const button = el('button', { type: 'button', part: 'follow-up', 'aria-label': `${reference.label}: ${rowLabel}` }, reference.label);
   const fixed = typeof row === 'function' ? null : Object.freeze({ ...row });
   // A row of the fill has the session of the fill. A row of a source has the session of its open, which is the current one.
-  const session = (host.fill?.data.source ? null : host[GIVEN]) ?? sessionToken(host);
+  const given = host.fill?.data.source ? null : host[GIVEN];
   presses.set(button, { host, reference, slots, row: fixed ? () => fixed : () => Object.freeze({ ...row() }),
-    ref: Object.freeze({ ...ref }), session });
+    ref: Object.freeze({ ...ref }), session: given ?? sessionToken(host), current: given ? sessionHolds : sessionCurrent });
   markFollowUp(button);
   button.addEventListener('click', (event) => pressFollowUp(button, event));
   return button;

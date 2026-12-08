@@ -1098,7 +1098,7 @@ export class MuCardGrid extends MuElement {
     .view-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mu-space-2); margin-block-end: var(--mu-space-3); }
     .view-controls:empty { display: none; }
     .view-control { display: inline-flex; align-items: center; gap: var(--mu-space-1); }
-    .view-controls select, .view-controls button { font: inherit; min-height: var(--mu-size-control); }
+    .view-controls select, .view-controls button { font: inherit; min-height: var(--mu-size-control); min-width: var(--mu-size-control); }
     .view-controls [aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
     @media (forced-colors: active) { .empty, .muted { color: CanvasText; } }
   `)];

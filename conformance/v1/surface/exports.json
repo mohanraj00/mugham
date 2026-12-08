@@ -8,6 +8,7 @@
    "bindFollowUp",
    "bindSession",
    "bindSource",
+   "captureReplay",
    "checkFill",
    "correction",
    "createKit",
@@ -24,7 +25,8 @@
    "validateArrange",
    "validateComposition",
    "validateFill",
-   "validateFollowUp"
+   "validateFollowUp",
+   "validateReplay"
   ],
   "src/envelope/envelope.js": [
    "readEnvelope",

@@ -3,8 +3,9 @@
 // component finds the source above it on the page, and a person changes the view with the controls here. A change
 // never calls the model and never fetches again.
 import { el } from './dom.js';
+import { inReplay, keepStart } from '../replay/mark.js';
 import { SourceError, checkView, openView, sourceColumns, sourceRoot } from './source.js';
-import { discardResult, onSessionChange, rowRoots, sessionCurrent, sessionShows, sessionToken } from '../session.js';
+import { discardResult, onSessionChange, sessionCurrent, sessionShows, sessionToken, showRows } from '../session.js';
 
 // The page size that a component uses when it declares the operation page and the fill gives no page state.
 export const DEFAULT_PAGE_SIZE = 25;
@@ -58,9 +59,10 @@ export class SourceView {
   // fail(errors) refuses the fill. check(columns) gives the errors of the component for the declared columns.
   // label(name) gives the text of a column for a control. With sortSelect, the bar has a sort select, for a
   // component that has no sort control of its own. groupSelect(...options) makes the Group by select. wait() removes the shown rows and sets the loading state when a
-  // new fetch starts, so an element that moves under another root shows no row of the earlier root.
+  // new fetch starts, so an element that moves under another root shows no row of the earlier root. showsKey() is true if the
+  // element shows the key of each row, also with no Details button.
   constructor(host, operations, { show, fail, check = () => [], label = (name) => name, sortSelect = false, groupSelect = null,
-    wait = () => {} }) {
+    wait = () => {}, showsKey = () => false }) {
     this.#wait = wait;
     this.#label = label;
     this.#sortSelect = sortSelect;
@@ -70,6 +72,8 @@ export class SourceView {
     this.#show = show;
     this.#fail = fail;
     this.#check = check;
+    // The start page of the source for a replay record, or null before the rows come.
+    keepStart(host, () => this.#view?.start(this.canExpand || showsKey()) ?? null);
     // A session change aborts the fetch, removes the rows and opens the source again (#314).
     onSessionChange(host, () => {
       if (this.#value === null) return null;
@@ -170,7 +174,7 @@ export class SourceView {
       if (run !== this.#run) return;
       this.#opening = false;
       if (!sessionCurrent(this.#host, session)) {
-        discardResult(this.#host, session, 'rows');
+        if (!inReplay(this.#host)) discardResult(this.#host, session, 'rows');
         this.open(this.#value);
         return;
       }
@@ -208,7 +212,7 @@ export class SourceView {
     this.#abort?.abort();
     this.#abort = null;
     this.#run += 1;
-    rowRoots.delete(this.#host);
+    showRows(this.#host);
     this.#opening = false;
     this.#selects = [];
     this.#sorter = null;
@@ -230,7 +234,11 @@ export class SourceView {
     } finally {
       this.#checkingChange = false;
     }
-    const errors = this.#view.change(view);
+    // In a replay, a change has an effect only on the order and the page of the stored rows.
+    const { sort, page } = view;
+    const next = inReplay(this.#host) ? { ...this.view, sort, page } : view;
+    for (const key of ['sort', 'page']) if (next !== view && !next[key]) delete next[key];
+    const errors = this.#view.change(next);
     if (!errors.length) this.#paint();
     return errors.map(fillPath);
   }
@@ -305,6 +313,8 @@ export class SourceView {
       for (const column of this.#columns.columns.filter((each) => each.type === 'enum')) {
         const select = el('select', { part: 'filter' },
           option(ALL, 'All'), ...column.values.map((value) => option(value, value)));
+        // A replay has only the rows of the start page, so a person cannot change its filters.
+        select.disabled = inReplay(this.#host);
         select.addEventListener('change', () => this.#filter(column.name, select.value));
         this.#selects.push({ name: column.name, select });
         this.#bar.append(el('label', { class: 'view-control' }, `${this.#label(column.name)}: `, select));
@@ -313,6 +323,7 @@ export class SourceView {
     if (this.#newControls) {
       const options = this.#columns.columns.map(({ name }) => option(name, this.#label(name)));
       const select = this.#groupSelect(option(ALL, 'No group'), ...options);
+      select.disabled = inReplay(this.#host);
       select.addEventListener('change', () => {
         if (!this.#view || this.#group !== select) return;
         const { group, ...rest } = this.view;

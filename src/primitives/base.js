@@ -3,8 +3,9 @@ import { actorErrors, authorErrors, fillErrors } from '../render/validate.js';
 import { BOUND_CONTEXT, BOUND_VALUES, boundDiagnostics } from '../render/bind.js';
 import { errorTexts } from '../render/diagnostics.js';
 import { BRAND, CONTRACTS } from '../render/registry.js';
-import { GIVEN, PERSON, onSessionChange, sessionClearing, sessionToken } from '../session.js';
+import { GIVEN, PERSON, onSessionChange, sessionClearing, sessionGiven, sessionToken } from '../session.js';
 import { BASE, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails } from '../render/dom.js';
+import { inReplay } from '../replay/mark.js';
 
 export class MuElement extends HTMLElement {
   // register (src/render/registry.js) reads this key to accept only a subclass of MuElement.
@@ -102,7 +103,7 @@ export class MuElement extends HTMLElement {
       this.refuse(errors);
       return;
     }
-    if (value !== this.#fill) this[GIVEN] = sessionToken(this);
+    if (value !== this.#fill) this[GIVEN] = sessionGiven(this);
     this.#fill = structuredClone(value);
     const data = found ? structuredClone(shown.data) : this.#fill.data;
     if (found) this[BOUND_VALUES] = found.bound;
@@ -125,6 +126,12 @@ export class MuElement extends HTMLElement {
         el('span', { part: 'next' }, REFUSED_NEXT)),
       refusalDetails(this.constructor.component, errors)));
     this.dispatchEvent(new CustomEvent('mu-refused', { bubbles: true, composed: true, detail: { errors } }));
+  }
+
+  // An element in a replay sends no kit event to the page. The result false stops the default action of the event,
+  // for example the open of a link.
+  dispatchEvent(event) {
+    return event.type.startsWith('mu-') && inReplay(this) ? false : super.dispatchEvent(event);
   }
 
   // A subclass can give a specific reason in plain words.
