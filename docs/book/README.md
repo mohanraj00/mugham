@@ -33,9 +33,9 @@ The book keeps the seven parts in the issue order. First you learn how the page 
 
 ## Part 5. Adaptive screens
 
-16. Fill, Arrange and Compose (not written yet). Learn what each level lets the page decide and what it asks the model to supply.
-17. A policy for the answer region (not written yet). Learn how the page limits the components and actions in a region and how the kit checks the arrangement.
-18. Cases for model answers (not written yet). Learn how to use the same cases to score outputs against the rules of the page.
+16. [Fill, Arrange and Compose](16-fill-arrange-and-compose.md). Learn what the page keeps under its control and how to choose the lowest level the answer needs.
+17. [A policy for the answer area](17-a-policy-for-the-answer-area.md). Learn how the page declares the limits of a tree and what the kit shows when it refuses an answer.
+18. [Cases for model answers](18-cases-for-model-answers.md). Learn how to score two fixed answers with the same case and read the result of each check.
 
 ## Part 6. Look and access
 

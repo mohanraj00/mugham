@@ -93,4 +93,4 @@ A date shown from a saved copy does not say that a renewal went through. The ren
 
 A saved record keeps the time of the last check. When the record is too old, the person sees its state next to the data.
 
-Chapter 16 will show how the page can give the model more choices about where to show the answer.
+[Chapter 16](16-fill-arrange-and-compose.md) shows how the page can give the model more choices about how to show the answer.

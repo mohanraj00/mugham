@@ -36,6 +36,14 @@ An interface that code uses to request data or an operation. A page can call the
 
 Named input values for a [tool](#tool), such as the ID of the loan to renew.
 
+## Area
+
+A named part of the page where a [Compose](#compose) tree can replace the earlier content.
+
+## Arrange
+
+The level that lets a model choose and order permitted items in a named [region](#region).
+
 ## Author
 
 The [actor](#actor) credited for a component's content.
@@ -56,9 +64,25 @@ A checked figure or other value that page code supplies with a label and meaning
 
 A [component](#component) that shows a title and can show a summary and other details.
 
+## Case
+
+A question with a level of control, a policy, binding information and checks for the answer.
+
+## Case runner
+
+The program that gives a case to a command and checks its output. The loan desk uses fixed trees as the command output.
+
+## Case score
+
+The fraction of scored cases that pass. The runner leaves out skipped cases.
+
 ## Catalog
 
 The set of [component contracts](#contract) that the kit supplies.
+
+## Check score
+
+The fraction of scored checks that pass. The runner leaves out skipped checks.
 
 ## Citation
 
@@ -71,6 +95,10 @@ The choice of the light or dark values of a [theme](#theme). The page can make t
 ## Component
 
 A reusable part of a page, such as a card or a button. The kit offers components as custom HTML elements.
+
+## Compose
+
+The level that lets a model give a [tree](#tree) of permitted components and groups for a named [area](#area).
 
 ## Confirm step
 
@@ -148,6 +176,10 @@ A named item in the data of a [fill](#fill), such as `title`.
 
 Data for one component. A fill gives the component name, the [contract version](#contract-version) and the field values. It can also give [slots](#slot). For example, the loan card fill gives `Tide tables` as the title and `2026-05-06` as the date.
 
+## Fill level
+
+The level that lets a model supply data for one component at a place the page chose.
+
 ## Final message
 
 A completed message. The reader marks a text message final when it accepts the message's end event. A complete [snapshot](#snapshot) can also give a final message.
@@ -155,6 +187,10 @@ A completed message. The reader marks a text message final when it accepts the m
 ## Fixture
 
 Fixed test data or code that supplies a known result for an example. The loan desk uses synthetic fixtures.
+
+## Fixed region
+
+Named page content that a Compose tree cannot move, hide or replace. The loan desk keeps its source note in a fixed region.
 
 ## Focus
 
@@ -176,6 +212,10 @@ A value that identifies one action across its attempts. For example, if a renewa
 
 A [typed edit](#typed-edit) in which a person chooses a different value when the earlier value was acceptable.
 
+## Level of control
+
+The choice of which decisions the page makes and which choices it gives the model. The levels are Fill, Arrange and Compose.
+
 ## Locator
 
 The address of a source or a place within it. The sample citation uses a fragment that ends in `#L-1` to point to one loan record.
@@ -187,6 +227,10 @@ One item in an [envelope](#envelope), such as text or a component fill.
 ## Model
 
 Software that can generate an answer from input, such as a question and loan data. An application can ask it for values that fit a component.
+
+## Model brief
+
+Text that the kit makes from selected component contracts to tell a model which fields and rules apply.
 
 ## Offline source
 
@@ -207,6 +251,10 @@ A text message whose start the reader accepted and whose end it has yet to accep
 ## Pending
 
 The state of an action that waits for a [receipt](#receipt). If the reply is missing, the kit can offer Retry while the action stays Pending.
+
+## Policy
+
+A declaration in page code that sets the choices and limits for answers. The loan desk policy permits a stack with a card and a table.
 
 ## Producer
 
@@ -231,6 +279,10 @@ A system preference that the browser exposes. The kit uses it to reduce animatio
 ## Refusal
 
 The result of rejecting data that fails a check. For example, if the loan card gets a number for its title, it shows text that says why the answer did not show and what the person can do next.
+
+## Region
+
+A named part of the page where an [Arrange](#arrange) fill can put an ordered list of permitted items.
 
 ## Request ID
 
@@ -307,6 +359,10 @@ A named design decision, such as the text color or the space between related ite
 ## Tool
 
 A named operation that the application can ask its code or a service to perform. For example, the loan desk can call a renewal tool with `L-1` as the loan ID.
+
+## Tree
+
+A group of nodes that starts with one root. A layout node can hold child nodes. For example, a loan desk stack can hold a card and a table.
 
 ## Typed edit
 

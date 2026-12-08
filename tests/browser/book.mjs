@@ -1,4 +1,4 @@
-// The Foundations, Conversations, Actions, Data and Look and access pages. Run with the guide browser helpers.
+// The book example pages. Run with the guide browser helpers.
 import { readFileSync } from 'node:fs';
 import { waitFor } from './wait.js';
 
@@ -380,11 +380,32 @@ async function checkData(number, session, sessionId, evaluatePage, sleep, step) 
   }
 }
 
+function tryAdaptiveAnswer() {
+  const area = document.getElementById('adaptive-area');
+  const result = document.getElementById('adaptive-result');
+  const fixed = document.getElementById('adaptive-source');
+  const fallback = area.firstElementChild;
+  document.getElementById('try-refused').click();
+  const firstError = result.textContent;
+  const keptFallback = area.firstElementChild === fallback;
+
+  document.getElementById('show-answer').click();
+  const accepted = [...area.children];
+  const titles = [...area.querySelectorAll('mu-card')].map((card) => card.fill.data.title);
+  const success = result.textContent === '';
+  document.getElementById('try-refused').click();
+  return { firstError, keptFallback, titles, success, lastError: result.textContent,
+    keptAnswer: accepted.length === area.children.length
+      && accepted.every((node, index) => area.children[index] === node),
+    keptSource: fixed?.isConnected && fixed.textContent === 'Source: Loan register fixture.',
+    scores: [...document.querySelectorAll('#case-results li')].map((item) => item.textContent) };
+}
+
 export async function bookChecks(session, sessionId, base, { evaluate, open, sleep, pageRules }) {
   const steps = [];
   const evaluatePage = (expression) => evaluate(session, sessionId, expression);
   const read = () => evaluatePage(`(${readDesk})()`);
-  for (const number of ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '19', '20', '21']) {
+  for (const number of ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21']) {
     const page = `examples/book/${number}-loan-desk.html`;
     const step = (name, ok, detail) => steps.push({ page, step: name, ok: Boolean(ok), detail: JSON.stringify(detail) });
     await open(session, sessionId, `${base}/${page}`);
@@ -434,6 +455,20 @@ export async function bookChecks(session, sessionId, base, { evaluate, open, sle
       step('the form shows Done after the receipt', result?.pending === 'Pending' && result.done === 'Done: The loan note was saved.', result);
     } else if (['13', '14', '15'].includes(number)) {
       await checkData(number, session, sessionId, evaluatePage, sleep, step);
+    } else if (['16', '17', '18'].includes(number)) {
+      const view = await evaluatePage(`(${tryAdaptiveAnswer})()`);
+      const list = number === '16';
+      const expected = list ? 'items: must be a list of 1 to 2 fills' : fixture('17-refusal.txt');
+      step('a refusal keeps the fallback or the last valid answer', view.keptFallback && view.success && view.keptAnswer
+        && view.firstError === expected && view.lastError === expected
+        && (list ? view.titles.join(', ') === 'Return dates, Renewal' : view.titles.join(', ') === 'Loans at this desk' && view.keptSource),
+      view);
+      if (number === '18') {
+        const scores = JSON.parse(fixture('18-case-scores.json'));
+        step('the page displays the scores for both fixed trees', view.scores.length === 2
+          && Object.entries(scores).every(([variant, score], index) => view.scores[index]
+            === `Fixed ${variant} tree. Case score ${score.case_score}. Check score ${score.check_score}.`), view.scores);
+      }
     } else if (number === '19') {
       const gaps = await evaluatePage(`(${trySpacing})()`);
       step('the card, form and page groups use the same spacing token', gaps.start.length === 4

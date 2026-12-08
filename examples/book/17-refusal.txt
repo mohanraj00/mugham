@@ -1,0 +1,4 @@
+missing-required: root.children[0].data.title: a required field is missing
+unknown-column: root.children[1].data.source.columns[1]: the source loans has no column shelf
+root.children[0].data.title (missing-required): Give text of 1 to 120 characters.
+root.children[1].data.source.columns[1] (unknown-column): Use one of these names: title, due.

@@ -31,6 +31,12 @@ Chapter 9 starts from the single answer page of chapter 4 so the page can bind a
 14. [Ask about one row](../../docs/book/14-a-follow-up-from-a-row.md). The [page](14-loan-desk.html) and [script](14-loan-desk.js) add a row control and show the follow-up template and row value separately.
 15. [Read a saved loan](../../docs/book/15-an-offline-source.md). The [page](15-loan-desk.html) and [script](15-loan-desk.js) add a saved record, a fixed clock and a status that shows when the record is too old.
 
+## Part 5. Adaptive screens
+
+16. [Choose a level of control](../../docs/book/16-fill-arrange-and-compose.md). The [page](16-loan-desk.html) and [script](16-loan-desk.js) add a fixed card and replace it with an arranged list of two cards.
+17. [Declare an answer area](../../docs/book/17-a-policy-for-the-answer-area.md). The [page](17-loan-desk.html) and [script](17-loan-desk.js) use the [surface policy](17-loan-policy.js) to show the [accepted tree](17-accepted.json) and keep the current answer when they get the [refused tree](17-refused.json).
+18. [Score the fixed answers](../../docs/book/18-cases-for-model-answers.md). The [case](18-cases/loan-answer.json) scores both trees through a [local command](18-fixed-answer.mjs). The [page](18-loan-desk.html) and [script](18-loan-desk.js) display the checked scores.
+
 ## Part 6. Look and access
 
 19. [Use the space and type scales](../../docs/book/19-tokens-and-scales.md). The [page](19-loan-desk.html) and [style sheet](19-loan-desk.css) group the answer and note form with one spacing token. The [script](19-loan-desk.js) loads the chapter 12 desk.

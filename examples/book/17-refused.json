@@ -1,0 +1,26 @@
+{
+  "compose": "loan-answer",
+  "root": {
+    "component": "stack",
+    "version": "1.1.0",
+    "data": { "label": "Loan dates and count" },
+    "children": [
+      {
+        "component": "card",
+        "version": "1.0.0",
+        "data": {
+          "facts": [{ "component": "fact", "version": "1.0.0", "data": { "value": { "bind": "open_count" } } }]
+        }
+      },
+      {
+        "component": "table",
+        "version": "1.2.0",
+        "data": {
+          "label": "Loan dates",
+          "columns": ["Title", "Shelf"],
+          "source": { "source": "loans", "columns": ["title", "shelf"] }
+        }
+      }
+    ]
+  }
+}
