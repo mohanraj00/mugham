@@ -122,7 +122,7 @@ A layout part is `stack`, `grid` or `tabs`. Only a layout part has children. Eac
 | `stack`, `grid` | 1 to 20 nodes, in the order that the part shows them. |
 | `tabs` | One node for each entry of `data.tabs`, in the same order. For a tab with more content, use a `stack` as its child. |
 
-A leaf must have a contract with `ai_content: true`, or be `action-button`. A contract with no element of its own cannot be a node, because a different component shows it. For example, a `fact` stays in the field `facts` of a `card`.
+A leaf must have a contract with `ai_content: true`, or be `action-button`. A contract with no element of its own cannot be a node, because a different component shows it. For example, a `fact` stays in the field `facts` of a `card`. If `allow` has such a name, `surface()` causes a `TypeError` that names the fields for it.
 
 In a surface with `values`, a `stack` and a `grid` show their label as a caption with the mark "Model text". The `tabs` part shows one such mark before the tab list, because the tab labels are model text. In a surface with no `values`, these parts show no mark, and the label of a `stack` or a `grid` is only its accessible name. A label takes no bound value.
 
@@ -190,10 +190,14 @@ A tree changes only the children of its area. Thus each fixed region keeps its n
 | A newer `surface()` is over the same root or the same area element. | `late-result` |
 | The area or a fixed region is not in its place. | `page-state` |
 | The area has a pending action or an open confirm step, and the tree does not keep it or moves it to a new place. | `page-state` |
+| A source that the tree names is not bound at or above the area, its binding does not have a column that the tree names, or its bound rows belong to an earlier session. | `page-state` |
+| The start view of a source does not agree with the type of a bound column. | The code of the rule of the view |
 | An element that stays on the page already has the operation of a new action node. | `duplicate-value` |
-| The element of a node refuses its fill for a rule of its component. | `not-allowed-value` |
+| The element of a node refuses its fill for a rule of its component, for example a chart with a text column as a series. The same code applies to a follow-up that the page did not bind at or above the area. | `not-allowed-value` |
 
-Discard a tree with `late-result`. A tree with `page-state` can be valid later, for example after the action ends. A model cannot correct these two errors, so `correction` gives no line for them.
+The kit checks the sources and the follow-ups from the place of the area, before it makes an element. Thus bind each source and each follow-up before you show a tree. The fetch of a source starts after the tree shows. If the fetch fails, or if its rows are not valid, only that component shows a refusal, and the tree stays.
+
+Discard a tree with `late-result`. A tree with `page-state` can be valid later, for example after the action ends or after the page binds the source. A model cannot correct these two errors, so `correction` gives no line for them.
 
 ### What the area shows
 
@@ -244,7 +248,7 @@ A follow-up is a page-bound action that sends a message from the person to the a
 
 ## Replay
 
-The message keeps the tree, the version of each bound source and the producer record ([envelope](envelope.md), "The producer record"). The same tree, source versions and producer record give the same screen. [Replay](replay.md) gives the record and the read-only render. The replay record does not keep a compose tree now. `captureReplay` gives an error for an area that shows a layout part.
+The message keeps the tree, the version of each bound source and the producer record ([envelope](envelope.md), "The producer record"). The same tree, source versions and producer record give the same screen. [Replay](replay.md) gives the record and the read-only render. The replay record does not keep a compose tree now (mohanraj00/mugham#330). `captureReplay` gives an error for an area that shows a layout part.
 
 ## A session change
 

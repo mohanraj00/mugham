@@ -28,7 +28,7 @@ Each fill, contract, Arrange and Compose validation error has one code from this
 | `not-allowed-value` | A value is outside the permitted set, or the rules forbid a value here. |
 | `one-primary` | A group has more than one primary action. |
 | `out-of-range` | A value is outside its bounds or off a permitted step. |
-| `page-state` | The page cannot show a valid compose tree now, for example during an open action. The same tree can be valid later. |
+| `page-state` | The page cannot show a valid compose tree now, for example during an open action or before it binds a source. The same tree can be valid later. |
 | `recursive-contract` | A contract refers to itself through the catalog. |
 | `slot-not-declared` | The fill gives an undeclared slot. |
 | `too-deep` | The input exceeds the depth limit. |

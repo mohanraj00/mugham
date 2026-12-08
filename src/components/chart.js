@@ -3,6 +3,7 @@
 import { MuElement } from '../primitives/base.js';
 import { EDGE, el, sheet, text } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
+import { PLACE_ERRORS } from '../render/source.js';
 import { SourceView, cellText, cut } from '../render/source-view.js';
 import { fillErrors } from '../render/validate.js';
 import { MuTable } from './table.js';
@@ -11,6 +12,16 @@ import { MuTable } from './table.js';
 const MAX_PAGE = 50;
 // The column types of a bound source that give the categories of a chart.
 const CATEGORY_TYPES = Object.freeze(['text', 'date', 'enum', 'number']);
+
+// The first source column gives the categories. Each other column is a series, so it is a number column.
+function columnErrors(data, { columns }) {
+  const types = new Map(columns.map((column) => [column.name, column.type]));
+  return data.source.columns.flatMap((name, index) => {
+    const type = types.get(name);
+    if (index === 0) return CATEGORY_TYPES.includes(type) ? [] : [`data.source.columns[0]: the source column ${name} has the type ${type}, which cannot give categories`];
+    return type === 'number' ? [] : [`data.source.columns[${index}]: the source column ${name} has the type ${type}, and a series needs a number column`];
+  });
+}
 
 const SERIES = ['series-1', 'series-2', 'series-3', 'series-4', 'series-5', 'series-6'];
 const svg = (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -90,10 +101,14 @@ export class MuChart extends MuElement {
     @media (forced-colors: active) { .muted, [part="empty"] { color: CanvasText; } }
   `)];
 
+  static [PLACE_ERRORS](data, _place, declared) {
+    return declared ? columnErrors(data, declared) : [];
+  }
+
   #source = new SourceView(this, CONTRACTS.chart?.data.source?.operations ?? [], {
     show: (result) => this.#showSource(result),
     fail: (errors) => this.refuse(errors),
-    check: (declared) => this.#sourceErrors(declared),
+    check: (declared) => columnErrors(this.fill.data, declared),
     wait: () => this.#waitSource(),
     label: (name) => this.#label(name),
     sortSelect: true,
@@ -143,16 +158,6 @@ export class MuChart extends MuElement {
     const index = data?.source?.columns.indexOf(name) ?? -1;
     if (index < 0) return name;
     return index === 0 ? data.x_label : data.labels[index - 1];
-  }
-
-  // The first source column gives the categories. Each other column is a series, so it is a number column.
-  #sourceErrors({ columns }) {
-    const types = new Map(columns.map((column) => [column.name, column.type]));
-    return this.fill.data.source.columns.flatMap((name, index) => {
-      const type = types.get(name);
-      if (index === 0) return CATEGORY_TYPES.includes(type) ? [] : [`data.source.columns[0]: the source column ${name} has the type ${type}, which cannot give categories`];
-      return type === 'number' ? [] : [`data.source.columns[${index}]: the source column ${name} has the type ${type}, and a series needs a number column`];
-    });
   }
 
   render(data) {

@@ -68,7 +68,7 @@ async function main() {
     const kept = await call('identity');
     step('a node keeps its element at the same path, and an action also at a different path', !kept.errors.length && kept.collapsed === 'collapsed'
       && kept.same && kept.done === 'done' && kept.sent === 1 && equal(kept.moved, { layout: true, card: true, action: true }) && kept.path
-      && equal(kept.slots, ['one', 'two']) && kept.selected && kept.renamed && kept.order === 'mu-stack', kept);
+      && equal(kept.slots, ['one', 'two']) && kept.selected && kept.renamed && kept.returned && kept.order === 'mu-stack', kept);
 
     const bound = await call('boundValues');
     step('a bound field keeps its node by name, and a new surface with a new value makes new nodes', !bound.errors.length && bound.kept && bound.fresh
@@ -88,6 +88,21 @@ async function main() {
     const breaks = [['page-state', '(compose): the tree moves a pending action or an open confirm step']];
     step('a tree that moves a busy action to a new place is refused', equal(state.busyBreaks, [breaks, breaks, breaks]) && state.busyInPlace
       && state.confirm === 'confirm' && state.orderStays && state.orderKept && equal(state.orders, [[], ['page-state'], []]), state);
+    const binds = await call('bindings');
+    const refusedWith = (item, path, code) => item.kept && equal(item.errors, [[path, code]]);
+    const shows = (item) => !item.errors.length && item.states.length === 3 && !item.states.includes('refused');
+    step('a source that the page did not bind refuses the full tree, and the same tree shows after the bind',
+      refusedWith(binds.unbound, 'root.children[1].data.source', 'page-state') && shows(binds.bound), binds);
+    step('a bound source with no such column refuses the full tree and gets no fetch',
+      refusedWith(binds.column, 'root.children[1].data.source.columns[1]', 'page-state') && binds.calls === 0, binds);
+    step('rows of an earlier session refuse the full tree until the page binds new rows',
+      refusedWith(binds.earlier, 'root.children[1].data.source', 'page-state') && shows(binds.now), binds);
+    step('a filter or a series that does not agree with the type of a bound column refuses the full tree',
+      refusedWith(binds.contains, 'root.children[1].data.source.view.filter.contains', 'not-allowed-value')
+      && refusedWith(binds.series, 'root.children[1].data.source.columns[1]', 'not-allowed-value') && shows(binds.number), binds);
+    step('a follow-up that the page did not bind refuses the full tree, and the same tree shows after the bind',
+      refusedWith(binds.noFollowUp, 'root.children[1].data.follow_up.followUp', 'not-allowed-value') && shows(binds.followUp), binds);
+
     step('the page elements of a surface that are not valid cause a TypeError', state.noArea === 'TypeError: surface: the area answer must have exactly one element'
       && state.noFixed === 'TypeError: surface: the fixed region sources must have exactly one element' && state.twoFixed === state.noFixed
       && state.fixedInArea === 'TypeError: surface: answer holds the fixed region sources'

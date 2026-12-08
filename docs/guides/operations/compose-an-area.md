@@ -48,5 +48,6 @@ A model sends data only: no markup, no style, no script and no tool. The page de
 
 - If one check fails, the kit refuses the full tree and shows no node of it. The area keeps the last valid tree, or the fallback view of the page before the first valid tree. Example: the code `too-deep` for a tree with five levels in an area with `max_depth: 4`.
 - To ask the model for a new tree, send `correction(errors)`.
-- Discard a tree with the code `late-result`. A tree with the code `page-state` can be valid later, for example after a pending action ends.
+- Discard a tree with the code `late-result`. A tree with the code `page-state` can be valid later, for example after a pending action ends or after the page binds a source.
+- Bind each source and each follow-up at or above the area before you show a tree. If the fetch of a source fails later, only that component shows a refusal.
 - An invalid declaration, or an area or a fixed region that does not have exactly one element, causes a `TypeError`.

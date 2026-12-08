@@ -3,7 +3,7 @@
 import { BOUND_TEXT, MAX_NAME, isCount, isName, isObject, itemDiagnostics, shown } from './arrange.js';
 import { countHint, diagnostic } from './diagnostics.js';
 import { WIDTH_COLUMNS, isPrimaryAction } from './rules.js';
-import { append, targets } from './validate.js';
+import { append, references, targets } from './validate.js';
 
 // The layout parts. Only a layout part has children. Each one shows no model content except its labels.
 export const LAYOUT_PARTS = Object.freeze(['stack', 'grid', 'tabs']);
@@ -27,12 +27,18 @@ const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const isLayout = (name) => LAYOUT_PARTS.includes(name);
 const twice = (list, index) => list.indexOf(list[index]) !== index;
 
+// The fields that show a part contract, for example card.facts for a fact.
+const fieldsWith = (name, catalog) => Object.entries(catalog).flatMap(([owner, contract]) => references(contract)
+  .filter(([, target]) => target === name).map(([path]) => `${owner}.${path.split('.')[1]}`));
+
 function allowErrors(allow, path, catalog) {
   if (!Array.isArray(allow) || allow.length < 1) return [`${path}: must be a list of 1 or more component names`];
   return allow.flatMap((name, index) => {
     const at = `${path}[${index}]`;
     if (typeof name !== 'string' || !own(catalog, name)) return [`${at}: no contract has the name ${shown(name)}`];
-    if (PART_CONTRACTS.has(name)) return [`${at}: ${name} has no element of its own, so it cannot be a node`];
+    if (PART_CONTRACTS.has(name)) {
+      return [`${at}: ${name} has no element of its own, so it cannot be a node. Use it in ${fieldsWith(name, catalog).join(' or ')}`];
+    }
     if (catalog[name].ai_content !== true && !BOUND_TEXT.has(name) && !isLayout(name)) {
       return [`${at}: ${name} has no model content, so a model cannot compose it`];
     }
@@ -137,22 +143,26 @@ function limitDiagnostics(root, { max_depth, max_nodes }) {
   return errors;
 }
 
-// Each source value { source, columns, view } in a fill that the fill check accepts, as [value, path]. The walk follows
-// the contract of each fill.
-function sourceValues(fill, catalog, path) {
+// Each fill in a fill that the fill check accepts, the outer fill first: { component, data, path, sources }. sources has
+// each source value { source, columns, view } of its data, as [value, path, operations]. The walk follows the contract of
+// each fill.
+export function fillsIn(fill, catalog, path) {
   const found = [];
-  const walkValue = (value, field, at) => {
-    if (field.type === 'source') found.push([value, at]);
-    else if (field.type === 'list') value.forEach((each, index) => walkValue(each, field.items, `${at}[${index}]`));
-    else if (field.type === 'record') walkData(value, field.fields, at);
-    else if (field.type === 'component' && (field.field || targets(field).includes(value.component))) {
-      walkData(value.data, catalog[value.component].data, at + '.data');
-    }
+  const walkFill = ({ component, data }, at) => {
+    const sources = [];
+    found.push({ component, data, path: at, sources });
+    const walkValue = (value, field, to) => {
+      if (field.type === 'source') sources.push([value, to, field.operations]);
+      else if (field.type === 'list') value.forEach((each, index) => walkValue(each, field.items, `${to}[${index}]`));
+      else if (field.type === 'record') walkData(value, field.fields, to);
+      else if (field.type === 'component' && (field.field || targets(field).includes(value.component))) walkFill(value, to);
+    };
+    const walkData = (values, fields, to) => {
+      for (const [key, field] of Object.entries(fields)) if (own(values, key)) walkValue(values[key], field, `${to}.${key}`);
+    };
+    walkData(data, catalog[component].data, at + '.data');
   };
-  const walkData = (data, fields, at) => {
-    for (const [key, field] of Object.entries(fields)) if (own(data, key)) walkValue(data[key], field, `${at}.${key}`);
-  };
-  walkData(fill.data, catalog[fill.component].data, path + '.data');
+  walkFill(fill, path);
   return found;
 }
 
@@ -246,12 +256,15 @@ export function composeDiagnostics(value, declaration, catalog) {
         ? diagnostic(path + '.component', 'child-not-permitted', `${parent} does not permit the child ${name}`,
           { hint: either(area.children[parent]) }) : null;
     };
-    const { errors: found, fill } = itemDiagnostics(isObject(node) ? item : node, path,
-      { declaration, catalog, permits, named, bound: area.bound, width: area.width });
+    // The page adds the actor to slots, so the check of the item does not see slots of a different type.
+    const { errors: found, fill } = item.slots !== undefined && !isObject(item.slots)
+      ? { errors: [diagnostic(path + '.slots', 'type-mismatch', 'must be an object')], fill: null }
+      : itemDiagnostics(isObject(node) ? item : node, path, { declaration, catalog, permits, named, bound: area.bound, width: area.width });
     append(errors, found);
     if (fill && isPrimaryAction(fill)) primary.push(path);
     if (!isLayout(name) || !area.allow.includes(name)) {
-      if (fill) for (const [source, at] of sourceValues(fill, catalog, path)) append(errors, sourceDiagnostics(source, at, sources));
+      const values = fill ? fillsIn(fill, catalog, path).flatMap((each) => each.sources) : [];
+      for (const [source, at] of values) append(errors, sourceDiagnostics(source, at, sources));
       if (fill && own(node, 'children')) {
         append(errors, [diagnostic(path + '.children', 'child-not-permitted', `${name} does not take children`, { hint: 'Remove children.' })]);
       }

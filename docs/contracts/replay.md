@@ -89,7 +89,7 @@ The target is one of these:
 
 Call the function after the first page of each source is open. Before that, the function gives an error. An element with child elements also gives an error, because the page owns the child elements and a fill does not have them.
 
-A record does not keep a [compose tree](tree.md#compose). Thus an area that shows a layout part (`stack`, `grid` or `tabs`) also gives this error, and no record is made. An area that shows one component with no children gives a record of the kind `arrange`.
+A record does not keep a [compose tree](tree.md#compose) (mohanraj00/mugham#330). Thus an area that shows a layout part (`stack`, `grid` or `tabs`) also gives this error, and no record is made. An area that shows one component with no children gives a record of the kind `arrange`.
 
 ### The check of a record
 

@@ -6,9 +6,9 @@ import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/v
 import { BOUND_CONTEXT, boundDiagnostics, contextOf, resolveBindings, valuesOf } from './render/bind.js';
 import { correctionText, diagnostic, errorTexts } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
-import { LAYOUT_PARTS, areaErrors, composeDiagnostics } from './render/compose.js';
+import { LAYOUT_PARTS, areaErrors, composeDiagnostics, fillsIn } from './render/compose.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
-import { SOURCE_LIMITS } from './render/source.js';
+import { PLACE_ERRORS, SOURCE_LIMITS, sourceAt } from './render/source.js';
 import { discardResult, onSessionChange, sessionAccepts, sessionGiven, sessionOfEvent, sessionSame, sessionShows, sessionStays, sessionToken } from './session.js';
 
 function contractOf(name) {
@@ -327,6 +327,24 @@ function treeEntries(root) {
   return entries;
 }
 
+// An error text of an element as an error of the node at path.
+function elementDiagnostic(path, error) {
+  const [field, ...detail] = error.split(': ');
+  return diagnostic(field ? `${path}.${field}` : path, 'not-allowed-value', detail.join(': '));
+}
+
+// The errors of one node for the sources and the follow-ups that the page bound at or above place, at each depth of its
+// fill. An element reads these bindings only when it connects, and a refusal there would leave a part of the tree.
+function placeDiagnostics(item, path, place) {
+  return fillsIn(item, CONTRACTS, path).flatMap(({ component, data, path: at, sources }) => {
+    const found = sources.map(([value, to, operations]) => sourceAt(place, value, operations, to));
+    const errors = found.flatMap((each) => each.errors);
+    if (errors.length) return errors;
+    const type = globalThis.customElements?.get(registeredTag(component) ?? `mu-${component}`);
+    return (type?.[PLACE_ERRORS]?.(data, place, found[0]?.declared ?? null) ?? []).map((error) => elementDiagnostic(at, error));
+  });
+}
+
 // Find the one element of each fixed region. A tree replaces the content of an area, so no fixed region is in a region
 // or an area, and no region or area is in a fixed region.
 function fixedPlaces(root, names, places) {
@@ -498,10 +516,12 @@ export function surface(root, declaration) {
           return pageState(`the fixed region ${name} is not in its place`);
         }
       }
+      const entries = treeEntries(value.root);
+      for (const { item, path } of entries) errors.push(...placeDiagnostics(item, path, place));
+      if (errors.length) return refused(errors);
       // A node keeps its element and its state if the earlier tree of this surface has the same node at the same path.
       // An action keeps its element also at a different path. A new element would have a new idempotency key, so a
       // person could send a completed action again.
-      const entries = treeEntries(value.root);
       const earlier = trees.get(place)?.owner === owner ? trees.get(place).nodes : new Map();
       for (const entry of entries) {
         const found = earlier.get(entry.path)?.key === entry.key ? earlier.get(entry.path)
@@ -539,10 +559,7 @@ export function surface(root, declaration) {
           if (element.dataset.state !== 'refused') continue;
           const shown = context ? resolveBindings({ component, version, data }, CONTRACTS, context).fill.data : data;
           const own = typeof element.check === 'function' ? element.check(shown) : [];
-          for (const error of own.length ? own : [': the component refused the fill']) {
-            const [field, ...detail] = error.split(': ');
-            errors.push(diagnostic(field ? `${entry.path}.${field}` : entry.path, 'not-allowed-value', detail.join(': ')));
-          }
+          errors.push(...(own.length ? own : [': the component refused the fill']).map((error) => elementDiagnostic(entry.path, error)));
         }
       } catch (error) {
         return pageState(error.message);

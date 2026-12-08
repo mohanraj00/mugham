@@ -116,9 +116,9 @@ The declaration of `surface` takes three more keys, and `regions` is then option
 
 - `compose`: a list of areas `{ name, allow, children, max_depth, max_nodes, width, bound }`. `children` gives the permitted children of each layout part: `stack`, `grid` and `tabs`. The element of an area has the attribute `data-mu-region` with the name of the area. Its children are the fallback view.
 - `fixed`: the names of the fixed regions. The element of each has the attribute `data-mu-fixed` with its name. No tree changes it.
-- `sources`: the columns that a tree can name for each source, for example `{ payments: ['due', 'amount'] }`. Bind the rows with `bindSource`.
+- `sources`: the columns that a tree can name for each source, for example `{ payments: ['due', 'amount'] }`. Bind the rows with `bindSource` at or above the area before you show a tree.
 
-`surface.areas` gives the names of the areas. With a valid tree, the area shows the tree, and the method gives an empty list. With an error, the area keeps its earlier content, and the method gives a list of errors `{ path, code, message }`. Pass that list to `correction` to ask the model for a new tree. Discard a tree that gets the code `late-result`. With a session bound above the area, give the session value of the call that asked for the tree, as for `arrange`.
+`surface.areas` gives the names of the areas. With a valid tree, the area shows the tree, and the method gives an empty list. With an error, the area keeps its earlier content, and the method gives a list of errors `{ path, code, message }`. Pass that list to `correction` to ask the model for a new tree. Discard a tree that gets the code `late-result`. A tree that gets the code `page-state` can be valid later, for example after the page binds a source. With a session bound above the area, give the session value of the call that asked for the tree, as for `arrange`.
 
 ```js
 const answers = surface(main, {

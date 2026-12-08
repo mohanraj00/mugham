@@ -298,6 +298,20 @@ class TreeChecksTest(unittest.TestCase):
         ])
         self.refused(case, tree, 'policy')
 
+    def test_the_kit_checks_the_data_of_each_node(self):
+        changes = {
+            'a value that is not a text': lambda card, table: card['data'].update(title={'expression': 'a + b'}),
+            'a field that is not in the contract': lambda card, table: table['data'].update(width=4),
+            'an unknown component': lambda card, table: card.update(component='timeline'),
+            'an unknown view operation': lambda card, table: table['data']['source'].update(view={'script': {}}),
+            'a view state with a wrong form': lambda card, table: table['data']['source'].update(view={'page': {'column': ['due']}}),
+        }
+        for name, change in changes.items():
+            with self.subTest(change=name):
+                case, tree = self.tree()
+                change(*tree['root']['children'])
+                self.refused(case, tree)
+
     def test_the_area_and_its_limits(self):
         case, tree = self.tree('compose-fixed-sources')
         tree['compose'] = 'sources'
@@ -358,8 +372,9 @@ class TreeChecksTest(unittest.TestCase):
         view = tree['root']['children'][0]['data']['source']['view']
         view['filter'] = [{'column': 'due', 'at-most': '2026-12-31'}, view['filter']]
         self.assertEqual(results(case, tree)['views'], ['pass'])
-        view['filter'] = {'column': 'status', 'equals': 'returned'}
-        self.assertEqual(results(case, tree)['views'], ['fail'])
+        for state in ({'column': 'status', 'equals': 'returned'}, {'column': 'status'}):
+            view['filter'] = state
+            self.assertEqual(results(case, tree)['views'], ['fail'])
 
 
 class SharedChecksTest(unittest.TestCase):

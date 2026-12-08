@@ -594,7 +594,7 @@ The page declares each area in the key `compose`: the permitted components, the 
 }
 ```
 
-In the page, the area has the attribute `data-mu-region="overview"`, and its children are the fallback view. The sources have the attribute `data-mu-fixed="sources"`. Bind the rows of `loans` with `bindSource`.
+In the page, the area has the attribute `data-mu-region="overview"`, and its children are the fallback view. The sources have the attribute `data-mu-fixed="sources"`. Bind the rows of `loans` with `bindSource` at or above the area before you show a tree. Else the kit refuses the tree with the code `page-state`.
 
 The kit accepts this tree. Each node is a fill, and each layout part has `children`:
 

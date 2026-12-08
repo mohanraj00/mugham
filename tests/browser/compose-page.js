@@ -1,7 +1,7 @@
 // The page side of tests/browser/compose.mjs: surface.compose on a blank page. Expected results come from
 // docs/contracts/tree.md, "Compose". Each function gives plain data, and the check compares it. The data is synthetic.
 import { define } from '../../src/components/index.js';
-import { bindSession, bindSource, captureReplay, fill, onAction, surface, validateCompose } from '../../src/kit.js';
+import { bindFollowUp, bindSession, bindSource, captureReplay, fill, onAction, surface, validateCompose } from '../../src/kit.js';
 
 define();
 
@@ -99,8 +99,12 @@ export async function identity() {
   errors.push(desk.compose(tree(tabs('start', card('A'), card('C')))));
   const renamed = area.children[0].children[0] === firstCard && firstCard.slot === 'start';
   errors.push(desk.compose(tree(card('A'))), desk.compose(tree(stack(card('A')))));
+  // As for arrange, an action that left the tree and comes back is a new element.
+  errors.push(desk.compose(tree(stack(card('A'), pay()))));
+  const back = area.children[0].children[1];
+  const returned = back !== button && back.dataset.state !== done;
   root.remove();
-  return { errors: errors.flatMap(texts), collapsed, same, done, sent: sent.length, moved, path, slots, selected, renamed,
+  return { errors: errors.flatMap(texts), collapsed, same, done, sent: sent.length, moved, path, slots, selected, renamed, returned,
     order: [...area.children].map((each) => each.localName).join() };
 }
 
@@ -215,6 +219,73 @@ export function pageState() {
   result.fixedInArea = refuse('<section data-mu-region="answer"><i data-mu-fixed="sources"></i></section>');
   result.areaInFixed = refuse('<section data-mu-fixed="sources"><i data-mu-region="answer"></i></section>');
   result.areaInArea = refuse('<section data-mu-region="answer"><i data-mu-region="other"></i></section><i data-mu-fixed="sources"></i>');
+  return result;
+}
+
+// The kit checks the bindings above the area before it makes an element, so a refused tree leaves no part on the page.
+// Each refusal has a valid pair: the same tree after the page makes the binding, or the same component with a valid column.
+export async function bindings() {
+  const columns = [{ name: 'due', type: 'date' }, { name: 'amount', type: 'number' }, { name: 'status', type: 'text' }];
+  const rows = [{ due: '2026-12-01', amount: 40, status: 'open' }];
+  const parts = ['stack', 'card', 'table', 'chart'];
+  const open = (more) => {
+    const at = page();
+    const desk = surface(at.root, { compose: [{ name: 'answer', allow: parts, children: { stack: parts }, max_depth: 3, max_nodes: 9 }],
+      sources: { payments: ['due', 'amount', 'status'] }, actor: ACTOR, ...more });
+    return { ...at, desk };
+  };
+  const table = (view, names = ['due', 'amount']) => node('table', { label: 'Payments', columns: names,
+    source: { source: 'payments', columns: names, ...(view ? { view } : {}) } });
+  const chart = (series) => node('chart', { title: 'Payments', type: 'bar', units: 'EUR', x_label: 'Due', y_label: 'Amount',
+    labels: ['Amount'], source: { source: 'payments', columns: ['due', series] } });
+  const short = (errors) => errors.map(({ path, code }) => [path, code]);
+  const states = async (area) => {
+    await new Promise((done) => setTimeout(done, 50));
+    return [...area.querySelectorAll('*')].map((each) => each.dataset.state);
+  };
+  // Compose the first tree, then a tree that is refused. The area keeps the same node.
+  const refused = ({ desk, area }, root, options) => {
+    const before = [...area.childNodes];
+    const errors = short(desk.compose(tree(root), options));
+    return { errors, kept: before.length === area.childNodes.length && before.every((each, index) => each === area.childNodes[index]) };
+  };
+  const result = {};
+
+  const unbound = open();
+  const both = stack(card('Balance'), table());
+  result.unbound = refused(unbound, both);
+  bindSource(unbound.root, 'payments', { columns, rows });
+  result.bound = { errors: short(unbound.desk.compose(tree(both))), states: await states(unbound.area) };
+  result.contains = refused(unbound, stack(card('Balance'), table({ filter: { column: 'amount', contains: '4' } })));
+  result.series = refused(unbound, stack(card('Balance'), chart('status')));
+  result.number = { errors: short(unbound.desk.compose(tree(stack(card('Balance'), chart('amount'))))), states: await states(unbound.area) };
+  unbound.root.remove();
+
+  // The binding does not have a declared column. The kit never calls the fetch.
+  let calls = 0;
+  const missing = open();
+  bindSource(missing.root, 'payments', { columns: columns.slice(0, 2), fetch: async () => { calls += 1; return []; } });
+  result.column = refused(missing, stack(card('Balance'), table(null, ['due', 'status'])));
+  result.calls = calls;
+  missing.root.remove();
+
+  // The rows belong to an earlier session until the page binds the rows of the new session.
+  const changed = open();
+  const { session } = bindSession(changed.root, { value: 'ana#1' });
+  bindSource(changed.root, 'payments', { columns, rows });
+  session.change('ben#1');
+  result.earlier = refused(changed, both, { session: 'ben#1' });
+  bindSource(changed.root, 'payments', { columns, rows });
+  result.now = { errors: short(changed.desk.compose(tree(both), { session: 'ben#1' })), states: await states(changed.area) };
+  changed.root.remove();
+
+  // A follow-up in a card.
+  const asked = open();
+  const ask = stack(card('Balance'), card('Fee', { follow_up: { followUp: 'explain-fee', label: 'Explain' } }));
+  result.noFollowUp = refused(asked, ask);
+  bindFollowUp(asked.root, 'explain-fee', { label: 'Explain', template: 'Explain {title}.' });
+  result.followUp = { errors: short(asked.desk.compose(tree(ask))), states: await states(asked.area) };
+  asked.root.remove();
   return result;
 }
 

@@ -31,7 +31,7 @@ test('validateCompose gives the path, the code and the message of each conforman
 test('the schema accepts each valid tree and refuses a wrong shape', () => {
   for (const { name, compose, errors } of CASES.cases) if (!errors.length) assert.deepEqual(schemaErrors(compose, SCHEMA), [], name);
   for (const value of [[], {}, { compose: 'answer' }, { ...tree(card()), style: 'x' }, tree({ ...card(), view: {} }),
-    tree(stack()), tree(stack({ ...card(), slots: { authorship: { type: 'human', id: 'a' } } }))]) {
+    tree({ ...card(), slots: 'x' }), tree({ ...card(), slots: null }), tree(stack()), tree(stack({ ...card(), slots: { authorship: { type: 'human', id: 'a' } } }))]) {
     assert.notDeepEqual(schemaErrors(value, SCHEMA), [], JSON.stringify(value));
   }
 });
@@ -119,7 +119,8 @@ test('a declaration that is not valid causes a TypeError', () => {
     [desk({ allow: [] }), /compose\[0\]\.allow: must be a list/],
     [desk({ allow: ['stack', 'card', 'timeline'] }), /allow\[2\]: no contract has the name timeline/],
     [desk({ allow: ['stack', 'card', 'card'] }), /allow\[2\]: the name card is in the list two times/],
-    [desk({ allow: ['stack', 'card', 'fact'] }), /allow\[2\]: fact has no element of its own, so it cannot be a node/],
+    [desk({ allow: ['stack', 'card', 'fact'] }), /allow\[2\]: fact has no element of its own, so it cannot be a node\. Use it in card\.facts$/],
+    [desk({ allow: ['stack', 'card', 'rich-span'] }), /allow\[2\]: rich-span has .* Use it in rich-(paragraph|heading)\.content or rich-(paragraph|heading)\.content$/],
     [desk({ allow: ['stack', 'card', 'badge'] }), /allow\[2\]: badge has no model content, so a model cannot compose it/],
     [desk({ allow: ['stack', 'card', 'accordion'] }), /allow\[2\]: accordion has no model content/],
     [desk({ children: undefined }), /compose\[0\]\.children: must be an object/],
