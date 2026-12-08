@@ -14,18 +14,35 @@ const sessions = new WeakMap();
 let switches = 0;
 
 // An owner is a node that keeps content of a session or of a person: a thread, a bound source view, a region, a queue
-// root, or an element with typed text, files or an action. resets has the { reset, blank } entries of each owner. The
+// root, or a kit element with a fill. resets has the { reset, blank } entries of each owner. The
 // map holds no node alive, and refs holds only weak references.
 const resets = new WeakMap();
 const refs = new Set();
-const gone = new FinalizationRegistry((ref) => refs.delete(ref));
+const gone = new FinalizationRegistry((ref) => { refs.delete(ref); rowRefs.delete(ref); });
 // The session of the content of each owner. An owner keeps it off the page, so a change also clears an owner that the
 // kit or the page holds and puts back later.
 const last = new WeakMap();
 // The switch count of the last clear of each owner. What the page gave it before that count does not show again.
 const cleared = new WeakMap();
-// The root of the fixed rows that an owner shows. It can be above the session of the owner. Its clear clears the owner.
-export const rowRoots = new WeakMap();
+// The root of the fixed rows that an owner shows, as { root, ref }. It can be above the session of the owner. Its clear clears
+// the owner. rowRefs has only these owners, so a clear does not visit each owner of the page.
+const rowRoots = new WeakMap();
+const rowRefs = new Set();
+// Keep root as the root of the fixed rows that host shows. With no root, host shows no fixed rows.
+export function showRows(host, root = null) {
+  const old = rowRoots.get(host);
+  if (old?.root === (root ?? undefined)) return;
+  if (old) {
+    rowRoots.delete(host);
+    rowRefs.delete(old.ref);
+    gone.unregister(old.ref);
+  }
+  if (!root) return;
+  const ref = new WeakRef(host);
+  rowRoots.set(host, { root, ref });
+  rowRefs.add(ref);
+  gone.register(host, ref, ref);
+}
 
 // The later calls and the errors of a clear while it removes the content of the owners, or null. The browser can send
 // change, blur and focusout when a focused control goes. An element must not save or send the text of the old person then.
@@ -35,7 +52,8 @@ export const sessionClearing = () => work !== null;
 // The key of the element method that clears the text, the files and the action state that a person gave.
 export const PERSON = Symbol('mugham person state');
 
-// The key of the session token of the fill of an element. A new render of the same fill keeps it.
+// The key of the session token of the fill of an element. A new render of the same fill keeps it. The element is an owner, so
+// sessionHolds tells if the fill still belongs to the first session that governed the element.
 export const GIVEN = Symbol('mugham fill session');
 
 const isObject = (value) => value !== null && (typeof value === 'object' || typeof value === 'function');
@@ -58,10 +76,10 @@ export function sessionOf(node) {
   return null;
 }
 
-// The session token of each request at its start.
+// The session token of each request or follow-up at its start.
 const starts = new WeakMap();
 
-// Send the event with the request of a person from element.
+// Send the event with the request or the follow-up of a person from element.
 export function sendAction(element, event) {
   starts.set(event.detail, sessionToken(element));
   element.dispatchEvent(event);
@@ -77,6 +95,12 @@ export function actionStays(request) {
 export function sessionOfEvent(event) {
   const path = event.composedPath?.() ?? [];
   return path.length ? sessions.get(path.find((node) => sessions.has(node))) ?? null : sessionOf(event.target);
+}
+
+// The session token of a follow-up event: of its press, or of the place where a component of the page sent it.
+export function followUpToken(event) {
+  const binding = sessionOfEvent(event);
+  return starts.get(event.detail) ?? Object.freeze({ binding, value: binding?.value ?? null, at: switches });
 }
 
 // The binding that governs node: the nearest one, or the last one of an owner that has none above it now. A check does
@@ -190,9 +214,9 @@ function clear(owners) {
       return null;
     }
   };
-  const nodes = [...refs].map((ref) => ref.deref());
+  const nodes = [...rowRefs].map((ref) => ref.deref()).filter((node) => node && resets.has(node));
   const all = new Set(owners);
-  for (const root of all) for (const node of nodes) if (rowRoots.get(node) === root) all.add(node);
+  for (const root of all) for (const node of nodes) if (rowRoots.get(node)?.root === root) all.add(node);
   for (const node of all) {
     cleared.set(node, ++switches);
     for (const { reset, blank } of [...resets.get(node)]) {
@@ -267,17 +291,33 @@ export function sessionShows(node) {
   return !now || (now.value !== null && originAgrees(now));
 }
 
+// The session of the place of node, or the last one of an owner that is off the page with no session above it.
+const placeOf = (node) => sessionOf(node) ?? (node.isConnected === false ? last.get(node) : null) ?? null;
+
+// True if node has the session value of target, or no session. Call it after sessionSame, which records the session of node.
+export function sessionFits(node, target) {
+  const own = placeOf(node);
+  return !own || own.value === placeOf(target)?.value;
+}
+
+// True if the page moved an owner to a place of another session, and the kit did not compare yet, for example off the page.
+export const sessionLeft = (node) => last.has(node) && last.get(node) !== placeOf(node);
+
 // True if the owner node still has the session of token, with no change, end or clear after it. The first bind of a
 // session is no change. A page node can be at a new place with no compare yet, so its last session also counts.
 export function sessionSame(node, token) {
   const own = governs(node) && last.get(node);
-  return own === (sessionOf(node) ?? (node.isConnected === false ? own : null)) && Math.max(own?.changed ?? 0, cleared.get(node) ?? 0) <= token.at;
+  return (own ?? null) === placeOf(node) && Math.max(own?.changed ?? 0, cleared.get(node) ?? 0) <= token.at;
 }
+
+// True if the owner node has the session of token and can show its content now. The read of the page can change the session
+// or move node, so compare again after it.
+export const sessionHolds = (node, token) => sessionSame(node, token) && sessionShows(node) && sessionSame(node, token);
 
 // Call it after an owner shows content, if page code can run during the paint. If the session of token ended, is not the
 // session of node now or does not agree with read, the owner is clear again, and the result is false.
 export function sessionStays(node, token) {
-  if (sessionSame(node, token) && sessionShows(node)) return true;
+  if (sessionHolds(node, token)) return true;
   clear([node]);
   return false;
 }

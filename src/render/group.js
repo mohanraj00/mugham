@@ -12,6 +12,13 @@ export function groupRows(rows, { column, collapsed }) {
   return [...groups.values()];
 }
 
+// The key of the stored groups in the spec of a replay (src/replay/record.js). It is not an export of the kit.
+export const STORED_GROUPS = Symbol('mugham stored groups');
+
+// The groups of a replay: the stored headers in their order, each with its stored rows. A closed group has no stored row.
+export const storedGroups = (groups, rows, { column }) => groups.map((group) => (
+  { ...group, rows: group.collapsed ? [] : rows.filter((row) => groupValue(row[column]) === group.value) }));
+
 // Count only open rows. Put a closed header on the page of the next open row,
 // or the last page if no open row follows it.
 export function pageGroups(groups, { index, size, count }) {

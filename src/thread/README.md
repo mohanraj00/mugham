@@ -106,6 +106,8 @@ A follow-up sends a message from the person to the agent (mohanraj00/mugham#279)
 
 A `data-grid`, a `table` or a `card` sends `mu-follow-up` from the field `follow_up` of its fill, only for a click or a key of the person. A component outside the thread sends the event to the page. The page forwards only the follow-ups of its own regions with `thread.followUp(event.detail)`. The thread makes the message from its own binding, and it uses only the keys `followUp`, `label`, `row` and `ref` of the request. [docs/guides/adaptive.md](../../docs/guides/adaptive.md#attach-a-follow-up-to-a-row-or-a-card) gives the rules.
 
+The thread takes a `mu-follow-up` event only from its own session. If the event comes from a nearer session, or if the session changed after the press, the thread shows nothing and sends one `follow-up` discard ([docs/contracts/session.md](../../docs/contracts/session.md)).
+
 If the request of a `mu-follow-up` event is not valid, the thread shows a system notice with the first error and sends no message. `thread.followUp(request)` causes a `TypeError` with the error, and the thread shows nothing. One thread shows 1000 follow-ups and refusals maximum.
 
 ## Accessibility

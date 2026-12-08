@@ -143,6 +143,12 @@ Binds a data source to a node of the page. The spec gives `columns`, an optional
 
 Binds an opaque session value on a node of the page, for example the id of the person, the tenant and the sign-in. The function gives `{ errors, session }`. Call `session.change(next)` when the person or the tenant changes, and `session.end()` at a sign-out. The kit then discards each late result of the old session below the node: stream events and snapshots of `mu-thread`, rows of a bound source, queue receipts, follow-ups of old rows and arrange fills. Each region of a surface shows its default content again. The kit sends `mu-session-discard` with the kind of each discarded result. With a session, give the session value to `thread.push(event, { session })` and to `surface(...).arrange(value, { session })`. The optional `read` function gives the session value of the origin for several tabs. [Session change](../docs/contracts/session.md) gives the rules.
 
+## `captureReplay(target, options)` and `validateReplay(record)`
+
+`captureReplay` makes a replay record of an answer as it shows now. The target is a kit element, a region element of a surface, or a `mu-thread` with the option `messageId`. The options give the version of each shown source in `versions`, the `theme` name, the `fixed` regions and the `producer` record. The function gives `{ errors, record }`. The record is JSON data with the fills, the rows of the start page of each source, the bound values and the versions. With a session, it has only content of the present session. `validateReplay` gives the list of errors of a record.
+
+`showReplay(parent, record, { theme, session, components })` from `src/replay/show.js` shows a record read-only. It calls no fetch of the page, and no event of the replay reaches the page. It is not an export of `kit.js`, because it needs a browser to load. [Replay](../docs/contracts/replay.md) gives the rules.
+
 ## `validateFill(value, { values, bound } = {})`
 
 Check an outer fill against the registry. Get a list of readable errors with paths, or an empty list when the fill is valid. With `values` and `bound`, the check reads each bound value, as `mount` does with the same options. With no options, the check has no bound value, and it refuses a bind object. The two options are experimental.

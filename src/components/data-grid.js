@@ -152,7 +152,7 @@ export class MuDataGrid extends MuElement {
     .view-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mu-space-2); margin-block-end: var(--mu-space-2); }
     .view-controls:empty { display: none; }
     .view-control { display: inline-flex; align-items: center; gap: var(--mu-space-1); font: var(--mu-type-caption); }
-    .view-controls select, .view-controls button { font: inherit; min-height: var(--mu-size-control); }
+    .view-controls select, .view-controls button { font: inherit; min-height: var(--mu-size-control); min-width: var(--mu-size-control); }
     .view-controls [aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
     [part="follow-up"] { font: inherit; min-height: var(--mu-size-control); min-width: var(--mu-size-control); }
     [part="follow-up"][aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
@@ -196,6 +196,7 @@ export class MuDataGrid extends MuElement {
     label: (name) => this.fill?.data.columns.find(({ data: column }) => column.key === name)?.data.label ?? name,
     sortSelect: true,
     groupSelect: (...options) => groupSelect(...options),
+    showsKey: () => true,
   });
   #rowsHost = null;
   #empty = null;
