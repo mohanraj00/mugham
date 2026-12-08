@@ -21,7 +21,9 @@ Open your `loan-desk.html` in a text editor. Add the card after the heading with
       <mu-card id="loan-card"></mu-card>
 ```
 
-Find the module script near the bottom of the file. Keep the line that imports `tutorial-checkpoint`. Add this code below it. The import map in the head tells the browser where to find `mugham`. The call registers the kit's custom elements so the browser can use `mu-card`.
+The page has two `script` elements. The first one, in the head, has `type="importmap"`. It tells the browser where to find `mugham`. It holds only JSON, so leave it as it is. If you add code to it, no script on the page can load.
+
+Find the second one, with `type="module"`, near the bottom of the file. It is below the comment `Write your JavaScript in the script below.` Each step puts its JavaScript there. Keep the line that imports `tutorial-checkpoint`. Add this code below it. The call registers the kit's custom elements so the browser can use `mu-card`.
 
 <!-- source: index.html -->
 ```js

@@ -179,7 +179,7 @@ export { local, other, template, pattern, inline, escaped };
         doc = (self.root / bundle.TUTORIAL_DOC).read_text()
         self.assertTrue(doc.startswith('Before\n'))
         self.assertTrue(doc.endswith('After\n'))
-        self.assertIn('Save this page as `loan-desk.html`.', doc)
+        self.assertIn('Save this page as `loan-desk.html`. ' + bundle.OPEN, doc)
         page = re.search(r'^```html\n(.*?)^```$', doc, re.M | re.S)[1]
         self.assertEqual(page.split('</head>')[1], self.STARTER.split('</head>')[1])
         self.assertIn('<title>Loan desk</title>', page)

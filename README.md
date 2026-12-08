@@ -5,7 +5,7 @@
 
 # mugham
 
-Release: v1.2.1
+Release: v1.3.0
 
 Mugham is a UI toolkit for agentic applications: a chat thread for people and agents, cards, action buttons, editable forms and card grids. Developers build the screens of an application from its component catalog, and agents fill the components with data. The page keeps control:
 
@@ -19,11 +19,7 @@ The kit has no runtime dependency and no build step. The name is the Tamil word 
 ## Quickstart
 
 <!-- one-file:start -->
-Release 1.2.1 has no one-file kit. Until release 1.3.0, use the separate modules from the origin of your page. The preparation of release 1.3.0 replaces these steps with the checked one-file include.
-
-1. Clone the repository. In its root, run `python3 tools/serve.py`.
-2. Open the index of the examples at `http://localhost:8000/examples/`. If the server prints a different port, use that port.
-3. Save this page as `examples/loan.html`. Open `http://localhost:8000/examples/loan.html`.
+Save this page as `loan.html`. Open it in Chrome or Edge 127, Firefox 138, Safari 18 or a later version. An earlier version can run the online module without its integrity check.
 
 ```html
 <!doctype html>
@@ -31,13 +27,22 @@ Release 1.2.1 has no one-file kit. Until release 1.3.0, use the separate modules
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Library loan</title>
-<link rel="stylesheet" href="/src/tokens/tokens.css">
-<link rel="stylesheet" href="/src/styles/page.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.3.0/dist/mugham.css"
+  integrity="sha256-MkP/IeU/09eK+5/HzxBHYPue+qV7VyVBqpcOft4xI2c=" crossorigin="anonymous">
 <main></main>
+<script type="importmap">
+{
+  "imports": {
+    "mugham": "https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.3.0/dist/mugham.js"
+  },
+  "integrity": {
+    "https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.3.0/dist/mugham.js": "sha256-G+qTU6MlcjY9wXfosav5fkryQRffEjmc2HTA/CDmwGk="
+  }
+}
+</script>
 <script type="module">
-import { define } from '/src/components/index.js';
-import { mount, onAction } from '/src/kit.js';
-define();
+import { defineComponents, mount, onAction } from 'mugham';
+defineComponents();
 const card = mount('card', { title: 'Field guide to moss' }, {
   actor: { type: 'agent', id: 'loan-helper' }, parent: document.querySelector('main')
 });
@@ -49,15 +54,13 @@ mount('action-button', { label: 'Renew' }, {
 </html>
 ```
 
-Remove `examples/loan.html` before you run `make check`, because the check lists each example page.
-
 <!-- one-file:end -->
 
 The card shows `Field guide to moss` and `Author: agent, loan-helper`. Press `Renew`. The button shows `Done: The service processed the request.` The example uses a synthetic service. In your application, return the receipt of your API.
 
 The one-file kit comes with release 1.3.0. For CDN limits, a local copy or an inline page, read the [one-file guide](docs/guides/one-file.md).
 
-The 1.3.0 CDN include uses an import map before the first module script. The compatibility data lists support for its `integrity` key from Chrome 127, Firefox 138 and Safari 18. The project tests this check only in Chromium. Chrome 123 through 126 and Safari 17.2 through 17.x can load the kit without the module integrity check. If your page needs checked files in every browser, verify a copy of the release files and serve it from the origin of the page. If your page has a Content Security Policy, permit the inline import map with a nonce or a hash.
+The 1.3.0 CDN include uses an import map before the first module script. Use it only if each browser of your application enforces the `integrity` key of the map. The compatibility data lists this support from Chrome and Edge 127, Firefox 138 and Safari 18. The project tests this check only in Chromium. Chrome and Edge 123 through 126 and Safari 17.2 through 17.x ignore the key and run a changed module. If your application supports these versions, do not use the CDN include. Verify a copy of the release files and serve it from the origin of the page, or put the kit inline. If your page has a Content Security Policy, permit the inline import map with a nonce or a hash.
 
 ### Run the local examples
 
@@ -214,13 +217,13 @@ The kit renders each component in the browser when its JavaScript runs. It does 
 
 ### Browser support
 
-The separate modules load the catalog with JSON import attributes. Use one of these browser versions or a later version. The one-file module has the catalog in its JavaScript.
+The separate modules load the catalog with JSON import attributes. Use one of these browser versions or a later version. The one-file module has the catalog in its JavaScript. The CDN include needs a later version, because an earlier version does not check the integrity of the module.
 
-| Browser | Minimum version |
-|---|---|
-| Chrome and Edge | 123 |
-| Safari | 17.2 |
-| Firefox | 138 |
+| Browser | Minimum version | Minimum version for the CDN include |
+|---|---|---|
+| Chrome and Edge | 123 | 127 |
+| Safari | 17.2 | 18 |
+| Firefox | 138 | 138 |
 
 The checks of the project run in one pinned version of Chrome. They do not test the other browsers.
 

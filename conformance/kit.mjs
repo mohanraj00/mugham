@@ -1,5 +1,6 @@
 // The driver of a kit for conformance/run.py. It reads one request on each input line and writes one answer line.
 // conformance/README.md gives the format. The first argument is the folder of the kit.
+import { lstatSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -21,13 +22,12 @@ const { contractDiagnostics, contractErrors, fillDiagnostics, fillErrors } = awa
 const { resolveContract, resolveContractDiagnostics } = await load('src/render/resolve.js');
 const { readEnvelope, readStream } = await load('src/envelope/envelope.js');
 const { memoryStore, openQueue } = await load('src/offline/queue.js');
-const { arrangeDiagnostics, arrangeErrors } = await load('src/render/arrange.js');
 
-// A kit before release 1.3.0 has no compose level. Run such a kit with --since.
-const { composeDiagnostics } = await load('src/render/compose.js').catch((error) => {
-  if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
-  return {};
-});
+// A kit before release 1.2.0 has no arrange level, and a kit before release 1.3.0 has no compose level. Run such a
+// kit with --since. If the module is there but does not load, also as a broken link, the error stops the driver.
+const loadLater = (path) => bundled || lstatSync(new URL(path, kit), { throwIfNoEntry: false }) ? load(path) : {};
+const { arrangeDiagnostics, arrangeErrors } = await loadLater('src/render/arrange.js');
+const { composeDiagnostics } = await loadLater('src/render/compose.js');
 
 const coded = (issues) => ({
   errors: issues.map(({ message }) => message),

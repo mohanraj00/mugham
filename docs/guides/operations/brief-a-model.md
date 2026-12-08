@@ -1,10 +1,10 @@
 # Brief a model
 
-Release: v1.2.1
+Release: v1.3.0
 
 ## Purpose
 
-Tell a model how to fill the components that the page permits. `brief` gives a short text for the instructions. `toolSchema` gives the JSON Schema for the tool definition. Both come from the contracts, so they agree with each other and with the fill check. The helper `brief` and the options `values` and `bound` are experimental. They come after release 1.2.1.
+Tell a model how to fill the components that the page permits. `brief` gives a short text for the instructions. `toolSchema` gives the JSON Schema for the tool definition. Both come from the contracts, so they agree with each other and with the fill check. The helper `brief` and the options `values` and `bound` are experimental. They are new in release 1.3.0.
 
 ## API call
 

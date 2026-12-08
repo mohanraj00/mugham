@@ -1,6 +1,6 @@
 # Design
 
-Release: v1.2.1
+Release: v1.3.0
 
 This guide tells an application author how the look of a kit page stays consistent. A fill gives data only. The page gives the theme, and the kit gives the layout and the visual rules. The [theme guide](theme.md) gives each token and each part. This guide gives the parts that keep a look the same across screens: the theme packs, the gallery, the screenshot check, the token scales and the composition rules.
 

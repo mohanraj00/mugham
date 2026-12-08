@@ -1,6 +1,6 @@
 # Guides
 
-Release: v1.2.1
+Release: v1.3.0
 
 If you are new to the kit, start with the [tutorial](../../examples/tutorial/README.md) and build a loan desk in nine steps. Read the [book](../book/README.md) for the concepts and their reasons. Use the [operation pages](#operations) as the API reference.
 

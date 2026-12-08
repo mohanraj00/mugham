@@ -1,6 +1,6 @@
 # Read an offline source
 
-Release: v1.2.1
+Release: v1.3.0
 
 ## Purpose
 

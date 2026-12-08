@@ -21,6 +21,9 @@ DOCS = ('README.md', 'docs/guides/one-file.md')
 TUTORIAL_DOC = 'examples/tutorial/README.md'
 TUTORIAL_STARTER = 'examples/tutorial/starter/index.html'
 TUTORIAL_CHECKPOINT = 'examples/tutorial/checkpoint.js'
+# An earlier supported browser ignores the integrity values of an import map.
+OPEN = ('Open it in Chrome or Edge 127, Firefox 138, Safari 18 or a later version. An earlier version can run the online'
+        ' module without its integrity check.')
 BLOCK = re.compile(r'(?<=<!-- one-file:start -->\n).*?(?=<!-- one-file:end -->)', re.S)
 TUTORIAL_ASSETS = re.compile(r'  <!-- tutorial-assets:start -->\n.*?  <!-- tutorial-assets:end -->\n', re.S)
 HAZARD = re.compile(r'</script|<!--', re.I | re.ASCII)
@@ -463,7 +466,7 @@ def include(base, files):
     integrity = {name: integrity_value(data) for name, data in files.items()}
     module = base + '/mugham.js'
     import_map = json.dumps({'imports': {'mugham': module}, 'integrity': {module: integrity['mugham.js']}}, indent=2)
-    return f'''Save this page as `loan.html`. Open it in a browser.
+    return f'''Save this page as `loan.html`. {OPEN}
 
 ```html
 <!doctype html>
@@ -534,7 +537,7 @@ def release_files(root, files, *, prepare=False, required=False):
     base = f'https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v{release}'
     blocks = dict.fromkeys(DOCS, include(base + '/dist', files))
     starter = tutorial_page(base, files, tracked.text(TUTORIAL_STARTER), tracked.read(TUTORIAL_CHECKPOINT))
-    blocks[TUTORIAL_DOC] = f'Save this page as `loan-desk.html`. Open it in a browser.\n\n```html\n{starter}```\n\n'
+    blocks[TUTORIAL_DOC] = f'Save this page as `loan-desk.html`. {OPEN}\n\n```html\n{starter}```\n\n'
     docs = {}
     for name, content in blocks.items():
         source = tracked.text(name)

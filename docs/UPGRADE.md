@@ -1,6 +1,86 @@
 # Upgrade guide
 
-This guide has four parts. The first part is for a consumer that uses release 1.2.0. The second part is for a consumer that uses release 1.1.0. The third part is for an application, an adapter or a service dashboard that uses release 1.0.0. The fourth part is for a consumer that uses release 0.9.0. Do the parts from your release up, for example the fourth part, then the third part, then the second part, then the first part. The [compatibility statement](COMPATIBILITY.md) tells which items are stable.
+This guide has five parts. The first part is for a consumer that uses release 1.2.1. The second part is for a consumer that uses release 1.2.0. The third part is for a consumer that uses release 1.1.0. The fourth part is for an application, an adapter or a service dashboard that uses release 1.0.0. The fifth part is for a consumer that uses release 0.9.0. Do the parts from your release up. For example, from release 1.1.0, do the third part, then the second part, then the first part. The [compatibility statement](COMPATIBILITY.md) tells which items are stable.
+
+## Upgrade from release 1.2.1 to release 1.3.0
+
+Release 1.3.0 is a minor release. It removes no stable item of release 1.2.1, and it changes no stable shape. A page that uses the kit as the docs say needs no change. The steps below tell what to check. Each step says if it is necessary.
+
+### 1. Check the list of files of your service worker
+
+If your service worker has its own list of kit files, add the new files that your modules import. For example, the kit texts are in `src/locale.js` and `src/locale/texts.json`. Read the list of requests of your page, or take the list from the example worker. Also change `version` in `mughamOffline.serve`, so that the new worker fills a new cache and the active worker keeps its own cache. If you do not have such a list, no step is necessary.
+
+### 2. Change your own Compose cases
+
+This step is necessary only if you wrote composition cases at the Compose level for release 1.2.1. Change each one to the new format of [cases/README.md](../cases/README.md), and add `{ "check": "kit-compose" }` to its `checks`. The runner stops with the exit code 2 for a Compose case with no such check.
+
+### 3. Include the kit with one file (optional)
+
+Copy the stylesheet link and the import map from the [include guide](guides/one-file.md). Put the map before the first module script, and import from `mugham`. Use the CDN include only with Chrome or Edge 127, Firefox 138, Safari 18 or a later version, because an earlier version does not check the module. For the earlier versions, serve a verified copy of the two files from the origin of the page, or put the kit inline. `define` of the components has the name `defineComponents`, `define` of the thread has the name `defineThread`, and `read` of the offline source has the name `readOfflineSource`. Serve the offline service worker from the origin of the page.
+
+### 4. Use the error codes (optional)
+
+1. Use `checkFill(value)` where your application counts or handles fill errors by type. Use the `message` of each error for display.
+2. To ask a model to correct a fill, pass the errors to `correction(errors, { maxErrors: 5 })`.
+
+### 5. Bind checked values (optional, experimental)
+
+1. Add `values` to the surface declaration. Give each value a `label` and a `meaning`. If two values have the same meaning, set `subject` on each.
+2. Add `bound` to the region or the area, for example `{ "fact.value": ["fee-due"] }`. A `fact` of the catalog takes a binding only with this key, because its contract gives no meanings. The field then also refuses text that a model writes.
+3. Give the same `values` and `bound` to `toolSchema` or `brief`, so that the model knows the bindings.
+
+### 6. Let a model compose an area (optional, experimental)
+
+1. Add `data-mu-region` to the element of the area and put the fallback view in it. Add `data-mu-fixed` to each element that no tree can change.
+2. Declare the area in `compose`, the fixed regions in `fixed` and the permitted columns in `sources`. Bind each source and each follow-up at or above the area before the first tree.
+3. Give each tree to `surface.compose`. If the result has `late-result`, discard the tree. If it has `page-state`, the same tree can be valid later. For the other codes, use `correction`.
+
+[Compose an area](guides/operations/compose-an-area.md) gives an example.
+
+### 7. Group rows and open a row (optional)
+
+Use the contract version `1.2.0` in a bound `table` or `data-grid` fill. To group rows at the start, set `source.view.group` to `{ "column": "status" }`. To open one row, bind a key column and set `source.view.expand` to `{ "key": "L-7" }`. Include the columns that the person can read in `source.columns`, because the details of a row show only these columns.
+
+The view groups the rows before it makes the pages. The rows of a closed group do not count toward the page size. A row opens only on the page that shows it. To open a row at the start, select its page in `source.view.page` and leave its group open.
+
+### 8. Bind a session (optional, experimental)
+
+If more than one person or workspace uses the same page, read the [session contract](contracts/session.md) before you bind a session.
+
+1. Bind the session on the root of the page before you show data of a person: `bindSession(root, { value, read })`.
+2. Give `{ session: value }` to each `thread.push`, `surface.arrange` and `surface.compose` call, with the value of the call that started the result.
+3. Call `session.change(next)` on a switch and `session.end()` at a sign-out. After a sign-out, `read` must give `null`.
+4. After a change, connect the queue of the new principal, bind each source with `rows` again, call `surface` again and fill again the elements that the page filled.
+5. Do not keep a draft of a person only in a kit field, because a change removes the typed text. Put a thread and the components that send follow-ups to it below the same session.
+6. Send the page with `Cache-Control: no-store`, or change the session on `pageshow` with `persisted`.
+7. For several tabs, take a Web Locks lock. In the lock, write the shared record, then call `session.change(next)` for a switch or `session.end()` for a sign-out. In each other tab, make the same call on the `storage` event of the record. `session.change(null)` gives an error and does not end the session.
+
+### 9. Keep and show a replay (optional, experimental)
+
+Read the [replay contract](contracts/replay.md).
+
+1. After the first page of each source is open, call `captureReplay(target, { versions, theme })`. For a message of a thread, the message must be final. Call `captureReplay(thread, { messageId, versions, theme })`.
+2. If `errors` is empty, keep `record` in a store that a model or another person cannot change. Keep a digest of its JSON text apart from the record.
+3. Before a replay, check the access of the person and compare the digest.
+4. Define the kit elements, then call `showReplay(parent, record, { theme })`. Import it from `mugham` if the page uses the one-file kit, or from `src/replay/show.js` if the page uses the separate modules. Do not use the two on one page, because each copy of the kit has its own sessions. With a session bound above `parent`, also give `session`, with the value from the start of the request.
+5. Name a registered component in `components` only if its code reads no page data and calls no service.
+
+### 10. Show the kit in the language of the page (optional, experimental)
+
+Call `setLocale(locale, { texts, timeZone })` before `define`. `kitTexts()` gives the English table, and the [kit texts](contracts/texts.md) list the keys. With a locale, a number and a date show in the form of the locale. [Set a locale](guides/operations/set-a-locale.md) gives an example.
+
+### 11. Run the conformance set
+
+The manifest names release `1.3.0`. Update the kit and the conformance set together. The new cases have `since` `1.3.0`. To run only the cases of release 1.2.1 and the earlier releases, give `--since 1.2.1`.
+
+For a second validator, do these steps:
+
+1. In the kinds `contract` and `short`, check the contract keys `model_text`, `bind`, `format` and `currency`.
+2. In the kinds `fill` and `arrange`, apply the rules of the bound fields.
+3. Add the kind `compose`, which checks a compose tree with the same rules. If your validator does not have it, select its kinds with `--kind`.
+4. To compare the error codes, add `errorCodes` to the answers and give `--codes`.
+
+For a kit of release 1.2.1 or earlier, do not give `--codes`. The earlier cases also have expected codes, and such a kit gives only texts.
 
 ## Upgrade from release 1.2.0 to release 1.2.1
 

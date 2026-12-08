@@ -1,6 +1,6 @@
 # Compatibility statement
 
-This statement applies from release 1.0.0. It tells you which changes a patch release, a minor release and a major release can make. Before release 1.0.0, a 0.x release can change each item. The [changelog](../CHANGELOG.md) gives the upgrade steps of each 0.x release. The [upgrade guide](UPGRADE.md) gives the steps from release 0.9.0 to release 1.0.0, from release 1.0.0 to release 1.1.0, and from release 1.1.0 to release 1.2.0.
+This statement applies from release 1.0.0. It tells you which changes a patch release, a minor release and a major release can make. Before release 1.0.0, a 0.x release can change each item. The [changelog](../CHANGELOG.md) gives the upgrade steps of each 0.x release. The [upgrade guide](UPGRADE.md) gives the steps from release 0.9.0 to release 1.0.0, from release 1.0.0 to release 1.1.0, from release 1.1.0 to release 1.2.0, from release 1.2.0 to release 1.2.1, and from release 1.2.1 to release 1.3.0.
 
 [Decision 0008](decisions/0008-stable-contract.md) gives the design, the reason for each item and the owner answers.
 
@@ -56,6 +56,24 @@ A major release is necessary for these changes:
 ### A security fix
 
 A security fix can refuse an input that the kit accepted before. It can come in a patch release or a minor release. The changelog lists it under `Security`, with the steps for a consumer.
+
+## Release 1.3.0
+
+Release 1.3.0 is a minor release. It removes no stable item and gives no stable item a new name. It changes no value of `catalog/schema/defaults.json`, no `guardrail` value and no refusal text of a page with no locale. This list gives each change of the release. An experimental item is not a stable item. It can change in a minor release, and the changelog lists each change.
+
+- **The error codes.** Each validation error of a fill, a contract, Arrange and Compose has a code. Compatible: the code list is new. A minor release can add a code. It cannot change or remove a code. `checkFill` and `correction` are new stable functions. `validateFill` and `validateArrange` still give lists of texts.
+- **Bound values.** The parts `bound`, `model-mark`, `subject` and `unit` of `mu-card` are new guardrail parts. Compatible: a minor release can add a declared part. The contract keys `model_text` and `bind`, and the keys and options `values` and `bound`, are experimental. A page with no `values` accepts the same fills and shows the same content. In an arrange fill, a bind object is still refused, with the same path and a more exact text.
+- **Compose.** The parts `caption` and `model-mark` of `mu-stack`, `mu-grid` and `mu-tabs` are new guardrail parts. They show only with `values`. The data fields and the versions of the three contracts do not change. The surface keys `compose`, `fixed` and `sources`, the attribute `data-mu-fixed`, `surface.compose`, `surface.areas`, `validateCompose` and the schema `docs/contracts/compose-v1.schema.json` are experimental. In the surface declaration, `regions` is optional if `compose` is present. A page with no `compose` needs no change.
+- **The model brief.** `brief` and the options `values` and `bound` of `describe` and `toolSchema` are experimental. With no options, a schema has no binding. It can have the new view operations of `table` and `data-grid`, and a description for a field with a `format`. The text of a brief can change in a minor release.
+- **Group and expand.** `table` and `data-grid` accept the view operations `group` and `expand` on a bound source, and their contracts have the version `1.2.0`. They add the parts `group`, `group-toggle` and `expand`. The operations are in the existing field `source.view`. Compatible: a minor release can add an optional data key and a declared part. A bound fill of version `1.2.0` shows the Group by control and, for a source with a key, the Details buttons. `fill` and `mount` use the newest contract version. A fill of an earlier version with none of the two operations keeps its start view and its controls. In the view engine, the groups now come before the pages, and the details of a row have only the columns of the fill. No catalog contract of release 1.2.1 permits the two operations.
+- **The session change.** The [session contract](contracts/session.md), `bindSession`, the `session` object, the event `mu-session-discard` and the option `session` of `thread.push`, `surface.arrange` and `surface.compose` are experimental. With no session bound, each stable item works as in release 1.2.1. The contract gives the rules of a page that binds a session.
+- **The replay record.** The [replay contract](contracts/replay.md), the record format 1 with its schema `src/replay/record-v1.schema.json`, `captureReplay`, `validateReplay`, `showReplay` and the element `mu-replay` are experimental.
+- **The locale.** The key names of the kit texts, their placeholders and their plural types are stable from this release ([kit texts](contracts/texts.md)). A later release can add a key. `setLocale`, `kitTexts`, `formatValue`, the option `timeZone`, and the keys `format` and `currency` are experimental ([locale contract](contracts/locale.md)). The text of a formatted value comes from `Intl` and can change with the browser version. Do not compare or store it. With no locale, the texts of the kit do not change.
+- **The one-file kit.** The entry module `src/mugham.js` and the release files `mugham.js` and `mugham.css` are new. A name of the entry module is stable if the same function is stable in its separate module. The new names `defineComponents`, `defineThread` and `readOfflineSource` are stable. The stable exports of the separate modules keep their paths and their names. Four exports that were not stable items are removed: `REFUSED_REASON` and `REFUSED_NEXT` of `src/render/dom.js`, `RICH_TEXT_EDIT_LIMIT` of the rich text modules and `cellText` of `src/render/source-view.js`. The first three texts are now the keys `refusal.reason`, `refusal.next` and `rich_text.limit` of the kit texts.
+- **The composition cases.** The case format and the runner `tools/run_cases.py` are not stable items. The Compose level has a new format, and a report of the draft format does not compare with a new report.
+- **The conformance set.** The manifest names release `1.3.0`. The release adds the kind `compose` with 52 cases, 18 arrange cases of the bound values, 17 contract cases, 2 fill cases and 1 short form case, each with `since` `1.3.0`. The cases also have the expected error codes. The runner compares them only with `--codes`. The snapshot `surface/exports.json` lists the experimental exports of `src/kit.js` apart from the stable exports. `bindFollowUp` and `validateFollowUp` move to that list, because they are not stable items since release 1.2.0. Compatible: a minor release adds cases, and it does not change the expected paths of an earlier case.
+
+The book, the tutorial, the cookbook and the examples are new and are not stable items.
 
 ## Release 1.2.1
 
@@ -119,7 +137,7 @@ The same rule applies to each nested fill, for example each node of a rich text 
 
 ## The validator errors
 
-Each validator error starts with a path, for example `data.title`, then `: `, then words for a person. The path is stable. The words after the path are provisional. Match the path in a test, not the full text. [The schema guide](../catalog/schema/README.md#error-paths) gives the grammar of a path.
+Each validator error starts with a path, for example `data.title`, then `: `, then words for a person. The path is stable. The words after the path are provisional. From release 1.3.0, each error also has a stable code, which `checkFill` gives. Match the path or the code in a test, not the full text. [The schema guide](../catalog/schema/README.md#error-paths) gives the grammar of a path.
 
 The refusal that a person sees is a different item. Its sentence, its next step and its label `Technical details` are stable.
 
@@ -260,6 +278,9 @@ The number value of a revision is provisional. Compare two revisions only for eq
 - `readEnvelope`, `fillErrors`, `authorErrors`, `register` and `queueFill`.
 - The helpers of `src/kit.js`: `fill`, `createKit`, `mount`, `onAction`, `queueActions`, `validateFill`, `describe`, `toolSchema` and `createRunSteps`.
 - From release 1.2.0, `surface` and `validateArrange` of `src/kit.js`, the surface declaration and the arrange fill, with the rules of the [tree contract](contracts/tree.md) for Arrange.
+- From release 1.3.0, `checkFill` and `correction` of `src/kit.js`, and the list of the error codes.
+- From release 1.3.0, the entry module `src/mugham.js` with `defineComponents`, `defineThread`, `readOfflineSource` and each name that is stable in its separate module.
+- From release 1.3.0, the key names of the kit texts, their placeholders and their plural types.
 
 These functions are stable for the names and the argument shapes that the docs give.
 

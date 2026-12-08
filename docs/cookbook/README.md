@@ -13,7 +13,7 @@ You can also select a question and use **Load sample** to try an example without
 
 ## Use an answer in your own page
 
-The one-file kit comes with release 1.3.0. Use the pinned CDN stylesheet and import map with both integrity values from the [include guide](../guides/one-file.md). You can use these files without a checkout.
+The one-file kit comes with release 1.3.0. Use the pinned CDN stylesheet and import map with both integrity values from the [include guide](../guides/one-file.md#use-the-one-file-kit). The guide gives the necessary browser versions. You can use these files without a checkout.
 
 Save the [full Library desk page](../../examples/cookbook/own-page.html). The repository file maps `mugham` to the source module. Only the head is different. Replace the two local stylesheets, the import map, and the example frame script with the CDN include.
 
