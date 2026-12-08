@@ -18,8 +18,7 @@ const reader = document.getElementById('current-reader');
 const notice = document.getElementById('session-result');
 reader.textContent = first.label;
 
-function answer(prefix, text, value) {
-  const messageId = prefix;
+function answer(messageId, text, value) {
   for (const event of [
     { type: 'TEXT_MESSAGE_START', messageId, metadata: { mugham: { actor: helper } } },
     { type: 'TEXT_MESSAGE_CONTENT', messageId, delta: text },

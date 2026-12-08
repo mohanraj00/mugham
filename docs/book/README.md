@@ -1,8 +1,8 @@
 # The Mugham book
 
-Build a library loan desk one step at a time. Start with the first chapter and read the chapters in order. Use the [glossary](glossary.md) for terms and the [operation pages](../guides/README.md#operations) for API details. The [loan desk example](../../examples/book/README.md) gives the planned steps.
+Build a library loan desk one step at a time. Start with the first chapter and read the chapters in order. Use the [glossary](glossary.md) for terms and the [operation pages](../guides/README.md#operations) for API details. The [loan desk example](../../examples/book/README.md) lists the files of each step.
 
-The book keeps the seven parts in the issue order. First you learn how the page shows one answer. Then you use answers in a conversation, let a person act on them, and add data from the application. With those parts in place, you can let the model arrange part of a screen and check how the result looks and works. The last part applies these lessons to a deployed application.
+The book has seven parts. First you learn how the page shows one answer. Then you use answers in a conversation, let a person act on them, and add data from the application. With those parts in place, you can let the model arrange part of a screen and check how the result looks and works. The last part applies these lessons to a deployed application.
 
 ## Part 1. Foundations
 

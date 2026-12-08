@@ -73,7 +73,17 @@ export function renewalHandler(service, log) {
 }
 ```
 
-Copy the `renewalHandler` import from the [full page script](../../examples/book/10-loan-desk.js). Replace the chapter 9 `onAction` call with the event log code and the new handler.
+Start the [full page script](../../examples/book/10-loan-desk.js) with the imports of chapter 9 and add `renewalHandler`.
+
+<!-- source: examples/book/10-loan-desk.js -->
+```js
+import './04-loan-desk.js';
+import { mount, onAction } from '../../src/kit.js';
+import { loanService } from './09-renewal-service.js';
+import { renewalHandler } from './10-receipts.js';
+```
+
+Replace the chapter 9 `onAction` call with the event log code and the new handler. The new call makes the loan service, so remove the `service` constant of chapter 9.
 
 <!-- source: examples/book/10-loan-desk.js -->
 ```js

@@ -12,7 +12,7 @@ The kit release version and the component's [contract version](glossary.md#contr
 
 ## Try a fill from another version
 
-The card on this branch has contract version `1.1.0`. The same fields can appear in a saved fill labeled `1.0.0`. The kit can check that fill with its newer card contract because the rules allow the earlier minor version. If the fill claims `1.2.0`, that version can use fields or rules the card cannot know. The kit refuses the version even if the fields in that particular fill are familiar.
+The card in this checkout has contract version `1.1.0`. The same fields can appear in a saved fill labeled `1.0.0`. The kit can check that fill with its newer card contract because the rules allow the earlier minor version. If the fill claims `1.2.0`, that version can use fields or rules the card cannot know. The kit refuses the version even if the fields in that particular fill are familiar.
 
 Copy the chapter 24 page to `25-loan-desk.html` and change the script path. Add a version selector in the [complete page](../../examples/book/25-loan-desk.html). The element keeps the same actor, title, date and label when the person selects another version.
 

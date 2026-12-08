@@ -37,6 +37,16 @@ In the [full script](../../examples/book/14-loan-desk.js), keep the same answer 
 
 <!-- source: examples/book/14-loan-desk.js -->
 ```js
+import './12-loan-desk.js';
+import { bindFollowUp } from '../../src/kit.js';
+import { define } from '../../src/thread/index.js';
+import { showLoanData } from './13-loan-data.js';
+```
+
+Then add the bindings.
+
+<!-- source: examples/book/14-loan-desk.js -->
+```js
 define();
 const region = document.getElementById('loan-data');
 const thread = document.getElementById('row-thread');

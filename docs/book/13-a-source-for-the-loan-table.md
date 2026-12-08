@@ -45,7 +45,7 @@ import { showLoanData } from './13-loan-data.js';
 showLoanData(document.getElementById('loan-data'));
 ```
 
-Start the [shared data script](../../examples/book/13-loan-data.js) with the actor and the three fixture rows. Keep `helper` exported so chapters 17 and 24 can import the same actor. Copy the rest of the shared script with the count, `showLoanData` and the local `mu-open` handler.
+Start the [shared data script](../../examples/book/13-loan-data.js) with the actor and the three fixture rows. Keep `helper` exported so later chapters can import the same actor. Copy the rest of the shared script with the count, `showLoanData` and the local `mu-open` handler.
 
 <!-- source: examples/book/13-loan-data.js -->
 ```js

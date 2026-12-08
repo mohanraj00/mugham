@@ -10,7 +10,7 @@ A [case](glossary.md#case) gives a question, a level of control, a policy, the a
 
 The [case runner](glossary.md#case-runner) reads the case and starts the command you give it. It sends the question, level, policy and binding information to the command on standard input. The command gives one JSON value on standard output. The request omits the checks, any example answer and the tool names of action bindings. The command can return a saved answer, as in this lesson. The runner does not need a model.
 
-The Compose check in the runner calls `validateCompose` from the branch's kit. It can check the contract and the declaration without the browser. The runner gives that check a placeholder for each bound value, because the output names the binding. The case does not carry the displayed figure or any register rows. Other checks count components or look for the declared binding names and columns. The runner cannot confirm whether the page's source returned rows or whether a person found a real button.
+The Compose check in the runner calls `validateCompose` from the kit in the same checkout. It can check the contract and the declaration without the browser. The runner gives that check a placeholder for each bound value, because the output names the binding. The case does not carry the displayed figure or any register rows. Other checks count components or look for the declared binding names and columns. The runner cannot confirm whether the page's source returned rows or whether a person found a real button.
 
 ## Use the case with two fixed outputs
 
@@ -91,7 +91,7 @@ The [scores fixture](../../examples/book/18-case-scores.json) records the two me
 }
 ```
 
-Copy the chapter 17 page to `18-loan-desk.html` and change the module path. Add the score section in the [full page](../../examples/book/18-loan-desk.html). The [script](../../examples/book/18-loan-desk.js) loads the same controls and displays the checked scores. This page lets you compare a view of each tree with the recorded result. It reads the fixture without running a command in the browser.
+Copy the chapter 17 page to `18-loan-desk.html` and change the module path. Add the score section after the adaptive answer, as in the [full page](../../examples/book/18-loan-desk.html). The [script](../../examples/book/18-loan-desk.js) imports the chapter 17 script for the same controls. It imports the checked scores from the JSON file and displays them. This page lets you compare a view of each tree with the recorded result. It reads the fixture without running a command in the browser.
 
 <!-- source: examples/book/18-loan-desk.html -->
 ```html
@@ -103,6 +103,9 @@ Copy the chapter 17 page to `18-loan-desk.html` and change the module path. Add 
 
 <!-- source: examples/book/18-loan-desk.js -->
 ```js
+import './17-loan-desk.js';
+import scores from './18-case-scores.json' with { type: 'json' };
+
 const results = document.getElementById('case-results');
 for (const [variant, { case_score, check_score }] of Object.entries(scores)) {
   const item = document.createElement('li');

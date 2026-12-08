@@ -48,7 +48,7 @@ Use the chapter 21 page for the appearance and answer sections. Copy the five se
 | Scores for the fixed answers | `score-heading`, `case-results` |
 | Renew River maps offline | `production-root`, `queue-heading`, `connection-state`, `go-online`, `age-queue`, `queued-renewal`, `pending-actions` |
 
-Change the page to load the [chapter 22 script](../../examples/book/22-loan-desk.js) and add the new renewal section. The earlier renewal for *Tide tables* still uses the fixture from part 3.
+Change the page to load the [chapter 22 script](../../examples/book/22-loan-desk.js) and add the new renewal section after the score section. The earlier renewal for *Tide tables* still uses the fixture from part 3.
 
 <!-- source: examples/book/22-loan-desk.html -->
 ```html

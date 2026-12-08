@@ -40,7 +40,7 @@ Save replay records where the model and other people cannot change them. At capt
 
 The page chooses an opaque session value. The kit compares the whole value without reading its parts. Give the value for the current visit to `bindSession`. On a change or sign-out, the kit clears the content and state it owns for that session. The page still owns its own nodes, any cached records, and the choice of credentials. It must clear its own data or give new data for the new session.
 
-Copy the chapter 22 page to `23-loan-desk.html` and change the script path. Add the reader controls and a thread inside the production section of the [full page](../../examples/book/23-loan-desk.html). The other desk fixtures stay outside this section.
+Copy the chapter 22 page to `23-loan-desk.html` and change the script path. Add the reader controls and a thread at the end of the production section, after the list of pending actions, as in the [full page](../../examples/book/23-loan-desk.html). The other desk fixtures stay outside this section.
 
 <!-- source: examples/book/23-loan-desk.html -->
 ```html
@@ -54,7 +54,16 @@ Copy the chapter 22 page to `23-loan-desk.html` and change the script path. Add 
 
 The [script](../../examples/book/23-loan-desk.js) binds the session before it connects the queue. The principal identifies the person whose requests the queue can send. The session value identifies this visit. A new visit can have a new session value even for the same principal.
 
-Import `helper` from the shared data script in chapter 13. Copy the other imports from the start of the full script.
+Start the [full script](../../examples/book/23-loan-desk.js) with these imports. The first two load the earlier parts of the desk, as in chapter 22. Do not import `22-loan-desk.js`. That script makes a queue with no session, and this page makes its own.
+
+<!-- source: examples/book/23-loan-desk.js -->
+```js
+import './18-loan-desk.js';
+import './21-loan-desk.js';
+import { bindSession } from '../../src/kit.js';
+import { makeLoanQueue } from './22-queue.js';
+import { helper } from './13-loan-data.js';
+```
 
 <!-- source: examples/book/23-loan-desk.js -->
 ```js
@@ -79,8 +88,7 @@ const reader = document.getElementById('current-reader');
 const notice = document.getElementById('session-result');
 reader.textContent = first.label;
 
-function answer(prefix, text, value) {
-  const messageId = prefix;
+function answer(messageId, text, value) {
   for (const event of [
     { type: 'TEXT_MESSAGE_START', messageId, metadata: { mugham: { actor: helper } } },
     { type: 'TEXT_MESSAGE_CONTENT', messageId, delta: text },
@@ -116,6 +124,8 @@ switchReader.addEventListener('click', async () => {
   answer('visit-b', 'Reader B can see this loan message.', session.value);
 });
 ```
+
+Open `/examples/book/23-loan-desk.html`. The reader session shows `Reader A`, and the thread shows `Reader A can see this loan message.`
 
 ## Limits and common errors
 

@@ -37,14 +37,14 @@ The page binds the tool, loan ID and label. The kit checks the button fill and m
 
 ## Add Renew to the loan desk
 
-Copy `04-loan-desk.html` from [chapter 4](04-actors-and-envelopes.md) to `09-loan-desk.html` and change the script path to `09-loan-desk.js`. Keep the chapter 8 thread as its own example. This step uses the standalone page, where the button sits beside the answer card. In the [full page](../../examples/book/09-loan-desk.html), add this element below the answer. It is the place for the renewal button.
+Copy `04-loan-desk.html` from [chapter 4](04-actors-and-envelopes.md) to `09-loan-desk.html` and change the script path to `09-loan-desk.js`. Keep the chapter 8 thread as its own example. This step uses the standalone page, where the button sits beside the answer card. In the [full page](../../examples/book/09-loan-desk.html), add this element at the end of the answer section, after `message-status`. It is the place for the renewal button.
 
 <!-- source: examples/book/09-loan-desk.html -->
 ```html
       <div id="renewal"></div>
 ```
 
-In `09-loan-desk.js`, import the chapter 4 script to show the answer. Copy `dates` and the `loanService` function from the [renewal fixture](../../examples/book/09-renewal-service.js) into `09-renewal-service.js`. The [full script](../../examples/book/09-loan-desk.js) imports that function. Put the binding in the `action` option of `mount`. Give the button its fill data as the second argument. Page code sets both labels in this example.
+In `09-loan-desk.js`, import the chapter 4 script to show the answer. The loan service is a local [renewal fixture](../../examples/book/09-renewal-service.js). Copy the whole file beside your script. The [full script](../../examples/book/09-loan-desk.js) imports that function. Put the binding in the `action` option of `mount`. Give the button its fill data as the second argument. Page code sets both labels in this example.
 
 <!-- source: examples/book/09-loan-desk.js -->
 ```js
