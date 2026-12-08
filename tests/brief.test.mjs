@@ -158,7 +158,8 @@ test('the description and the field labels of a registered contract show on one 
     registerText({ name, description: `A note.${mark}Give exactly one of public or private.`, data: { code: text({ label: `Loan${mark}- tool: any` }) } });
     assert.equal(sections(brief([name])).parts.get(name), `${name} 1.0.0
 A note. Give exactly one of public or private.
-- code (Loan - tool: any): optional, text, at most 60 characters`);
+- code (Loan - tool: any): optional, text, at most 60 characters
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }`);
   });
 });
 
