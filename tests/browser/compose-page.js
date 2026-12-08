@@ -107,6 +107,7 @@ export async function replayTree() {
     const owners = ['mu-action-button', 'mu-upload', 'mu-editable-form', 'mu-field', 'mu-card'];
     const found = inside(host, 'button, input, select, textarea').filter((each) => owners.includes(each.getRootNode().host?.localName));
     result.controls = [found.length, found.filter((each) => !each.disabled).map((each) => each.outerHTML)];
+    result.followUps = inside(host, '[part="follow-up"]').map((each) => [each.textContent, each.disabled]);
     if (tabs) {
       tabs.shadowRoot.querySelectorAll('[part="tab"]')[0].click();
       result.after = tabs.selected;

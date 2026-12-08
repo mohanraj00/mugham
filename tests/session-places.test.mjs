@@ -114,6 +114,7 @@ class Page extends EventTarget {
     return part ? this.getAttribute('part') === part[1] : this.tag === selector;
   }
   querySelectorAll(selector) {
+    if (selector === ':scope > [data-replay]') return this.children.filter((node) => node.dataset.replay !== undefined);
     const [ancestor, ...rest] = selector.split(' ');
     const matches = this.children.flatMap((node) => [...(node.matches(ancestor) ? [node] : []), ...node.querySelectorAll(ancestor)]);
     if (!rest.length) return matches;
@@ -3007,6 +3008,11 @@ test('a capture of an area keeps the tree of the area, also with one component, 
   assert.deepEqual(on.compose({ compose: 'answer', root: fill('card', { title: 'One' }) }), []);
   const one = take({ node: region }).record.content;
   assert.deepEqual([one.kind, one.root.data], ['compose', { title: 'One' }]);
+  // The record gives the area as it shows now. The compare reads the position of the elements, not their fills.
+  const [shownCard] = region.children;
+  shownCard.fill = { ...shownCard.fill, data: { title: 'A new fill' } };
+  const changed = take({ node: region }).record.content;
+  assert.deepEqual([changed.kind, changed.root.data], ['compose', { title: 'A new fill' }]);
   region.replaceChildren(kit.mount('card', { title: 'Page card' }));
   const other = take({ node: region }).record.content;
   assert.deepEqual([other.kind, other.items.map(({ data }) => data.title)], ['arrange', ['Page card']]);
@@ -3285,6 +3291,71 @@ test('a replay of a layout part with a density copies the tokens of the place an
   assert.deepEqual(probes, [['compact', true, true]]);
   assert.deepEqual(set, DENSITY_TOKENS.map((name) => ['[data-mu-density="compact"] {}', name, `value of ${name}`]));
   assert.deepEqual(desk.children.map((node) => node.tag), ['mu-replay']);
+  leave(desk);
+});
+// The record is valid, but the element of the layout part is not defined, or it refuses the fill.
+for (const [how, change] of Object.entries({
+  'is not defined': () => undefined,
+  'refuses its fill': (type) => class extends type { check() { return ['data.label: refused in this test']; } },
+})) {
+  for (const [name, text, left] of [['grid', ['grid 1.1.0', 'card 1.1.0', TEXT, 'card 1.1.0', 'Last'], ['mu-stack', 'mu-card']],
+    ['stack', ['stack 1.1.0', 'card 1.1.0', 'First', 'grid 1.1.0', 'card 1.1.0', TEXT, 'card 1.1.0', 'Last'], []]]) {
+    test(`a ${name} that ${how} at the replay shows as text with each node below it`, () => {
+      const { desk } = open();
+      const tag = `mu-${name}`;
+      const type = elements.get(tag);
+      elements.set(tag, change(type));
+      let replay;
+      try {
+        replay = showReplay(desk, PAST.area, { session: ANA });
+      } finally {
+        elements.set(tag, type);
+      }
+      assert.deepEqual([replay.errors, replay.state], [[], 'partial']);
+      const words = shown(desk);
+      assert.ok(words.includes(`The component ${name} cannot show the stored values.`));
+      assert.deepEqual(deep(desk).map((node) => node.tag).filter((each) => ['mu-stack', 'mu-grid', 'mu-card'].includes(each)), left);
+      let from = 0;
+      for (const word of text) {
+        from = words.indexOf(word, from);
+        assert.ok(from >= 0, `${word}: ${words}`);
+        from += word.length;
+      }
+      for (const title of ['First', TEXT, 'Last']) assert.equal(words.split(title).length, 2, `${title} shows one time`);
+      leave(desk);
+    });
+  }
+}
+test('a replay leaves nothing in the parent if the density read gives an error', () => {
+  const { desk } = open();
+  const value = structuredClone(PAST.area);
+  value.content.root.children[1].data.density = 'compact';
+  const { CSSStyleSheet: Sheet, getComputedStyle: computed } = globalThis;
+  globalThis.CSSStyleSheet = class { cssRules = [{ style: { setProperty() {} } }]; replaceSync() {} insertRule() { return 0; } };
+  globalThis.getComputedStyle = () => { throw new Error('no style'); };
+  try {
+    assert.throws(() => showReplay(desk, value, { session: ANA }), /no style/);
+  } finally {
+    Object.assign(globalThis, { CSSStyleSheet: Sheet, getComputedStyle: computed });
+  }
+  assert.deepEqual(desk.children.map((node) => node.tag), []);
+  leave(desk);
+});
+test('a replay shows the bound value of a known node next to a component that is not available', () => {
+  const { desk } = open();
+  const value = structuredClone(PAST.area);
+  const { root } = value.content;
+  root.children = [{ ...root.children[0], data: { title: 'Loan', facts: [fill('fact', { value: { bind: 'amount_due' } })] } },
+    { component: 'old-panel', version: '1.0.0', data: { amount: 'A stored amount' } }];
+  Object.assign(value.contracts, { fact: CATALOG.fact.version, 'old-panel': '1.0.0' });
+  const bound = { 'fact.value': ['amount-due'], 'old-panel.amount': ['amount-due'] };
+  value.values = [{ at: 'content.root', values: {}, bound }, { at: 'content.root.children[0]', values: due('80.00', 'Loan L-20'), bound }];
+  const replay = showReplay(desk, value, { session: ANA });
+  assert.deepEqual([replay.errors, replay.state], [[], 'partial']);
+  const cards = deep(desk).filter((node) => node.tag === 'mu-card');
+  assert.equal(cards.length, 1);
+  assert.ok(shown(cards[0]).includes('80.00'));
+  assert.ok(shown(desk).includes('A stored amount'));
   leave(desk);
 });
 test('a layout part of a later kit shows its own rows and its children as text', () => {

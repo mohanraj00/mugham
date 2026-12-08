@@ -89,7 +89,7 @@ async function main() {
     step('a record with a tree that is not valid shows only a notice', notice.state === 'refused' && notice.elements === 1
       && notice.words === 'The replay did not show because the record did not match the rules of the replay.', notice);
     step('each action, confirm step, follow-up, upload and form of the tree is not active', full.controls[0] >= 6 && full.controls[1].length === 0
-      && full.confirm === 0, [full.controls, full.confirm]);
+      && equal(full.followUps, [['Ask', true]]) && full.confirm === 0, [full.controls, full.followUps, full.confirm]);
     step('a replay of a tree calls no fetch and sends no event', replay.fetches === 0 && replay.sent.length === 0, [replay.fetches, replay.sent]);
 
     const kept = await call('identity');

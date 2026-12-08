@@ -70,7 +70,7 @@ A fill can name a value of the page with `{ "bind": "<name>" }`. The fill in the
 |---|---|
 | `at` | The path of the fill in the record, for example `content.items[0]`. |
 | `values` | The bindings that the fill names. A binding that the fill does not name is not in the record. A bound value in a closed card is in the record, because the person can open the card on that screen. |
-| `bound` | The meanings that the region permits for each bound field. |
+| `bound` | The meanings that the region or the area permits for each bound field. A key for a component that is not available, or that the record does not use, has no effect. |
 
 ## Make a record
 
@@ -92,15 +92,25 @@ The target is one of these:
 
 Call the function after the first page of each source is open. Before that, the function gives an error. An element with child elements also gives an error, because the page owns the child elements and a fill does not have them.
 
-An area that shows a [compose tree](tree.md#compose) gives a record of the kind `compose` (mohanraj00/mugham#330), also if the tree has only one component. The function compares the elements of the area with the tree that `surface.compose` showed. If the page added, removed or moved an element or a text in the area or in a layout part, or if it changed the slot of a child, the function gives an error. The source of a component in a closed tab must also be open. An area that shows no compose tree has the rules of a region.
+An area that shows a [compose tree](tree.md#compose) gives a record of the kind `compose` (mohanraj00/mugham#330), also if the tree has only one component. The source of a component in a closed tab must also be open. An area that shows no compose tree has the rules of a region.
+
+The record gives the area as it shows now. The function compares the position of the elements with the tree that `surface.compose` showed. It does not compare their fills:
+
+- If the page added, removed or moved an element or a text below the first element of the tree, or added one next to it, the function gives an error.
+- If the slot of a child is not the name of its tab in the present fill of `tabs`, the function gives an error.
+- If the page gave a new fill to an element, the record has the new fill.
+- If the page replaced the first element of the tree, the area shows no compose tree, and the rules of a region apply. The record has the kind `arrange`, and an element with child elements gives an error.
 
 ### The check of a record
 
 The check does not throw. It refuses a record if one of these conditions is true:
 
 - The record has more than 40 levels, 200,000 items, 4,000,000 characters, or 10,000 items in one list or object. The check stops at the limit during the copy.
-- A compose tree has more than 6 levels or more than 60 nodes. The check applies these limits before it reads the nodes. It does not know the smaller limits of the area.
-- A layout part has no child, `tabs` does not have one child for each tab, two tabs have the same name, or a component of the kit that is not a layout part has children. A component that the kit does not know can have children, because it can be a layout part of a later release.
+- A compose tree has more than 6 levels or more than 60 nodes. The check applies these limits after the copy of the record and before the check of the nodes. It does not know the smaller limits of the area.
+- Two nodes of a compose tree have different authors, also if a node shows as text. See "The author and the producer".
+- A node of a compose tree is a component of the kit that a [surface cannot permit](tree.md#compose) in an area: a component with no model content, for example `badge`, or a component with no element of its own, for example `fact`.
+- A layout part of an available version has a bound value or a fill in its data. `tabs` of an available version does not have one child for each tab, or two of its tabs have the same name.
+- A layout part has no child, or a component of the kit that is not a layout part has children. A component that the kit does not know can have children, because it can be a layout part of a later release.
 - A stored row does not agree with a stored filter, or an entry has more rows than one page.
 - A fill, a source reference or a group does not agree with its rules.
 
@@ -124,7 +134,7 @@ With an error, `record` is `null`.
 
 ### The author and the producer
 
-The record obeys the actor rule of the [thread](../../src/thread/README.md). In a message, only a card can name an author that is not the actor of the message. A card in a message of an agent or a system cannot name a person. A producer record obeys the rules of the [envelope](envelope.md). If a record does not obey these rules, the kit refuses it.
+The record obeys the actor rule of the [thread](../../src/thread/README.md). In a message, only a card can name an author that is not the actor of the message. A card in a message of an agent or a system cannot name a person. In a compose tree, each node has the same author, because `surface.compose` gives the actor of the surface to each node. The check cannot find a record in which a person changed each author to the same other author. Thus the application must keep the record safe (see "What the application owns"). A producer record obeys the rules of the [envelope](envelope.md). If a record does not obey these rules, the kit refuses it.
 
 ## Show a record
 
@@ -141,7 +151,7 @@ The record obeys the actor rule of the [thread](../../src/thread/README.md). In 
 
 1. A component with a source shows only the stored rows. The kit does not read the source of the page and never calls its `fetch`.
 2. Each action, follow-up, upload, field, form, confirm step, filter, Group by control, group button, Details button and link shows as not active.
-3. No kit event of the replay reaches the page.
+3. No kit event of the replay reaches the page. A native event of the browser, for example the `click` on a tab, can reach the page.
 4. A person can change only the order and the page of the stored rows, select a tab, and open and close the parts of a component.
 5. If the source had more rows than the record, a line gives the two counts.
 6. A sort changes the order of the rows in each group. The groups keep their stored order.

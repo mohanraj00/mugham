@@ -4,7 +4,7 @@
 import SCHEMA from './record-v1.schema.json' with { type: 'json' };
 import { BOUND_CONTEXT, bindingErrors, boundDiagnostics, contextOf, isBindValue } from '../render/bind.js';
 import { producerErrors } from '../envelope/envelope.js';
-import { LAYOUT_PARTS, MAX_TREE_DEPTH, MAX_TREE_NODES, childListDiagnostics, limitDiagnostics, tabsDiagnostics } from '../render/compose.js';
+import { LAYOUT_PARTS, MAX_TREE_DEPTH, MAX_TREE_NODES, childListDiagnostics, limitDiagnostics, nodeProblem, tabsDiagnostics } from '../render/compose.js';
 import { diagnostic, errorTexts } from '../render/diagnostics.js';
 import { STORED_GROUPS, groupValue } from '../render/group.js';
 import { BRAND, CONTRACTS, registeredTag } from '../render/registry.js';
@@ -135,8 +135,18 @@ export function replayFill(fill, { view }) {
 // The spec that binds the stored rows of an entry.
 export const sourceSpec = ({ columns, key, rows, groups }) => ({ columns, rows, ...(key === undefined ? {} : { key }), [STORED_GROUPS]: groups });
 
-// The bound context of an entry of values, or null with no entry. A value that does not fit throws a TypeError.
-export const storedContext = (entry) => (entry ? contextOf(entry.values, entry.bound, CONTRACTS, 'values') : null);
+// The bound context of an entry of values, or null with no entry. A value that does not fit throws a TypeError. An area
+// gives one map to each of its nodes, so the map can name a field of a component that is not available here or that the
+// record does not use. No shown fill reads such a key, so the context does not have it.
+export function storedContext({ contracts }, entry) {
+  if (!entry) return null;
+  const used = Object.fromEntries(Object.entries(CONTRACTS).filter(([name]) => own(contracts, name) && available(name, contracts[name])));
+  const bound = Object.entries(entry.bound).filter(([key]) => {
+    const [name, ...field] = key.split('.');
+    return field.length !== 1 || own(used, name);
+  });
+  return contextOf(entry.values, Object.fromEntries(bound), used, 'values');
+}
 export const valuesAt = ({ values = [] }, at) => values.find((entry) => entry.at === at) ?? null;
 
 const fail = (errors) => ({ errors: list(errors), record: null });
@@ -146,6 +156,14 @@ const fail = (errors) => ({ errors: list(errors), record: null });
 function messageAuthorErrors(fill, actor) {
   const person = fill.slots?.authorship?.type === 'human' && actor.type !== 'human';
   return fill.component === 'card' && !person ? [] : authorErrors(fill, actor);
+}
+
+// surface.compose gives the actor of the surface to each node, so a tree has one author.
+function treeAuthorErrors(content) {
+  const authors = CONTENT_KINDS.compose(content).flatMap(({ at, fill }) => nested(fill)
+    .flatMap(({ slots }) => (slots?.authorship ? [{ at, author: slots.authorship }] : [])));
+  const differs = ({ author }) => ['type', 'id', 'name'].some((key) => author[key] !== authors[0].author[key]);
+  return authors.filter(differs).map(({ at }) => `${at}.slots.authorship: must be the author of the other nodes`);
 }
 
 // Read a record one time as JSON data. Gives { errors, record }: record is a copy, or null if the errors list is
@@ -171,13 +189,15 @@ function treeLimitErrors(record) {
     .map((error) => `content.${error}`);
 }
 
-// The errors of the children of each node, after the check of each fill. Only a layout part has children. A component
-// with no contract here can be a layout part of a later kit, and it shows as text.
+// The errors of the component and the children of each node, after the check of each fill. Only a layout part has
+// children. A component with no contract here can be a layout part of a later kit, and it shows as text.
 function treeErrors(record) {
   if (record.content.kind !== 'compose') return [];
   return errorTexts(CONTENT_KINDS.compose(record.content).flatMap(({ at, fill, children }) => {
     const { component, data } = fill;
     const node = children ? { children } : {};
+    const problem = own(CONTRACTS, component) ? nodeProblem(component, CONTRACTS) : null;
+    if (problem) return [diagnostic(`${at}.component`, 'not-allowed-value', problem)];
     if (!LAYOUT_PARTS.includes(component)) {
       return children && own(CONTRACTS, component) ? [diagnostic(`${at}.children`, 'child-not-permitted', `${component} does not take children`)] : [];
     }
@@ -199,6 +219,7 @@ function checkRecord(record) {
   if (record.content.kind === 'message') for (const { at, fill } of CONTENT_KINDS.message(record.content)) {
     errors.push(...nested(fill).flatMap((each) => messageAuthorErrors(each, record.content.actor)).map((error) => `${at}.${error}`));
   }
+  if (record.content.kind === 'compose') errors.push(...treeAuthorErrors(record.content));
   if (errors.length) return fail(errors);
   const paths = new Set();
   (record.values ?? []).forEach((entry, index) => {
@@ -213,7 +234,7 @@ function checkRecord(record) {
     if (asTextReason(record, at, fill)) continue;
     const entry = valuesAt(record, at);
     try {
-      const found = entry ? errorTexts(boundDiagnostics(fill, CONTRACTS, storedContext(entry)).errors) : fillErrors(fill, CONTRACTS);
+      const found = entry ? errorTexts(boundDiagnostics(fill, CONTRACTS, storedContext(record, entry)).errors) : fillErrors(fill, CONTRACTS);
       errors.push(...found.map((error) => `${at}.${error}`));
     } catch (error) {
       errors.push(`${at}: ${error.message}`);
@@ -240,11 +261,13 @@ export function validateReplay(value) {
 
 // The reason to show a fill as text, or null.
 function asTextReason(record, at, fill) {
-  const parts = nested(fill);
+  // A layout part takes no bound value and no fill in its data, so the fill check must refuse them.
+  const layout = LAYOUT_PARTS.includes(fill.component);
+  const parts = layout ? [fill] : nested(fill);
   const old = parts.find(({ component, version }) => !available(component, record.contracts[component]) || !available(component, version));
   if (old) return `The component ${old.component} ${record.contracts[old.component]} is not available.`;
   const known = valuesAt(record, at)?.values ?? {};
-  if (bindNames(fill).some((name) => !own(known, name))) return 'The record does not contain each bound value.';
+  if (!layout && bindNames(fill).some((name) => !own(known, name))) return 'The record does not contain each bound value.';
   return parts.some(({ component }) => component === 'image') ? 'The record does not contain the image file.' : null;
 }
 

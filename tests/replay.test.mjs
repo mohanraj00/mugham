@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import SCHEMA from '../src/replay/record-v1.schema.json' with { type: 'json' };
 import { CONTENT_KINDS, fillsOf, missingParts, validateReplay } from '../src/replay/record.js';
+import { CATALOG } from '../src/render/catalog.js';
 import { KIT_VERSION } from '../src/version.js';
 
 const AUTHOR = { type: 'agent', id: 'loans-agent' };
@@ -291,4 +292,58 @@ test('a leaf that is not available shows as text, and a layout part that is not 
   assert.equal(missing({ ...tabs([note('One')]), version: '9.0.0', data: { views: 3 } }, { tabs: '9.0.0' })[1].length, 2);
   assert.equal(missing(node('split', {}, [note('One')], '1.0.0'), { split: '1.0.0' })[1].length, 2, 'a layout part of a later kit');
   assert.deepEqual(missing(stack(note('One')), {}, { theme: 'slate' }), [['The theme default is not available.'], ['content.root', 'content.root.children[0]']]);
+});
+
+test('each node of a tree has the same author, also a node that shows as text', () => {
+  const other = (author, version = '1.0.0') => ({ ...note('Two'), version, slots: { authorship: author } });
+  const errors = (...children) => validateReplay(composed(stack(...children), { contracts: { ...PARTS, card: children.at(-1).version } }));
+  const wrong = ['content.root.children[1].slots.authorship: must be the author of the other nodes'];
+  assert.deepEqual(errors(note('One'), note('Two')), []);
+  for (const author of [PERSON, { type: 'agent', id: 'other-agent' }, { ...AUTHOR, type: 'system' }, { ...AUTHOR, name: 'Ana' }]) {
+    assert.deepEqual(errors(note('One'), other(author)), wrong, JSON.stringify(author));
+    assert.deepEqual(errors(note('One'), other(author, '9.0.0')), wrong, 'a version that is not available');
+  }
+  const inner = node('old-panel', { items: [{ ...note('In'), slots: { authorship: PERSON } }] }, undefined, '1.0.0');
+  assert.deepEqual(validateReplay(composed(stack(note('One'), inner), { contracts: { ...PARTS, 'old-panel': '1.0.0' } })), wrong);
+  // The rule is for one tree. A fixed region is content of the page.
+  assert.deepEqual(validateReplay(composed(stack(note('One')), { fixed: [{ name: 'side', fills: [other(PERSON)] }] })), []);
+});
+
+test('a tree has only the components that surface.compose permits as a node', () => {
+  const badge = node('badge', { text: 'Reviewed', tone: 'success' }, undefined, CATALOG.badge.version);
+  const refused = (value, contracts) => validateReplay(composed(value, { contracts: { ...PARTS, ...contracts } }));
+  for (const version of [CATALOG.badge.version, '9.0.0']) {
+    assert.deepEqual(refused({ ...badge, version }, { badge: version }), ['content.root.component: badge has no model content, so a model cannot compose it']);
+  }
+  const fact = outer('fact', { label: 'Due', value: '3' }, '1.0.0');
+  assert.match(refused(stack(fact), { fact: '1.0.0' }).join(), /^content\.root\.children\[0\]\.component: fact has no element of its own, so it cannot be a node\./);
+  const button = node('action-button', { label: 'Pay now' }, undefined, '1.0.0');
+  assert.deepEqual(refused(stack(note('One'), button), { 'action-button': '1.0.0' }), []);
+});
+
+test('a bind object or a nested fill in the data of tabs does not stop the check of the tabs', () => {
+  const extra = [{ bind: 'missing' }, { component: 'old-panel', version: '1.0.0', data: {} }];
+  for (const value of extra) {
+    const errors = validateReplay(composed(tabs([note('One'), note('Two')], ['one', 'one'], { extra: value }), { contracts: { ...PARTS, 'old-panel': '1.0.0' } }));
+    assert.match(errors.join(), /^content\.root\.data\.extra: /, JSON.stringify(value));
+  }
+});
+
+test('a bound field of a component that is not available does not refuse the other nodes', () => {
+  const due = { amount_due: { value: '80.00', label: 'Amount due', unit: 'EUR', subject: 'Loan L-20', meaning: 'amount-due' } };
+  const known = outer('card', { title: 'Loan', facts: [{ component: 'fact', version: CATALOG.fact.version, data: { value: { bind: 'amount_due' } } }] }, CATALOG.card.version);
+  const check = (last, bound, contracts) => {
+    const paths = ['content.root', 'content.root.children[0]', 'content.root.children[1]'];
+    const value = composed(tabs([known, last]), { contracts: { ...PARTS, card: CATALOG.card.version, fact: CATALOG.fact.version, ...contracts },
+      values: paths.map((at, index) => ({ at, values: index === 1 ? due : {}, bound: { 'fact.value': ['amount-due'], ...bound } })) });
+    const errors = validateReplay(value);
+    return errors.length ? errors : [...missingParts(value).asText];
+  };
+  const panel = node('old-panel', { amount: '3' }, undefined, '1.0.0');
+  assert.deepEqual(check(panel, { 'old-panel.amount': ['amount-due'] }, { 'old-panel': '1.0.0' }), ['content.root.children[1]']);
+  const table = { ...TABLE, version: '9.0.0', data: { label: 'Payments' } };
+  assert.deepEqual(check(table, { 'table.amount': ['amount-due'] }, { table: '9.0.0' }), ['content.root.children[1]']);
+  // A field of an available component must take a bound value, and each key names a component and a field.
+  assert.match(check(note('Two'), { 'card.title': ['amount-due'] }).join(), /card\.title/);
+  assert.match(check(note('Two'), { other: ['amount-due'] }).join(), /must name a component and its field/);
 });

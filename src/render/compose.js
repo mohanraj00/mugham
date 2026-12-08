@@ -31,17 +31,22 @@ const twice = (list, index) => list.indexOf(list[index]) !== index;
 const fieldsWith = (name, catalog) => Object.entries(catalog).flatMap(([owner, contract]) => references(contract)
   .filter(([, target]) => target === name).map(([path]) => `${owner}.${path.split('.')[1]}`));
 
+// The reason that a contract of the catalog cannot be a node of a tree, or null.
+export function nodeProblem(name, catalog) {
+  if (PART_CONTRACTS.has(name)) {
+    return `${name} has no element of its own, so it cannot be a node. Use it in ${fieldsWith(name, catalog).join(' or ')}`;
+  }
+  return catalog[name].ai_content !== true && !BOUND_TEXT.has(name) && !isLayout(name)
+    ? `${name} has no model content, so a model cannot compose it` : null;
+}
+
 function allowErrors(allow, path, catalog) {
   if (!Array.isArray(allow) || allow.length < 1) return [`${path}: must be a list of 1 or more component names`];
   return allow.flatMap((name, index) => {
     const at = `${path}[${index}]`;
     if (typeof name !== 'string' || !own(catalog, name)) return [`${at}: no contract has the name ${shown(name)}`];
-    if (PART_CONTRACTS.has(name)) {
-      return [`${at}: ${name} has no element of its own, so it cannot be a node. Use it in ${fieldsWith(name, catalog).join(' or ')}`];
-    }
-    if (catalog[name].ai_content !== true && !BOUND_TEXT.has(name) && !isLayout(name)) {
-      return [`${at}: ${name} has no model content, so a model cannot compose it`];
-    }
+    const problem = nodeProblem(name, catalog);
+    if (problem) return [`${at}: ${problem}`];
     return twice(allow, index) ? [`${at}: the name ${name} is in the list two times`] : [];
   });
 }

@@ -172,10 +172,13 @@ function copyDensity(parent, root) {
     probe.hidden = true;
     probe.dataset.muDensity = name;
     parent.append(probe);
-    const values = getComputedStyle(probe);
-    const { style } = rules.cssRules[rules.insertRule(`[data-mu-density="${name}"] {}`)];
-    for (const token of DENSITY_TOKENS) style.setProperty(token, values.getPropertyValue(token));
-    probe.remove();
+    try {
+      const values = getComputedStyle(probe);
+      const { style } = rules.cssRules[rules.insertRule(`[data-mu-density="${name}"] {}`)];
+      for (const token of DENSITY_TOKENS) style.setProperty(token, values.getPropertyValue(token));
+    } finally {
+      probe.remove();
+    }
   }
   root.adoptedStyleSheets = [...root.adoptedStyleSheets, rules];
 }
@@ -292,7 +295,7 @@ export function showReplay(parent, value, { theme = 'default', session, componen
       details(record)));
     // Each element is below the marked host before it gets its fill, so it sends no event and reads no page binding.
     // A layout part adds its children to the end of the list, so the loop also shows them.
-    for (const each of shown) mountStored(each, content.actor, (reason) => {
+    for (const each of shown) mountStored(record, each, (reason) => {
       reasons.add(reason);
       setLabel();
     });
@@ -302,7 +305,13 @@ export function showReplay(parent, value, { theme = 'default', session, componen
   }
   if (here()) {
     parent.append(host);
-    copyDensity(parent, root);
+    try {
+      copyDensity(parent, root);
+    } catch (error) {
+      // The page gets no remove function after an error.
+      remove();
+      throw error;
+    }
   }
   // The last read can also take the host out of the parent.
   if (!host.isConnected || !sessionStays(host, token) || !here() || host.parentNode !== parent) {
@@ -312,7 +321,8 @@ export function showReplay(parent, value, { theme = 'default', session, componen
   return Object.freeze({ errors, get state() { return host.dataset.state; }, remove });
 }
 
-function mountStored({ box, entry, fill, bound, text, fillIn }, messageActor, fail) {
+function mountStored(record, { box, entry, fill, bound, text, fillIn }, fail) {
+  const messageActor = record.content.actor;
   const asText = () => {
     box.querySelector(':scope > [data-replay]')?.remove();
     box.prepend(text());
@@ -330,7 +340,7 @@ function mountStored({ box, entry, fill, bound, text, fillIn }, messageActor, fa
   markReplay(element);
   box.prepend(element);
   if (messageActor && ['card', 'card-grid'].includes(fill.component)) element[CARD_MESSAGE_ACTOR] = messageActor;
-  if (bound) element[BOUND_CONTEXT] = storedContext(bound);
+  if (bound) element[BOUND_CONTEXT] = storedContext(record, bound);
   if (fill.slots?.authorship) element.actor = fill.slots.authorship;
   element.fill = entry ? replayFill(fill, entry) : fill;
   const refused = () => element.dataset.state === 'refused';
