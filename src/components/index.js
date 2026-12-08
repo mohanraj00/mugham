@@ -471,7 +471,7 @@ class ActionElement extends MuElement {
       setText(this.#status, ...words);
     }
     showReference(this.#reference, state === 'confirm' ? '' : this.#action.reference, this[APPROVAL_CONTROL]?.nameControl);
-    this.updated(state, words.join(''), message.join(''));
+    this.updated(state, words, message);
   }
 
   [BLOCK_ACTION](blocked) {
@@ -830,27 +830,29 @@ export class MuApprovalQueue extends MuElement {
     return entry;
   }
 
-  // words is the text of the state with the outcome of the action, and outcome is only the outcome.
+  // words has the texts of the state with the outcome of the action, and outcome has only the texts of the outcome.
   #changed(entry, kind, state, words, outcome) {
     entry.views[kind] = { state, words };
     if (!entry.bound) return;
     const other = kind === 'approve' ? 'reject' : 'approve';
     entry.actions[other][BLOCK_ACTION](state === 'confirm' || state === 'pending' || state === 'done');
-    if (state === 'default' && !words && entry.views[other].state === 'error') {
+    if (state === 'default' && !words.length && entry.views[other].state === 'error') {
       ({ state, words } = entry.views[other]);
     }
-    if (state === 'confirm') words = DECISIONS[kind].confirm;
-    if (state === 'done') words = [DECISIONS[kind].result, outcome].filter(Boolean).join(': ');
-    if (!words) words = 'Awaiting decision';
-    if (entry.row.dataset.state === state && entry.state.textContent === words) return;
+    const { confirm, result } = DECISIONS[kind];
+    if (state === 'confirm') words = [confirm];
+    if (state === 'done') words = [outcome.length ? t('action.status', { state: result, message: outcome }) : result];
+    if (!words.length) words = ['Awaiting decision'];
+    const mark = state === 'done' ? approvalMark({ state: DECISIONS[kind].state }, words)
+      : badgeLabel(words, state === 'error' ? 'danger' : undefined);
+    if (entry.row.dataset.state === state && entry.state.textContent === mark.textContent) return;
     const resolved = entry.row.dataset.state === 'pending' && state !== 'pending';
     entry.row.dataset.state = state;
-    entry.state.replaceChildren(state === 'done' ? approvalMark({ state: DECISIONS[kind].state }, words)
-      : badgeLabel(words, state === 'error' ? 'danger' : undefined));
+    entry.state.replaceChildren(mark);
     const { announcement } = this.#view;
     // A receipt can come back in a refusal event listener, before refuse() puts the status back.
     if (this.dataset.state === 'refused' && !announcement.parentNode) this.shadowRoot.append(announcement);
-    announcement.textContent = `${entry.bound.title}: ${words}`;
+    setText(announcement, `${entry.bound.title}: `, ...words);
     if (resolved) this.#showProposal(entry);
   }
 

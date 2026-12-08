@@ -5,7 +5,7 @@
 // src/components/upload.md gives the rules.
 import { MuElement } from '../primitives/base.js';
 import { ActionState, BINDING_KEYS, bindingErrors } from '../actions/action.js';
-import { el, sheet } from '../render/dom.js';
+import { el, setText, sheet } from '../render/dom.js';
 import { t } from '../locale.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { ACTION_RESULT_CSS, REFERENCE_CSS, showReference } from './receipt.js';
@@ -222,9 +222,10 @@ export class MuUpload extends MuElement {
     const summary = el('p');
     const problems = el('ul', { class: 'problems', part: 'problems' });
     this.#nodes = { choose, send, list, summary, problems };
-    const limits = binding
-      ? `Accepted types: ${binding.accept.join(', ')}. Each file: ${bytes(binding.max_size)} maximum. ${files(binding.max_files)} maximum.`
-      : UNAVAILABLE;
+    const limits = el('p', { class: 'muted', part: 'limits' });
+    setText(limits, ...(binding
+      ? [`Accepted types: ${binding.accept.join(', ')}. Each file: ${bytes(binding.max_size)} maximum. `, files(binding.max_files), ' maximum.']
+      : [UNAVAILABLE]));
     // The picker opens only for a press of a person. The browser gives the files to the change event.
     choose.addEventListener('click', () => {
       if (this.#binding && this.dataset.state !== 'refused') input.click();
@@ -261,15 +262,16 @@ export class MuUpload extends MuElement {
     return [el('div', { class: 'upload', role: 'group', 'aria-label': data.label, part: 'upload' },
       el('p', { class: 'title', part: 'label' }, data.label),
       data.help ? el('p', { part: 'help' }, data.help) : null,
-      el('p', { class: 'muted', part: 'limits' }, limits), drop,
+      limits, drop,
       el('div', { class: 'notes', role: 'status', 'aria-live': 'polite', part: 'status' }, summary, problems),
       list, send, el('p', { class: 'muted', part: 'authorship' }, `Author: ${author.type} ${author.id}${name}`))];
   }
 
-  // The reason that the control refuses a file, from its name, its type and its size. It reads no content.
+  // The reason that the control refuses a file, from its name, its type and its size, as a text or a list of texts. It reads
+  // no content.
   #reason(file) {
     const { accept, max_size: size, max_files: count } = this.#binding;
-    if (this.#files.length >= count) return `Too many files. The limit is ${files(count)}.`;
+    if (this.#files.length >= count) return ['Too many files. The limit is ', files(count), '.'];
     if (!accepted(file, accept)) return `This file type is not accepted. Accepted types: ${accept.join(', ')}.`;
     if (file.size > size) return `This file is larger than the limit of ${bytes(size)}.`;
     if (this.#files.some((entry) => entry.file.name === file.name && entry.file.size === file.size
@@ -369,10 +371,10 @@ export class MuUpload extends MuElement {
     let next = null;
     for (const entry of this.#files) {
       const state = fileState(entry.action);
-      const { outcome: message, reference } = entry.action;
+      const { outcomeParts: message, reference } = entry.action;
       count[state] += 1;
       entry.row.dataset.state = state;
-      entry.status.textContent = STATES[state] + (message ? ': ' + message : '');
+      setText(entry.status, message.length ? t('action.status', { state: STATES[state], message }) : STATES[state]);
       showReference(entry.detail, reference);
       entry.remove.hidden = state !== 'pending' && state !== 'error';
       entry.retry.hidden = state !== 'stalled';
@@ -388,13 +390,18 @@ export class MuUpload extends MuElement {
     choose.dataset.state = bound ? 'default' : 'disabled';
     summary.classList.toggle('done', state === 'done');
     const words = [];
-    if (count.pending) words.push(`${files(count.pending)} to upload.`);
-    if (count.uploading) words.push(`Uploading ${files(count.uploading)}.`);
-    if (count.stalled) words.push(`No receipt came back for ${files(count.stalled)}.`);
-    if (count.done) words.push(`Done: ${files(count.done)}.`);
-    if (count.error) words.push(`Not done: ${files(count.error)}.`);
-    summary.textContent = words.join(' ');
-    problems.replaceChildren(...this.#problems.map((item) => el('li', {}, `${item.name}: ${item.reason}`)));
+    const add = (...parts) => words.push(...(words.length ? [' '] : []), ...parts);
+    if (count.pending) add(files(count.pending), ' to upload.');
+    if (count.uploading) add('Uploading ', files(count.uploading), '.');
+    if (count.stalled) add('No receipt came back for ', files(count.stalled), '.');
+    if (count.done) add('Done: ', files(count.done), '.');
+    if (count.error) add('Not done: ', files(count.error), '.');
+    setText(summary, ...words);
+    problems.replaceChildren(...this.#problems.map(({ name, reason }) => {
+      const item = el('li');
+      setText(item, `${name}: `, ...[reason].flat());
+      return item;
+    }));
     if (this.fill) this.dataset.state = state;
     next?.focus();
   }

@@ -2,7 +2,7 @@
 // media mode and reads window.muChecks. The expected results come from mohanraj00/mugham#316: a kit text shows its
 // translation with its language, a key with no translation shows the English text, and the data of the page does not change.
 import { define } from '../../src/components/index.js';
-import { mount, setLocale } from '../../src/kit.js';
+import { fill, mount, setLocale } from '../../src/kit.js';
 
 setLocale('de-DE', {
   texts: {
@@ -10,8 +10,10 @@ setLocale('de-DE', {
     'action.retry_name': 'Erneut versuchen: {name}',
     'action.pending': 'Ausstehend',
     'action.no_receipt': 'Es kam keine Quittung zurück.',
+    'action.service': 'Dienst: {service}.',
     'bound.model_text': 'Modelltext',
     'refusal.reason': 'Dieser Inhalt entspricht nicht den Regeln der Anwendung.',
+    'upload.files': { one: '{count} Datei', other: '{count} Dateien' },
   },
 });
 define();
@@ -34,6 +36,83 @@ function stalled(label) {
   part(node, 'button').click();
   node.hold({ key: sent.key, wait: 'stalled', tries: 1 });
   return { node, sent };
+}
+
+// The receipt of a service has the words of the service and a kit text with its language. An isolated element has the name of the service.
+const REFUSAL = { ok: false, message: 'The tray is full', service: 'Seed orders' };
+const RECEIPT = 'The tray is full. Dienst: Seed orders.';
+const translated = (node) => [...node.querySelectorAll('[lang="de-DE"]')].map((item) => item.textContent).join('');
+const named = (node) => [...node.querySelectorAll('bdi')].some((item) => item.textContent === 'Seed orders');
+
+function uploadChecks() {
+  const label = 'Attach notes';
+  const node = mount('upload', { label }, { actor: ACTOR, parent: stage,
+    action: { tool: 'garden.attach', arguments: { tray: 'A1' }, label, accept: ['.txt'], max_size: 1000, max_files: 2 } });
+  const limits = part(node, 'limits');
+  check('locale: the file limit of an upload has its language and an isolated count', limits.textContent === 'Accepted types: .txt. Each file: 1 kB maximum. 2 Dateien maximum.'
+    && translated(limits) === ' Dateien' && limits.querySelector('bdi')?.textContent === '2', limits.innerHTML);
+  let sent = null;
+  node.addEventListener('mu-upload', (event) => { sent = event.detail; });
+  const files = new DataTransfer();
+  files.items.add(new File(['water'], 'note.txt', { type: 'text/plain' }));
+  const input = node.shadowRoot.querySelector('input[type="file"]');
+  input.files = files.files;
+  input.dispatchEvent(new Event('change'));
+  part(node, 'send').click();
+  node.receipt({ id: sent.id, ...REFUSAL });
+  const state = part(node, 'state');
+  check('locale: the receipt of an upload shows the kit text with its language', state.textContent === 'Not done: ' + RECEIPT
+    && translated(state) === 'Dienst: .' && named(state), state.innerHTML);
+  const summary = part(node, 'status').querySelector('p');
+  check('locale: the summary of an upload shows the count with its language', summary.textContent === 'Not done: 1 Datei.' && translated(summary) === ' Datei', summary.innerHTML);
+}
+
+function gridChecks() {
+  const node = mount('data-grid', { label: 'Tray plan', columns: [fill('data-grid-column', { key: 'note', label: 'Note', type: 'text' })],
+    rows: [fill('data-grid-row', { key: 'a1', label: 'Tray A1', cells: [fill('text-cell', { value: 'Dry' })] })] }, { actor: ACTOR, parent: stage,
+    action: { tool: 'garden.set_note', arguments: { plan: 'P1' }, title: 'Tray plan', rows: { a1: 'Tray A1' }, columns: { note: { label: 'Note', type: 'text' } } } });
+  let sent = null;
+  node.addEventListener('mu-action', (event) => { sent = event.detail; });
+  const enter = (target) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  const cell = node.shadowRoot.querySelector('tbody td');
+  cell.focus();
+  enter(cell);
+  const editor = node.shadowRoot.querySelector('td input');
+  editor.value = 'Wet';
+  enter(editor);
+  node.hold({ key: sent.key, wait: 'stalled' });
+  const pending = part(node, 'pending');
+  check('locale: the wait of a data grid shows the kit sentence with its language', pending.textContent === 'Pending: Es kam keine Quittung zurück.'
+    && translated(pending) === 'Es kam keine Quittung zurück.', pending.innerHTML);
+  node.receipt({ id: sent.id, ...REFUSAL });
+  const status = part(node, 'status');
+  check('locale: the receipt of a data grid shows the kit text with its language', status.textContent === 'Not done: Tray A1, Note. ' + RECEIPT
+    && translated(status) === 'Dienst: .' && named(status), status.innerHTML);
+}
+
+function approvalChecks() {
+  const node = mount('approval-queue', { label: 'Tray approvals', items: [{ id: 'move', title: 'Move the tray', summary: 'Put the tray on the east shelf.' }] },
+    { actor: ACTOR, parent: stage });
+  const decision = (tool) => ({ tool, arguments: { tray: 'B1' }, confirm: { message: 'Is the decision correct?', label: 'Confirm' } });
+  node.bind('move', { approve: decision('garden.approve_move'), reject: decision('garden.reject_move') });
+  const sent = [];
+  node.addEventListener('mu-action', (event) => sent.push(event.detail));
+  const [approve, reject] = node.shadowRoot.querySelectorAll('mu-action-button');
+  const send = (control) => {
+    part(control, 'button').click();
+    part(control, 'accept').click();
+  };
+  send(approve);
+  node.receipt({ id: sent[0].id, ...REFUSAL });
+  const [state, announcement] = [part(node, 'state'), part(node, 'announcement')];
+  check('locale: a refused decision shows the kit text with its language', state.textContent === 'Not done: ' + RECEIPT && translated(state) === 'Dienst: .' && named(state), state.innerHTML);
+  check('locale: the announcement of a decision has the same words and language', announcement.textContent === 'Move the tray: Not done: ' + RECEIPT
+    && translated(announcement) === 'Dienst: .', announcement.innerHTML);
+  send(reject);
+  node.receipt({ id: sent[1].id, ok: true, message: 'The tray stays', service: 'Seed orders' });
+  check('locale: a decision that is done shows the kit text with its language', state.textContent === 'Rejected: The tray stays. Dienst: Seed orders.'
+    && translated(state) === 'Dienst: .', state.innerHTML);
+  check('locale: the name of the approval mark is plain text', part(node, 'approval-mark')?.getAttribute('aria-label') === 'Approval: Rejected: The tray stays. Dienst: Seed orders.', state.innerHTML);
 }
 
 function run() {
@@ -60,6 +139,10 @@ function run() {
     values: { beds: { value: '4', label: 'Beds', meaning: 'bed-count' } } });
   check('locale: the mark of a model text shows the translation, and the text does not change', part(card, 'model-mark')?.textContent === 'Modelltext'
     && card.shadowRoot.textContent.includes('Water the tray.'), card.shadowRoot.textContent);
+
+  uploadChecks();
+  gridChecks();
+  approvalChecks();
 
   let late = '';
   try {

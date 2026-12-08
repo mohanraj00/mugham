@@ -5,7 +5,7 @@
 // source that the page bound in code. Such a grid is read-only (mohanraj00/mugham#278).
 import { MuElement } from '../primitives/base.js';
 import { ActionState, BINDING_KEYS } from '../actions/action.js';
-import { el, sheet } from '../render/dom.js';
+import { el, setText, sheet } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { SourceView, cellText } from '../render/source-view.js';
 import { GROUP_VIEW_CSS, groupSelect, sourceViewRows } from '../render/group-view.js';
@@ -279,7 +279,7 @@ export class MuDataGrid extends MuElement {
       const cell = this.#find(sent.row, sent.column);
       if (cell) this.#paint(cell);
     }
-    if (this.fill) this.#say(this.#action.message);
+    if (this.fill) this.#say(this.#action.outcomeParts);
     this.#updatePending(sent);
     this.#flush();
     this.#sync();
@@ -291,7 +291,7 @@ export class MuDataGrid extends MuElement {
     if (!this.#action.receipt(value)) return false;
     const change = this.#sent;
     const ok = this.#action.state === 'done';
-    const message = this.#action.outcome;
+    const message = this.#action.outcomeParts;
     const reference = this.#action.reference;
     this.#sent = null;
     // The action can start again for the next change.
@@ -316,7 +316,7 @@ export class MuDataGrid extends MuElement {
     const name = cell ? `${cell.row.label}, ${cell.column.label}` : 'a cell';
     // If a newer change of this cell stays, its marker shows the current state.
     if (ok && this.#changes.has(change.id)) this.#say('');
-    else this.#say(`${ok ? 'Done' : 'Not done'}: ${name}.${message ? ' ' + message : ''}`, ok ? 'done' : 'error', reference);
+    else this.#say([`${ok ? 'Done' : 'Not done'}: ${name}.`, ...(message.length ? [' ', ...message] : [])], ok ? 'done' : 'error', reference);
     this.#flush();
     this.#sync();
     return true;
@@ -676,10 +676,11 @@ export class MuDataGrid extends MuElement {
       change ? el('span', { class: 'marker', part: 'changed' }, MARKERS[change.state]) : '');
   }
 
+  // words is a text or a list of texts.
   #say(words, state = '', reference = '') {
     this.#success = state === 'done' ? { words, reference } : null;
     this.#status.className = 'status ' + state;
-    this.#status.textContent = words;
+    setText(this.#status, ...[words].flat());
     showReference(this.#reference, reference);
   }
 
@@ -688,7 +689,7 @@ export class MuDataGrid extends MuElement {
   }
 
   #updatePending(change = this.#sent) {
-    const { key, wait, message } = this.#action;
+    const { key, wait, outcomeParts: message } = this.#action;
     this.#timer.watch(wait, this.#patience, () => this.hold({ key, wait: 'stalled' }));
     if (wait) this.dataset.wait = wait;
     else delete this.dataset.wait;
@@ -697,8 +698,8 @@ export class MuDataGrid extends MuElement {
     const active = this.shadowRoot.activeElement;
     const cell = change && this.#find(change.row, change.column);
     const name = cell ? `${cell.row.label}, ${cell.column.label}` : this.fill.data.label;
-    const words = wait ? (message ? `Pending: ${message}` : 'Pending') : '';
-    if (detail.textContent !== words) detail.textContent = words;
+    const words = wait ? (message.length ? ['Pending: ', ...message] : ['Pending']) : [];
+    if (detail.textContent !== words.join('')) setText(detail, ...words);
     detail.hidden = !wait;
     retry.hidden = wait !== 'stalled';
     cancel.hidden = wait !== 'stalled' && wait !== 'queued';

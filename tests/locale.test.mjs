@@ -45,7 +45,9 @@ test('a right-to-left text has its direction, and it isolates each value', async
   const text = t('action.retry_name', { name: 'Renew' });
   assert.deepEqual([text.lang, text.dir], ['he-IL', 'rtl']);
   assert.equal(String(text), `ניסיון חוזר: ${FSI}Renew${PDI}`);
-  assert.equal(String(t('action.cancel_name', { name: 'Renew' })), 'Cancel Renew');
+  // The name of the page can go from right to left in an English text, so the locale sets the isolation.
+  const english = t('action.cancel_name', { name: 'חדש' });
+  assert.deepEqual([String(english), english.lang, english.dir], [`Cancel ${FSI}חדש${PDI}`, 'en', 'ltr']);
   for (const [tag, dir] of [['ar', 'rtl'], ['fa-IR', 'rtl'], ['ur', 'rtl'], ['az-Arab', 'rtl'], ['az', 'ltr'], ['ja', 'ltr']]) {
     const other = await load();
     other.setLocale(tag, { texts: { 'action.done': 'x1' } });
@@ -104,7 +106,7 @@ test('the labels of one state set are all different, also with the English texts
   assert.equal(await refusal({ 'action.pending': 'Offen', 'action.done': 'Fertig', 'action.not_done': 'Nicht fertig' }), null);
   for (const texts of [{ 'action.pending': 'Fertig', 'action.done': 'Fertig' }, { 'action.pending': ' fertig ', 'action.done': 'FERTIG' },
     { 'action.pending': 'Fer\u200dtig', 'action.done': 'Fertig' }, { 'action.pending': 'Done' }, { 'action.not_done': 'Done' },
-    { 'copy.not_copied': 'Copied' }]) {
+    { 'action.pending': 'Σ', 'action.done': 'ς' }, { 'action.pending': 'σ', 'action.done': 'ς' }, { 'copy.not_copied': 'Copied' }]) {
     assert.match(await refusal(texts), /must be different/, JSON.stringify(texts));
   }
   // Two texts that are not states of one thing can be equal.
@@ -121,18 +123,21 @@ test('one error refuses the full call, and the message names each key', async ()
 test('the tag and the options are checked', async () => {
   const { setLocale } = await load();
   for (const tag of [undefined, null, '', 7, 'de_DE', 'not a tag', ['de']]) assert.throws(() => setLocale(tag), TypeError, String(tag));
-  for (const options of [null, [], 'x', { text: {} }, { texts: null }, { texts: [] }, { texts: { 'action.done': () => 'x' } }]) {
+  for (const options of [null, [], 'x', { text: {} }, { texts: null }, { texts: [] }, { texts: { 'action.done': () => 'x' } },
+    { texts: new Map([['action.done', 7]]) }, { texts: new Map() }, { texts: new (class { 'action.done' = 'Erledigt'; })() }]) {
     assert.throws(() => setLocale('de', options), TypeError);
   }
+  (await load()).setLocale('de', { texts: Object.assign(Object.create(null), { 'action.done': 'Erledigt' }) });
   assert.throws(() => setLocale('de', { texts: JSON.parse('{"__proto__": "x", "toString": "y"}') }), /__proto__: unknown key.*toString: unknown key/);
 });
 
-test('the call comes before the first text', async () => {
+test('the call comes before the first text, and a second call replaces the full table', async () => {
   const { kitTexts, setLocale, t } = await load();
   kitTexts();
-  setLocale('fr');
+  setLocale('fr', { texts: { 'action.cancel': 'Annuler' } });
   setLocale('de', { texts: { 'action.done': 'Erledigt' } });
   assert.equal(String(t('action.done')), 'Erledigt');
+  assert.equal(String(t('action.cancel')), 'Cancel');
   assert.throws(() => setLocale('fr'), /^TypeError: setLocale: the kit already showed a text/);
   assert.equal(String(t('action.done')), 'Erledigt');
 });

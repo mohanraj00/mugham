@@ -24,6 +24,7 @@ const ISOLATE = ['\u2068', '\u2069'];
 
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isPlain = (value) => isObject(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const placeholders = (text) => new Set([...text.matchAll(PLACEHOLDER)].map(([, name]) => name));
 
 // { tag, dir, texts, plural } after setLocale.
@@ -32,9 +33,10 @@ let shown = false;
 
 // A kit text in a locale. It is a String, so each use of a text also accepts it. src/render/dom.js shows its pieces with
 // their language: a piece is { text } of the kit, or { value } with a list of texts of the page and other kit texts.
+// In a locale that goes from right to left, the plain text isolates each value, also in an English text.
 export class KitText extends String {
-  constructor(pieces, lang, dir) {
-    const [open, close] = dir === 'rtl' ? ISOLATE : ['', ''];
+  constructor(pieces, lang, dir, isolated) {
+    const [open, close] = isolated ? ISOLATE : ['', ''];
     super(pieces.map(({ text, value }) => text ?? open + value.join('') + close).join(''));
     Object.assign(this, { pieces, lang, dir });
   }
@@ -64,7 +66,8 @@ export function t(key, values = {}) {
   const text = typeof entry === 'string' ? entry : entry[plural?.select(values.count)] ?? entry.other;
   const pieces = piecesOf(text, values);
   if (!current) return pieces.map((piece) => piece.text ?? piece.value.join('')).join('');
-  return translated ? new KitText(pieces, current.tag, current.dir) : new KitText(pieces, 'en', 'ltr');
+  const isolated = current.dir === 'rtl';
+  return translated ? new KitText(pieces, current.tag, current.dir, isolated) : new KitText(pieces, 'en', 'ltr', isolated);
 }
 
 // The message of an action, as a person sees it. If the message is a sentence of the kit, the result is its translation.
@@ -105,7 +108,8 @@ function entryErrors(key, value, categories) {
 }
 
 // Two labels are equal if a person sees no difference: the letter case, the space and the invisible characters do not count.
-const seen = (text) => text.normalize('NFKC').replace(IGNORED, '').replace(/\s+/gu, ' ').trim().toLowerCase();
+// Upper case also makes the two lowercase forms of one letter equal.
+const seen = (text) => text.normalize('NFKC').replace(IGNORED, '').replace(/\s+/gu, ' ').trim().toUpperCase();
 
 function stateErrors(texts) {
   return STATE_SETS.flatMap((keys) => {
@@ -124,21 +128,23 @@ function tagOf(tag) {
   throw new TypeError('setLocale: the locale must be a language tag, for example de-DE');
 }
 
-// Set the locale of the kit, one time for each document and before the first component shows. texts gives the translations
-// { <key>: text }. A key with no translation shows the English text. An error refuses the full call with a TypeError.
+// Set the locale of the kit, before the first component shows. texts gives the translations { <key>: text }. A key with no
+// translation shows the English text. A second call before the first kit text replaces the locale and the full table.
+// An error refuses the full call with a TypeError.
 export function setLocale(locale, options = {}) {
   const tag = tagOf(locale);
   if (shown) throw new TypeError('setLocale: the kit already showed a text. Set the locale before define, and load the page again for a new locale');
   if (!isObject(options)) throw new TypeError('setLocale: the options must be an object');
   const unknown = Object.keys(options).find((key) => !OPTIONS.has(key));
   if (unknown !== undefined) throw new TypeError(`setLocale: unknown option ${unknown}`);
+  const { texts: given = {} } = options;
+  if (!isPlain(given)) throw new TypeError('setLocale: texts must be an object');
   let table;
   try {
-    table = structuredClone(options.texts === undefined ? {} : options.texts);
+    table = structuredClone(given);
   } catch {
     throw new TypeError('setLocale: texts must be data');
   }
-  if (!isObject(table)) throw new TypeError('setLocale: texts must be an object');
   // If Intl does not have the locale, it uses the locale of the device. Then the kit uses only the form other.
   const plural = Intl.PluralRules.supportedLocalesOf(tag).length ? new Intl.PluralRules(tag) : null;
   const categories = plural ? new Set(plural.resolvedOptions().pluralCategories) : PLURALS;

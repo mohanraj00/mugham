@@ -151,7 +151,7 @@ Binds an opaque session value on a node of the page, for example the id of the p
 
 ## `setLocale(locale, { texts } = {})` and `kitTexts()`
 
-`setLocale` sets the language tag of the document and the translations of the kit texts. Call it one time, before `define`. A key with no translation shows the English text. An error in the table causes a `TypeError`, and the kit keeps no part of the table. `kitTexts` gives the English table. The two functions are experimental. [Set a locale](../docs/guides/operations/set-a-locale.md) shows the call, and [Locale](../docs/contracts/locale.md) gives the rules.
+`setLocale` sets the language of the kit texts and their translations. It does not change the `lang` attribute of the document. Call it before `define`. A second call before the first kit text replaces the full table. A key with no translation shows the English text. An error in the table causes a `TypeError`, and the kit keeps no part of the table. `kitTexts` gives the English table. The two functions are experimental. [Set a locale](../docs/guides/operations/set-a-locale.md) shows the call, and [Locale](../docs/contracts/locale.md) gives the rules.
 
 ## `validateFill(value, { values, bound } = {})`
 
