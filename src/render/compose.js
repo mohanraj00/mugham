@@ -119,7 +119,7 @@ export function areaErrors(declaration, catalog) {
 
 // The limits of the area. The walk reads max_nodes + 1 nodes at most and goes to max_depth + 1 at most, so a very large
 // tree gets its error quickly. It also counts the children of a leaf, which the policy check refuses.
-function limitDiagnostics(root, { max_depth, max_nodes }) {
+export function limitDiagnostics(root, { max_depth, max_nodes }) {
   const errors = [];
   let count = 0;
   const walk = (node, path, depth) => {
@@ -185,7 +185,7 @@ function sourceDiagnostics({ source, columns, view = {} }, path, sources) {
 }
 
 // The rules of tabs that the element also checks, so that a check with no page gives the same errors.
-function tabsDiagnostics({ label, tabs, selected }, path) {
+export function tabsDiagnostics({ label, tabs, selected }, path) {
   const errors = [];
   const blank = (at) => errors.push(diagnostic(path + at, 'too-short', 'give text', { hint: 'Include a non-space character.' }));
   if (!label.trim()) blank('.label');
@@ -202,7 +202,7 @@ function tabsDiagnostics({ label, tabs, selected }, path) {
 }
 
 // The check of the list of children of a layout part. fill is the checked fill of the part, or null.
-function childListDiagnostics(node, name, fill, path) {
+export function childListDiagnostics(node, name, fill, path) {
   const at = path + '.children';
   if (!own(node, 'children')) return [diagnostic(at, 'missing-required', 'a required field is missing')];
   const { children } = node;

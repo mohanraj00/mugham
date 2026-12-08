@@ -10,6 +10,11 @@ const starts = new WeakMap();
 export const keepStart = (host, read) => starts.set(host, read);
 export const startOf = (host) => starts.get(host)?.() ?? null;
 
+// The tree that surface.compose put in an area: its root entry { element, children }. children is null for a leaf.
+const trees = new WeakMap();
+export const keepTree = (area, root) => trees.set(area, root);
+export const treeOf = (area) => trees.get(area) ?? null;
+
 export function markReplay(root) {
   roots.add(root);
 }

@@ -176,7 +176,7 @@ Binds an opaque session value on a node of the page, for example the id of the p
 
 ## `captureReplay(target, options)` and `validateReplay(record)`
 
-`captureReplay` makes a replay record of an answer as it shows now. The target is a kit element, a region element of a surface, or a `mu-thread` with the option `messageId`. The options give the version of each shown source in `versions`, the `theme` name, the `fixed` regions and the `producer` record. The function gives `{ errors, record }`. The record is JSON data with the fills, the rows of the start page of each source, the bound values and the versions. With a session, it has only content of the present session. `validateReplay` gives the list of errors of a record.
+`captureReplay` makes a replay record of an answer as it shows now. The target is a kit element, a region element or a compose area element of a surface, or a `mu-thread` with the option `messageId`. The options give the version of each shown source in `versions`, the `theme` name, the `fixed` regions and the `producer` record. The function gives `{ errors, record }`. The record is JSON data with the fills, the rows of the start page of each source, the bound values and the versions. With a session, it has only content of the present session. `validateReplay` gives the list of errors of a record.
 
 `showReplay(parent, record, { theme, session, components })` from `src/replay/show.js` shows a record read-only. It calls no fetch of the page, and no event of the replay reaches the page. It is not an export of `kit.js`, because it needs a browser to load. [Replay](../docs/contracts/replay.md) gives the rules.
 

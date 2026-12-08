@@ -2,6 +2,7 @@
 // docs/contracts/tree.md, "Compose". Each function gives plain data, and the check compares it. The data is synthetic.
 import { define } from '../../src/components/index.js';
 import { bindFollowUp, bindSession, bindSource, captureReplay, fill, onAction, surface, validateCompose } from '../../src/kit.js';
+import { showReplay } from '../../src/replay/show.js';
 
 define();
 
@@ -51,16 +52,159 @@ export function cases({ surface: declared, cases: list }) {
   });
 }
 
-// A replay record has no compose tree (docs/contracts/replay.md, "Make a record").
+// The replay of a composed tree (mohanraj00/mugham#330). Expected results come from docs/contracts/replay.md.
+const pause = (time = 60) => new Promise((done) => setTimeout(done, time));
+const everything = (root) => [...root.querySelectorAll('*')].flatMap((each) => [each, ...(each.shadowRoot ? everything(each.shadowRoot) : [])]);
+const inside = (host, selector) => everything(host.shadowRoot).filter((each) => each.matches(selector));
+// The text of a replay in its order. The children of an element come after the text of its shadow root.
+const wordsOf = (at) => [...at.childNodes].map((each) => (each.nodeType === 3 ? each.data
+  : each.localName === 'style' ? '' : `${each.shadowRoot ? wordsOf(each.shadowRoot) : ''} ${wordsOf(each)}`)).join(' ').replace(/\s+/g, ' ').trim();
+const views = (more, ...children) => node('tabs', { label: 'Views', tabs: [{ name: 'one', label: 'First view' }, { name: 'two', label: 'Second view' }], ...more }, children);
+const rowsOf = (count) => Array.from({ length: count }, (_, index) => ({ due: `2026-12-0${index + 1}`, amount: 40 + index }));
+const COLUMNS = [{ name: 'due', type: 'date' }, { name: 'amount', type: 'number' }];
+const payments = (label, page = { size: 2, index: 0 }) => node('table', { label, columns: ['Due', 'Amount'], source: { source: 'payments', columns: ['due', 'amount'], view: { page } } });
+
+// A table in a closed tab, the start tab, the two kinds of text form and a source that is not open.
+export async function replayTree() {
+  const { root, area } = page();
+  const sent = [];
+  const count = (event) => sent.push(event.type);
+  const types = ['mu-tabs-change', 'mu-action', 'mu-follow-up', 'mu-edit', 'mu-upload', 'mu-press', 'mu-collapse'];
+  let calls = 0;
+  let open;
+  bindSource(root, 'payments', { columns: COLUMNS, fetch: () => { calls += 1; return new Promise((done) => { open = () => done(rowsOf(3)); }); } });
+  const allow = [...PARTS, 'table', 'upload', 'editable-form'];
+  bindFollowUp(root, 'ask', { label: 'Ask', template: 'Ask about {title}.' });
+  onAction(root, (tool, args, id) => { sent.push(tool); return { ok: true, id, message: 'Done.' }; });
+  const controls = [pay(), { ...node('action-button', { label: 'Close' }), action: 'close' }, { ...node('upload', { label: 'Proof' }), action: 'proof' },
+    { ...node('editable-form', { title: 'Change', submit_label: 'Save', fields: [fill('field', { name: 'person', label: 'Name', value: 'stored' })] }), action: 'change' }];
+  const desk = surface(root, declaration({ sources: { payments: ['due', 'amount'] },
+    actions: { 'pay-now': { tool: 'loans.pay', label: 'Pay now' }, close: { tool: 'loans.close', label: 'Close', confirm: { message: 'Close the loan?', label: 'Close it' } },
+      proof: { tool: 'loans.proof', label: 'Proof' },
+      change: { tool: 'loans.change', label: 'Save', title: 'Change', arguments: {}, editable: { person: 'Name' } } },
+    compose: [{ name: 'answer', allow, children: { stack: allow, grid: allow, tabs: allow }, max_depth: 6, max_nodes: 60 }] }));
+  const errors = [desk.compose(tree(stack(views({ selected: 'two' }, payments('Payments'), card('In the second view', { summary: 'Text', follow_up: { followUp: 'ask', label: 'Ask' } })), ...controls)))];
+  const options = { versions: { payments: 'v1' } };
+  await pause();
+  const closed = captureReplay(area, options);
+  open();
+  await pause();
+  area.querySelector('mu-tabs').select('one');
+  const taken = captureReplay(area, options);
+  const before = calls;
+  const stored = document.createElement('section');
+  root.append(stored);
+  for (const type of types) window.addEventListener(type, count, true);
+  const shows = async (record) => {
+    const replay = showReplay(stored, record);
+    const [host] = stored.children;
+    await pause();
+    const tabs = inside(host, 'mu-tabs')[0];
+    const result = { errors: replay.errors, state: replay.state, words: wordsOf(host.shadowRoot), selected: tabs?.selected,
+      tables: inside(host, 'mu-table').length };
+    // Each control of an action, a follow-up, an upload and a form. The tabs, the sort and the pages of the table stay active.
+    const owners = ['mu-action-button', 'mu-upload', 'mu-editable-form', 'mu-field', 'mu-card'];
+    const found = inside(host, 'button, input, select, textarea').filter((each) => owners.includes(each.getRootNode().host?.localName));
+    result.controls = [found.length, found.filter((each) => !each.disabled).map((each) => each.outerHTML)];
+    if (tabs) {
+      tabs.shadowRoot.querySelectorAll('[part="tab"]')[0].click();
+      result.after = tabs.selected;
+      result.visible = inside(host, 'mu-table').every((each) => each.checkVisibility()) && !inside(host, 'mu-card').some((each) => each.checkVisibility());
+    }
+    for (const each of found) {
+      each.click();
+      each.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    }
+    await pause();
+    result.confirm = inside(host, '[data-state="confirm"]').length;
+    replay.remove();
+    return result;
+  };
+  const change = (component) => {
+    const record = structuredClone(taken.record);
+    const walk = (each) => { if (each.component === component) each.version = '9.0.0'; each.children?.forEach(walk); };
+    walk(record.content.root);
+    record.contracts[component] = '9.0.0';
+    return record;
+  };
+  const full = await shows(JSON.parse(JSON.stringify(taken.record)));
+  const leaf = await shows(change('table'));
+  const layout = await shows(change('tabs'));
+  const odd = change('tabs');
+  odd.content.root.children[0].data.tabs = { first: 'A later form' };
+  const form = await shows(odd);
+  const theme = await shows({ ...taken.record, theme: 'slate' });
+  const bad = structuredClone(taken.record);
+  bad.content.root.children[0].children.pop();
+  const refused = showReplay(stored, bad);
+  const notice = { state: refused.state, words: wordsOf(stored.children[0].shadowRoot), elements: stored.children[0].shadowRoot.querySelectorAll('*').length };
+  for (const type of types) window.removeEventListener(type, count, true);
+  root.remove();
+  return { errors: errors.flat(), closed: { errors: closed.errors, record: closed.record }, taken: { errors: taken.errors, content: taken.record?.content, at: taken.record?.sources.map(({ at }) => at) },
+    full, leaf, layout, form, theme, notice, fetches: calls - before, sent };
+}
+
+// Page code changes the elements of a tree: no record. An area with one component also has the kind compose.
 export function capture() {
   const { root, area } = page();
   const desk = surface(root, declaration());
-  const errors = [desk.compose(tree(stack(card('One'), card('Two'))))];
-  const layout = captureReplay(area);
+  const two = () => desk.compose(tree(views({}, card('One'), stack(card('Two'), card('Three')))));
+  const fallback = captureReplay(area).errors;
+  const changes = {
+    add: (tabs) => tabs.append(document.createElement('p')),
+    text: (tabs) => tabs.children[1].append('Page text'),
+    remove: (tabs) => tabs.children[1].children[0].remove(),
+    move: (tabs) => tabs.children[1].append(tabs.children[0]),
+    order: (tabs) => tabs.append(tabs.children[0]),
+    slot: (tabs) => { tabs.children[0].slot = 'two'; },
+    fill: (tabs) => { tabs.fill = { ...tabs.fill, data: { ...tabs.fill.data, tabs: [{ name: 'x', label: 'X' }, { name: 'two', label: 'Two' }] } }; },
+    area: (tabs) => tabs.after(document.createElement('p')),
+  };
+  const errors = [];
+  const changed = Object.entries(changes).map(([name, change]) => {
+    area.replaceChildren();
+    errors.push(two(), captureReplay(area).errors);
+    change(area.children[0]);
+    const { record, errors: found } = captureReplay(area);
+    return [name, record === null, found];
+  });
   errors.push(desk.compose(tree(card('One'))));
   const leaf = captureReplay(area);
   root.remove();
-  return { errors: errors.flat(), layout, leaf: { errors: leaf.errors, content: leaf.record?.content } };
+  return { errors: errors.flat(), fallback, changed, leaf: { errors: leaf.errors, content: leaf.record?.content } };
+}
+
+// The look of a replay next to the live area, with the same width: the place of each card and the marks of the labels.
+export async function replayLook() {
+  const { root, area } = page();
+  const value = { value: '75.00', label: 'Amount due', unit: 'EUR', subject: 'Loan L-20', meaning: 'amount-due' };
+  const declared = declaration({ values: { amount_due: value } });
+  declared.compose[0].bound = { 'fact.value': ['amount-due'] };
+  const long = 'A long summary that uses more than one line in a narrow column of the grid.';
+  const cards = [card('One', { facts: [fill('fact', { value: { bind: 'amount_due' } })] }), card('Two', { summary: long }), card('Three')];
+  const errors = [surface(root, declared).compose(tree(stack(node('grid', { label: 'Cards', density: 'compact' }, cards),
+    node('stack', { label: 'Row', direction: 'row' }, [card('Four'), pay()]), views({}, card('Five'), card('Six')))))];
+  const taken = captureReplay(area);
+  const stored = document.createElement('section');
+  root.append(stored);
+  const replay = showReplay(stored, taken.record);
+  const top = inside(stored.children[0], 'mu-stack')[0];
+  area.style.width = `${top.getBoundingClientRect().width}px`;
+  await pause(200);
+  const places = (first) => {
+    const start = first.getBoundingClientRect();
+    const found = [first, ...first.querySelectorAll('mu-grid, mu-stack, mu-card, mu-action-button, mu-tabs')].filter((each) => each.checkVisibility());
+    return found.map((each) => {
+      const box = each.getBoundingClientRect();
+      return [each.localName, ...[box.x - start.x, box.y - start.y, box.width, box.height].map(Math.round)];
+    });
+  };
+  const marks = (first) => [first, ...first.querySelectorAll('mu-grid, mu-stack, mu-tabs')].map((each) => each.shadowRoot.querySelector('[part="caption"]')?.textContent ?? null);
+  const [live] = area.children;
+  const result = { errors: [...errors.flat(), ...taken.errors], state: replay.state, live: places(live), stored: places(top), liveMarks: marks(live), storedMarks: marks(top),
+    width: Math.round(top.getBoundingClientRect().width), overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+  root.remove();
+  return result;
 }
 
 // What a node keeps from tree to tree.

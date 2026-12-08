@@ -30,6 +30,9 @@ A record is JSON data. It has no action binding, no follow-up binding and no fun
 | `fill` | `fill`: one outer fill. |
 | `arrange` | `region` and `items`: the region name and its outer fills, in their order. |
 | `message` | `messageId`, `actor` and `parts`. A part has the type `text`, `component` or `notice`. |
+| `compose` | `area` and `root`: the area name and the tree of a [compose fill](tree.md#compose). |
+
+A node of `root` is an outer fill. A layout part (`stack`, `grid` or `tabs`) also has `children`, a list of 1 to 20 nodes. A node has no action id. The path of the first node is `content.root`, and the path of a child is, for example, `content.root.children[1].children[0]`. The start tab of `tabs` is the start tab of the fill (`selected`, or the first tab). A tab that the person selected later is not in the record.
 
 A later release can add a kind. A kit that does not know the kind refuses the record.
 
@@ -76,7 +79,7 @@ A fill can name a value of the page with `{ "bind": "<name>" }`. The fill in the
 The target is one of these:
 
 - a kit element;
-- a region element of a surface, with the attribute `data-mu-region`;
+- a region element or an area element of a surface, with the attribute `data-mu-region`;
 - a `mu-thread`, with the option `messageId`. The message must be final, and the thread must show it. If a change of the message waits for a paint, if the thread paints now, or if a pending action or an open confirm step holds an old part, the function gives an error.
 
 | Option | Value |
@@ -89,13 +92,15 @@ The target is one of these:
 
 Call the function after the first page of each source is open. Before that, the function gives an error. An element with child elements also gives an error, because the page owns the child elements and a fill does not have them.
 
-A record does not keep a [compose tree](tree.md#compose) (mohanraj00/mugham#330). Thus an area that shows a layout part (`stack`, `grid` or `tabs`) also gives this error, and no record is made. An area that shows one component with no children gives a record of the kind `arrange`.
+An area that shows a [compose tree](tree.md#compose) gives a record of the kind `compose` (mohanraj00/mugham#330), also if the tree has only one component. The function compares the elements of the area with the tree that `surface.compose` showed. If the page added, removed or moved an element or a text in the area or in a layout part, or if it changed the slot of a child, the function gives an error. The source of a component in a closed tab must also be open. An area that shows no compose tree has the rules of a region.
 
 ### The check of a record
 
 The check does not throw. It refuses a record if one of these conditions is true:
 
 - The record has more than 40 levels, 200,000 items, 4,000,000 characters, or 10,000 items in one list or object. The check stops at the limit during the copy.
+- A compose tree has more than 6 levels or more than 60 nodes. The check applies these limits before it reads the nodes. It does not know the smaller limits of the area.
+- A layout part has no child, `tabs` does not have one child for each tab, two tabs have the same name, or a component that is not a layout part has children.
 - A stored row does not agree with a stored filter, or an entry has more rows than one page.
 - A fill, a source reference or a group does not agree with its rules.
 
@@ -137,7 +142,7 @@ The record obeys the actor rule of the [thread](../../src/thread/README.md). In 
 1. A component with a source shows only the stored rows. The kit does not read the source of the page and never calls its `fetch`.
 2. Each action, follow-up, upload, field, form, confirm step, filter, Group by control, group button, Details button and link shows as not active.
 3. No kit event of the replay reaches the page.
-4. A person can change only the order and the page of the stored rows, and can open and close the parts of a component.
+4. A person can change only the order and the page of the stored rows, select a tab, and open and close the parts of a component.
 5. If the source had more rows than the record, a line gives the two counts.
 6. A sort changes the order of the rows in each group. The groups keep their stored order.
 7. A registered component shows as text, also in a kit component, because its element is page code. To show it, name it in the list `components`. Its controls are then not active, and its code must not read data of the page or call a service.
@@ -152,6 +157,8 @@ The record obeys the actor rule of the [thread](../../src/thread/README.md). In 
 | The record does not have each bound value that a fill names | `partial`. The fill shows as text. |
 | `components` does not name a registered component of a fill | `partial`. The fill shows as text. |
 | The theme is not the theme of the page | `partial`. Each fill shows as text. |
+
+In a compose tree, a component that shows as text stays in its place in the layout. If a layout part is not available, that part and each node below it show as text, in the order of the tree. For `tabs`, the label of each tab comes before the text of its child. If the kit cannot read the labels of a later version, it shows the stored data of the tabs, and then the children.
 
 The kit never shows a value that is not in the record. A version is available if the version rule of a fill accepts it ([catalog](../../catalog/README.md)).
 
