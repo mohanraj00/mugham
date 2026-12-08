@@ -14,6 +14,25 @@ import bundle
 
 
 class BundleTests(unittest.TestCase):
+    RELEASE_URL = 'https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.3.0'
+    STARTER = '''<!doctype html>
+<html lang="en">
+<head>
+  <title>Loan desk</title>
+  <!-- tutorial-assets:start -->
+  <script type="importmap">{"imports":{"mugham":"/src/mugham.js"}}</script>
+  <!-- tutorial-assets:end -->
+</head>
+<body>
+<main>Loan desk</main>
+<script type="module">
+import 'tutorial-checkpoint';
+</script>
+</body>
+</html>
+'''
+    CHECKPOINT = 'export const step = 1;\n'
+
     def setUp(self):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
@@ -33,6 +52,12 @@ class BundleTests(unittest.TestCase):
         if tracked:
             self.git('add', '--', name)
         return file
+
+    def put_release_docs(self):
+        for name in (*bundle.DOCS, bundle.TUTORIAL_DOC):
+            self.put(name, 'Before\n<!-- one-file:start -->\nUse 1.2.1.\n<!-- one-file:end -->\nAfter\n')
+        self.put(bundle.TUTORIAL_STARTER, self.STARTER)
+        self.put(bundle.TUTORIAL_CHECKPOINT, self.CHECKPOINT)
 
     def test_graph_and_literals(self):
         self.put('catalog/data.json', '{"label":"</ScRiPt><!--"}')
@@ -115,8 +140,7 @@ export { local, other, template, pattern, inline, escaped };
 
     def test_release_preparation_and_check(self):
         self.put('src/mugham.js', 'export const value = 1;')
-        for name in bundle.DOCS:
-            self.put(name, 'Before\n<!-- one-file:start -->\nUse 1.2.1.\n<!-- one-file:end -->\nAfter\n')
+        self.put_release_docs()
         files = bundle.assets(self.root)
         bundle.release_files(self.root, files)
         with self.assertRaisesRegex(bundle.BundleError, 'dist/ is missing'):
@@ -144,6 +168,53 @@ export { local, other, template, pattern, inline, escaped };
         (self.root / 'dist/mugham.js').write_bytes(files['mugham.js'] + b' ')
         with self.assertRaisesRegex(bundle.BundleError, 'dist/mugham.js differs'):
             bundle.release_files(self.root, files)
+
+    def test_tutorial_release_checks_pinned_files_and_keeps_the_application(self):
+        self.put('src/mugham.js', 'export const value = 1;')
+        self.put_release_docs()
+        files = bundle.assets(self.root)
+        bundle.release_files(self.root, files, prepare=True)
+        self.git('add', 'dist')
+        bundle.release_files(self.root, files)
+        doc = (self.root / bundle.TUTORIAL_DOC).read_text()
+        self.assertTrue(doc.startswith('Before\n'))
+        self.assertTrue(doc.endswith('After\n'))
+        self.assertIn('Save this page as `loan-desk.html`.', doc)
+        page = re.search(r'^```html\n(.*?)^```$', doc, re.M | re.S)[1]
+        self.assertEqual(page.split('</head>')[1], self.STARTER.split('</head>')[1])
+        self.assertIn('<title>Loan desk</title>', page)
+        self.assertNotIn('/src/mugham.js', page)
+        self.assertNotIn('tutorial-assets', page)
+        import_map = json.loads(re.search(r'<script type="importmap">(.*?)</script>', page, re.S)[1])
+        module = self.RELEASE_URL + '/dist/mugham.js'
+        checkpoint = self.RELEASE_URL + '/examples/tutorial/checkpoint.js'
+        sheet = self.RELEASE_URL + '/dist/mugham.css'
+
+        def sri(data):
+            return 'sha256-' + base64.b64encode(hashlib.sha256(data).digest()).decode('ascii')
+
+        self.assertEqual(import_map, {
+            'imports': {'mugham': module, 'tutorial-checkpoint': checkpoint},
+            'integrity': {module: sri(files['mugham.js']), checkpoint: sri(self.CHECKPOINT.encode())},
+        })
+        self.assertIn(f'href="{sheet}"\n    integrity="{sri(files["mugham.css"])}" crossorigin="anonymous"', page)
+
+        self.put(bundle.TUTORIAL_CHECKPOINT, 'export const step = 2;\n')
+        with self.assertRaisesRegex(bundle.BundleError, 'examples/tutorial/README.md: the marked block differs'):
+            bundle.release_files(self.root, files)
+        bundle.release_files(self.root, files, prepare=True)
+        bundle.release_files(self.root, files)
+        for name, data in files.items():
+            self.assertEqual((self.root / 'dist' / name).read_bytes(), data)
+
+    def test_tutorial_assets_must_be_in_the_head(self):
+        block = re.search(r'  <!-- tutorial-assets:start -->.*?  <!-- tutorial-assets:end -->\n', self.STARTER, re.S)[0]
+        template = self.STARTER.replace(block, '')
+        files = {'mugham.js': b'', 'mugham.css': b''}
+        for starter in [template, template.replace('<head>', block + '<head>'),
+                        template.replace('<body>\n', '<body>\n' + block)]:
+            with self.subTest(starter=starter), self.assertRaisesRegex(bundle.BundleError, 'one asset block in the head'):
+                bundle.tutorial_page(self.RELEASE_URL, files, starter, self.CHECKPOINT.encode())
 
     def check_import_map(self, block, base, files):
         url = base + '/mugham.js'
