@@ -236,4 +236,9 @@ try {
 } catch (error) {
   check('the checks ran with no error', false, error && error.stack);
 }
+// The form checks moved the focus. Put the Tab start point before the keyboard target.
+const start = document.createElement('span');
+start.tabIndex = -1;
+target.before(start);
+start.focus();
 window.muChecks = { mode: new URLSearchParams(location.search).get('mode') || 'light', results };
