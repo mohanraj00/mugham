@@ -4,15 +4,17 @@ A model composes a screen from the components that a page permits. These rules k
 
 ## Validation error codes
 
-Each fill, contract and Arrange validation error has one code from this list. The path identifies the location of the error. The message gives details for a person. Use the path and code to compare errors across validators. The code list is part of the stable contract. A minor release can add a code. It keeps the name and meaning of each existing code.
+Each fill, contract, Arrange and Compose validation error has one code from this list. The path identifies the location of the error. The message gives details for a person. Use the path and code to compare errors across validators. The code list is part of the stable contract. A minor release can add a code. It keeps the name and meaning of each existing code.
 
 | Code | Condition |
 |---|---|
+| `child-not-permitted` | The layout part does not permit the child, or the component takes no children. |
 | `conflicting-fields` | The fields cannot occur together, or a field needs a related field. |
 | `count-mismatch` | A list must match the count of a related list. |
 | `description-mismatch` | The description differs from the bound description. |
 | `duplicate-value` | An item, name, ID or bound operation occurs more than once. |
 | `empty-section` | A section has no content. |
+| `fixed-region` | A compose tree names a fixed region of the page. |
 | `grid-columns` | A table or grid has too many columns for its region. |
 | `heading-order` | A heading skips a level. |
 | `invalid-data` | A value is not plain data or looks like an expression. |
@@ -25,6 +27,7 @@ Each fill, contract and Arrange validation error has one code from this list. Th
 | `not-allowed-value` | A value is outside the permitted set, or the rules forbid a value here. |
 | `one-primary` | A group has more than one primary action. |
 | `out-of-range` | A value is outside its bounds or off a permitted step. |
+| `page-state` | The page cannot show a valid compose tree now, for example after a session change or during an open action. |
 | `recursive-contract` | A contract refers to itself through the catalog. |
 | `slot-not-declared` | The fill gives an undeclared slot. |
 | `too-deep` | The input exceeds the depth limit. |
@@ -35,10 +38,13 @@ Each fill, contract and Arrange validation error has one code from this list. Th
 | `too-short` | Text is blank or has too few characters. |
 | `type-mismatch` | A value has the wrong type or object shape. |
 | `unknown-action` | The page did not bind the action. |
+| `unknown-area` | The page did not declare the compose area. |
 | `unknown-binding` | The page did not bind a value with this name. |
+| `unknown-column` | The page did not declare the column of the source. |
 | `unknown-component` | The catalog has no contract for the component name. |
 | `unknown-field` | A field, key or operator is undeclared. |
 | `unknown-region` | The page did not declare the region. |
+| `unknown-source` | The page did not declare the source. |
 | `unknown-version` | The component contract does not accept the requested version. |
 
 The [kit helpers](../../src/kit.md#checkfillvalue--values-bound---) give structured fill errors and correction text. The [conformance set](../../conformance/README.md) records the expected codes.

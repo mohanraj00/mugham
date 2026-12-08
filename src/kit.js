@@ -6,6 +6,7 @@ import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/v
 import { BOUND_CONTEXT, boundDiagnostics, contextOf, resolveBindings, valuesOf } from './render/bind.js';
 import { correctionText, errorTexts } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
+import { areaErrors, composeDiagnostics } from './render/compose.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
 import { SOURCE_LIMITS } from './render/source.js';
 import { discardResult, onSessionChange, sessionAccepts, sessionGiven, sessionOfEvent, sessionSame, sessionShows, sessionStays, sessionToken } from './session.js';
@@ -154,16 +155,23 @@ export function validateComposition(value, { width, values, bound } = {}) {
 
 // A copy of a valid surface declaration, so that a later change of the page object does not change the bounds.
 function declarationOf(declaration) {
-  const errors = declarationErrors(declaration, CONTRACTS);
+  const errors = [...declarationErrors(declaration, CONTRACTS), ...areaErrors(declaration, CONTRACTS)];
   if (declaration?.actor != null) errors.push(...actorErrors(declaration.actor).map((error) => 'actor: ' + error));
   if (errors.length) throw new TypeError('surface: ' + errors.join('; '));
   const values = declaration.values === undefined ? undefined : valuesOf(declaration.values, 'surface: values');
+  const place = ({ name, allow, width, bound }, path, more) => {
+    const context = contextOf(values, bound, CONTRACTS, 'surface', `surface: ${path}.bound`);
+    return Object.freeze({ name, allow: Object.freeze([...allow]), ...more, ...(width === undefined ? {} : { width }),
+      ...(context ? { bound: context.bound } : {}) });
+  };
+  const lists = (object) => Object.freeze(Object.fromEntries(Object.entries(object ?? {})
+    .map(([key, list]) => [key, Object.freeze([...list])])));
   return Object.freeze({
-    regions: declaration.regions.map(({ name, allow, max, width, bound }, index) => {
-      const context = contextOf(values, bound, CONTRACTS, 'surface', `surface: regions[${index}].bound`);
-      return Object.freeze({ name, allow: Object.freeze([...allow]), max, ...(width === undefined ? {} : { width }),
-        ...(context ? { bound: context.bound } : {}) });
-    }),
+    regions: (declaration.regions ?? []).map((region, index) => place(region, `regions[${index}]`, { max: region.max })),
+    compose: (declaration.compose ?? []).map((area, index) => place(area, `compose[${index}]`,
+      { children: lists(area.children), max_depth: area.max_depth, max_nodes: area.max_nodes })),
+    fixed: Object.freeze([...(declaration.fixed ?? [])]),
+    sources: lists(declaration.sources),
     ...(values === undefined ? {} : { values }),
     actions: Object.freeze(Object.fromEntries(Object.entries(declaration.actions ?? {})
       .map(([id, binding]) => [id, structuredClone(binding)]))),
@@ -175,6 +183,13 @@ function declarationOf(declaration) {
 // the rules. Returns a list of errors with paths, or an empty list. An invalid declaration causes a TypeError.
 export function validateArrange(value, declaration) {
   return arrangeErrors(value, declarationOf(declaration), CONTRACTS);
+}
+
+// Check a compose fill { compose, root } against a surface declaration with compose areas. docs/contracts/tree.md,
+// "Compose", gives the rules. Returns a list of errors { path, code, message }, as checkFill does, or an empty list. An
+// invalid declaration causes a TypeError.
+export function validateCompose(value, declaration) {
+  return composeDiagnostics(value, declarationOf(declaration), CONTRACTS);
 }
 
 // The surface and the arrange item that made each element of a region: { owner, key }. The key is the item as
