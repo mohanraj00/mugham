@@ -1,0 +1,67 @@
+{
+  "case": 1,
+  "name": "cookbook-energy-saving-plan",
+  "level": "arrange",
+  "prompt": "What can I change first to save energy?",
+  "policy": {
+    "regions": [
+      {
+        "name": "energy-answer",
+        "allow": [
+          "plan"
+        ],
+        "max": 1
+      }
+    ]
+  },
+  "bindings": {
+    "actions": {}
+  },
+  "checks": [
+    {
+      "check": "kit-arrange"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "plan",
+      "min": 1,
+      "max": 1
+    }
+  ],
+  "example": {
+    "arrange": "energy-answer",
+    "items": [
+      {
+        "component": "plan",
+        "version": "1.0.0",
+        "data": {
+          "label": "Saving plan",
+          "tasks": [
+            {
+              "id": "first",
+              "name": "Check which devices use energy in standby.",
+              "state": "pending"
+            },
+            {
+              "id": "second",
+              "name": "Use the off switch on a device if its instructions permit it.",
+              "state": "pending"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

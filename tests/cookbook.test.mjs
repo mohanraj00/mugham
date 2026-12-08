@@ -6,13 +6,14 @@ import { checkOutput, MAX_OUTPUT, PROMPT_LIMIT, systemPrompt } from '../examples
 import { products } from '../examples/cookbook/products.js';
 import { bindSource, brief, correction, fill, validateArrange, validateCompose } from '../src/kit.js';
 import { applyView } from '../src/render/source.js';
-import { correctionText, expectations } from './browser/cookbook.mjs';
+import { correctionText, expectations, ownPageRefusal } from './browser/cookbook.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const fixturePath = 'examples/cookbook/products.js';
 const docsSource = 'tests/cookbook.test.mjs';
-const fence = /^<!-- source: (\S+) -->\n\x60{3}(json|text)\n([\s\S]*?)^\x60{3}$/gm;
+const ownPage = 'examples/cookbook/own-page.html';
+const fence = /^<!-- source: (\S+) -->\n\x60{3}(json|text|js)\n([\s\S]*?)^\x60{3}$/gm;
 const quote = String.fromCharCode(96);
 const caseName = (product, id) => 'cookbook-' + product.prefix + '-' + id;
 const names = Object.values(expectations).flatMap((expected) =>
@@ -82,11 +83,11 @@ function valuesAtNodes(nodes, values) {
   }));
 }
 
-test('all products have a linked chapter and a common set of expectations', () => {
+test('all three products have a linked chapter and a common set of expectations', () => {
   const readme = read('docs/cookbook/README.md');
-  assert.equal(Object.keys(products).length, 2);
+  assert.equal(Object.keys(products).length, 3);
   assert.deepEqual(Object.keys(expectations), Object.keys(products));
-  assert.equal(new Set(Object.values(expectations).map(({ refusal }) => refusal.code)).size, 2);
+  assert.equal(new Set(Object.values(expectations).map(({ refusal }) => refusal.code)).size, 3);
   assert.ok(readme.includes('No run of a system prompt on a model made them.'));
   for (const { chapter } of Object.values(expectations)) assert.ok(readme.includes('](' + chapter + '.md)'));
   for (const [name, { chapter }] of Object.entries(expectations)) {
@@ -97,6 +98,87 @@ test('all products have a linked chapter and a common set of expectations', () =
   }
   const files = readdirSync(new URL('cases/', root)).filter((file) => file.startsWith('cookbook-'));
   assert.deepEqual(files.sort(), names.map((name) => name + '.json').sort());
+});
+
+test('the own page section quotes the page and uses public kit imports', async (context) => {
+  const page = read(ownPage);
+  const section = read('docs/cookbook/README.md').split('\n## Use an answer in your own page\n')[1].split('\n## ')[0];
+  const blocks = [...section.matchAll(fence)];
+  assert.equal(blocks.length, 4);
+  assert.equal([...section.matchAll(/^\x60{3}/gm)].length, 8);
+  for (const [, source, language, code] of blocks) {
+    assert.equal(source, ownPage);
+    assert.equal(language, 'js');
+    assert.ok(page.includes(code), code);
+  }
+  const scripts = [...page.matchAll(/<script type="module">\n([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 1);
+  const imports = [...scripts[0][1].matchAll(/^import \{ (.+) \} from '([^']+)';$/gm)];
+  assert.equal(imports.length, 1);
+  assert.equal(imports[0][2], 'mugham');
+  for (const [key, value] of Object.entries({
+    HTMLElement: class {},
+    CSSStyleSheet: class { replaceSync() {} },
+  })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    context.after(() => before ? Object.defineProperty(globalThis, key, before) : delete globalThis[key]);
+  }
+  const publicKit = await import('../src/mugham.js');
+  for (const name of imports[0][1].split(', ')) assert.ok(Object.hasOwn(publicKit, name), name);
+  const map = page.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1];
+  assert.deepEqual(JSON.parse(map), { imports: { mugham: '../../src/mugham.js' } });
+});
+
+test('the own page accepts the chapter answer and gives text for a refusal or invalid JSON', () => {
+  const product = products['library-desk'];
+  const desk = {};
+  const message = { textContent: '', hidden: true };
+  const specs = {};
+  const outputs = [];
+  const script = read(ownPage).match(/<script type="module">\n([\s\S]*?)<\/script>/)[1];
+  // Run the page script with the kit validator in place of the DOM mount.
+  const run = new Function('document', 'kit', script.replace(/\bimport \{ (.+) \} from 'mugham';/, 'const { $1 } = kit;')
+    + '\nreturn renderAnswer;');
+  const renderAnswer = run({ getElementById: (id) => ({ desk, correction: message })[id] }, {
+    correction,
+    defineComponents() {},
+    bindSource(root, name, spec) {
+      assert.equal(root, desk);
+      specs[name] = spec;
+      assert.deepEqual(bindSource(root, name, spec).errors, []);
+    },
+    surface(root, declaration) {
+      assert.equal(root, desk);
+      const { compose, fixed, sources, values, actor } = product.surface;
+      assert.deepEqual(declaration, { compose, fixed, sources, values, actor });
+      return { compose(value) {
+        const errors = validateCompose(value, declaration);
+        outputs.push({ value, errors });
+        return errors;
+      } };
+    },
+  });
+  assert.deepEqual(specs, product.sources);
+  assert.equal(outputs.length, 1);
+  const { value, errors } = outputs[0];
+  assert.deepEqual(errors, []);
+  const sample = product.samples.find(({ id }) => id === 'overdue-loans');
+  assert.deepEqual(value, JSON.parse(sample.output));
+  const { source } = value.root.data;
+  const checked = applyView(desk, specs.loans.rows, source, ['sort', 'filter']);
+  assert.deepEqual(checked.errors, []);
+  const rows = checked.result.rows.map(({ title, due }) => [title, due]);
+  assert.deepEqual(rows, expectations['library-desk'].answers['overdue-loans'].tables['Overdue loans']);
+  assert.deepEqual(message, { textContent: '', hidden: true });
+
+  renderAnswer(JSON.stringify({ ...value, compose: 'desk-info' }));
+  assert.equal(outputs.length, 2);
+  assert.deepEqual(message, { textContent: correctionText(ownPageRefusal), hidden: false });
+
+  renderAnswer('{');
+  assert.equal(outputs.length, 2);
+  assert.deepEqual(message, { textContent: 'The answer is not valid JSON. Give one JSON object.', hidden: false });
 });
 
 for (const [key, product] of Object.entries(products)) {
@@ -329,7 +411,7 @@ test('the case runner passes all cookbook cases with its fixed command', () => {
     '--label', 'cookbook-fixtures', ...selected], { cwd: root, encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr || run.stdout);
   const { summary, cases } = JSON.parse(run.stdout);
-  assert.deepEqual(summary.cases, { pass: 15, fail: 0, error: 0, skip: 0 });
+  assert.deepEqual(summary.cases, { pass: 22, fail: 0, error: 0, skip: 0 });
   assert.equal(summary.case_score, 1);
   assert.equal(summary.check_score, 1);
   assert.deepEqual(cases.map(({ name }) => name).sort(), names.slice().sort());

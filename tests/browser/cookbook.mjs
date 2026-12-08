@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,12 @@ const loans = [
 const holds = [['Cloud Nets for Reed Boats', 'ready'], ['Clay Bells of the Dune Garden', 'waiting']];
 const itinerary = [['Ferry', '2026-12-13', 'Reedwatch Pier'], ['Shuttle', '2026-12-14', 'Juniper Basin']];
 const bookings = [['Pier ferry seat', 'reserved'], ['Basin shuttle seat', 'held']];
+const energy = [['2026-12-14', '9', '2'], ['2026-12-15', '12', '3']];
+const totals = [['Total use', '21', 'kWh'], ['Standby use', '5', 'kWh']];
+const ownPage = 'examples/cookbook/own-page.html';
+export const ownPageRefusal = {
+  path: 'compose', code: 'fixed-region', hint: 'Use one of these names: desk-overview.',
+};
 
 const note = (title, text) => ({ level: 'fill', titles: [title], text });
 const decline = (text, factsGap = false) => ({ ...note('Request unavailable', text), decline: true, factsGap });
@@ -79,14 +85,47 @@ export const expectations = {
       'decline-check-in': decline('The planner has no information on this request.', true),
     },
   },
+  'home-energy': {
+    prefix: 'energy', chapter: '03-home-energy', defaultTitle: 'Meter note', fixed: 'This preview uses a sample meter.',
+    components: ['card', 'plan', 'stack', 'grid', 'tabs', 'table', 'chart'],
+    refusal: {
+      sample: 'meter-overview', code: 'count-mismatch', path: 'root.children[1].children[0].data.labels',
+      message: 'must have 1 item, one for each column of the field source after the first',
+      hint: 'Give one for each column of the field source after the first.',
+      excerpt: [
+        '              "labels": [',
+        '                "Energy",',
+        '                "Standby"',
+        '              ]',
+      ].join('\n'),
+    },
+    common: [
+      ['energy-totals', (tree) => { tree.root.children[0].data.facts[0].data.value = '21'; }, 'model-text-not-allowed'],
+      ['meter-overview', (tree) => { tree.root.children[1].children[0].data.source.source = 'rooms'; }, 'unknown-source'],
+    ],
+    answers: {
+      standby: note('Standby use', 'Standby use is the energy a device uses while it waits to start.'),
+      'saving-plan': { level: 'arrange', tasks: ['Check which devices use energy in standby.', 'Use the off switch on a device if its instructions permit it.'] },
+      'energy-totals': { level: 'compose', titles: ['Meter total', 'Standby total'], bound: totals },
+      'daily-table': { level: 'compose', tables: { 'Daily energy': energy } },
+      'meter-overview': { level: 'compose', titles: ['Meter total', 'Standby total'], bound: totals,
+        selected: 'chart', charts: { 'Energy by day': {
+          rows: [['2026-12-14', '9'], ['2026-12-15', '12']],
+          points: ['Energy, 2026-12-14: 9 kWh', 'Energy, 2026-12-15: 12 kWh'],
+        } },
+        other: { selected: 'table', tables: { 'Daily energy': energy } } },
+      'decline-switch': decline('The monitor cannot switch off devices.'),
+      'decline-price': decline('The monitor has no information on this request.', true),
+    },
+  },
 };
 
 export const correctionText = ({ path, code, hint }) => path + ' (' + code + '): ' + hint;
 
-function screen() {
+function screen(previewId = 'preview') {
   const get = (id) => document.getElementById(id);
   const text = (node) => node?.textContent.trim() ?? '';
-  const preview = get('preview');
+  const preview = get(previewId);
   const view = preview.querySelector(':scope > div:not([hidden])');
   const visible = (selector) => [...view.querySelectorAll(selector)].filter((node) => node.checkVisibility());
   const inShadow = (host, selector) => [...host.shadowRoot.querySelectorAll(selector)];
@@ -117,7 +156,7 @@ function screen() {
     selected: tabs?.selected ?? '',
     action: text(action?.shadowRoot.querySelector('[part="button"]')),
     actionState: action?.dataset.state,
-    errors: [...get('errors').children].map(text),
+    errors: [...(get('errors')?.children ?? [])].map(text),
     correction: text(get('correction')),
     fits: document.documentElement.scrollWidth <= innerWidth,
   };
@@ -182,6 +221,17 @@ async function main() {
   const step = (name, ok, detail) => steps.push({ step: name, ok: Boolean(ok), detail: ok ? undefined : detail });
   try {
     server = await serve();
+    const ownSource = readFileSync(new URL('../../' + ownPage, import.meta.url), 'utf8');
+    const refusedPage = ownPage + '?refused';
+    const refusedSource = ownSource.replace('"compose": "desk-overview"', '"compose": "desk-info"');
+    assert.notEqual(refusedSource, ownSource);
+    const [serveFile] = server.listeners('request');
+    server.off('request', serveFile);
+    server.on('request', (request, response) => {
+      if (request.url !== '/' + refusedPage) return serveFile(request, response);
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      response.end(refusedSource);
+    });
     const started = await startChrome(profile);
     chrome = started.chrome;
     const { session } = started;
@@ -247,14 +297,30 @@ async function main() {
       step(name + ': the button shows the sample receipt at ' + width + ' px', receipt.includes(expected.receipt), receipt);
     };
 
+    const base = 'http://127.0.0.1:' + server.address().port + '/';
+    const library = expectations['library-desk'];
+    const readOwnPage = () => run(`(${screen})('desk')`);
     for (const width of [1000, 375]) {
       await session.send('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: false }, sessionId);
+      await open(session, sessionId, base + ownPage, problems);
+      const shown = await waitFor(readOwnPage, (value) => matches(value, library.answers['overdue-loans']));
+      step('the own page shows overdue loans in due date order at ' + width + ' px', shown.fits
+        && shown.fixed === library.fixed && !shown.correction && !shown.states.includes('refused')
+        && matches(shown, library.answers['overdue-loans']), shown);
+      steps.push(...await pageRules(session, sessionId, ownPage));
+
+      await open(session, sessionId, base + refusedPage, problems);
+      const refused = await waitFor(readOwnPage, (value) => Boolean(value.correction));
+      const visibleCorrection = await run('document.getElementById("correction").checkVisibility()');
+      step('the own page shows the correction at ' + width + ' px', refused.fits && refused.fixed === library.fixed
+        && equal(refused.tables, {}) && visibleCorrection && refused.correction === correctionText(ownPageRefusal), refused);
+
       for (const [key, expected] of Object.entries(expectations)) {
         const page = 'examples/cookbook/try-it.html?product=' + key;
         const { samples } = products[key];
         const { refusal, fixed, answers } = expected;
         const correction = correctionText(refusal);
-        await open(session, sessionId, 'http://127.0.0.1:' + server.address().port + '/' + page, problems);
+        await open(session, sessionId, base + page, problems);
         assert.equal(await waitFor(() => run('!document.getElementById("workbench").hidden'), Boolean), true);
         const bad = samples.find(({ id }) => id === refusal.sample + '-refused');
         const repaired = samples.find(({ id }) => id === refusal.sample);
