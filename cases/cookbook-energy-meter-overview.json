@@ -1,0 +1,275 @@
+{
+  "case": 1,
+  "name": "cookbook-energy-meter-overview",
+  "level": "compose",
+  "prompt": "Show the checked totals above a chart and a table of the same days. Start with the chart.",
+  "policy": {
+    "areas": [
+      {
+        "name": "meter-views",
+        "allow": [
+          "stack",
+          "grid",
+          "tabs",
+          "card",
+          "table",
+          "chart"
+        ],
+        "children": {
+          "stack": [
+            "grid",
+            "tabs"
+          ],
+          "grid": [
+            "card"
+          ],
+          "tabs": [
+            "table",
+            "chart"
+          ]
+        },
+        "max_depth": 3,
+        "max_nodes": 8,
+        "width": "medium",
+        "bound": {
+          "fact.value": [
+            "total-energy",
+            "standby-energy"
+          ]
+        }
+      }
+    ],
+    "fixed": [
+      "meter-info"
+    ]
+  },
+  "bindings": {
+    "values": {
+      "total_use": {
+        "label": "Total use",
+        "meaning": "total-energy",
+        "unit": "kWh"
+      },
+      "standby_use": {
+        "label": "Standby use",
+        "meaning": "standby-energy",
+        "unit": "kWh"
+      }
+    },
+    "sources": {
+      "daily": {
+        "columns": [
+          "day",
+          "energy",
+          "standby"
+        ]
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-compose"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "rules"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "chart",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "check": "components",
+      "component": "table",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "check": "components",
+      "component": "tabs",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "check": "values",
+      "require": [
+        "total_use",
+        "standby_use"
+      ]
+    },
+    {
+      "check": "sources",
+      "require": {
+        "daily": [
+          "day",
+          "energy",
+          "standby"
+        ]
+      }
+    },
+    {
+      "check": "views",
+      "component": "chart",
+      "require": {
+        "sort": {
+          "column": "day",
+          "order": "ascending"
+        }
+      }
+    },
+    {
+      "check": "views",
+      "component": "table",
+      "require": {
+        "sort": {
+          "column": "day",
+          "order": "ascending"
+        }
+      }
+    }
+  ],
+  "example": {
+    "compose": "meter-views",
+    "root": {
+      "component": "stack",
+      "version": "1.1.0",
+      "data": {
+        "label": "Meter overview"
+      },
+      "children": [
+        {
+          "component": "grid",
+          "version": "1.1.0",
+          "data": {
+            "label": "Energy totals",
+            "min_column": "medium"
+          },
+          "children": [
+            {
+              "component": "card",
+              "version": "1.1.0",
+              "data": {
+                "title": "Meter total",
+                "facts": [
+                  {
+                    "component": "fact",
+                    "version": "1.0.0",
+                    "data": {
+                      "value": {
+                        "bind": "total_use"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "component": "card",
+              "version": "1.1.0",
+              "data": {
+                "title": "Standby total",
+                "facts": [
+                  {
+                    "component": "fact",
+                    "version": "1.0.0",
+                    "data": {
+                      "value": {
+                        "bind": "standby_use"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "component": "tabs",
+          "version": "1.1.0",
+          "data": {
+            "label": "Daily views",
+            "tabs": [
+              {
+                "name": "chart",
+                "label": "Chart"
+              },
+              {
+                "name": "table",
+                "label": "Table"
+              }
+            ],
+            "selected": "chart"
+          },
+          "children": [
+            {
+              "component": "chart",
+              "version": "1.1.0",
+              "data": {
+                "title": "Energy by day",
+                "type": "bar",
+                "units": "kWh",
+                "x_label": "Day",
+                "y_label": "Energy",
+                "source": {
+                  "source": "daily",
+                  "columns": [
+                    "day",
+                    "energy"
+                  ],
+                  "view": {
+                    "sort": {
+                      "column": "day",
+                      "order": "ascending"
+                    }
+                  }
+                },
+                "labels": [
+                  "Energy"
+                ]
+              }
+            },
+            {
+              "component": "table",
+              "version": "1.2.0",
+              "data": {
+                "label": "Daily energy",
+                "columns": [
+                  "Day",
+                  "Energy",
+                  "Standby"
+                ],
+                "source": {
+                  "source": "daily",
+                  "columns": [
+                    "day",
+                    "energy",
+                    "standby"
+                  ],
+                  "view": {
+                    "sort": {
+                      "column": "day",
+                      "order": "ascending"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

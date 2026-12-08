@@ -1,0 +1,139 @@
+{
+  "case": 1,
+  "name": "cookbook-field-open-orders",
+  "level": "compose",
+  "prompt": "Show open work orders grouped by trade with order, work, site, and trade.",
+  "policy": {
+    "areas": [
+      {
+        "name": "dispatch-board",
+        "allow": [
+          "stack",
+          "grid",
+          "table",
+          "card-grid"
+        ],
+        "children": {
+          "stack": [
+            "grid",
+            "table"
+          ],
+          "grid": [
+            "card-grid",
+            "table"
+          ]
+        },
+        "max_depth": 3,
+        "max_nodes": 5,
+        "width": "wide"
+      }
+    ],
+    "fixed": [
+      "dispatch-info"
+    ]
+  },
+  "bindings": {
+    "sources": {
+      "orders": {
+        "columns": [
+          "order",
+          "work",
+          "site",
+          "trade",
+          "state"
+        ]
+      },
+      "schedule": {
+        "columns": [
+          "day",
+          "shift",
+          "area"
+        ]
+      },
+      "parts": {
+        "columns": [
+          "part",
+          "state"
+        ]
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-compose"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "rules"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "sources",
+      "require": {
+        "orders": [
+          "order",
+          "work",
+          "site",
+          "trade"
+        ]
+      }
+    },
+    {
+      "check": "views",
+      "component": "table",
+      "require": {
+        "filter": {
+          "column": "state",
+          "equals": "open"
+        },
+        "group": {
+          "column": "trade"
+        }
+      }
+    }
+  ],
+  "example": {
+    "compose": "dispatch-board",
+    "root": {
+      "component": "table",
+      "version": "1.2.0",
+      "data": {
+        "label": "Open work orders",
+        "columns": [
+          "Order",
+          "Work",
+          "Site",
+          "Trade"
+        ],
+        "source": {
+          "source": "orders",
+          "columns": [
+            "order",
+            "work",
+            "site",
+            "trade"
+          ],
+          "view": {
+            "filter": {
+              "column": "state",
+              "equals": "open"
+            },
+            "group": {
+              "column": "trade"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -13,13 +13,14 @@ const tutorial = new URL('../../examples/tutorial/', import.meta.url);
 const prefix = '/examples/tutorial/';
 export const readPage = (folder) => readFileSync(new URL(`${folder}/index.html`, tutorial), 'utf8');
 const next = 'Ask for this content again. If the refusal shows again, tell the owner of the application.';
+const refusalNotice = 'This content did not show because it did not match the rules of the application.\n' + next;
 export const tutorialCases = [
   {
     folder: '01-card',
     checks: 4,
     before: "    title: 'Tide tables',\n",
     after: '    title: 6,\n',
-    notice: 'This content did not show because it did not match the rules of the application.\n' + next,
+    notice: refusalNotice,
     detail: 'card: data.title: must be a string',
   },
   {
@@ -29,6 +30,63 @@ export const tutorialCases = [
     after: '',
     notice: 'Refused message',
     detail: 'metadata.mugham.actor: a required field is missing\n' + next,
+  },
+  {
+    folder: '03-source',
+    checks: 3,
+    before: "  locator: 'https://example.invalid/loan-register#L-1',\n",
+    after: '',
+    details: '#loan-thread',
+    notice: refusalNotice,
+    detail: 'card: slots.citation: missing key locator',
+  },
+  {
+    folder: '04-receipt',
+    checks: 2,
+    before: "{ label: 'Renew' }",
+    after: "{ label: 'Renew', tool: 'loan.renew' }",
+    details: '#renewal mu-action-button',
+    notice: refusalNotice,
+    detail: 'action-button: data.tool: the contract does not declare this field',
+  },
+  {
+    folder: '05-register',
+    checks: 3,
+    before: "columns: ['title', 'due'],",
+    after: "columns: ['branch', 'due'],",
+    details: '#register mu-table',
+    notice: refusalNotice,
+    detail: 'table: data.source.columns[0]: the source loans has no column "branch"',
+  },
+  {
+    folder: '06-follow-up',
+    checks: 2,
+    before: "followUp: 'explain-loan'",
+    after: "followUp: 'explain-title'",
+    details: '#register mu-table',
+    notice: refusalNotice,
+    detail: 'table: data.follow_up.followUp: no follow-up has this id above this element',
+  },
+  {
+    folder: '07-arrange',
+    checks: 2,
+    before: "  { component: 'card', version: '1.1.0', data: { title: 'Renewal', summary: 'Use Renew in the loan section.' } },\n",
+    after: "  { component: 'fact', version: '1.0.0', data: { label: 'Loan', value: 'L-1' } },\n",
+    notice: 'items[1].component: the region loan-suggestions does not permit fact',
+  },
+  {
+    folder: '08-theme',
+    checks: 3,
+    before: '--mu-color-surface: #f9fbff;',
+    after: '--mu-color-surface: #141a23;',
+    notice: 'Failed\nThe surface needs more contrast.\nAuthor: system desk-checkpoint',
+  },
+  {
+    folder: '09-offline',
+    checks: 2,
+    before: 'maxAge: 15 * 60_000,',
+    after: 'maxAge: 30_000,',
+    notice: 'Not done: The action waited too long. The device did not send it.',
   },
 ];
 
@@ -101,8 +159,12 @@ async function checkControls(session, sessionId, run, width, step) {
     await run('document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1'), width);
 }
 
-function runCheckpoint() {
+async function runCheckpoint() {
   document.querySelector('button[data-checkpoint]').click();
+  const output = document.getElementById('checkpoint-result');
+  for (let i = 0; i < 250 && output.textContent === 'Checking the renewal.'; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
   return [...document.querySelectorAll('#checkpoint-result li')].map((item) => item.innerText);
 }
 
@@ -146,14 +208,95 @@ function readRefusal(folder) {
   };
 }
 
+function readComponentRefusal(selector, openDetails) {
+  const host = document.querySelector(selector);
+  const root = selector === '#loan-thread'
+    ? host.shadowRoot.querySelector('[part="list"] > li:nth-child(2) .refusal')
+    : host.shadowRoot;
+  const part = (name) => root?.querySelector(`[part="${name}"]`);
+  const details = part('details');
+  if (openDetails) details?.querySelector('summary').click();
+  return {
+    notice: [part('reason')?.innerText, part('next')?.innerText].join('\n'),
+    detail: details?.open ? details.querySelector('div').innerText : null,
+    copy: Boolean(details?.open && part('copy')?.checkVisibility()),
+    replyKept: selector !== '#loan-thread' || root?.closest('li')?.dataset.state === 'final',
+  };
+}
+
+async function pressRow(session, sessionId, run) {
+  const point = await run(`(() => {
+    const row = document.querySelector('#register mu-table').shadowRoot.querySelector('tbody tr:nth-child(2)');
+    const button = row.querySelector('[part="follow-up"]');
+    button.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const box = button.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  })()`);
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await session.send('Input.dispatchMouseEvent', { type, button: 'left', clickCount: 1, ...point }, sessionId);
+  }
+}
+
+function suggestions() {
+  return [...document.querySelectorAll('#suggestion-cards mu-card')]
+    .map((card) => card.shadowRoot.querySelector('[part="title"]').innerText);
+}
+
+function offlineState() {
+  const file = document.querySelector('#offline');
+  const summary = file.querySelector('mu-action-queue').shadowRoot.querySelector('[part="summary"]').innerText;
+  const status = file.querySelector('mu-action-button').shadowRoot.querySelector('[part="status"]').innerText;
+  return { summary, status };
+}
+
+async function checkNewRefusal(session, sessionId, run, width, spec, step) {
+  if (spec.details) {
+    const read = (openDetails) => run(`(${readComponentRefusal})(${JSON.stringify(spec.details)}, ${openDetails})`);
+    const closed = await read(false);
+    await checkControls(session, sessionId, run, width, step);
+    const opened = await read(true);
+    step('Break it shows the exact refusal and its details',
+      closed.detail === null && closed.notice === spec.notice && opened.detail === spec.detail
+      && opened.copy && opened.replyKept, { closed, opened });
+  } else if (spec.folder === '07-arrange') {
+    await run(`document.getElementById('show-suggestions').click()`);
+    const error = await run(`document.getElementById('suggestion-result').innerText`);
+    const kept = await run(`(${suggestions})()`);
+    step('Break it shows the policy refusal and keeps the first card',
+      error === spec.notice && kept.join(', ') === 'Return dates', { error, kept });
+  } else if (spec.folder === '08-theme') {
+    const results = await run(`(${runCheckpoint})()`);
+    const marked = await run(`(() => {
+      const root = document.querySelector('#checkpoint-result mu-status')?.shadowRoot;
+      return ['label', 'text', 'authorship'].map((name) => root?.querySelector('[part="' + name + '"]').innerText).join('\\n');
+    })()`);
+    step('Break it shows the kit mark for low contrast',
+      marked === spec.notice && results[2]?.startsWith('Fail. '), { marked, results });
+  } else {
+    await run(`document.querySelector('#offline mu-action-button').shadowRoot.querySelector('[part="button"]').click()`);
+    const state = () => run(`(${offlineState})()`);
+    const waiting = await waitFor(state, ({ summary }) => summary === '1 pending.');
+    step('The old request begins in the offline queue',
+      waiting.summary === '1 pending.' && waiting.status === 'Pending: Waiting for a connection.', waiting);
+    await checkControls(session, sessionId, run, width, step);
+    await run(`document.getElementById('connect-fixture').click()`);
+    const refused = await waitFor(state, ({ status }) => status.startsWith('Not done'));
+    step('Break it shows the exact age refusal and empties the queue',
+      refused.status === spec.notice && refused.summary === 'No pending actions.', refused);
+  }
+  await checkControls(session, sessionId, run, width, step);
+}
+
 export async function tutorialChecks(session, sessionId, base, pages) {
   const steps = [];
   const run = (expression) => evaluate(session, sessionId, expression);
   async function show(folder, edit = '') {
     const page = `${prefix}${folder}/index.html${edit}`;
     await open(session, sessionId, base + page);
-    const ready = await waitFor(() => run(`document.querySelector('mu-thread') === null
-      || document.querySelector('mu-thread').state === 'ended'`), Boolean,
+    const ready = await waitFor(() => run(`
+      (document.querySelector('mu-thread')?.state ?? 'ended') === 'ended'
+      && (!document.querySelector('mu-table') || ['default', 'refused'].includes(document.querySelector('mu-table').dataset.state))
+      && (!document.getElementById('pending-renewals') || document.getElementById('pending-renewals').dataset.state === 'empty')`), Boolean,
     { retries: 100, pause: () => sleep(50) });
     assert.ok(ready, `${page} did not finish`);
     return (step, ok, detail) => steps.push({ page, step, ok: Boolean(ok), detail: JSON.stringify(detail) });
@@ -173,9 +316,48 @@ export async function tutorialChecks(session, sessionId, base, pages) {
 
       for (const spec of tutorialCases) {
         const solution = await show(spec.folder);
+        if (spec.folder === '06-follow-up') {
+          const before = await run(`(${runCheckpoint})()`);
+          solution('The checkpoint asks for a real press on a row before it can check the message',
+            before.length === 2 && before[1] === 'Fail. Select Ask on a row of this page of the register and check again.', before);
+          await pressRow(session, sessionId, run);
+        }
         const complete = await run(`(${runCheckpoint})()`);
         solution(`The solution passes all checkpoint checks at ${width} px`,
           complete.length === spec.checks && complete.every((line) => line.startsWith('Pass. ')), complete);
+        if (Number(spec.folder.slice(0, 2)) >= 3) {
+          const again = await run(`(${runCheckpoint})()`);
+          const note = await run("document.querySelector('#checkpoint-result > div')?.innerText");
+          const changed = spec.folder === '04-receipt' || spec.folder === '09-offline';
+          solution('A second check gives the same result and identifies any change it made',
+            JSON.stringify(again) === JSON.stringify(complete)
+            && (changed ? note?.startsWith('The checkpoint ') && note.includes('Reload') : note === ''), { again, note });
+          if (spec.folder === '05-register') {
+            const restored = await run(`(() => {
+              const root = document.querySelector('#register mu-table').shadowRoot;
+              return root.querySelector('[part="view-status"]').innerText;
+            })()`);
+            solution('The table is back on the first page', restored === 'Rows 1 to 2 of 3. Page 1 of 2.', restored);
+          }
+          await checkControls(session, sessionId, run, width, solution);
+          steps.push(...await pageRules(session, sessionId, spec.folder));
+          const source = readPage(spec.folder);
+          if (spec.folder === '04-receipt' && width === 1000) {
+            const immediate = replaceOnce(source,
+              '  return new Promise((resolve) => {\n    deliver = () => resolve(receipts.get(key));\n  });',
+              '  return receipts.get(key);');
+            pages.set(`${prefix}${spec.folder}/index.html?early`, immediate);
+            const early = await show(spec.folder, '?early');
+            const earlyResult = await run(`(${runCheckpoint})()`);
+            early('The checkpoint fails a renewal that completes without waiting for delivery',
+              earlyResult[0]?.startsWith('Fail. ') && earlyResult[1] === 'Pass. The receipt shows Done.', earlyResult);
+          }
+          pages.set(`${prefix}${spec.folder}/index.html?refusal`, replaceOnce(source, spec.before, spec.after));
+          const broken = await show(spec.folder, '?refusal');
+          await checkNewRefusal(session, sessionId, run, width, spec, broken);
+          steps.push(...await pageRules(session, sessionId, `${spec.folder} refusal`));
+          continue;
+        }
         const card = await run(`(${readCard})()`);
         const author = spec.folder === '01-card' ? 'Author: Loan helper (agent, loan-helper)' : 'Author: same as the message';
         solution('The example card shows the title, due date and author',

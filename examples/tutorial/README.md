@@ -17,7 +17,7 @@ In a second terminal, copy the [starter](starter/index.html). The copy command l
 cp -n examples/tutorial/starter/index.html examples/tutorial/starter/loan-desk.html
 ```
 
-Use the host and port that the server prints. Open `/examples/tutorial/starter/loan-desk.html` on that address. Before you run the repository checks, remove your copy with `rm examples/tutorial/starter/loan-desk.html`. The checks list each example page.
+Use the host and port that the server prints. Open `/examples/tutorial/starter/loan-desk.html` on that address. When you finish the tutorial, run `rm examples/tutorial/starter/loan-desk.html` to remove the copy from your checkout.
 
 <!-- one-file:end -->
 
@@ -25,16 +25,16 @@ When you use the online starter, the browser sends a request to a third-party CD
 
 ## Check your work
 
-Work through the steps in order. Save your changes and reload your copy. Select the **Check step** button with the current step number. The page shows Pass or Fail for each check. Read the sentence beside a failure, change your copy and run the check again. Use the full solution at the end of the step to compare your files.
+Work through the steps in order on the same file. Save your changes and reload your copy. Select the **Check step** button with the current step number. The page shows Pass or Fail for each check. Read the sentence beside a failure, change your copy and run the check again. Use the full solution at the end of the step to compare your code. If you use the online page, keep its asset links in the head.
 
 ## Steps
 
-1. [A card and its fill](01-card/README.md)
-2. [A thread with an agent message](02-thread/README.md)
-3. A citation and the producer record (not written yet)
-4. An action with a receipt (not written yet)
-5. A bound source with view operations (not written yet)
-6. A follow-up from a row (not written yet)
-7. An arranged region (not written yet)
-8. A theme (not written yet)
-9. The offline queue (not written yet)
+1. [A card and its fill](01-card/README.md). Show a return date.
+2. [A thread with an agent message](02-thread/README.md). Show who wrote each message.
+3. [A citation and the producer record](03-source/README.md). Show where the answer came from.
+4. [An action with a receipt](04-receipt/README.md). Renew a loan and show its receipt.
+5. [A bound source with view operations](05-register/README.md). Sort and page the register.
+6. [A follow-up from a row](06-follow-up/README.md). Ask about one loan.
+7. [An arranged region](07-arrange/README.md). Show a list of permitted suggestions.
+8. [A theme](08-theme/README.md). Set colors and share a spacing token.
+9. [The offline queue](09-offline/README.md). Hold a renewal until the connection returns.

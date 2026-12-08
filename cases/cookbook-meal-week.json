@@ -1,0 +1,110 @@
+{
+  "case": 1,
+  "name": "cookbook-meal-week",
+  "level": "compose",
+  "prompt": "Show the weekly plan by day.",
+  "policy": {
+    "areas": [
+      {
+        "name": "meal-views",
+        "allow": [
+          "tabs",
+          "table"
+        ],
+        "children": {
+          "tabs": [
+            "table"
+          ]
+        },
+        "max_depth": 2,
+        "max_nodes": 3,
+        "width": "medium"
+      }
+    ],
+    "fixed": [
+      "meal-info"
+    ]
+  },
+  "bindings": {
+    "sources": {
+      "meals": {
+        "columns": [
+          "day",
+          "meal"
+        ]
+      },
+      "shopping": {
+        "columns": [
+          "item",
+          "aisle"
+        ]
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-compose"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "rules"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "sources",
+      "require": {
+        "meals": [
+          "day",
+          "meal"
+        ]
+      }
+    },
+    {
+      "check": "views",
+      "component": "table",
+      "require": {
+        "sort": {
+          "column": "day",
+          "order": "ascending"
+        }
+      }
+    }
+  ],
+  "example": {
+    "compose": "meal-views",
+    "root": {
+      "component": "table",
+      "version": "1.2.0",
+      "data": {
+        "label": "Weekly plan",
+        "columns": [
+          "Day",
+          "Meal"
+        ],
+        "source": {
+          "source": "meals",
+          "columns": [
+            "day",
+            "meal"
+          ],
+          "view": {
+            "sort": {
+              "column": "day",
+              "order": "ascending"
+            }
+          }
+        }
+      }
+    }
+  }
+}
