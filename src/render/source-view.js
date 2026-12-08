@@ -3,7 +3,9 @@
 // component finds the source above it on the page, and a person changes the view with the controls here. A change
 // never calls the model and never fetches again.
 import { el } from './dom.js';
-import { checkView, openView, sourceColumns, sourceRoot } from './source.js';
+import { inReplay, keepStart } from '../replay/mark.js';
+import { SourceError, checkView, openView, sourceColumns, sourceRoot } from './source.js';
+import { discardResult, onSessionChange, sessionCurrent, sessionShows, sessionToken, showRows } from '../session.js';
 
 // The page size that a component uses when it declares the operation page and the fill gives no page state.
 export const DEFAULT_PAGE_SIZE = 25;
@@ -38,13 +40,17 @@ export class SourceView {
   #columns = null;
   #run = 0;
   #opening = false;
+  #checkingChange = false;
   #abort = null;
   #wait;
   #label;
   #bar = el('div', { class: 'view-controls', part: 'view-controls' });
   #selects = [];
   #sorter = null;
+  #group = null;
+  #newControls = false;
   #sortSelect;
+  #groupSelect;
   #previous = null;
   #next = null;
   #status = el('p', { class: 'muted', role: 'status', 'aria-live': 'polite', part: 'view-status' });
@@ -52,17 +58,28 @@ export class SourceView {
   // host is the element. operations is the list that its contract declares. show(result) paints the rows, and
   // fail(errors) refuses the fill. check(columns) gives the errors of the component for the declared columns.
   // label(name) gives the text of a column for a control. With sortSelect, the bar has a sort select, for a
-  // component that has no sort control of its own. wait() removes the shown rows and sets the loading state when a
-  // new fetch starts, so an element that moves under another root shows no row of the earlier root.
-  constructor(host, operations, { show, fail, check = () => [], label = (name) => name, sortSelect = false, wait = () => {} }) {
+  // component that has no sort control of its own. groupSelect(...options) makes the Group by select. wait() removes the shown rows and sets the loading state when a
+  // new fetch starts, so an element that moves under another root shows no row of the earlier root. showsKey() is true if the
+  // element shows the key of each row, also with no Details button.
+  constructor(host, operations, { show, fail, check = () => [], label = (name) => name, sortSelect = false, groupSelect = null,
+    wait = () => {}, showsKey = () => false }) {
     this.#wait = wait;
     this.#label = label;
     this.#sortSelect = sortSelect;
+    this.#groupSelect = groupSelect;
     this.#host = host;
     this.#operations = Object.freeze([...operations]);
     this.#show = show;
     this.#fail = fail;
     this.#check = check;
+    // The start page of the source for a replay record, or null before the rows come.
+    keepStart(host, () => this.#view?.start(this.canExpand || showsKey()) ?? null);
+    // A session change aborts the fetch, removes the rows and opens the source again (#314).
+    onSessionChange(host, () => {
+      if (this.#value === null) return null;
+      this.#hold();
+      return () => this.open(this.#value);
+    }, () => host.shadowRoot.replaceChildren());
   }
 
   // The operations that the contract of the component declares.
@@ -72,6 +89,10 @@ export class SourceView {
 
   get status() {
     return this.#status;
+  }
+
+  get canExpand() {
+    return this.#newControls && Boolean(this.columns?.key) && this.#operations.includes('expand');
   }
 
   // The control bar. Put it in the shadow root of the component, before the rows.
@@ -98,16 +119,21 @@ export class SourceView {
       return;
     }
     const root = this.#host.isConnected ? sourceRoot(this.#host, value.source) : null;
+    const columns = root && sourceColumns(root, value.source);
     const same = this.#value !== null && JSON.stringify(this.#value) === JSON.stringify(value) && root === this.#root;
     // A new render with the same source keeps the view state of the person. The other fields of the new fill can
     // change, so the check of the component runs again before the element shows the open view or waits on the fetch.
-    if (same && root && (this.#view || this.#opening)) {
-      const own = this.#check(this.#columns ?? sourceColumns(root, value.source));
+    // A fill inside the read of a view change starts a new open. A new binding also starts a new open.
+    if (same && columns && columns.columns === this.#columns?.columns && (this.#opening || (this.#view && !this.#checkingChange))) {
+      const own = this.#check(columns);
       if (own.length) {
         this.#fail(own);
         return;
       }
-      if (this.#view) this.#paint();
+      if (this.#view && this.#shows()) {
+        if (this.#newControls !== this.#wantsNewControls()) this.#build();
+        this.#paint();
+      }
       return;
     }
     if (same && !this.#host.isConnected) return;
@@ -129,29 +155,42 @@ export class SourceView {
       this.#fail(errors.map(fillPath));
       return;
     }
-    const columns = sourceColumns(root, value.source);
     const own = this.#check(columns);
     if (own.length) {
       this.#fail(own);
       return;
     }
+    // With no session that can show, the page gets no fetch. The next change opens the source, also a change in the read.
+    if (!this.#shows()) return;
     const run = this.#run;
+    const session = sessionToken(this.#host);
     this.#status.textContent = 'Loading the rows.';
     this.#opening = true;
+    this.#columns = columns;
     this.#wait();
     // A new open or a close aborts this signal, so the fetch of the page can stop.
     this.#abort = new AbortController();
-    openView(root, start, this.#operations, { signal: this.#abort.signal }).then((view) => {
+    openView(root, start, this.#operations, { signal: this.#abort.signal, host: this.#host }).then((view) => {
       if (run !== this.#run) return;
       this.#opening = false;
+      if (!sessionCurrent(this.#host, session)) {
+        if (!inReplay(this.#host)) discardResult(this.#host, session, 'rows');
+        this.open(this.#value);
+        return;
+      }
+      if (run !== this.#run || !this.#shows()) return;
       this.#view = view;
-      this.#columns = columns;
       this.#build();
       this.#paint();
     }, (text) => {
       if (run !== this.#run) return;
       this.#opening = false;
-      this.#fail([fillPath(String(text?.message ?? text))]);
+      if (!(text instanceof SourceError) && !sessionCurrent(this.#host, session)) {
+        // The session changed with no reset of this view, for example at the first bind. Open the source again.
+        this.open(this.#value);
+        return;
+      }
+      if (run === this.#run) this.#fail([fillPath(String(text?.message ?? text))]);
     });
   }
 
@@ -173,21 +212,53 @@ export class SourceView {
     this.#abort?.abort();
     this.#abort = null;
     this.#run += 1;
+    showRows(this.#host);
     this.#opening = false;
-    this.#bar.replaceChildren();
     this.#selects = [];
     this.#sorter = null;
+    this.#group = null;
+    this.#newControls = false;
     this.#previous = null;
     this.#next = null;
+    this.#bar.replaceChildren();
     this.#status.textContent = '';
   }
 
   // Change the view state. Give the errors, or an empty list.
   change(view) {
     if (!this.#view) return ['data.source: the rows are not open'];
-    const errors = this.#view.change(view);
+    if (this.#checkingChange) return [];
+    this.#checkingChange = true;
+    try {
+      if (!this.#shows()) return [];
+    } finally {
+      this.#checkingChange = false;
+    }
+    // In a replay, a change has an effect only on the order and the page of the stored rows.
+    const { sort, page } = view;
+    const next = inReplay(this.#host) ? { ...this.view, sort, page } : view;
+    for (const key of ['sort', 'page']) if (next !== view && !next[key]) delete next[key];
+    const errors = this.#view.change(next);
     if (!errors.length) this.#paint();
     return errors.map(fillPath);
+  }
+
+  // Show no row and keep the source value. The next session change opens the source again.
+  #hold() {
+    this.#reset();
+    this.#view = null;
+    this.#columns = null;
+    this.#status.textContent = 'Loading the rows.';
+    this.#wait();
+  }
+
+  // True if the rows can show. The read of the page can clear this view or open it again. Then the caller also stops.
+  #shows() {
+    const run = this.#run;
+    const shows = sessionShows(this.#host);
+    if (run !== this.#run) return false;
+    if (!shows) this.#hold();
+    return shows;
   }
 
   #paint() {
@@ -195,7 +266,7 @@ export class SourceView {
     const { index, count, total } = result.page;
     const first = total ? index * result.page.size + 1 : 0;
     const last = Math.min(total, (index + 1) * result.page.size);
-    this.#status.textContent = total ? `Rows ${first} to ${last} of ${total}. Page ${index + 1} of ${count}.` : 'No rows agree with the view.';
+    this.#status.textContent = total ? `Rows ${first} to ${last} of ${total}. Page ${index + 1} of ${count}.` : result.groups?.length ? 'No rows are open.' : 'No rows agree with the view.';
     this.#update(result);
     this.#show(result);
   }
@@ -206,6 +277,13 @@ export class SourceView {
     return { ...value, view: { ...(value.view ?? {}), page: { size: DEFAULT_PAGE_SIZE, index: 0 } } };
   }
 
+  // An earlier fill with no group or expand keeps the controls of its version.
+  #wantsNewControls() {
+    if (!this.#groupSelect || !this.#operations.includes('group')) return false;
+    const start = this.#value.view;
+    return Number(this.#host.fill.version.split('.')[1]) >= 2 || Boolean(start?.group || start?.expand);
+  }
+
   // The control bar: one select for each enum column of the source if the component declares filter, and
   // Previous and Next if it declares page. The bar stays the same node while the view is open, so a control
   // keeps the focus after a change. A select sets an equals filter on its column, or no filter. A filter of the
@@ -214,6 +292,8 @@ export class SourceView {
     this.#bar.replaceChildren();
     this.#selects = [];
     this.#sorter = null;
+    this.#group = null;
+    this.#newControls = this.#wantsNewControls();
     if (this.#sortSelect && this.#operations.includes('sort')) {
       const options = this.#value.columns.flatMap((name) => ['ascending', 'descending'].map((order) =>
         option(JSON.stringify([name, order]), `${this.#label(name)}, ${order}`)));
@@ -233,10 +313,26 @@ export class SourceView {
       for (const column of this.#columns.columns.filter((each) => each.type === 'enum')) {
         const select = el('select', { part: 'filter' },
           option(ALL, 'All'), ...column.values.map((value) => option(value, value)));
+        // A replay has only the rows of the start page, so a person cannot change its filters.
+        select.disabled = inReplay(this.#host);
         select.addEventListener('change', () => this.#filter(column.name, select.value));
         this.#selects.push({ name: column.name, select });
         this.#bar.append(el('label', { class: 'view-control' }, `${this.#label(column.name)}: `, select));
       }
+    }
+    if (this.#newControls) {
+      const options = this.#columns.columns.map(({ name }) => option(name, this.#label(name)));
+      const select = this.#groupSelect(option(ALL, 'No group'), ...options);
+      select.disabled = inReplay(this.#host);
+      select.addEventListener('change', () => {
+        if (!this.#view || this.#group !== select) return;
+        const { group, ...rest } = this.view;
+        if (select.value === group?.column) return;
+        if (rest.page) rest.page = { ...rest.page, index: 0 };
+        this.change(select.value === ALL ? rest : { ...rest, group: { column: select.value } });
+      });
+      this.#group = select;
+      this.#bar.append(el('label', { class: 'view-control' }, 'Group by ', select));
     }
     if (this.#operations.includes('page')) {
       const move = (step) => {
@@ -275,6 +371,7 @@ export class SourceView {
     for (const { name, select } of this.#selects) {
       select.value = current.find((filter) => filter.column === name && Object.hasOwn(filter, 'equals'))?.equals ?? ALL;
     }
+    if (this.#group) this.#group.value = this.view.group?.column ?? ALL;
     if (this.#previous) {
       this.#previous.setAttribute('aria-disabled', String(result.page.index === 0));
       this.#next.setAttribute('aria-disabled', String(result.page.index >= result.page.count - 1));

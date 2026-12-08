@@ -54,7 +54,8 @@ test('the comparison accepts a small channel change and refuses a changed pixel 
 });
 
 test('the check has one image for each screen, theme and mode', () => {
-  assert.equal(IMAGES.length, 18);
+  assert.equal(IMAGES.length, 30);
+  for (const name of ['grouped-loans', 'composed-loan']) assert.equal(IMAGES.filter(({ screen }) => screen === name).length, 6);
   assert.equal(new Set(IMAGES.map(({ name }) => name)).size, IMAGES.length);
 });
 
@@ -85,7 +86,7 @@ test('a changed screen fails until the section "Look changes" names it', (t) => 
 test('an image that the head does not have is an error', (t) => {
   const [before, after] = [mkdtempSync(join(tmpdir(), 'screens-a-')), mkdtempSync(join(tmpdir(), 'screens-b-'))];
   t.after(() => [before, after].forEach((folder) => rmSync(folder, { recursive: true, force: true })));
-  const report = compareFolders(before, after, '## Look changes\nlibrary-desk service-status approval-queue');
+  const report = compareFolders(before, after, '## Look changes\nlibrary-desk service-status approval-queue grouped-loans composed-loan');
   assert.equal(report.passed, false);
   assert.equal(report.errors.length, IMAGES.length);
 });

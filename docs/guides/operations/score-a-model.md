@@ -55,4 +55,4 @@ A passing case does not prove that a screen answers the question well. The check
 - A case file that is not valid, a bad option or a command that cannot start stops the run with the exit code 2 and no report.
 - A command that exits with a code that is not 0, stops after the time limit, or gives a large output or an output that is not JSON gives the case result `error`.
 - A failed check gives the case result `fail` and the exit code 1.
-- The `kit-arrange` check gives `skip` until the kit has `validateArrange` (mohanraj00/mugham#277).
+- The `kit-arrange` check gives `skip` for a kit with no `validateArrange`, and the `kit-compose` check gives `skip` for a kit with no `validateCompose`.

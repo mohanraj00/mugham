@@ -1,0 +1,574 @@
+Give a fill as JSON: { "component", "version", "data", "slots" }. Use only the components, the versions and the fields below.
+A part is a fill with no slots. Use it only in a field that names it. Give plain text, with no markup.
+
+action-button 1.0.0
+A button that can ask for confirmation. A pending action can offer retry and cancel. The icon and display must match the binding. The icon display shows the label on hover and focus. After a successful receipt, the button shows Done and uses a check in an icon display.
+- label: required, text, 1 to 40 characters
+- description: optional, text, at most 200 characters
+- icon: optional, one of check, cross, edit, delete, send, retry
+- display: optional, one of text, icon, both
+The label must be equal to the label that the page gives for the action.
+
+action-queue 1.0.0
+The actions and unreadable entries of the offline queue, each with its state as text and its exits. A waiting action shows as pending, never as done. Page code fills it from its queue.
+- label: required, text, 1 to 80 characters
+- actions: required, list of fills of queued-action, at most 100 items
+- recovery: optional, list of fills of queued-action, at most 100 items
+
+queued-action 1.0.0
+One entry in the offline queue, with its state as text. The state is queued, sent, stalled, rejected or unreadable. No state is done.
+- key: required, text, 1 to 128 characters
+- label: required, text, 1 to 120 characters
+- state: required, one of queued, sent, stalled, rejected, unreadable
+- tries: optional, integer, at least 0
+- message: optional, text, 1 to 200 characters
+- queued: optional, text, 1 to 40 characters
+
+button 1.0.0
+A button. It sends a press event to the code that contains it. It does not send an action.
+- label: required, text, 1 to 40 characters
+- disabled: optional, true or false
+- emphasis: optional, one of primary, secondary
+
+card 1.1.0
+A labeled card with a title, optional details and an optional collapse control. Each fact label and its value align on the baseline. In a thread, the card uses a subtle surface. If the author is the message actor, the visible line is shorter and a screen reader reads the full author.
+- title: required, text, 1 to 120 characters
+- summary: optional, text, at most 1000 characters
+- date: optional, date as YYYY-MM-DD
+- date_label: optional, text, at most 40 characters
+- facts: optional, list of fills of fact, at most 6 items
+- collapsible (Collapse control): optional, true or false
+- collapsed (Start collapsed): optional, true or false
+- status: optional, text, at most 120 characters
+- collapsed_summary: optional, text, at most 200 characters
+- follow_up (Follow-up action): optional, object { followUp: required, an id that the page gives; label: required, text, 1 to 80 characters }
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+- slot citation: optional, object { source: required, text, 1 to 120 characters; locator: required, https address, at most 2000 characters }
+
+card-grid 1.1.0
+A labeled list of cards with optional Expand all and Collapse all controls. The controls show icons by default. Instead of cards, a grid can show a source that the page bound. Each row is a card: the first column is the title, and each other column is a fact.
+- label: required, text, 1 to 80 characters
+- cards: optional, list of fills of card, at most 100 items
+- collapse_controls: optional, true or false
+- source (Bound source): optional, bound source { source: required, a name that the page gives; columns: required, list of column names, 1 to 64 items, all different; view: optional, object { sort: optional, { column; order: ascending or descending }; filter: optional, { column; exactly one of equals, not-equals, at-least, at-most, contains with a value, or one-of with a list of 1 to 20 values } or a list of 1 to 8 of them (value: text of at most 200 characters, number, true or false); page: optional, { size: 1 to 100; index: 0 to 10000 } } }
+- labels (Source column labels): optional, list of text (1 to 40 characters), at most 7 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+- slot citation: optional, object { source: required, text, 1 to 120 characters; locator: required, https address, at most 2000 characters }
+Give exactly one of cards or source.
+With source, labels is required: one item for each of its columns. Without source, do not give labels.
+
+choice-field 1.0.0
+A labeled group of choices. A person selects one choice. The value must be one of the choices.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- value: optional, text, at most 80 characters
+- choices: required, list of text (1 to 80 characters), at most 20 items
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- disabled: optional, true or false
+- typed: optional, true or false
+
+citation 1.0.0
+The source of a claim: a source name, a locator as text, an optional quote and an open button.
+- quote: optional, text, at most 500 characters
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+- slot citation: optional, object { source: required, text, 1 to 120 characters; locator: required, https address, at most 2000 characters }
+
+date-field 1.0.0
+A labeled date input as YYYY-MM-DD. A person edits the date. The input refuses a date that does not exist or that is outside the range.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- value: optional, date as YYYY-MM-DD
+- earliest: optional, date as YYYY-MM-DD
+- latest: optional, date as YYYY-MM-DD
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- disabled: optional, true or false
+- typed: optional, true or false
+
+diff 1.0.0
+The difference between two versions of a text or a list of fields, in parts that a person can open and close.
+- title: required, text, 1 to 120 characters
+- before_label: optional, text, 1 to 40 characters
+- after_label: optional, text, 1 to 40 characters
+- parts: required, list of fills of diff-part, at most 20 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+diff-change 1.0.0
+One change of a diff: a label, the kind of the change, and the value before and after.
+- label: required, text, 1 to 120 characters
+- change: required, one of added, removed, changed, unchanged
+- before: optional, text, at most 2000 characters
+- after: optional, text, at most 2000 characters
+
+diff-part 1.0.0
+One part of a diff: a title and its changes. A person can open and close the part.
+- title: required, text, 1 to 80 characters
+- changes: required, list of fills of diff-change, at most 200 items
+
+dialog 1.0.0
+A modal dialog with a title, a close button and a slot for page content.
+- title: required, text, 1 to 120 characters
+- close_label: required, text, 1 to 40 characters
+
+drawer 1.0.0
+A modal dialog at the inline end of the page, with a title, a close button and a slot for page content. On a screen 30rem wide or narrower, it opens at the bottom.
+- title: required, text, 1 to 120 characters
+- close_label: required, text, 1 to 40 characters
+
+editable-form 1.0.0
+A form with up to 20 kit or registered fields. The form sends the values and the edit types as one action. A pending action offers retry and cancel. The binding can ask for an icon display of the save control. The submit label stays the name of the control and shows as its tooltip.
+- title: required, text, 1 to 120 characters
+- fields: required, list of fills of choice-field, date-field, field, long-text-field, number-field, toggle-field, range-field, multi-choice-field, date-range-field, time-field, date-time-field, select-field or rich-text-field, at most 20 items
+- submit_label: required, text, 1 to 40 characters
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+The submit_label must be equal to the label that the page gives for the action.
+
+excerpt 1.0.0
+A passage of a source document as text, with a marked span, the source name and the locator of the passage.
+- passage: required, text, 1 to 2000 characters
+- span_start: required, integer, 0 to 1999
+- span_end: required, integer, 1 to 2000
+- clamp (Initial lines): optional, integer, 1 to 20
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+- slot citation: required, object { source: required, text, 1 to 120 characters; locator: required, https address, at most 2000 characters }
+
+fact 1.0.0
+A label and a value in a card.
+- label: required, text, at most 40 characters
+- value: required, text, at most 200 characters
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+field 1.0.0
+A labeled text input. A person edits the value. If the field is typed, the person also gives the type of each edit.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- value: optional, text, at most 2000 characters
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- disabled: optional, true or false
+- typed: optional, true or false
+
+form-card 1.0.0
+A long form in sections that shows each field as a label and a value. A person edits one field in place and sends the changes as one action. A pending action with no receipt offers a retry and a cancel.
+- title: required, text, 1 to 120 characters
+- sections: required, list of fills of form-section, at most 10 items
+- submit_label: required, text, 1 to 40 characters
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+The submit_label must be equal to the label that the page gives for the action.
+
+form-line 1.0.0
+One line of a form card: an optional line number, a field and a read-only flag.
+- line (Line number): optional, text, 1 to 12 characters
+- read_only (Read-only): optional, true or false
+- field: required, a fill of field, long-text-field, number-field, date-field or choice-field
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+form-section 1.0.0
+A titled section of a form card with up to 40 lines.
+- title: required, text, 1 to 80 characters
+- lines: required, list of fills of form-line, at most 40 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+grid 1.1.0
+A labeled group that puts its child elements in columns of equal width.
+- label: required, text, 1 to 80 characters
+- min_column (Minimum column width): optional, one of narrow, medium, wide
+- gap: optional, one of small, medium, large
+- density: optional, one of compact, comfortable
+
+image 1.0.0
+An image in a fixed box with an optional caption. Page code permits origins. Only http and https URLs can load. A text alternative is required unless decorative is true. Loading and error keep the box. Error shows the alternative. A native dialog gives the full-size view and returns focus on close.
+- url (Image URL): required, text, 1 to 2048 characters
+- alt (Text alternative): required, text, at most 500 characters
+- decorative (Decorative image): optional, true or false
+- caption: optional, text, 1 to 500 characters
+- width: required, integer, 1 to 4096
+- height: required, integer, 1 to 4096
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+menu 1.0.0
+A button that opens a menu of named choices. A selection closes the menu and returns focus to the button before the selection event. If the menu closes with focus inside it, focus returns to the button.
+- label: required, text, 1 to 80 characters
+- items: required, list of object { label: required, text, 1 to 80 characters; name: required, text, 1 to 40 characters, lowercase words with _ between them }, 1 to 20 items
+
+tooltip 1.0.0
+Short text that gives a control its accessible description. The text shows on hover or focus. Escape hides the text until the pointer enters the target again or focus returns from another element.
+- text: required, text, 1 to 200 characters
+
+toast 1.0.0
+A short status message with an optional close button.
+- message: required, text, 1 to 200 characters
+- kind: optional, one of status, error
+- close_label: optional, text, 1 to 40 characters
+
+tabs 1.1.0
+A named list of tabs with one selected tab and one page content slot for each panel. A fill can name the start tab. The person then selects a tab with no model call.
+- label: required, text, 1 to 80 characters
+- tabs: required, list of object { label: required, text, 1 to 80 characters; name: required, text, 1 to 40 characters, lowercase words with _ between them }, 1 to 20 items
+- selected (Start tab): optional, text, 1 to 40 characters, lowercase words with _ between them
+
+accordion 1.0.0
+A named group of collapsible sections, each with a heading and a page content slot. All sections start closed. More than one section can be open at a time.
+- label: required, text, 1 to 80 characters
+- sections: required, list of object { label: required, text, 1 to 80 characters; name: required, text, 1 to 40 characters, lowercase words with _ between them }, 1 to 20 items
+
+app-shell 1.0.0
+A top bar, a named side navigation area and a main area. Page code supplies content in the top, side and default slots. At 30rem or narrower, the navigation area moves into a modal drawer.
+- nav_label: required, text, 1 to 80 characters
+- menu_label: required, text, 1 to 40 characters
+- close_label: required, text, 1 to 40 characters
+- skip_label: required, text, 1 to 40 characters
+
+breadcrumbs 1.0.0
+A named navigation landmark with an ordered list of links. Each item before the current page has a relative path or an HTTPS address with an ASCII DNS host and an optional port. The last item shows the current page as text.
+- label: required, text, 1 to 80 characters
+- items: required, list of object { label: required, text, 1 to 80 characters; href: optional, text, 1 to 2000 characters }, 1 to 20 items
+
+pagination 1.0.0
+A named navigation landmark with page numbers and previous and next buttons. The current page is at least one and at most the page count. A button requests a page with a mu-page-change event. Page code supplies the new content and current page.
+- label: required, text, 1 to 80 characters
+- page: required, integer, at least 1
+- page_count: required, integer, at least 1
+
+progress 1.0.0
+A named progress bar. The maximum is positive and finite. A known value is finite, at least zero and at most the maximum. Omit the value when progress is unknown.
+- label: required, text, 1 to 80 characters
+- maximum: required, number, more than 0
+- value: optional, number, at least 0
+
+steps 1.0.0
+A named ordered list of wizard steps. The current index starts at zero and must be within the list. Each step shows its position and its state as text. A button for a done step sends a mu-step-change event with the index. Page code changes the step and moves focus.
+- label: required, text, 1 to 80 characters
+- labels: required, list of text (1 to 80 characters), 1 to 20 items
+- current: required, integer, 0 to 19
+
+empty-state 1.0.0
+A heading and short text for an empty result, with an optional action from the page.
+- title: required, text, 1 to 120 characters
+- text: required, text, 1 to 200 characters
+
+skeleton 1.0.0
+A named loading status with one to six lines that hold space for content.
+- label: required, text, 1 to 80 characters
+- lines: required, integer, 1 to 6
+
+badge 1.0.0
+A short label with a tone. The text gives its meaning.
+- text: required, text, 1 to 40 characters
+- tone: required, one of neutral, info, success, warning, danger
+
+avatar 1.0.0
+A name shown as one or two initials, with a question mark for a name with no letter.
+- name: required, text, 1 to 80 characters
+
+run-steps 1.0.0
+An ordered list of one agent run. Each step has a unique id and a state in text. A button opens the detail or tool call. A new fill keeps an open or focused button for the same id. A polite status gives changes to existing steps after the first fill.
+- label: required, text, 1 to 80 characters
+- steps: required, list of object { id: required, text, 1 to 80 characters; name: required, text, 1 to 120 characters; state: required, one of pending, running, done, failed; detail: optional, text, 1 to 2000 characters; tool_name: optional, text, 1 to 80 characters; tool_arguments: optional, text, at most 2000 characters; tool_result: optional, text, at most 2000 characters }, 1 to 20 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+plan 1.0.0
+A named list of tasks in an agent plan. Each task has a unique id and shows its state as text. A polite status gives changes to existing tasks after the first fill.
+- label: required, text, 1 to 80 characters
+- tasks: required, list of object { id: required, text, 1 to 80 characters; name: required, text, 1 to 120 characters; state: required, one of pending, in_progress, done, failed, skipped }, 1 to 20 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+approval-queue 1.0.0
+A named list of proposals with unique ids. A change to a proposal or its actor requires a new binding. A pending decision keeps its bound values and key until a receipt or cancel ends it. An approval mark shows a decision. A badge shows other states. A polite status gives each receipt result.
+- label: required, text, 1 to 80 characters
+- items: required, list of object { id: required, text, 1 to 80 characters; title: required, text, 1 to 120 characters; summary: required, text, 1 to 200 characters }, at most 20 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+long-text-field 1.0.0
+A labeled input for long text in more than one line. A person edits the text.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- value: optional, text, at most 10000 characters
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- disabled: optional, true or false
+- typed: optional, true or false
+
+number-field 1.0.0
+A labeled number input. A person edits the number. The input refuses a value that is not a number or that is outside the range.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- value: optional, number
+- minimum: optional, number
+- maximum: optional, number
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- disabled: optional, true or false
+- typed: optional, true or false
+
+source-status 1.0.0
+The state of an offline data source of the application as text: ready, stale, empty or error.
+- label: required, text, 1 to 80 characters
+- state: required, one of ready, stale, empty, error
+- checked: optional, text, 1 to 40 characters
+- reason: optional, text, 1 to 200 characters
+
+stack 1.1.0
+A labeled group that puts its child elements in one column or one row.
+- label: required, text, 1 to 80 characters
+- direction: optional, one of column, row
+- gap: optional, one of small, medium, large
+- density: optional, one of compact, comfortable
+
+status 1.0.0
+One state with short text. The application or service gives the state. Pending has warning colors and a dashed border. Passed has success colors and a solid border. Failed has a double border and Unknown has a dotted border. Each state shows its label as text.
+- state: required, one of pending, passed, failed, unknown
+- text: required, text, 1 to 200 characters
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+text 1.0.0
+A run of text. The kit always shows the value as text, never as markup.
+- text: required, text, at most 10000 characters
+- variant: optional, one of body, strong, caption
+- clamp (Initial lines): optional, integer, 1 to 20
+
+table 1.2.0
+Text columns and rows with optional status. Each row has one cell per column. Each status is in status_values. The sort key is a zero-based column index. Equal cells keep their order. A bound source can supply rows to sort, filter, group, page or open.
+- label (Table name): required, text, 1 to 120 characters
+- columns (Column headers): required, list of text (1 to 80 characters), at most 12 items
+- rows: optional, list of fills of table-row, at most 500 items
+- sort_key (Column index to sort): optional, integer, 0 to 11
+- sort_direction: optional, one of ascending, descending
+- status_values (Allowed row status values): optional, list of text (1 to 80 characters), at most 20 items
+- source (Bound source): optional, bound source { source: required, a name that the page gives; columns: required, list of column names, 1 to 64 items, all different; view: optional, object { sort: optional, { column; order: ascending or descending }; filter: optional, { column; exactly one of equals, not-equals, at-least, at-most, contains with a value, or one-of with a list of 1 to 20 values } or a list of 1 to 8 of them (value: text of at most 200 characters, number, true or false); group: optional, { column; collapsed: optional, list of group values, at most 10000 items, all different (value: text of at most 10000 characters, number, true or false, null) }; page: optional, { size: 1 to 100; index: 0 to 10000 }; expand: optional, { key: the key of a row (value: text of at most 10000 characters, number, true or false) } } }
+- follow_up (Follow-up action): optional, object { followUp: required, an id that the page gives; label: required, text, 1 to 80 characters }
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+Give exactly one of rows or source.
+
+table-row 1.0.0
+A row in a table. Cells follow the column order. The optional status is text from the application or the service. The table checks the cell count and the allowed status values.
+- cells: required, list of text (at most 500 characters), at most 12 items
+- status (Row status): optional, text, 1 to 80 characters
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+service-status 1.0.0
+A strip that shows service states from the application. Hover or focus shows optional details. A polite status announces each change to a service in the previous fill once. The label, group and order of items with the same label and group identify a service.
+- services: required, list of object { label: required, text, 1 to 80 characters; state: required, one of up, refused, unreachable; reason: optional, text, 1 to 200 characters; checked: optional, text, 1 to 40 characters; group: optional, text, 1 to 80 characters; version: optional, text, 1 to 40 characters }, at most 24 items
+
+toggle-field 1.0.0
+A labeled yes or no field. The switch display adds role="switch" to the same native checkbox and shows On or Off. The value is false if the fill does not give it.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- value: optional, true or false
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- disabled: optional, true or false
+- typed: optional, true or false
+- display: optional, one of checkbox, switch
+
+range-field 1.0.0
+One or two named sliders each have a named number box. A native label names the first slider. A pair has a named group. Values use steps from the minimum and stay in range and in order. An invalid edit keeps the last value and shows the reason, with the limits for a number outside the range.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- value: required, number or list of 2 numbers
+- minimum: required, number
+- maximum: required, number
+- step: required, number
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- disabled: optional, true or false
+- typed: optional, true or false
+
+multi-choice-field 1.0.0
+A labeled field for more than one choice. Up to seven choices show as checkboxes. Longer lists use removable tags and a search box. Give unique values in choice order within the optional count limits. An omitted value gives an empty list.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- value: optional, list of text (1 to 80 characters), at most 500 items, all different
+- choices: required, list of text (1 to 80 characters), 1 to 500 items, all different
+- min_items: optional, integer, 0 to 500
+- max_items: optional, integer, 0 to 500
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- disabled: optional, true or false
+- typed: optional, true or false
+
+date-range-field 1.0.0
+Two native date inputs in a named group. The required value is a pair of dates as YYYY-MM-DD, start then end. Both dates must exist and stay within the optional limits. The end date can equal the start date or come after it.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- value: required, list of date as YYYY-MM-DD, exactly 2 items
+- earliest: optional, date as YYYY-MM-DD
+- latest: optional, date as YYYY-MM-DD
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- disabled: optional, true or false
+- typed: optional, true or false
+
+time-field 1.0.0
+A labeled native time input with a required value as HH:MM in 24-hour form. The time must exist and stay within the optional limits. The optional step is in minutes from the earliest time, or from 00:00 when there is no earliest time. The default step is one minute.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- value: required, text, exactly 5 characters
+- earliest: optional, text, exactly 5 characters
+- latest: optional, text, exactly 5 characters
+- step: optional, integer, at least 1
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- disabled: optional, true or false
+- typed: optional, true or false
+
+date-time-field 1.0.0
+A labeled native input with a required date and time as YYYY-MM-DDTHH:MM. The calendar date and clock time must exist. The required time zone name has the form Area/Location and shows as fixed text. The value has no offset.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- value: required, text, exactly 16 characters
+- time_zone: required, text, at most 80 characters
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- disabled: optional, true or false
+- typed: optional, true or false
+
+select-field 1.0.0
+A labeled combobox for one choice. Each choice is unique, and a given value must be one of the choices. A list of more than seven choices has a search box. The search matches text in any part of a choice and ignores case. The field announces when there is no match.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- value: optional, text, at most 80 characters
+- choices: required, list of text (1 to 80 characters), at most 500 items
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- disabled: optional, true or false
+- typed: optional, true or false
+
+chart 1.1.0
+An SVG chart with a table view. Each series has one value per category. Stacks keep positive and negative totals separate. Arrow keys move through the points and wrap. Instead of series, a chart can show a bound source: the first column gives the categories, and each other column is a series.
+- title (Chart title): required, text, 1 to 120 characters
+- type (Chart type): required, one of bar, line, stacked_bar
+- categories (Categories or dates as text): optional, list of text (1 to 80 characters), at most 50 items
+- series (Data series): optional, list of fills of chart-series, at most 6 items
+- units (Value units): required, text, 1 to 40 characters
+- x_label (Horizontal axis label): required, text, 1 to 80 characters
+- y_label (Vertical axis label): required, text, 1 to 80 characters
+- source (Bound source): optional, bound source { source: required, a name that the page gives; columns: required, list of column names, 1 to 64 items, all different; view: optional, object { sort: optional, { column; order: ascending or descending }; filter: optional, { column; exactly one of equals, not-equals, at-least, at-most, contains with a value, or one-of with a list of 1 to 20 values } or a list of 1 to 8 of them (value: text of at most 200 characters, number, true or false); page: optional, { size: 1 to 100; index: 0 to 10000 } } }
+- labels (Series labels): optional, list of text (1 to 80 characters), at most 6 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+Give exactly one of series or source.
+With source, labels is required: one item for each of its columns after the first, and at least 2 columns. Without source, do not give labels.
+
+chart-series 1.0.0
+A named series in a chart. Values follow the category order. The chart checks that the value count equals the category count.
+- label (Series label): required, text, 1 to 80 characters
+- values: required, list of number (-1000000000000 to 1000000000000), at most 50 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+rich-text 1.0.0
+Rich text as a tree of typed nodes. Page code sets the link schemes and first heading level. To mark top-level blocks, page code must give the current fill revision. A new or refused fill clears the marks and makes the old revision stale. A policy change keeps both if the fill is still valid.
+- blocks: required, list of fills of rich-paragraph, rich-heading, rich-list, rich-code or rich-quote, at most 100 items
+- clamp (Initial lines): optional, integer, 1 to 20
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+rich-text-field 1.0.0
+A labeled editor that gives rich text as a tree of typed nodes.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- value: optional, a fill of rich-text
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- required: optional, true or false
+- read_only: optional, true or false
+- disabled: optional, true or false
+- typed: optional, true or false
+
+rich-paragraph 1.0.0
+A paragraph node of rich text: a list of inline nodes. It is also the content of a list item and of a quote.
+- content: required, list of fills of rich-span or rich-link, at most 50 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+rich-heading 1.0.0
+A heading node of rich text. The level is relative to the first heading level that page code sets. A heading cannot skip a level.
+- level: required, integer, 1 to 3
+- content: required, list of fills of rich-span or rich-link, at most 50 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+rich-list 1.0.0
+A list node of rich text, with bullets or with numbers. Each item is a paragraph node.
+- ordered (Numbered list): optional, true or false
+- items: required, list of fills of rich-paragraph, at most 50 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+rich-code 1.0.0
+A code block node of rich text. The kit shows the text as text in a fixed-width font and runs nothing.
+- text (Code): required, text, 1 to 10000 characters
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+rich-quote 1.0.0
+A quote node of rich text: a list of paragraph nodes.
+- paragraphs: required, list of fills of rich-paragraph, at most 20 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+rich-span 1.0.0
+An inline text node of rich text, with one optional mark: emphasis, strong or code.
+- text: required, text, 1 to 2000 characters
+- mark: optional, one of emphasis, strong, code
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+rich-link 1.0.0
+An inline link node of rich text. The kit shows a button with the link text, and shows the target on hover and on focus. Page code sets the schemes that can open. The target opens only after a person presses the button.
+- text (Link text): required, text, 1 to 200 characters
+- url (Target): required, text, 1 to 2000 characters
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+data-grid 1.2.0
+A grid with typed cells. The status gives the reason for a wait. With no receipt, the grid offers Retry and Cancel. Cancel keeps the sent edit Changed if it is the last edit. Done shows a good receipt. A read-only grid can group or open rows of a bound source. The kit computes no formula.
+- label: required, text, 1 to 120 characters
+- columns: required, list of fills of data-grid-column, at most 30 items
+- rows: optional, list of fills of data-grid-row, at most 200 items
+- source (Bound source): optional, bound source { source: required, a name that the page gives; columns: required, list of column names, 1 to 64 items, all different; view: optional, object { sort: optional, { column; order: ascending or descending }; filter: optional, { column; exactly one of equals, not-equals, at-least, at-most, contains with a value, or one-of with a list of 1 to 20 values } or a list of 1 to 8 of them (value: text of at most 200 characters, number, true or false); group: optional, { column; collapsed: optional, list of group values, at most 10000 items, all different (value: text of at most 10000 characters, number, true or false, null) }; page: optional, { size: 1 to 100; index: 0 to 10000 }; expand: optional, { key: the key of a row (value: text of at most 10000 characters, number, true or false) } } }
+- follow_up (Follow-up action): optional, object { followUp: required, an id that the page gives; label: required, text, 1 to 80 characters }
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+Give exactly one of rows or source.
+
+data-grid-column 1.0.0
+One column of a data grid: a key, a header label, the type of its cells and an optional read-only flag. A choice column gives its choices.
+- key: required, text, 1 to 40 characters
+- label: required, text, 1 to 80 characters
+- type (Cell type): required, one of text, number, date, choice
+- read_only (Read-only): optional, true or false
+- choices: optional, list of text (1 to 80 characters), at most 20 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+data-grid-row 1.0.0
+One row of a data grid: a key, a header label and one cell for each column.
+- key: required, text, 1 to 40 characters
+- label: required, text, 1 to 80 characters
+- cells: required, list of fills of text-cell, number-cell, date-cell or choice-cell, at most 30 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+text-cell 1.0.0
+A cell of a data grid with a text value. A cell with no value is empty.
+- value: optional, text, at most 500 characters
+- read_only (Read-only): optional, true or false
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+number-cell 1.0.0
+A cell of a data grid with a number value. A cell with no value is empty.
+- value: optional, number
+- read_only (Read-only): optional, true or false
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+date-cell 1.0.0
+A cell of a data grid with a date value as YYYY-MM-DD. A cell with no value is empty.
+- value: optional, date as YYYY-MM-DD
+- read_only (Read-only): optional, true or false
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+choice-cell 1.0.0
+A cell of a data grid with one of the choices of its column. A cell with no value is empty.
+- value: optional, text, 1 to 80 characters
+- read_only (Read-only): optional, true or false
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+upload 1.0.0
+A person picks or drops files. Page code binds the tool and the limits. The control checks each file before the application sends it. A file with no receipt offers Retry and Cancel after the wait limit. Done shows only after a successful receipt. The receipt can show a reference with a copy control.
+- label: required, text, 1 to 80 characters
+- help (Help text): optional, text, 1 to 200 characters
+- accept (Accepted types): optional, list of text (2 to 80 characters), at most 20 items
+- max_size (Size limit in bytes): optional, integer, 1 to 1000000000
+- max_files (File count): optional, integer, 1 to 20
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+The label must be equal to the label that the page gives for the action.

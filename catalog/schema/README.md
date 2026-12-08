@@ -72,6 +72,17 @@ A contract, a part and a data field can have the optional key `deprecated`. Its 
 
 A field with `editable: true` is a form input. A component field cannot be editable.
 
+### Model text and bound values
+
+A top-level `text` field can declare two optional keys. They are experimental in release 1.3.
+
+| Key | Value |
+|---|---|
+| `model_text` | `false`: a model fill cannot give a literal in this field. It gives only a value that the page bound, as `{ "bind": "<name>" }`. An absent key or `true` permits model text, as in release 1.2. |
+| `bind` | `{ "label": "<field>", "meanings": ["<meaning>", ...] }`: the field can take a value that the page bound. `label` names a different top-level `text` field of the same contract, which shows the label of the binding. `meanings` is an optional list of 1 to 20 lowercase names. The page can give a list for a region in its place. |
+
+A field with `model_text: false` needs `bind`, because it can take nothing else. With a bound value, the `label` field of the binding is optional, and if the fill gives it, it must be equal to the label of the binding. `fact.value` declares `bind` with the label field `label`. It does not declare `model_text`, so it still takes model text. [The adaptive screens guide](../../docs/guides/adaptive.md#bind-a-checked-value) gives the binding of the page and the checks.
+
 ### Actions
 
 A contract declares no action, and a fill names no action. The application binds the tool, the arguments and the confirm step in code. Thus a model cannot select a tool. [The catalog README](../README.md#actions) is the one description of the action model.
@@ -110,6 +121,8 @@ A contract with `ai_content` set to `true` must declare the authorship slot with
 7. In the short form, each `size` names a size of the defaults file.
 8. In the short form, a list of `states` or `tokens` has the `+` mark on each item or on no item.
 9. Each part name occurs only once in a contract.
+10. A field with `model_text` set to `false` declares `bind`.
+11. Only a top-level `text` field declares `bind`. Its `label` names a different top-level `text` field of the contract, which does not declare `bind`. That label field is not in an `exactly_one` group, and no other `bind` names it.
 
 ## Short form (format 3)
 

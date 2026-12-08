@@ -12,9 +12,9 @@ This guide is for an application author. A model can show an answer as a screen 
 |---|---|---|---|
 | Fill | The data of one component that page code placed. | The screen, each component and its position, each action and each data source. | The screen has a fixed form, for example a card for each loan. |
 | Arrange | For one region that the page declared, an ordered list of fills of permitted components. | The regions, the permitted components of each region, the maximum number of items, each action binding and the actor. | The best form of the answer changes with the question, for example a table for a list and a card for a how-to. |
-| Compose | A tree of layout parts and components. | The surface policy, the fixed regions, each bound value, each data source and each action. | The draft only. The kit has no code for Compose yet. |
+| Compose | For one area that the page declared, a tree of layout parts and permitted components. | The areas, the permitted children of each layout part, the limits, the fixed regions, each bound value, each data source, each action binding and the actor. | The best layout changes with the question, for example a grid of cards for one question and tabs for the next question. Experimental in release 1.3. |
 
-Start with Fill. Use Arrange only for a region where the form of the answer must change. Each level keeps the same rule: the model gives data only. It never gives markup, a style, a script, a tool name or the actor.
+Start with Fill. Use Arrange only for a region where the form of the answer must change, and Compose only for an area where the layout must change. Each level keeps the same rule: the model gives data only. It never gives markup, a style, a script, a tool name or the actor.
 
 ## What the page owns
 
@@ -188,6 +188,89 @@ items[1].action: the fill names the action renew-due two times
 - The fill removes a pending action or an open confirm step.
 - A new action item has the operation of an element that stays on the page.
 
+## Bind a checked value
+
+A model can write a figure as text, and the text can look like a value that the page checked. Thus the page binds each checked value in code, and a fill only names it. This part is experimental in release 1.3.
+
+The page gives the bound values in the key `values` of the declaration. Each key is a binding name: 1 to 40 lowercase letters and digits, with single `_` or `-` between groups. Each value is a binding:
+
+| Key | Value |
+|---|---|
+| `value` | The checked value as text, 1 to 200 characters. The page formats it. Necessary. |
+| `label` | The label of the value, 1 to 80 characters. Necessary. |
+| `meaning` | A lowercase name, for example `amount-due`. A field accepts only the meanings that the page declared for it. Necessary. |
+| `unit` | The unit, 1 to 16 characters, for example `EUR`. Optional. |
+| `subject` | The thing that the value is about, 1 to 80 characters, for example `loan L-1`. Optional. |
+| `citation` | The source of the value: `source` and `locator`, with the rules of the [citation slot](contracts.md#the-citation-slot). Optional. |
+
+A region can give the key `bound`: an object that maps `<component>.<field>` to a list of 1 to 20 meanings, for example `{ "fact.value": ["amount-due"] }`. In that region, the field takes only a binding with one of these meanings. A region with no `bound` works as in release 1.2. The kit keeps a frozen copy of the values and of each `bound` map, so a later change of the page object changes nothing. A binding that is not valid, or a citation that the card provenance refuses, causes a `TypeError`.
+
+The key `bound` needs `values`. Each value and its label must fit each field that accepts its meaning. For example, the label of a value for `fact.value` has 40 characters maximum, because `fact.label` has that limit. A value for a field with the format `name` must also have that format. A value that does not fit causes a `TypeError`.
+
+This synthetic page binds two values of one loan. The region `balance` accepts only the amount due:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "regions": [
+    { "name": "balance", "allow": ["card"], "max": 1, "bound": { "fact.value": ["amount-due"] } }
+  ],
+  "values": {
+    "amount_due": { "value": "80.00", "label": "Amount due", "meaning": "amount-due", "unit": "EUR", "subject": "loan L-1",
+      "citation": { "source": "Synthetic fee schedule", "locator": "https://example.org/fees" } },
+    "fee_before_waiver": { "value": "120.00", "label": "Fee before waiver", "meaning": "fee-before-waiver", "unit": "EUR",
+      "subject": "loan L-1" }
+  },
+  "actor": { "type": "agent", "id": "desk-helper", "name": "Desk helper" }
+}
+```
+
+A fill names a binding with an object that has only the key `bind`:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "balance",
+  "items": [
+    { "component": "card", "version": "1.0.0", "data": { "title": "Loan L-1", "summary": "The waiver applies to this loan.",
+      "facts": [{ "component": "fact", "version": "1.0.0", "data": { "value": { "bind": "amount_due" } } }] } }
+  ]
+}
+```
+
+The kit refuses the other binding under the label of the first one:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "balance",
+  "items": [
+    { "component": "card", "version": "1.0.0", "data": { "title": "Loan L-1",
+      "facts": [{ "component": "fact", "version": "1.0.0", "data": { "label": "Amount due", "value": { "bind": "fee_before_waiver" } } }] } }
+  ]
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+items[0].data.facts[0].data.value: the field accepts amount-due here, not fee-before-waiver
+items[0].data.facts[0].data.label: must be the label of the binding fee_before_waiver, or absent
+```
+
+The kit shows the full binding as one unit, from its frozen copy: the label, the value, the unit, the subject and the source with its `Open source` button. A fill cannot set one of them. The fill can leave out the label of the fact. If it gives the label, the label must be equal to the label of the binding. In a card with bound values, the kit shows the caption `Model text` before each text that the model wrote: the summary, the status, the collapsed summary and each fact that is not bound. A bound value has no caption. Each card of a `card-grid` in the fill shows its bindings and captions in the same way. A card that the grid makes from a source row has no caption, because the page gives the row.
+
+The check refuses a fill if one of these is true:
+
+- A field that takes only a bound value has a literal, for example `"value": "80.00"`.
+- A fill names a binding that the page did not bind.
+- The meaning of the binding is not in the list of the field.
+- The label beside a binding is not the label of the binding.
+- The bind object has a key other than `bind`, or a field that takes no bound value has a bind object.
+
+Two bindings can have the same meaning, for example the amount due of two loans. The kit cannot know which loan a card names, so a model could put the value of one loan in a card about the other loan. Thus if two or more bindings have the same meaning, set `subject` on each. The kit always shows the subject next to the value.
+
+The page owns the correctness of each value, label, unit, subject, citation and meaning, and the access check before it binds a value. The kit only places a binding and refuses a misplaced one.
+
 ## Bind a data source
 
 A `table`, a `data-grid`, a `chart` or a `card-grid` can show the rows of a data source instead of the rows of its fill (mohanraj00/mugham#278). The page binds the source in code. The fill names the source, the shown columns and the start view. The person then sorts, filters and pages the rows with the controls of the component. A view change calls no model and fetches no rows again. The engine is `src/render/source.js`.
@@ -215,7 +298,7 @@ The page binds each source in code, with `bindSource(root, name, spec)` from `sr
 
 The column types are `text`, `number`, `date` (`YYYY-MM-DD`), `boolean` and `enum`. An `enum` column declares its values, and it sorts in the declared order. A cell is a value of its column type or `null`.
 
-A fill names the source, the shown columns and the start view. In this guide, the table declares the operations `sort`, `filter` and `page`. `checkView(root, value, operations)` gives an empty list for this value:
+A fill names the source, the shown columns and the start view. In this guide, the table declares the operations `sort`, `filter`, `group`, `page` and `expand`. `checkView(root, value, operations)` gives an empty list for this value:
 
 <!-- source: tests/adaptive-guide.test.mjs -->
 ```json
@@ -236,32 +319,32 @@ The view operations have these shapes:
 |---|---|
 | `sort` | `{ column, order: 'ascending' \| 'descending' }` |
 | `filter` | `{ column, <operator>: value }`, or a list of 1 to 8 filters that must all agree. The operators are `equals`, `not-equals`, `one-of`, `at-least`, `at-most` and `contains`. |
-| `group` | `{ column }` |
+| `group` | `{ column }` or `{ column, collapsed }`. The optional list `collapsed` has up to 10,000 distinct values of that column, with up to 10,000 UTF-16 code units in each text value. Use `null` for the group with no value. |
 | `page` | `{ size: 1 to 100, index: 0 to 10000 }` |
-| `expand` | `{ key }`, the key of one row. Only a source with a key column permits it. |
+| `expand` | `{ key }`, the key of one row. Only a source with a key column permits it. A text key has up to 10,000 UTF-16 code units. |
 
-A view only filters, orders, groups or pages the rows that the page resolved. A view value is data. The engine never evaluates it, and it refuses a value that looks like an expression, a formula or a function name. A person changes the view with no model call and no new fetch.
+A view only filters, orders, groups or pages the rows that the page resolved. A view value is data. The engine never evaluates it. The fill check refuses text that looks like an expression, a formula or a function name in source names, column names, filter values, sort settings and operation names. The view compares the literal row key in `expand.key` and the literal values in `group.collapsed` only with the resolved rows. A person changes the view with no model call and no new fetch.
 
-This value names a column that the source does not have, and an operation that the table does not declare:
+This value names a shown column and a group column that the source does not have.
 
 <!-- source: tests/adaptive-guide.test.mjs -->
 ```json
 {
   "source": "loans",
   "columns": ["title", "shelf"],
-  "view": { "group": { "column": "status" } }
+  "view": { "group": { "column": "shelf" } }
 }
 ```
 
 <!-- source: tests/adaptive-guide.test.mjs -->
 ```text
 value.columns[1]: the source loans has no column "shelf"
-value.view.group: the component does not declare the operation group
+value.view.group.column: the source loans has no column "shelf"
 ```
 
 ### Show the source in a table or a data grid
 
-A `table` and a `data-grid` declare the operations `sort`, `filter` and `page`. A fill gives exactly one of the fields `rows` and `source`. In a `table`, the labels of `columns` are the labels of the source columns, in the same order. This fill shows the overdue loans:
+A `table` and a `data-grid` declare `group` and `expand` in addition to `sort`, `filter` and `page`. A fill gives exactly one of the fields `rows` and `source`. In a `table`, the labels of `columns` are the labels of the source columns, in the same order. This fill shows the overdue loans:
 
 <!-- source: tests/adaptive-guide.test.mjs -->
 ```json
@@ -284,6 +367,15 @@ A `table` and a `data-grid` declare the operations `sort`, `filter` and `page`. 
 The element looks for the source when it connects to the page. It goes up through the parent nodes, and from a shadow root to its host, to the nearest root that has a source with that name. If the element moves, it looks again. A source that the page bound under a different root is not visible to it. Then the element refuses its fill with the error `data.source.source: no source with the name "loans" is bound above this element`.
 
 The element shows the state `loading` until the rows come. Then it shows 25 rows on each page if the fill gives no page. The controls are a select for each `enum` column, the Previous page and Next page buttons, and the status text of the shown rows. In a `table`, a column header sorts the rows. A `data-grid` has a sort select.
+
+A bound fill of contract version `1.2.0` shows a **Group by** select. Choose a source column or **No group**. On a keyed source, each row also has a **Details** button. A fill can set the start view with `"group": { "column": "status" }` and `"expand": { "key": "L-2" }`. An earlier fill that omits both operations keeps its earlier controls. A keyed row can be open one at a time.
+
+- Each group starts in the order of its first row after sort and filter. This order is the same in each browser. The rows in each group keep their sorted and filtered order.
+- A missing value (`null`) or an empty text goes in one group with the label **No value**. Each row stays in a group. The header shows the group value as text and its row count after filtering.
+- Press the group header button to close or open its rows. The `collapsed` list in the view keeps the state for replay. A valid value with no matching group has no effect and stays in the view. If a filter hides a group, the group is still closed when it returns. A page counts visible rows. Group headers, row details and rows of closed groups do not count. An open group's header repeats on each page that shows its rows. A closed header shows on the page of the next visible row, or on the last page if no visible row follows it. When a group closes, the page index stays in range.
+- Press **Details** to open or close a row. The button names the row by its key. The open state stays with that key when a filter, page change or group collapse hides the row. No other row opens in its place.
+- The detail shows label and value pairs from the columns that the source declares and the fill selects in `source.columns`. It omits the key column. The source check refuses a row with an extra field.
+- Tab reaches the select, group buttons and row buttons. Enter or Space presses a button. The buttons give their expanded state to assistive technology.
 
 A `data-grid` with a source is read-only. It has these rules:
 
@@ -318,7 +410,7 @@ data: give exactly one of the fields rows and source
 
 ### Show the source in a chart or a card grid
 
-A `chart` and a `card-grid` also declare the operations `sort`, `filter` and `page`. A `chart` fill gives exactly one of the fields `series` and `source`, and a `card-grid` fill gives exactly one of the fields `cards` and `source`. Each has a sort select, a select for each `enum` column, and the Previous page and Next page buttons. The field `labels` gives the labels of the source columns, and the fill check counts them:
+A `chart` and a `card-grid` declare the operations `sort`, `filter` and `page`. A `chart` fill gives exactly one of the fields `series` and `source`, and a `card-grid` fill gives exactly one of the fields `cards` and `source`. Each has a sort select, a select for each `enum` column, and the Previous page and Next page buttons. The field `labels` gives the labels of the source columns, and the fill check counts them:
 
 - In a `chart`, the first source column gives the categories. Its type is `text`, `date`, `enum` or `number`. Each other column is a series of type `number`, with no empty cell. Each value is from -1e12 to 1e12, as in a `chart-series` fill, or the chart refuses the rows. `labels` has one label for each column after the first, and a chart has 6 series at most. A page has 50 categories at most, and a source chart has no field `categories`.
 - In a `card-grid`, each row is a card. The first source column gives the title, and each other column gives a fact. `labels` has one label for each column, and a card has 6 facts at most. A text that is longer than its card field is cut, with an ellipsis. A source card grid has no collapse controls.
@@ -445,12 +537,185 @@ This grid shows the button `Explain this loan` on each row:
 
 A component in a thread sends its event to the thread. A component outside a thread sends it to the page. The page binds the id on the root of its region too, and it forwards only the follow-ups of its own regions with `thread.followUp(event.detail)`. The thread makes the message again from its own binding. It refuses a wrong label or an unknown id, and it never takes a message text from the request. `examples/apps/loans-follow-up.html` shows a follow-up from a grid row, a card and a table row outside the thread.
 
+## Change the session
+
+The engine is `src/session.js` (mohanraj00/mugham#314). The kit exports `bindSession`. [Session change](../contracts/session.md) gives the full rules.
+
+A browser can be shared, and a page can switch the person or the tenant, or sign the person out. A result of the old session can then arrive late: an agent reply, a snapshot, an arrange fill, the rows of a bound source, a queue receipt or a follow-up of an old row. Bind a session on the root of the page, so that the kit discards each late result:
+
+    const { session } = bindSession(desk, { value: 'ana@north#1', read: () => localStorage.getItem('session') });
+
+The value is opaque. The kit does not read its parts. Make a new value for each sign-in.
+
+Do these steps:
+
+1. Give the session value of each call to the late result that it starts. For a stream that the page pushes, give `thread.push(event, { session: value })`. For an arrange fill of the model, give `desk.arrange(fill, { session: value })`. For a compose tree, give `desk.compose(tree, { session: value })`. `thread.read(source)`, a bound source, an action receipt and a follow-up keep their session without help.
+2. On a switch, call `session.change(next)`. At a sign-out, call `session.end()`.
+3. Connect the queue of the new principal with `queueActions` again. The kit closed the queue of the old principal, and its records stay in the store.
+4. Bind each source with `rows` again, with the rows of the new session. The kit does not show the rows of the old session. A source with `fetch` needs no new bind. If a surface has `values`, call `surface` again with the values of the new person. The old surface refuses each fill after a change.
+5. Fill again each element that the page filled for the old person outside a region and outside the thread. The kit refuses its follow-ups and receipts, but it does not remove it.
+
+After the call, the thread is empty, each region shows its default content, and each table and data grid of a bound source shows `loading` and then the rows of the new session.
+
+For several tabs, keep the session record in a store that all tabs share, and give `read`. Take a lock for the switch, so that two tabs do not write the record at the same time:
+
+    await navigator.locks.request('session-switch', async () => {
+      localStorage.setItem('session', next);
+      session.change(next);
+    });
+
+In each other tab, listen for the `storage` event of the record, and call `session.change` or `session.end`. Until that event comes, `read` makes the kit discard the late results of the old session.
+
+Listen for `mu-session-discard` on the root to log the discards. The detail is `{ kind }`, with no data of the result. `examples/apps/session-change.html` shows each late result kind, a switch in another tab and a sign-out.
+
+## Compose an area
+
+With Compose, the model also selects the layout. Use it for an area where the best layout changes with the question, for example cards for one question and tabs for the next question. This part is experimental in release 1.3.
+
+The page declares each area in the key `compose`: the permitted components, the permitted children of each layout part, the maximum depth and the maximum number of nodes. The layout parts are `stack`, `grid` and `tabs`. `fixed` names the regions that no tree can change, and `sources` gives the columns that a tree can name:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "compose": [
+    {
+      "name": "overview",
+      "allow": ["stack", "tabs", "card", "table"],
+      "children": { "stack": ["card", "tabs"], "tabs": ["table"] },
+      "max_depth": 3,
+      "max_nodes": 8,
+      "bound": { "fact.value": ["fee-due"] }
+    }
+  ],
+  "fixed": ["sources"],
+  "sources": { "loans": ["title", "due"] },
+  "values": { "fee_due": { "value": "0.50", "label": "Fee due", "meaning": "fee-due", "unit": "EUR" } },
+  "actor": { "type": "agent", "id": "desk-helper", "name": "Desk helper" }
+}
+```
+
+In the page, the area has the attribute `data-mu-region="overview"`, and its children are the fallback view. The sources have the attribute `data-mu-fixed="sources"`. Bind the rows of `loans` with `bindSource` at or above the area before you show a tree. Else the kit refuses the tree with the code `page-state`.
+
+The kit accepts this tree. Each node is a fill, and each layout part has `children`:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "compose": "overview",
+  "root": {
+    "component": "stack",
+    "version": "1.1.0",
+    "data": { "label": "Your loans" },
+    "children": [
+      {
+        "component": "card",
+        "version": "1.0.0",
+        "data": { "title": "Fee", "facts": [{ "component": "fact", "version": "1.0.0", "data": { "value": { "bind": "fee_due" } } }] }
+      },
+      {
+        "component": "tabs",
+        "version": "1.1.0",
+        "data": { "label": "Views", "tabs": [{ "name": "by_date", "label": "By date" }, { "name": "by_title", "label": "By title" }] },
+        "children": [
+          {
+            "component": "table",
+            "version": "1.0.0",
+            "data": { "label": "Loans by date", "columns": ["Title", "Due"],
+              "source": { "source": "loans", "columns": ["title", "due"], "view": { "sort": { "column": "due", "order": "ascending" } } } }
+          },
+          {
+            "component": "table",
+            "version": "1.0.0",
+            "data": { "label": "Loans by title", "columns": ["Title", "Due"],
+              "source": { "source": "loans", "columns": ["title", "due"], "view": { "sort": { "column": "title", "order": "ascending" } } } }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The kit refuses a tree that names the fixed region:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "compose": "sources",
+  "root": { "component": "card", "version": "1.0.0", "data": { "title": "Sources" } }
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+compose: a tree cannot name the fixed region sources
+```
+
+The kit refuses a tree with a value that the page did not bind, and with a child that the layout part does not permit:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "compose": "overview",
+  "root": {
+    "component": "stack",
+    "version": "1.1.0",
+    "data": { "label": "Your loans" },
+    "children": [
+      {
+        "component": "card",
+        "version": "1.0.0",
+        "data": { "title": "Fee", "facts": [{ "component": "fact", "version": "1.0.0", "data": { "label": "Fee due", "value": "0.00" } }] }
+      },
+      {
+        "component": "table",
+        "version": "1.0.0",
+        "data": { "label": "Loans", "columns": ["Title"], "source": { "source": "loans", "columns": ["title"] } }
+      }
+    ]
+  }
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+root.children[0].data.facts[0].data.value: this field takes only a value that the page bound, as { "bind": "<name>" }
+root.children[1].component: stack does not permit the child table
+```
+
+Obey these rules in the page:
+
+1. Call `surface.compose(value)`. It gives a list of errors `{ path, code, message }`. `validateCompose(value, declaration)` gives the same errors with no page.
+2. If the list is empty, the area shows the tree. If not, the area keeps the last valid tree, or the fallback view before the first valid tree.
+3. Send `correction(errors)` to the model with the next request. Discard a tree with the code `late-result`.
+4. If the page has a session, give the session value of the call: `surface.compose(value, { session })`.
+
+[Compose an area](operations/compose-an-area.md) gives the operation, and the [tree contract](../contracts/tree.md#compose) gives each check and each code.
+
+## Show a past answer again
+
+The engine is `src/replay/` (mohanraj00/mugham#317). [Replay](../contracts/replay.md) gives the full rules.
+
+A bound source gives new rows each time it opens, so a past answer can show the rows of today. To show the answer as the person saw it first, keep a replay record. Make it after the first page of each source is open:
+
+    const { errors, record } = captureReplay(region, { versions: { payments: 'v7' }, theme: 'default' });
+
+`captureReplay` is an export of `src/kit.js`. The record is JSON data. Keep it in the store of the application. The page knows the version of each source, so it gives the versions. With a session, make the record before the session changes. After a change, the page must fill the element again first.
+
+Later, check the access of the person, read the record from the store, and show it:
+
+    const replay = showReplay(section, record, { theme: 'default', session: value });
+
+`showReplay` is an export of `src/replay/show.js`. The replay shows only the stored rows and never calls the fetch of the page. The section must be on the page. Each action, follow-up, upload and form is not active, and no kit event reaches the page. The state of the replay is `full`, `partial`, `refused` or `late`. If the kit does not have a stored component version, the replay shows the stored values as text, with the label "Partial replay". `replay.remove()` takes the replay off the page.
+
+`examples/apps/replay.html` shows a full replay, a partial replay and a damaged record.
+
 ## A complete example
 
 A synthetic library desk page answers questions about loans. It uses the declaration of "Declare a surface policy".
 
 1. The page declares the surface in code. The `summary` and `answer` elements have the attribute `data-mu-region`. The page binds `renew-due` and `ask-desk`, and it gives the actor `desk-helper`.
-2. The page sends a request to the model. The request gives the question of the person, the regions, and the id, the label and the description of each action. It never gives a tool name. For each permitted component, the request gives `describe(name)` from `src/kit.js`, the short description of its fill.
+2. The page sends a request to the model. The request gives the question of the person, the regions, and the id, the label and the description of each action. It never gives a tool name. For each region, the request gives the text of `brief(allow, { labels, values, bound })` from `src/kit.js`, with the `allow` list and the `bound` map of the region. [Brief a model](operations/brief-a-model.md#an-arrange-item) gives the two differences between a full fill and an arrange item.
 3. The request tells the model these rules: give one arrange fill as JSON, name one declared region, use only the permitted components of that region, give `max` items or fewer, name an action only by its id, copy the label and the description of the action exactly, and give no markup, style, script or formula.
 4. The person asks "Which loans are due this week?" The model gives this arrange fill:
 
@@ -486,4 +751,4 @@ A synthetic library desk page answers questions about loans. It uses the declara
 6. The person selects "Renew the due loans". The kit sends `loans.renew` with the bound arguments `{ "due": "this-week" }`. The button shows `Done` only after the receipt of the service.
 7. If the list of errors is not empty, the page sends the errors to the model with the next request. The region keeps its earlier content.
 
-The [arranged answers screen](../../examples/screens/arranged-answers.html) shows a page that arranges a region. The [composition cases](../../cases/README.md) score a model on the same rules.
+The [arranged answers screen](../../examples/screens/arranged-answers.html) shows a page that arranges a region, and the [composed answer screen](../../examples/screens/composed-answer.html) shows a page that composes an area. The [composition cases](../../cases/README.md) score a model on the same rules.

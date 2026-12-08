@@ -16,6 +16,12 @@ const { readEnvelope, readStream } = await load('src/envelope/envelope.js');
 const { memoryStore, openQueue } = await load('src/offline/queue.js');
 const { arrangeDiagnostics, arrangeErrors } = await load('src/render/arrange.js');
 
+// A kit before release 1.3.0 has no compose level. Run such a kit with --since.
+const { composeDiagnostics } = await load('src/render/compose.js').catch((error) => {
+  if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+  return {};
+});
+
 const coded = (issues) => ({
   errors: issues.map(({ message }) => message),
   errorCodes: issues.map(({ code }) => code),
@@ -54,6 +60,7 @@ const ANSWERS = {
   stream: (item) => ({ result: readStream(item.events) }),
   record: (item) => recordState(item.record),
   arrange: (item) => answerFor(arrangeDiagnostics, arrangeErrors, item.arrange, item.surface, item.catalog),
+  compose: (item) => coded(composeDiagnostics(item.compose, item.surface, item.catalog)),
 };
 
 for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {

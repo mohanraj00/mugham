@@ -6,7 +6,10 @@
  "functions": {
   "src/kit.js": [
    "bindFollowUp",
+   "bindSession",
    "bindSource",
+   "brief",
+   "captureReplay",
    "checkFill",
    "correction",
    "createKit",
@@ -21,9 +24,11 @@
    "surface",
    "toolSchema",
    "validateArrange",
+   "validateCompose",
    "validateComposition",
    "validateFill",
-   "validateFollowUp"
+   "validateFollowUp",
+   "validateReplay"
   ],
   "src/envelope/envelope.js": [
    "readEnvelope",

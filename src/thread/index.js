@@ -7,6 +7,8 @@ import { followUpBinding, followUpMessage, validateFollowUp } from '../actions/f
 import { CARD_MESSAGE_ACTOR, define as defineComponents } from '../components/index.js';
 import { BASE, EDGE, LIFT, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails, sheet } from '../render/dom.js';
 import { registeredTag } from '../render/registry.js';
+import { PART_NODES } from '../replay/mark.js';
+import { discardResult, followUpToken, onSessionChange, sessionAccepts, sessionCurrent, sessionSame, sessionShows, sessionStays, sessionToken, watchConnect } from '../session.js';
 import { ReadMore, READ_MORE_CSS, READ_MORE_LABELS, clampErrors } from '../primitives/read-more.js';
 
 // The element of each catalog contract that a part can show. A registered contract has its own element
@@ -83,6 +85,9 @@ function stable(value) {
   return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stable(value[key])).join(',') + '}';
 }
 
+// The kind of a discarded event: a snapshot or a stream event.
+const discardKind = (event) => (typeof event?.type === 'string' && event.type.endsWith('_SNAPSHOT') ? 'snapshot' : 'stream');
+
 // A short text of a message for the live region. A refusal has its own announcement.
 function summary(message) {
   const text = message.parts.filter((part) => part.type === 'text').map((part) => part.text).join(' ').trim();
@@ -151,6 +156,10 @@ export class MuThread extends HTMLElement {
   #followUps = 0;
   // The number of the last scheduled update.
   #token = 0;
+  // Above 0 while the thread paints. A capture then gives an error.
+  #painting = 0;
+  // The number of the session changes that the thread saw. A read of an earlier number stops (#314).
+  #generation = 0;
   #state = 'idle';
   #list = el('ol', { 'aria-label': 'Thread', part: 'list' });
   #stream = el('p', { class: 'stream', part: 'stream' });
@@ -169,10 +178,13 @@ export class MuThread extends HTMLElement {
     root.addEventListener('mu-upload', (event) => this.#act(event));
     // A component sends a follow-up of the person with mu-follow-up. The detail is { followUp, label, row, ref }.
     root.addEventListener('mu-follow-up', (event) => this.#onFollowUp(event));
+    // A session change or a sign-out removes the content of the old session (src/session.js).
+    onSessionChange(this, () => this.#endSession(), () => root.replaceChildren());
   }
 
   // A custom element cannot set an attribute in its constructor, so the state attribute starts here.
   connectedCallback() {
+    if (!sessionShows(this)) this.#endSession();
     this.dataset.state = this.#state;
     for (const { control } of this.#textParts.values()) control?.connect();
   }
@@ -221,8 +233,41 @@ export class MuThread extends HTMLElement {
   }
 
   // An event that changes no state gives no update. Thus a stream of unknown events costs no render.
-  push(event) {
+  // With a session bound above the thread, give the session value of the call that started the stream as
+  // options.session. The thread discards an event with a missing or a different value (#314).
+  push(event, options) {
+    if (!sessionAccepts(this, options?.session)) {
+      discardResult(this, null, discardKind(event));
+      return;
+    }
+    this.#accept(event);
+  }
+
+  #accept(event) {
     if (this.#reader.push(event, { actorFor: this.actorFor, requireActor: this.requireActor })) this.#schedule();
+  }
+
+  // Remove each message, notice, pending action and open confirm step of the old session. Each running read stops
+  // at its next event, and a scheduled update does nothing.
+  #endSession() {
+    this.#generation += 1;
+    this.#token += 1;
+    this.#scheduled = false;
+    for (const { control } of this.#textParts.values()) control?.disconnect();
+    this.#textParts.clear();
+    this.#reader = createReader();
+    this.#items.clear();
+    this.#notices.clear();
+    this.#waiting.clear();
+    this.#said = { updates: [], notices: [] };
+    this.#errors = 0;
+    this.#followUps = 0;
+    this.#list.replaceChildren();
+    this.#stream.replaceChildren();
+    this.#stream.hidden = true;
+    this.#source.hidden = true;
+    this.#live.replaceChildren();
+    this.#set('idle');
   }
 
   // The thread updates the page one time for each frame, not one time for each event. A page can
@@ -239,21 +284,42 @@ export class MuThread extends HTMLElement {
     setTimeout(update, HIDDEN_DELAY);
   }
 
-  // Does a scheduled update now. A later frame then has no update to do.
+  // Does a scheduled update now. A later frame then has no update to do. The bind function of the page can change the
+  // session during the update.
   #flush() {
     this.#scheduled = false;
-    this.#render();
+    if (!sessionShows(this)) return;
+    const session = sessionToken(this);
+    this.#painting += 1;
+    try {
+      this.#render();
+    } finally {
+      this.#painting -= 1;
+      sessionStays(this, session);
+    }
   }
 
-  // Reads each event of an async source in order. The transport is the application's.
+  // Reads each event of an async source in order. The transport is the application's. The read keeps the session of
+  // its start. After a session change, it discards the next event and stops the source.
   async read(source) {
+    const generation = this.#generation;
+    const session = sessionToken(this);
     this.#set('reading');
     try {
-      for await (const event of source) this.push(event);
+      for await (const event of source) {
+        if (generation !== this.#generation || !sessionCurrent(this, session)) {
+          discardResult(this, session, discardKind(event));
+          if (generation === this.#generation) this.#set('idle');
+          return;
+        }
+        this.#accept(event);
+      }
       // The page shows all events before the state is ended.
       if (this.#scheduled) this.#flush();
+      if (generation !== this.#generation) return;
       this.#set('ended');
     } catch {
+      if (generation !== this.#generation) return;
       this.#source.hidden = false;
       this.#set('failed');
       this.#said.notices.push(SOURCE_FAILED);
@@ -449,6 +515,13 @@ export class MuThread extends HTMLElement {
     return held;
   }
 
+  // The part nodes of one message, for the capture of a replay record (src/replay/record.js). Null if the screen does not
+  // show this message yet, if the thread paints now, or if a pending action or an open confirm step holds an old part.
+  [PART_NODES](message) {
+    const entry = this.#items.get(message.messageId);
+    return !this.#painting && entry?.json === stable(message) ? [...(entry.nodes ?? [])] : null;
+  }
+
   #busy(node) {
     return this.#owners.has(node) && (node.dataset.state === 'pending' || node.dataset.state === 'confirm');
   }
@@ -555,16 +628,26 @@ export class MuThread extends HTMLElement {
   // sends one mu-follow-up-message event with { message, ref, template, values, parts }. Returns the message. A
   // request that is not valid causes a TypeError, and the thread shows nothing and sends no event.
   followUp(request) {
+    const message = this.#ask(request, sessionToken(this));
+    if (!message) throw new TypeError('followUp: the session is not current');
+    return message;
+  }
+
+  // Show the follow-up of the session of token and send its message. Null if that session is not the session of the thread now.
+  #ask(request, token) {
     if (request === null || typeof request !== 'object') throw new TypeError('followUp: the request must be an object');
     // Read each field one time. A getter cannot give a different value to a later step.
     const { followUp: id, label, row, ref } = request;
     const errors = validateFollowUp(this, { followUp: id, label });
     if (errors.length) throw new TypeError('followUp: ' + errors[0]);
     if (this.#followUps >= MAX_FOLLOW_UPS) throw new TypeError(`followUp: the thread shows ${MAX_FOLLOW_UPS} follow-ups`);
+    if (!sessionCurrent(this, token)) return null;
     const message = followUpMessage(followUpBinding(this, id), row, ref);
     this.#followUps += 1;
     // Each message that the page gave before the follow-up shows before it.
     if (this.#scheduled) this.#flush();
+    // The read of the page, a getter of the row or the flush can change the session or move the thread.
+    if (!sessionSame(this, token)) return null;
     // The actor is always the person. Each template part is a text node. Each value part is a text node in a
     // marked element with a name that says that the value comes from the row, not from the person. No part is markup.
     const body = message.parts.map((part) => (part.kind === 'value'
@@ -581,12 +664,23 @@ export class MuThread extends HTMLElement {
     return message;
   }
 
-  // A follow-up from a component. A refused follow-up shows a system notice, and no message goes to the page.
+  // A follow-up from a component. A refused follow-up shows a system notice, and no message goes to the page. A follow-up
+  // of another session, or of a session that changed after the press, shows nothing.
   #onFollowUp(event) {
     event.stopPropagation();
+    const token = followUpToken(event);
+    const discard = () => discardResult(this, token, 'follow-up');
+    if (!sessionCurrent(this, token)) {
+      discard();
+      return;
+    }
     try {
-      this.followUp(event.detail);
+      if (!this.#ask(event.detail, token)) discard();
     } catch (error) {
+      if (!sessionSame(this, token)) {
+        discard();
+        return;
+      }
       if (this.#followUps >= MAX_FOLLOW_UPS) return;
       this.#followUps += 1;
       const words = 'The thread refused the follow-up: ' + String(error?.message ?? error);
@@ -611,5 +705,5 @@ export class MuThread extends HTMLElement {
 
 export function define(registry = customElements) {
   defineComponents(registry);
-  if (!registry.get('mu-thread')) registry.define('mu-thread', MuThread);
+  if (!registry.get('mu-thread')) registry.define('mu-thread', watchConnect(MuThread));
 }

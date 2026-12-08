@@ -124,6 +124,7 @@
    "actions": false,
    "authorship": true,
    "body": true,
+   "bound": true,
    "card": false,
    "citation": true,
    "collapsed-summary": false,
@@ -134,14 +135,17 @@
    "follow-up": false,
    "icon": true,
    "locator": true,
+   "model-mark": true,
    "next": true,
    "open": true,
    "provenance": true,
    "reason": true,
    "status": true,
+   "subject": true,
    "title": false,
    "toggle": true,
-   "tooltip": true
+   "tooltip": true,
+   "unit": true
   },
   "mu-card-grid": {
    "card-status": true,
@@ -223,9 +227,12 @@
    "editor": false,
    "empty": false,
    "exit": true,
+   "expand": false,
    "filter": false,
    "follow-up": false,
    "follow-up-cell": false,
+   "group": false,
+   "group-toggle": false,
    "next": true,
    "page-next": false,
    "page-previous": false,
@@ -429,10 +436,12 @@
    "value": false
   },
   "mu-grid": {
+   "caption": true,
    "copy": true,
    "copy-status": true,
    "details": true,
    "layout": false,
+   "model-mark": true,
    "next": true,
    "reason": true
   },
@@ -663,10 +672,12 @@
    "state": true
   },
   "mu-stack": {
+   "caption": true,
    "copy": true,
    "copy-status": true,
    "details": true,
    "layout": false,
+   "model-mark": true,
    "next": true,
    "reason": true
   },
@@ -699,10 +710,13 @@
    "copy-status": true,
    "details": true,
    "empty": false,
+   "expand": false,
    "filter": false,
    "follow-up": false,
    "follow-up-cell": false,
    "icon": false,
+   "group": false,
+   "group-toggle": false,
    "next": true,
    "page-next": false,
    "page-previous": false,
@@ -715,9 +729,11 @@
    "view-status": true
   },
   "mu-tabs": {
+   "caption": true,
    "copy": true,
    "copy-status": true,
    "details": true,
+   "model-mark": true,
    "next": true,
    "panel": true,
    "reason": true,

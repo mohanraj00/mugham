@@ -1,11 +1,16 @@
 import FILL_SCHEMA from '../catalog/schema/fill.schema.json' with { type: 'json' };
 import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type: 'json' };
-import { deliverReceipt } from './actions/action.js';
+import { deliverReceipt, refuseAction } from './actions/action.js';
 import { BRAND, CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/validate.js';
-import { correctionText } from './render/diagnostics.js';
+import { BOUND_CONTEXT, boundDiagnostics, contextOf, fieldBinding, resolveBindings, valuesOf } from './render/bind.js';
+import { correctionText, diagnostic, errorTexts } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
+import { briefText } from './render/brief.js';
+import { LAYOUT_PARTS, areaErrors, composeDiagnostics, fillsIn } from './render/compose.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
+import { PLACE_ERRORS, SOURCE_LIMITS, sourceAt } from './render/source.js';
+import { discardResult, onSessionChange, sessionAccepts, sessionGiven, sessionOfEvent, sessionSame, sessionShows, sessionStays, sessionToken } from './session.js';
 
 function contractOf(name) {
   const contract = typeof name === 'string' ? CONTRACTS[name] : undefined;
@@ -40,7 +45,13 @@ export function createKit({ actor } = {}) {
   };
 }
 
-export function mount(name, data, { actor = null, parent, slot, action, ...options } = {}) {
+// values and bound give the values that the page bound for this fill (docs/contracts/tree.md, "The meaning of a bound
+// value"). The element keeps a frozen copy of them, and it checks each later fill against that copy too.
+export function mount(name, data, { values, bound, ...options } = {}) {
+  return mountFill(name, data, options, contextOf(values, bound, CONTRACTS, 'mount'));
+}
+
+function mountFill(name, data, { actor = null, parent, slot, action, ...options }, context) {
   const value = buildFill(name, data, options, actor);
   const tag = registeredTag(name) ?? `mu-${name}`;
   if (globalThis.customElements?.get(tag)?.component !== name) {
@@ -53,6 +64,7 @@ export function mount(name, data, { actor = null, parent, slot, action, ...optio
     if (!('action' in element)) throw new TypeError(`mount: ${name} does not support an action binding`);
     element.action = action;
   }
+  if (context) element[BOUND_CONTEXT] = context;
   element.fill = value;
   parent?.append(element);
   return element;
@@ -61,11 +73,20 @@ export function mount(name, data, { actor = null, parent, slot, action, ...optio
 const handled = new WeakSet();
 
 export function onAction(root, handler) {
+  return connectActions(root, handler, () => true);
+}
+
+// takes(event) tells if the handler can have the action. If no handler takes it, the element shows that nothing was sent.
+function connectActions(root, handler, takes) {
   const listen = (event) => {
     const element = event.composedPath?.()?.[0] ?? event.target;
     const request = event.detail;
     if (typeof element?.receipt !== 'function' || typeof request?.id !== 'string'
       || typeof request.tool !== 'string' || handled.has(event)) return;
+    if (!takes(event)) {
+      queueMicrotask(() => { if (!handled.has(event)) refuseAction(element, request); });
+      return;
+    }
     handled.add(event);
 
     const { id, tool, arguments: args } = request;
@@ -77,22 +98,40 @@ export function onAction(root, handler) {
 
 // Connects the action elements below root to an offline queue (docs/contracts/offline-queue.md). Each action goes
 // through the queue, online and offline. The queue gives the pending detail and the receipt to the element.
-// Returns a function that removes the listeners.
+// Returns a function that removes the listeners. A session change or a sign-out (src/session.js) closes the queue
+// and removes the listeners, so the queue of the old principal sends nothing more. Its records stay in the store.
+// The queue has one principal, so it takes an action or a step only from an element of its own session.
 export function queueActions(root, queue) {
-  const stopActions = onAction(root, (tool, args, id, request, element) => queue.perform(request, element));
-  const stopSteps = queue.listen(root);
-  return () => {
+  const given = sessionGiven(root);
+  // A root can move with no kit element below it, so the queue asks before each send. If read does not agree, it only waits.
+  const stays = () => sessionSame(root, given) && (sessionShows(root) || null);
+  const takes = (event) => sessionSame(root, given) && sessionOfEvent(event) === sessionToken(root).binding;
+  const stopActions = connectActions(root, (tool, args, id, request, element) => queue.perform(request, element), takes);
+  const stopSteps = queue.listen(root, takes, stays);
+  let stopped = false;
+  let stopSession = null;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
     stopActions();
     stopSteps();
+    stopSession?.();
   };
+  stopSession = onSessionChange(root, () => {
+    stop();
+    queue.close();
+  });
+  return stop;
 }
 
-export function validateFill(value) {
-  return fillErrors(value, CONTRACTS);
+// With values, the check reads each bound value of the fill, as mount does with the same values and bound.
+export function validateFill(value, options) {
+  return errorTexts(checkFill(value, options));
 }
 
-export function checkFill(value) {
-  return fillDiagnostics(value, CONTRACTS);
+export function checkFill(value, { values, bound } = {}) {
+  const context = contextOf(values, bound, CONTRACTS, 'fill check');
+  return context ? boundDiagnostics(value, CONTRACTS, context).errors : fillDiagnostics(value, CONTRACTS);
 }
 
 export function correction(errors, options) {
@@ -102,9 +141,14 @@ export function correction(errors, options) {
 // Check a fill and the composition rules of docs/contracts/composition.md. width is the declared width of the part
 // of the page that shows the fill: narrow, medium or wide. Returns the fill errors first. With no fill error, it
 // returns the rule errors. Each rule error ends with "(rule <code>)".
-export function validateComposition(value, { width } = {}) {
+export function validateComposition(value, { width, values, bound } = {}) {
   if (width !== undefined && !Object.hasOwn(WIDTH_COLUMNS, width)) {
     throw new TypeError('validateComposition: width must be narrow, medium or wide');
+  }
+  const context = contextOf(values, bound, CONTRACTS, 'validateComposition');
+  if (context) {
+    const { errors, fill: shown } = boundDiagnostics(value, CONTRACTS, context);
+    return errors.length ? errorTexts(errors) : fillRuleErrors(shown, '', width);
   }
   const errors = fillErrors(value, CONTRACTS);
   return errors.length ? errors : fillRuleErrors(value, '', width);
@@ -112,22 +156,41 @@ export function validateComposition(value, { width } = {}) {
 
 // A copy of a valid surface declaration, so that a later change of the page object does not change the bounds.
 function declarationOf(declaration) {
-  const errors = declarationErrors(declaration, CONTRACTS);
+  const errors = [...declarationErrors(declaration, CONTRACTS), ...areaErrors(declaration, CONTRACTS)];
   if (declaration?.actor != null) errors.push(...actorErrors(declaration.actor).map((error) => 'actor: ' + error));
   if (errors.length) throw new TypeError('surface: ' + errors.join('; '));
+  const values = declaration.values === undefined ? undefined : valuesOf(declaration.values, 'surface: values');
+  const place = ({ name, allow, width, bound }, path, more) => {
+    const context = contextOf(values, bound, CONTRACTS, 'surface', `surface: ${path}.bound`);
+    return Object.freeze({ name, allow: Object.freeze([...allow]), ...more, ...(width === undefined ? {} : { width }),
+      ...(context ? { bound: context.bound } : {}) });
+  };
+  const lists = (object) => Object.freeze(Object.fromEntries(Object.entries(object ?? {})
+    .map(([key, list]) => [key, Object.freeze([...list])])));
   return Object.freeze({
-    regions: declaration.regions.map(({ name, allow, max, width }) => Object.freeze({ name, allow: Object.freeze([...allow]), max,
-      ...(width === undefined ? {} : { width }) })),
+    regions: (declaration.regions ?? []).map((region, index) => place(region, `regions[${index}]`, { max: region.max })),
+    compose: (declaration.compose ?? []).map((area, index) => place(area, `compose[${index}]`,
+      { children: lists(area.children), max_depth: area.max_depth, max_nodes: area.max_nodes })),
+    fixed: Object.freeze([...(declaration.fixed ?? [])]),
+    sources: lists(declaration.sources),
+    ...(values === undefined ? {} : { values }),
     actions: Object.freeze(Object.fromEntries(Object.entries(declaration.actions ?? {})
       .map(([id, binding]) => [id, structuredClone(binding)]))),
     ...(declaration.actor == null ? {} : { actor: actorOf(declaration.actor) }),
   });
 }
 
-// Check an arrange fill against a surface declaration { regions, actions, actor }. docs/contracts/tree.md gives
+// Check an arrange fill against a surface declaration { regions, actions, actor, values }. docs/contracts/tree.md gives
 // the rules. Returns a list of errors with paths, or an empty list. An invalid declaration causes a TypeError.
 export function validateArrange(value, declaration) {
   return arrangeErrors(value, declarationOf(declaration), CONTRACTS);
+}
+
+// Check a compose fill { compose, root } against a surface declaration with compose areas. docs/contracts/tree.md,
+// "Compose", gives the rules. Returns a list of errors { path, code, message }, as checkFill does, or an empty list. An
+// invalid declaration causes a TypeError.
+export function validateCompose(value, declaration) {
+  return composeDiagnostics(value, declarationOf(declaration), CONTRACTS);
 }
 
 // The surface and the arrange item that made each element of a region: { owner, key }. The key is the item as
@@ -135,6 +198,11 @@ export function validateArrange(value, declaration) {
 const arranged = new WeakMap();
 // The newest surface over each root and over each region element. Only that surface can arrange a region.
 const newest = new WeakMap();
+// The default content of the page in each region element: the nodes that no arrange fill made.
+const defaults = new WeakMap();
+// The tree that a compose fill made in each area element: { owner, nodes }. nodes maps the path of each node to its
+// { element, key }.
+const trees = new WeakMap();
 const BUSY = new Set(['pending', 'confirm']);
 
 // The reuse key of an arrange item: the item as a stable text, with the version of each fill as its version key.
@@ -162,14 +230,16 @@ const isKitElement = (element) => element.constructor?.[BRAND] === true && eleme
 // Returns true if node, or an element below it at any depth, is busy: an action that is pending or that waits
 // for a confirm step. Only a control that the kit made counts: an element of the kit with a fill, or an element
 // in the shadow root of such an element, for example a decision row of an approval queue. Thus a data-state in
-// page markup does not count. The walk also goes into the open shadow root of each element.
-function hasBusy(node) {
+// page markup does not count. The walk also goes into the open shadow root of each element. It does not go into an
+// element of kept.
+function hasBusy(node, kept = []) {
   if (node.nodeType !== 1) return false;
   const roots = [[node, false]];
   while (roots.length) {
     const [root, inKit] = roots.pop();
     const elements = root === node ? [node, ...node.querySelectorAll('*')] : [...root.querySelectorAll('*')];
     for (const element of elements) {
+      if (kept.some((each) => each.contains(element))) continue;
       const kit = isKitElement(element);
       if ((kit || inKit) && BUSY.has(element.dataset?.state)) return true;
       if (element.shadowRoot) roots.push([element.shadowRoot, kit]);
@@ -187,16 +257,14 @@ function elementOperation(element) {
 }
 
 // The operations of the bound action elements below root that stay on the page after a fill of place: each
-// element outside place, and each element in a node of place that the fill keeps. A kept node with its own
+// element outside place, and each element in kept, the nodes of place that the fill keeps. A kept node with its own
 // binding is the element of its item, so it does not count. The walk does not go into an action element, because
 // its controls belong to its own action.
 function stayingOperations(root, place, kept) {
   const found = new Set();
   const walk = (node) => {
     if (node === place) {
-      for (const child of place.children) {
-        if (kept.includes(child) && elementOperation(child) === null) walk(child);
-      }
+      for (const child of kept) if (elementOperation(child) === null) walk(child);
       return;
     }
     const operation = elementOperation(node);
@@ -212,17 +280,100 @@ function stayingOperations(root, place, kept) {
   return found;
 }
 
+// Put nodes in parent in their order, and remove each other child. A node that is already in its place does not move,
+// so it keeps its open confirm step. Returns false, with no further change, when stays gives false.
+function placeNodes(parent, nodes, stays) {
+  for (const node of [...parent.childNodes]) if (!nodes.includes(node)) node.remove();
+  let next = parent.firstChild;
+  for (const node of nodes) {
+    if (!stays()) return false;
+    if (node === next) next = next.nextSibling;
+    else parent.insertBefore(node, next);
+  }
+  return true;
+}
+
+// The nodes that placeNodes takes off the page and puts in parent again, or puts in parent for the first time.
+function movedNodes(parent, nodes) {
+  const left = [...parent.childNodes].filter((node) => nodes.includes(node));
+  return nodes.filter((node) => {
+    const index = left.indexOf(node);
+    if (index >= 0) left.splice(index, 1);
+    return index !== 0;
+  });
+}
+
+// Returns true if the tree moves a kept element that is busy. A move takes the element off the page for a moment, and
+// this can end its open step. moved is true if the element of the entry, or an element above it, moves.
+function movesBusy({ element, children }, moved) {
+  if (!children) return moved && Boolean(element) && hasBusy(element);
+  const list = moved || !element ? null : movedNodes(element, children.map((child) => child.element));
+  return children.some((child) => movesBusy(child, !list || list.includes(child.element)));
+}
+
+// The nodes of a checked tree, each parent before its children: { path, item, children, slot, key }. item is the node
+// without its children, and children is null for a leaf. slot is the name of the tab that shows the node.
+function treeEntries(root) {
+  const entries = [];
+  const walk = ({ children, ...item }, path, slot) => {
+    const entry = { path, item, children: null, slot, key: itemKey(item) };
+    entries.push(entry);
+    if (LAYOUT_PARTS.includes(item.component)) {
+      entry.children = children.map((child, index) => walk(child, `${path}.children[${index}]`,
+        item.component === 'tabs' ? item.data.tabs[index].name : ''));
+    }
+    return entry;
+  };
+  walk(root, 'root', '');
+  return entries;
+}
+
+// An error text of an element as an error of the node at path.
+function elementDiagnostic(path, error) {
+  const [field, ...detail] = error.split(': ');
+  return diagnostic(field ? `${path}.${field}` : path, 'not-allowed-value', detail.join(': '));
+}
+
+// The errors of one node for the sources and the follow-ups that the page bound at or above place, at each depth of its
+// fill. An element reads these bindings only when it connects, and a refusal there would leave a part of the tree.
+function placeDiagnostics(item, path, place) {
+  return fillsIn(item, CONTRACTS, path).flatMap(({ component, data, path: at, sources }) => {
+    const found = sources.map(([value, to, operations]) => sourceAt(place, value, operations, to));
+    const errors = found.flatMap((each) => each.errors);
+    if (errors.length) return errors;
+    const type = globalThis.customElements?.get(registeredTag(component) ?? `mu-${component}`);
+    return (type?.[PLACE_ERRORS]?.(data, place, found[0]?.declared ?? null) ?? []).map((error) => elementDiagnostic(at, error));
+  });
+}
+
+// Find the one element of each fixed region. A tree replaces the content of an area, so no fixed region is in a region
+// or an area, and no region or area is in a fixed region.
+function fixedPlaces(root, names, places) {
+  const all = [...root.querySelectorAll('[data-mu-fixed]')];
+  return new Map(names.map((name) => {
+    const found = all.filter((each) => each.dataset.muFixed === name);
+    if (found.length !== 1) throw new TypeError(`surface: the fixed region ${name} must have exactly one element`);
+    for (const [other, place] of places) {
+      if (place.contains(found[0])) throw new TypeError(`surface: ${other} holds the fixed region ${name}`);
+      if (found[0].contains(place)) throw new TypeError(`surface: the fixed region ${name} holds ${other}`);
+    }
+    return [name, found[0]];
+  }));
+}
+
 // Declare the regions of a surface below root. Each region is the element with the attribute data-mu-region and
 // the name of the region. Its children are the default content of the page. surface.arrange(value) checks an
 // arrange fill. With no error, it puts the items in the region in their order. With an error, the region keeps
 // its earlier content. Returns the list of errors.
+// A compose area is also an element with data-mu-region. surface.compose(value) checks a compose tree and shows it in
+// its area. A fixed region is the element with data-mu-fixed and its name. No tree changes it.
 export function surface(root, declaration) {
   if (typeof root?.querySelectorAll !== 'function') throw new TypeError('surface: root must be an element');
   const bounds = declarationOf(declaration);
   const places = new Map();
-  for (const { name } of bounds.regions) {
+  for (const [kind, { name }] of [...bounds.regions.map((each) => ['region', each]), ...bounds.compose.map((each) => ['area', each])]) {
     const found = [...root.querySelectorAll('[data-mu-region]')].filter((each) => each.dataset.muRegion === name);
-    if (found.length !== 1) throw new TypeError(`surface: the region ${name} must have exactly one element`);
+    if (found.length !== 1) throw new TypeError(`surface: the ${kind} ${name} must have exactly one element`);
     places.set(name, found[0]);
   }
   // A fill of a region removes its earlier content. Thus a region element cannot hold another region element,
@@ -231,26 +382,65 @@ export function surface(root, declaration) {
     const inner = place.querySelector('[data-mu-region]');
     if (inner) throw new TypeError(`surface: the region ${name} holds the region ${String(inner.dataset.muRegion).slice(0, 40)}`);
   }
+  const fixed = fixedPlaces(root, bounds.fixed, places);
   // The identity of this surface. A second surface() over the same root can bind an action id again with a
   // different binding or actor. Thus an arrange fill keeps only the elements that this surface made.
   const owner = {};
   // A later surface over the same root or over the same region element replaces this surface.
   newest.set(root, owner);
-  for (const place of places.values()) newest.set(place, owner);
+  // The bound values belong to the session of each region now.
+  const given = new Map([...places].map(([name, place]) => [name, sessionGiven(place)]));
+  for (const place of places.values()) {
+    newest.set(place, owner);
+    const known = defaults.has(place);
+    // With no arranged item in the region, its children now are the default content.
+    if (!known || ![...place.childNodes].some((node) => arranged.has(node))) {
+      defaults.set(place, [...place.childNodes].filter((node) => !arranged.has(node)));
+    }
+    if (known) continue;
+    // A session change or a sign-out puts the default content of the page back in each region that the session governs,
+    // also in a region of an earlier surface. A region can have a nearer session than root.
+    const clear = () => place.replaceChildren();
+    onSessionChange(place, () => {
+      const kept = defaults.get(place);
+      if (place.childNodes.length === kept.length && kept.every((node, index) => place.childNodes[index] === node)) return null;
+      clear();
+      return () => place.replaceChildren(...kept);
+    }, clear);
+  }
+  // The reason why this surface cannot change the place with the name now, as { code, detail }, or null. kind is region
+  // or area. The code late-result is for a result of an older surface or session, and page-state can end later.
+  const blocked = (name, kind, work) => {
+    const place = places.get(name);
+    // A model response for an older surface can come late. It cannot use the bindings of that surface.
+    if (newest.get(root) !== owner || newest.get(place) !== owner) {
+      return { code: 'late-result', detail: `a newer surface replaces this surface, so it cannot ${work}` };
+    }
+    if (bounds.values && !sessionSame(place, given.get(name))) {
+      return { code: 'late-result', detail: 'the values of this surface belong to an earlier session, so call surface again' };
+    }
+    // Page code can move a region element. A region outside the root of this surface is not a region of it.
+    return !root.contains(place) || place.dataset.muRegion !== name
+      ? { code: 'page-state', detail: `the ${kind} ${name} is not below the root of this surface` } : null;
+  };
   return Object.freeze({
     regions: Object.freeze(bounds.regions.map(({ name }) => name)),
-    arrange(value) {
+    areas: Object.freeze(bounds.compose.map(({ name }) => name)),
+    // With a session bound above the region, give the session value of the call that asked for the fill as
+    // options.session. A fill with a missing or a different value is refused, and the regions do not change.
+    arrange(value, options) {
+      const target = places.get(value?.arrange) ?? root;
+      const late = () => {
+        discardResult(target, null, 'arrange');
+        return ['(arrange): the fill does not belong to the current session'];
+      };
+      if (!sessionAccepts(target, options?.session)) return late();
+      const session = sessionToken(target);
       const errors = arrangeErrors(value, bounds, CONTRACTS);
       if (errors.length) return errors;
       const place = places.get(value.arrange);
-      // A model response for an older surface can come late. It cannot use the bindings of that surface.
-      if (newest.get(root) !== owner || newest.get(place) !== owner) {
-        return ['(arrange): a newer surface replaces this surface, so it cannot arrange a region'];
-      }
-      // Page code can move a region element. A region outside the root of this surface is not a region of it.
-      if (!root.contains(place) || place.dataset.muRegion !== value.arrange) {
-        return [`(arrange): the region ${value.arrange} is not below the root of this surface`];
-      }
+      const block = blocked(value.arrange, 'region', 'arrange a region');
+      if (block) return [`(arrange): ${block.detail}`];
       // An element that an earlier arrange fill made keeps its node if the new fill has the same item. Thus it
       // keeps the state that a person or the page gave it: the idempotency key of an action, an open confirm
       // step, a receipt, the confirmed values of a data grid or a collapsed card.
@@ -278,17 +468,20 @@ export function surface(root, declaration) {
       // The kit fills the new elements in a container that is not on the page. Thus the earlier content stays
       // on the page during the checks of the elements, and no event of a refused element reaches the page.
       const holder = document.createElement('div');
+      const { bound } = bounds.regions.find(({ name }) => name === value.arrange);
+      const context = bounds.values ? Object.freeze({ values: bounds.values, bound }) : null;
       try {
         value.items.forEach(({ action, component, version, data, slots }, index) => {
           if (nodes[index]) return;
-          const element = mount(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
-            ...(action === undefined ? {} : { action: bounds.actions[action] }) });
+          const element = mountFill(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
+            ...(action === undefined ? {} : { action: bounds.actions[action] }) }, context);
           arranged.set(element, { owner, key: keys[index] });
           nodes[index] = element;
           // An element can also refuse a fill for a rule of its own, for example a description that is not the
           // description of the binding. It shows a refusal and does not throw.
           if (element.dataset.state === 'refused') {
-            const own = typeof element.check === 'function' ? element.check(data) : [];
+            const shown = context ? resolveBindings({ component, version, data }, CONTRACTS, context).fill.data : data;
+            const own = typeof element.check === 'function' ? element.check(shown) : [];
             errors.push(...(own.length ? own.map((error) => `items[${index}].${error}`)
               : [`items[${index}]: the component refused the fill`]));
           }
@@ -297,15 +490,90 @@ export function surface(root, declaration) {
         return [`(arrange): ${error.message}`];
       }
       if (errors.length) return errors;
-      // Remove the earlier content that the fill does not keep, then put each item in its order. A kept element
-      // that is already in its place does not move, so it keeps its open confirm step.
-      for (const node of [...place.childNodes]) if (!nodes.includes(node)) node.remove();
-      let next = place.firstChild;
-      for (const node of nodes) {
-        if (node === next) next = next.nextSibling;
-        else place.insertBefore(node, next);
+      // The code of a page component can change the session during the mount or the connect.
+      const stays = () => sessionStays(place, session);
+      return placeNodes(place, nodes, stays) && stays() ? [] : late();
+    },
+    // Check a compose tree { compose, root } and show it in its area. The kit shows no part of a refused tree. Returns a
+    // list of errors { path, code, message }, as validateCompose does. Give options.session as for arrange.
+    compose(value, options) {
+      const target = places.get(value?.compose) ?? root;
+      // The one place that sets what the area shows after a refused tree: its earlier content.
+      const refused = (errors) => errors;
+      const pageState = (detail) => [diagnostic('(compose)', 'page-state', detail)];
+      const late = () => {
+        discardResult(target, null, 'compose');
+        return [diagnostic('(compose)', 'late-result', 'the tree does not belong to the current session')];
+      };
+      if (!sessionAccepts(target, options?.session)) return late();
+      const session = sessionToken(target);
+      const errors = composeDiagnostics(value, bounds, CONTRACTS);
+      if (errors.length) return refused(errors);
+      const place = places.get(value.compose);
+      const block = blocked(value.compose, 'area', 'compose an area');
+      if (block) return [diagnostic('(compose)', block.code, block.detail)];
+      for (const [name, element] of fixed) {
+        if (!root.contains(element) || element.dataset.muFixed !== name || place.contains(element)) {
+          return pageState(`the fixed region ${name} is not in its place`);
+        }
       }
-      return [];
+      const entries = treeEntries(value.root);
+      for (const { item, path } of entries) errors.push(...placeDiagnostics(item, path, place));
+      if (errors.length) return refused(errors);
+      // A node keeps its element and its state if the earlier tree of this surface has the same node at the same path.
+      // An action keeps its element also at a different path. A new element would have a new idempotency key, so a
+      // person could send a completed action again.
+      const earlier = trees.get(place)?.owner === owner ? trees.get(place).nodes : new Map();
+      for (const entry of entries) {
+        const found = earlier.get(entry.path)?.key === entry.key ? earlier.get(entry.path)
+          : entry.item.action !== undefined && [...earlier.values()].find(({ key }) => key === entry.key);
+        if (found && place.contains(found.element)) entry.element = found.element;
+      }
+      const kept = entries.filter(({ element, children }) => element && !children).map(({ element }) => element);
+      if ([...place.childNodes].some((node) => hasBusy(node, kept))) {
+        return pageState('the area has a pending action or an open confirm step, and the tree does not keep it');
+      }
+      if (movesBusy(entries[0], entries[0].element?.parentNode !== place)) {
+        return pageState('the tree moves a pending action or an open confirm step');
+      }
+      const staying = stayingOperations(root, place, kept);
+      for (const { path, item: { action }, element } of entries) {
+        if (action === undefined || element) continue;
+        const { tool, arguments: args } = bounds.actions[action];
+        if (staying.has(operationOf(tool, args))) {
+          errors.push(diagnostic(path + '.action', 'duplicate-value', `an element outside this tree already has the action ${action}`));
+        }
+      }
+      if (errors.length) return refused(errors);
+      // As for arrange, the kit fills each new element in a container that is not on the page.
+      const holder = document.createElement('div');
+      const { bound } = bounds.compose.find(({ name }) => name === value.compose);
+      const context = bounds.values ? Object.freeze({ values: bounds.values, bound }) : null;
+      try {
+        for (const entry of entries) {
+          if (entry.element) continue;
+          const { action, component, version, data, slots } = entry.item;
+          const element = mountFill(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
+            ...(action === undefined ? {} : { action: bounds.actions[action] }) }, context);
+          arranged.set(element, { owner, key: entry.key });
+          entry.element = element;
+          if (element.dataset.state !== 'refused') continue;
+          const shown = context ? resolveBindings({ component, version, data }, CONTRACTS, context).fill.data : data;
+          const own = typeof element.check === 'function' ? element.check(shown) : [];
+          errors.push(...(own.length ? own : [': the component refused the fill']).map((error) => elementDiagnostic(entry.path, error)));
+        }
+      } catch (error) {
+        return pageState(error.message);
+      }
+      if (errors.length) return refused(errors);
+      // Put the children in each layout part, the inner parts first. Then the root takes the place of the earlier content.
+      const stays = () => sessionStays(place, session);
+      for (const { element, slot } of entries) if (element.slot !== slot) element.slot = slot;
+      for (const { element, children } of entries.toReversed()) {
+        if (children && !placeNodes(element, children.map((child) => child.element), stays)) return late();
+      }
+      trees.set(place, { owner, nodes: new Map(entries.map(({ path, key, element }) => [path, { key, element }])) });
+      return placeNodes(place, [entries[0].element], stays) && stays() ? [] : late();
     },
   });
 }
@@ -325,8 +593,19 @@ const VIEW_SCHEMAS = (() => {
   return {
     sort: objectSchema({ column: SOURCE_NAME, order: { type: 'string', enum: ['ascending', 'descending'] } }),
     filter: { oneOf: [filter, { type: 'array', minItems: 1, maxItems: 8, items: filter }] },
-    group: objectSchema({ column: SOURCE_NAME }),
-    expand: objectSchema({ key: VIEW_VALUE }),
+    group: objectSchema({
+      column: SOURCE_NAME,
+      collapsed: {
+        description: 'A valid value with no matching group has no effect and stays in the view.',
+        type: 'array', maxItems: SOURCE_LIMITS.rows, uniqueItems: true,
+        items: { oneOf: [
+          { type: 'string', maxLength: SOURCE_LIMITS.text }, { type: 'number' }, { type: 'boolean' }, { const: null },
+        ] },
+      },
+    }, ['column']),
+    expand: objectSchema({
+      key: { oneOf: [{ type: 'string', maxLength: SOURCE_LIMITS.text }, { type: 'number' }, { type: 'boolean' }] },
+    }),
     page: objectSchema({ size: { type: 'integer', minimum: 1, maximum: 100 }, index: { type: 'integer', minimum: 0, maximum: 10000 } }),
   };
 })();
@@ -364,6 +643,7 @@ function fieldSchema(field, reference) {
       return names ? { title, oneOf: names.map(reference) } : { title, ...reference(field.name) };
     }
     case 'source': return sourceSchema(title, field.operations);
+    case 'binding': return { title, ...objectSchema({ bind: { enum: [...field.names] } }) };
     case 'follow_up': return { title, ...objectSchema({
       followUp: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' },
       label: { type: 'string', minLength: 1, maxLength: 80 },
@@ -377,15 +657,41 @@ function fieldSchema(field, reference) {
 // schema refuses both. The tool schema and the data schema of describe use this function.
 function dataSchema(data, reference, exactlyOne = []) {
   const fields = Object.entries(data);
-  const schema = objectSchema(Object.fromEntries(fields.map(([key, field]) => [key, fieldSchema(field, reference)])),
+  const schema = objectSchema(Object.fromEntries(fields.filter(([, field]) => field.type !== 'absent').map(([key, field]) => [key, fieldSchema(field, reference)])),
     fields.filter(([, field]) => field.required).map(([key]) => key));
   if (!exactlyOne.length) return schema;
   const choices = exactlyOne.reduce((all, group) => all.flatMap((keys) => group.map((key) => [...keys, key])), [[]]);
   return { ...schema, oneOf: choices.map((keys) => ({ required: keys })) };
 }
 
-function fillSchema(contract, reference, outer) {
-  const properties = { component: { const: contract.name }, version: { const: contract.version }, data: dataSchema(contract.data, reference, contract.exactly_one) };
+// The most forms of one contract. Each field with two forms doubles the number.
+const MAX_FORMS = 64;
+
+// The schema of the data of a contract. With a context { values, bound } of the page, a field that takes a binding has
+// one or two forms, and each form is a full object schema. The forms exclude each other: model text, a binding with no
+// label next to it, or no field. If a required field has no binding to take, no data passes.
+function contractSchema({ name, data, exactly_one }, reference, context) {
+  let forms = [data];
+  for (const [key, field] of context ? Object.entries(data) : []) {
+    const binding = fieldBinding(context, name, key, field);
+    if (!binding) continue;
+    const { only, names } = binding;
+    const { label, required } = field;
+    const changes = [];
+    if (!only) changes.push((form) => form);
+    if (names.length) {
+      changes.push(({ [field.bind.label]: _, ...form }) => ({ ...form, [key]: { type: 'binding', label, required: true, names } }));
+    }
+    if (only && !(required && names.length)) changes.push((form) => ({ ...form, [key]: { type: 'absent', required } }));
+    forms = forms.flatMap((form) => changes.map((change) => change(form)));
+    if (forms.length > MAX_FORMS) throw new TypeError(`${name}: the schema has more than ${MAX_FORMS} forms. Use fewer fields that take a bound value`);
+  }
+  const schemas = forms.map((form) => dataSchema(form, reference, exactly_one));
+  return schemas.length > 1 ? { oneOf: schemas } : schemas[0];
+}
+
+function fillSchema(contract, reference, outer, context) {
+  const properties = { component: { const: contract.name }, version: { const: contract.version }, data: contractSchema(contract, reference, context) };
   const required = Object.keys(properties);
   if (outer) {
     const slots = Object.entries(contract.slots ?? {});
@@ -397,31 +703,40 @@ function fillSchema(contract, reference, outer) {
   return objectSchema(properties, required);
 }
 
-function exportSchema(name, outer) {
+function exportSchema(name, outer, { values, bound } = {}) {
   const contract = contractOf(name);
+  const context = contextOf(values, bound, CONTRACTS, outer ? 'toolSchema' : 'describe');
   const definitions = new Map();
   const reference = (target) => {
     if (!definitions.has(target)) {
       // A component that accepts fields can refer to a registered field that contains it.
       definitions.set(target, null);
-      definitions.set(target, fillSchema(contractOf(target), reference, false));
+      definitions.set(target, fillSchema(contractOf(target), reference, false, context));
     }
     return { $ref: `#/$defs/${target}` };
   };
-  const schema = outer ? fillSchema(contract, reference, true) : dataSchema(contract.data, reference, contract.exactly_one);
+  const schema = outer ? fillSchema(contract, reference, true, context) : contractSchema(contract, reference, context);
   return { $schema: FILL_SCHEMA.$schema, description: contract.description, ...schema,
     ...(definitions.size ? { $defs: Object.fromEntries(definitions) } : {}) };
 }
 
-export function describe(name) {
-  return exportSchema(name, false);
+export function describe(name, options) {
+  return exportSchema(name, false, options);
 }
 
-export function toolSchema(name) {
-  return exportSchema(name, true);
+export function toolSchema(name, options) {
+  return exportSchema(name, true, options);
+}
+
+export function brief(names, options) {
+  return briefText(names, options, contractOf, VIEW_SCHEMAS);
 }
 
 export { createRunSteps } from './envelope/run-steps-events.js';
 export { receiptFromResponse, serviceHandler } from './actions/service.js';
 export { bindSource } from './render/source.js';
 export { bindFollowUp, validateFollowUp } from './actions/follow-up.js';
+// The session of a page part, and the discard of the late results of an old session (#314).
+export { bindSession } from './session.js';
+// showReplay needs a browser, so a page imports it from src/replay/show.js (docs/contracts/replay.md).
+export { captureReplay, validateReplay } from './replay/record.js';

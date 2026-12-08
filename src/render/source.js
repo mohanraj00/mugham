@@ -2,20 +2,22 @@
 // The page binds each source in code. A fill names a source, its shown columns and a view state.
 // The view state can only narrow the rows that the page resolved. It never contains code.
 
+import { discardResult, sessionCurrent, sessionGiven, sessionKeeps, sessionSame, sessionToken, showRows } from '../session.js';
 import { countHint, diagnostic, errorTexts } from './diagnostics.js';
+import { STORED_GROUPS, groupRows, groupValue, pageGroups, storedGroups } from './group.js';
 
 export const COLUMN_TYPES = Object.freeze(['text', 'number', 'date', 'boolean', 'enum']);
 export const VIEW_OPERATIONS = Object.freeze(['sort', 'filter', 'group', 'expand', 'page']);
 export const FILTER_OPERATORS = Object.freeze(['equals', 'not-equals', 'one-of', 'at-least', 'at-most', 'contains']);
 export const SORT_ORDERS = Object.freeze(['ascending', 'descending']);
-const VIEW_KEYS = new Set(['source', 'columns', 'view', 'column', 'order', 'key', 'size', 'index',
+const VIEW_KEYS = new Set(['source', 'columns', 'view', 'column', 'order', 'key', 'size', 'index', 'collapsed',
   ...VIEW_OPERATIONS, ...FILTER_OPERATORS]);
 
 const NAME = /^[a-z][a-z0-9_]{0,63}$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MAX_COLUMNS = 64;
-const MAX_ROWS = 10000;
-const MAX_CELL = 10000;
+export const SOURCE_LIMITS = Object.freeze({ rows: 10000, text: 10000 });
+const { rows: MAX_SOURCE_ROWS, text: MAX_SOURCE_TEXT_LENGTH } = SOURCE_LIMITS;
 const MAX_VALUE = 200;
 const MAX_FILTERS = 8;
 const MAX_CHOICES = 20;
@@ -70,7 +72,7 @@ function boundedCopy(value, path = 'value') {
   const errors = [];
   // copies keeps the copy of each object that the kit read. An object that occurs again gets the same copy,
   // as with structuredClone, so each object is read one time.
-  const state = { count: 0, copies: new Map() };
+  const state = { count: 0, copies: new Map(), collapsed: path + '.view.group.collapsed' };
   let copy;
   try {
     copy = copyItem(value, path, path, errors, state, 0);
@@ -112,6 +114,22 @@ function copyItem(value, path, correctionPath, errors, state, depth) {
     return null;
   }
   if (value === null || typeof value !== 'object') return primitive;
+  // The collapse list has one scalar per group and its own limit. Copy only
+  // scalar entries so an invalid object cannot hide an unbounded tree here.
+  if (path === state.collapsed && path === correctionPath && Array.isArray(value)) {
+    if (value.length > MAX_SOURCE_ROWS) {
+      errors.push(tooManyCollapsed(path));
+      throw ITEM_LIMIT;
+    }
+    const copy = new Array(value.length);
+    for (let index = 0; index < copy.length; index += 1) {
+      if (Object.hasOwn(value, index)) {
+        const item = value[index];
+        copy[index] = item === null || ['string', 'number', 'boolean'].includes(typeof item) ? item : undefined;
+      }
+    }
+    return copy;
+  }
   if (state.copies.has(value)) return state.copies.get(value);
   if (Array.isArray(value)) {
     const length = value.length;
@@ -163,7 +181,7 @@ const NOT_DATA = 'must be plain data: text, a finite number, true, false, null, 
 const EMPTY_PLACE = 'a list cannot have an empty place';
 
 // An error that the kit writes. Only the text of this error goes into an error list.
-class SourceError extends TypeError {}
+export class SourceError extends TypeError {}
 
 // No public function throws. Each one gives error texts, or a rejected promise with a text.
 // An error that the kit did not write gives a fixed text, because its text can come from the input.
@@ -286,8 +304,8 @@ export function rowErrors(source, rows) {
 function checkRows(source, rows) {
   const errors = [];
   const add = adder(errors);
-  if (!Array.isArray(rows) || rows.length > MAX_ROWS) {
-    add(`rows: must be a list of ${MAX_ROWS} rows at most`);
+  if (!Array.isArray(rows) || rows.length > MAX_SOURCE_ROWS) {
+    add(`rows: must be a list of ${MAX_SOURCE_ROWS} rows at most`);
     return errors;
   }
   const empty = emptyPlace(rows);
@@ -306,8 +324,9 @@ function checkRows(source, rows) {
       if (!Object.hasOwn(row, name)) add(`${path}.${name}: the cell is missing`);
       else if (row[name] === null) {
         if (name === source.key) add(`${path}.${name}: the key cell cannot be null`);
-      } else if (!ofType(type, row[name], MAX_CELL, source.choices.get(name))) add(`${path}.${name}: must be ${TYPE_TEXT[type](MAX_CELL)} or null`);
-      else if (name === source.key) {
+      } else if (!ofType(type, row[name], MAX_SOURCE_TEXT_LENGTH, source.choices.get(name))) {
+        add(`${path}.${name}: must be ${TYPE_TEXT[type](MAX_SOURCE_TEXT_LENGTH)} or null`);
+      } else if (name === source.key) {
         if (keys.has(row[name])) add(`${path}.${name}: two rows have the key ${shown(row[name])}`);
         keys.add(row[name]);
       }
@@ -349,10 +368,18 @@ export function bindSource(root, name, spec) {
   }
 }
 
+// True if fixed rows can show at host. Rows that the page bound in a session do not move with root to another session.
+// The check of host comes first, because it calls read, and read can change the session of root.
+const keepsRows = (source, root, host) => sessionKeeps(host, source.given.at) && sessionSame(root, source.given);
+
 function bind(root, name, spec) {
   const sources = sourcesOf(root);
   if (typeof name !== 'string' || !NAME.test(name)) throw new SourceError('name: must be a lowercase name of 1 to 64 characters');
-  if (sources.has(name)) throw new SourceError(`name: the source ${name} is already bound on this root`);
+  // After a session change, the page can bind the rows of the new session in place of the rows of the old session.
+  const earlier = sources.get(name);
+  if (earlier && !(earlier.rows && !sessionSame(root, earlier.given))) {
+    throw new SourceError(`name: the source ${name} is already bound on this root`);
+  }
   if (!isPlain(spec)) throw new SourceError('spec: must be an object');
   for (const key of Object.keys(spec)) {
     if (!['columns', 'key', 'rows', 'fetch'].includes(key)) throw new SourceError(`spec: unknown key ${shown(key)}`);
@@ -382,6 +409,8 @@ function bind(root, name, spec) {
   };
   if (hasRows) {
     source.rows = checkedRows(source, fields.rows);
+    source.groups = spec[STORED_GROUPS] ?? null;
+    source.given = sessionGiven(root);
   } else {
     source.fetch = fetch;
   }
@@ -409,6 +438,27 @@ export function sourceRoot(node, name) {
 export function sourceColumns(root, name) {
   const source = bound(root, name);
   return source ? Object.freeze({ key: source.key, columns: source.columns }) : null;
+}
+
+// The key of a static method of an element class: (data, place, declared) gives the error texts of fill data for the
+// bindings at or above place. declared is { key, columns } of the source of the fill, or null. The element makes the same
+// checks when it connects.
+export const PLACE_ERRORS = Symbol('mugham place errors');
+
+// Check a valid source value { source, columns, view } for a component that is not at place yet, with the checks that the
+// component makes when it connects. Give { errors, declared }. A missing binding, a missing column and rows of an earlier
+// session have the code page-state, because the page makes the binding.
+export function sourceAt(place, value, operations, path) {
+  const wait = (detail) => ({ errors: [diagnostic(path, 'page-state', detail)], declared: null });
+  const name = value.source;
+  const root = sourceRoot(place, name);
+  if (!root) return wait(`no source with the name ${name} is bound above the area`);
+  const source = bound(root, name);
+  if (source.rows && !keepsRows(source, root, place)) return wait(`the bound rows of the source ${name} belong to an earlier session`);
+  // The check with no page accepts the keys of the value, so an unknown field is a column here.
+  const errors = viewDiagnostics(root, value, operationsOf(operations), path).map((error) => (error.code === 'unknown-field'
+    ? diagnostic(error.path, 'page-state', `the bound source ${name} does not have this column`) : error));
+  return { errors, declared: sourceColumns(root, name) };
 }
 
 // The fetch places of each bound source: { active, waiting }. An entry of waiting is the start function of an open.
@@ -450,10 +500,18 @@ function givePlace(source) {
 // another open. When the signal aborts, the open stops at once with an error and gives no rows. A source has at
 // most MAX_FETCHES calls at the same time. A later open waits until a call settles. An abort stops the open at
 // once, but its call keeps the place until the fetch of the page settles, so the bound holds for each page fetch.
-export async function resolveSource(root, name, { signal } = {}) {
+// The open keeps the session of its start (src/session.js). If the session changes before the rows come, the open
+// gives no rows, and a fetch that settles with rows sends one rows discard. host is the element that shows the rows.
+// Its nearest session governs, because the page can bind the source above the root of the session.
+export async function resolveSource(root, name, { signal, host = root } = {}) {
   const source = bound(root, name);
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
-  if (source.rows) return source.rows;
+  if (source.rows) {
+    if (!keepsRows(source, root, host)) throw new SourceError(`source ${source.name}: the bound rows belong to an earlier session`);
+    if (host) showRows(host, root);
+    return source.rows;
+  }
+  const session = sessionToken(host);
   const cancelled = () => new Error(`source ${source.name}: the open was cancelled`);
   if (signal?.aborted) throw cancelled();
   const own = signal ?? new AbortController().signal;
@@ -471,7 +529,7 @@ export async function resolveSource(root, name, { signal } = {}) {
     held = false;
     givePlace(source);
   };
-  if (own.aborted) {
+  if (own.aborted || (wait && !sessionCurrent(host, session))) {
     free();
     throw cancelled();
   }
@@ -493,6 +551,9 @@ export async function resolveSource(root, name, { signal } = {}) {
       call = Promise.reject(error);
     }
     call.then(free, free);
+    call.then(() => {
+      if (!sessionCurrent(host, session)) discardResult(host, session, 'rows');
+    }, () => {});
     rows = await Promise.race([call, stop]);
   } catch (cause) {
     if (own.aborted) throw cancelled();
@@ -500,7 +561,7 @@ export async function resolveSource(root, name, { signal } = {}) {
   } finally {
     own.removeEventListener('abort', onAbort);
   }
-  if (own.aborted) throw cancelled();
+  if (own.aborted || !sessionCurrent(host, session)) throw cancelled();
   return checkedRows(source, rows);
 }
 
@@ -514,18 +575,19 @@ function operationsOf(input) {
 }
 
 // Refuse values that are not plain data, and text that looks like code, at any depth.
-function dataErrors(value, path, add, state = { count: 0 }, depth = 0, correctionPath = path) {
+function dataErrors(value, path, add, state, depth = 0, correctionPath = path) {
   if ((state.count += 1) > MAX_ITEMS) {
     if (state.count === MAX_ITEMS + 1) add(valueLimit(path, correctionPath));
     return;
   }
   if (depth > MAX_DEPTH) return add(depthLimit(path, correctionPath));
   if (typeof value === 'string') {
-    if (looksLikeCode(value)) {
+    if (!(path === state.rowKey && path === correctionPath) && looksLikeCode(value)) {
       add(diagnostic(path, 'invalid-data', 'looks like an expression, a formula or a function name, which a view cannot contain',
         { correctionPath, hint: 'Give plain text without an expression, formula or function.' }));
     }
   } else if (Array.isArray(value)) {
+    if (path === state.collapsed && path === correctionPath) return;
     if (value.length > MAX_ITEMS) return add(valueLimit(path, correctionPath));
     const empty = emptyPlace(value);
     if (empty >= 0) add(diagnostic(`${path}[${empty}]`, 'missing-required', EMPTY_PLACE,
@@ -543,14 +605,14 @@ function dataErrors(value, path, add, state = { count: 0 }, depth = 0, correctio
   }
 }
 
-function exactKeys(value, keys, path, add) {
+function exactKeys(value, keys, path, add, optional = []) {
   if (!isPlain(value)) {
     add(diagnostic(path, 'type-mismatch', 'must be an object', { hint: 'Give an object.' }));
     return false;
   }
   let good = true;
   for (const key of Object.keys(value)) {
-    if (!keys.includes(key)) {
+    if (!keys.includes(key) && !optional.includes(key)) {
       add(diagnostic(path, 'unknown-field', `unknown key ${shown(key)}`));
       good = false;
     }
@@ -567,7 +629,7 @@ function exactKeys(value, keys, path, add) {
 // A stand-in source for the shape check of a fill with no page. It accepts each column name, and each value that
 // is a short text, a finite number, true or false. The page check reads the bound source later.
 const ANY_SOURCE = Object.freeze({ shape: true });
-const ANY_VALUE = `a text of ${MAX_VALUE} characters at most, a finite number, true or false`;
+const anyValue = (longest) => `a text of ${longest} characters at most, a finite number, true or false`;
 
 function columnError(source, column, path, add) {
   if (source.shape) {
@@ -583,17 +645,16 @@ function columnError(source, column, path, add) {
   return source.types.get(column);
 }
 
-function valueError(type, value, path, add, choices) {
+function valueError(type, value, path, add, choices, longest = MAX_VALUE) {
   if (type === 'any') {
-    if (!((typeof value === 'string' && value.length <= MAX_VALUE) || Number.isFinite(value) || typeof value === 'boolean')) {
-      add(diagnostic(path, typeof value === 'string' ? 'too-long' : 'type-mismatch', `must be ${ANY_VALUE}`,
-        { hint: `Give ${ANY_VALUE}.` }));
-    }
-    return;
+    if ((typeof value === 'string' && value.length <= longest) || Number.isFinite(value) || typeof value === 'boolean') return true;
+    add(diagnostic(path, typeof value === 'string' ? 'too-long' : 'type-mismatch', `must be ${anyValue(longest)}`,
+      { hint: `Give ${anyValue(longest)}.` }));
+    return false;
   }
-  if (!ofType(type, value, MAX_VALUE, choices)) {
-    add(diagnostic(path, 'type-mismatch', `must be ${TYPE_TEXT[type](MAX_VALUE)}, as the column type is ${type}`));
-  }
+  if (ofType(type, value, longest, choices)) return true;
+  add(diagnostic(path, 'type-mismatch', `must be ${TYPE_TEXT[type](longest)}, as the column type is ${type}`));
+  return false;
 }
 
 function listProblem(value) {
@@ -638,6 +699,28 @@ function filterErrors(source, filter, path, add) {
   }
 }
 
+function tooManyCollapsed(path) {
+  return diagnostic(path, 'too-many', `must be a list of ${MAX_SOURCE_ROWS} values at most`);
+}
+
+// Check the values without reading rows. A valid value with no matching group
+// has no effect and stays in the view.
+function collapsedErrors(source, group, type, path, add) {
+  const values = group.collapsed;
+  if (!Array.isArray(values)) return add(diagnostic(path, 'type-mismatch', 'must be a list'));
+  const empty = emptyPlace(values);
+  if (empty >= 0) return add(diagnostic(`${path}[${empty}]`, 'missing-required', EMPTY_PLACE));
+  const choices = source.shape ? undefined : source.choices.get(group.column);
+  const seen = new Set();
+  for (const [index, item] of values.entries()) {
+    const at = `${path}[${index}]`;
+    const value = item === '' ? null : item;
+    if (value !== null && !valueError(type, value, at, add, choices, MAX_SOURCE_TEXT_LENGTH)) continue;
+    if (seen.has(value)) add(diagnostic(at, 'duplicate-value', 'the group value is in the list two times'));
+    seen.add(value);
+  }
+}
+
 const OPERATION_CHECKS = {
   sort(source, sort, path, add) {
     if (!exactKeys(sort, ['column', 'order'], path, add)) return;
@@ -654,13 +737,15 @@ const OPERATION_CHECKS = {
     filter.forEach((item, index) => filterErrors(source, item, `${path}[${index}]`, add));
   },
   group(source, group, path, add) {
-    if (exactKeys(group, ['column'], path, add)) columnError(source, group.column, `${path}.column`, add);
+    if (!exactKeys(group, ['column'], path, add, ['collapsed'])) return;
+    const type = columnError(source, group.column, `${path}.column`, add);
+    if (type && Object.hasOwn(group, 'collapsed')) collapsedErrors(source, group, type, `${path}.collapsed`, add);
   },
   expand(source, expand, path, add) {
     if (!exactKeys(expand, ['key'], path, add)) return;
-    if (source.shape) return valueError('any', expand.key, `${path}.key`, add);
+    if (source.shape) return valueError('any', expand.key, `${path}.key`, add, undefined, MAX_SOURCE_TEXT_LENGTH);
     if (!source.key) return add(diagnostic(path, 'not-allowed-value', `the source ${source.name} declares no key column, so a row cannot expand`));
-    valueError(source.types.get(source.key), expand.key, `${path}.key`, add);
+    valueError(source.types.get(source.key), expand.key, `${path}.key`, add, undefined, MAX_SOURCE_TEXT_LENGTH);
   },
   page(source, page, path, add) {
     if (!exactKeys(page, ['size', 'index'], path, add)) return;
@@ -701,7 +786,7 @@ function checkedCopy(root, value, operations) {
 function viewDiagnostics(root, value, declared, base = 'value') {
   const errors = [];
   const add = adder(errors, () => diagnostic(base, 'too-many-errors', ERRORS_FULL, { message: ERRORS_FULL }));
-  dataErrors(value, base, add);
+  dataErrors(value, base, add, { count: 0, collapsed: base + '.view.group.collapsed', rowKey: base + '.view.expand.key' });
   if (errors.length) return errors;
   if (!isPlain(value)) return [diagnostic(base, 'type-mismatch', 'must be an object', { hint: 'Give an object.' })];
   for (const key of Object.keys(value)) {
@@ -775,7 +860,7 @@ export function sourceShapeDiagnostics(value, operations, path) {
   }
 }
 
-function matches(filter, cell) {
+export function matches(filter, cell) {
   if (cell === null) return false;
   if (Object.hasOwn(filter, 'equals')) return cell === filter.equals;
   if (Object.hasOwn(filter, 'not-equals')) return cell !== filter['not-equals'];
@@ -808,33 +893,30 @@ function applyChecked(source, rows, value) {
     const rank = choices ? (cell) => (cell === null ? null : choices.indexOf(cell)) : (cell) => cell;
     result = result.slice().sort((first, second) => compare(rank(first[view.sort.column]), rank(second[view.sort.column]), order));
   }
-  const total = result.length;
+  const stored = view.group ? source.groups : null;
+  const grouped = stored ? storedGroups(stored, result, view.group) : view.group ? groupRows(result, view.group) : null;
+  const total = grouped ? grouped.reduce((sum, group) => sum + (group.collapsed ? 0 : group.rows.length), 0) : result.length;
   const size = view.page ? view.page.size : Math.max(total, 1);
   const count = Math.max(Math.ceil(total / size), 1);
   const index = Math.min(view.page ? view.page.index : 0, count - 1);
-  const shownRows = result.slice(index * size, (index + 1) * size);
-  const groups = view.group ? [] : null;
-  if (groups) {
-    const byValue = new Map();
-    for (const row of shownRows) {
-      const key = row[view.group.column];
-      if (!byValue.has(key)) groups.push({ value: key, rows: byValue.set(key, []).get(key) });
-      byValue.get(key).push(project(row, value.columns));
-    }
-    groups.forEach((group, at) => { groups[at] = Object.freeze({ value: group.value, rows: Object.freeze(group.rows) }); });
-  }
-  const expanded = view.expand ? result.find((row) => row[source.key] === view.expand.key) ?? null : null;
+  const page = { index, size, count, total };
+  const groups = stored ? grouped : grouped && pageGroups(grouped, page);
+  const shownRows = groups ? groups.flatMap((group) => group.rows) : result.slice(index * size, (index + 1) * size);
+  const expanded = view.expand ? shownRows.find((row) => row[source.key] === view.expand.key) ?? null : null;
+
   return Object.freeze({
     rows: Object.freeze(shownRows.map((row) => project(row, value.columns))),
     keys: source.key ? Object.freeze(shownRows.map((row) => row[source.key])) : null,
-    groups: groups && Object.freeze(groups),
-    page: Object.freeze({ index, size, count, total }),
-    expanded,
+    groups: groups && Object.freeze(groups.map((group) => Object.freeze({
+      ...group, rows: Object.freeze(group.rows.map((row) => project(row, value.columns))),
+    }))),
+    page: Object.freeze(page),
+    expanded: expanded && project(expanded, value.columns),
   });
 }
 
 // Apply a checked view to the resolved rows of a source. The result has only rows of the
-// resolved rows, with only the shown columns. An expanded row shows each column of the source.
+// resolved rows, with only the shown columns, also in the detail of an expanded row.
 // Give { errors, result }. If the errors list is empty, result has the view of the rows.
 export function applyView(root, rows, value, operations) {
   const failed = (errors) => Object.freeze({ errors: Object.freeze(errors), result: null });
@@ -848,22 +930,43 @@ export function applyView(root, rows, value, operations) {
   }
 }
 
+// The first screen shows the columns of the value, the group column in each header, the key if keyed is true, and the
+// equals filter of an enum column in its select. No control shows another filter. The rows are in their order, so a sort by
+// a hidden column is not necessary.
+function startPage(source, rows, { columns, view = {} }, operations, keyed) {
+  const needed = new Set([...columns, ...[view.group?.column, keyed ? source.key : null].filter(Boolean)]);
+  const filters = [view.filter ?? []].flat().filter((each) => operations.includes('filter') && Object.hasOwn(each, 'equals') && source.choices.has(each.column));
+  for (const { column } of filters) needed.add(column);
+  const page = applyChecked(source, rows, { columns: [...needed], view });
+  const { sort, filter, expand, group, ...rest } = view;
+  const closed = new Set(page.groups?.filter((each) => each.collapsed).map((each) => each.value));
+  const collapsed = group?.collapsed?.filter((value) => closed.has(groupValue(value))) ?? [];
+  if (group) rest.group = { column: group.column, ...(collapsed.length ? { collapsed } : {}) };
+  const start = { ...(sort && needed.has(sort.column) ? { sort } : {}), ...(filters.length ? { filter: filters } : {}), ...rest, ...(page.expanded ? { expand } : {}) };
+  return { ...(needed.has(source.key) ? { key: source.key } : {}), columns: source.columns.filter(({ name }) => needed.has(name)), view: start,
+    rows: page.rows, ...(page.groups ? { groups: page.groups.map(({ value, collapsed, count }) => ({ value, collapsed, count })) } : {}),
+    total: page.page.total };
+}
+
 // Resolve the source one time, then apply each view change of the person to those rows.
 // A change never calls the model and never fetches again.
-export async function openView(root, value, operations, { signal } = {}) {
+export async function openView(root, value, operations, { signal, host } = {}) {
   // Copy the operations and the value before the fetch. After the fetch, use only these frozen copies.
   const declared = Object.freeze([...operationsOf(operations)]);
   const checked = checkedCopy(root, value, declared);
   if (checked.errors.length) throw new SourceError(checked.errors.join('; '));
   const start = checked.value;
   const source = bound(root, start.source);
-  const rows = await resolveSource(root, start.source, { signal });
+  const rows = await resolveSource(root, start.source, { signal, host });
   const base = { source: start.source, columns: start.columns };
   let current = Object.freeze(start.view === undefined ? base : { ...base, view: start.view });
   let result = applyChecked(source, rows, current);
+  current = groupPage(current, result.page);
   return Object.freeze({
     value: () => structuredClone(current),
     result: () => result,
+    // The start page for a replay record (src/replay/record.js): the rows before a change of the person, with only what shows.
+    start: (keyed) => startPage(source, rows, start, declared, keyed),
     // Give a list of error texts. If the list is empty, the new view state is in use.
     change(view) {
       const next = checkedCopy(root, { ...base, view }, declared);
@@ -871,11 +974,17 @@ export async function openView(root, value, operations, { signal } = {}) {
       try {
         const state = Object.freeze({ ...base, view: next.value.view });
         result = applyChecked(source, rows, state);
-        current = state;
+        current = groupPage(state, result.page);
       } catch (error) {
         return [failText(error, 'value.view')];
       }
       return [];
     },
   });
+}
+
+function groupPage(value, page) {
+  if (!value.view?.group || !value.view.page || value.view.page.index === page.index) return value;
+  const view = Object.freeze({ ...value.view, page: Object.freeze({ size: page.size, index: page.index }) });
+  return Object.freeze({ ...value, view });
 }

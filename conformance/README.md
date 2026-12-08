@@ -26,6 +26,11 @@ conformance/
       records.json     stored records of the offline queue, with the state that the queue shows
     arrange/
       arranges.json    arrange fills for one surface declaration, with the expected errors
+      bound-values.json arrange fills for a surface with bound values, with the expected errors
+    compose/
+      composes.json    compose trees for one surface declaration, with the expected errors
+    view/
+      operations.json  bound source views, with the expected rows, groups and errors
     surface/
       parts.json       each element, each declared part with its guardrail value, and the exported parts
       tokens.json      the token names and the values of the page attributes
@@ -36,7 +41,8 @@ conformance/
 
 Each major version of the contract has one folder. A major release starts a new folder, for example `v2/`. The old folder stays in the tree for one major release.
 
-The data of each case is synthetic.
+The data of each case is synthetic. The source view cases in `v1/view/operations.json` cover the bound data and its
+view operations. The checkout runs them through `tests/render-source.test.mjs`.
 
 ## Run the set against a pinned release
 
@@ -104,7 +110,8 @@ The runner makes one request for each case. The `kind` of the request tells what
 | `envelope` | `envelope/envelopes.json` | `envelope`, optional `options` | `result` |
 | `stream` | `envelope/streams.json` | `events` | `result` |
 | `record` | `queue/records.json` | `record` | `state` |
-| `arrange` | `arrange/arranges.json` | `catalog`, `surface`, `arrange` | `errors` |
+| `arrange` | `arrange/arranges.json` and `arrange/bound-values.json` | `catalog`, `surface`, `arrange` | `errors` |
+| `compose` | `compose/composes.json` | `catalog`, `surface`, `compose` | `errors` |
 
 - `fill`: validate `fill` against the contracts in `catalog`. `errors` is the list of the errors.
 - `contract`: validate `contract` as a contract in the full form. `catalog` holds the contracts that it can refer to.
@@ -114,6 +121,7 @@ The runner makes one request for each case. The `kind` of the request tells what
 - `stream`: read `events` with the catalog of the kit. `result` has the keys `runs`, `messages`, `ignored` and `errors`.
 - `record`: open an offline queue on a store that holds only `record`, for the principal of the record and with no connection. `state` is the state of the entry that the queue shows: `queued` for a record that stays a pending action, and `unreadable` for a record that the queue does not send. A record with rich text of the contract version `0.1.0` stays `queued`, because an earlier kit stored that version.
 - `arrange`: check the arrange fill `arrange` against the surface declaration `surface` and the contracts in `catalog`. `errors` is the list of the errors. The [tree contract](../docs/contracts/tree.md) gives the rules.
+- `compose`: check the compose tree `compose` against the surface declaration `surface` and the contracts in `catalog`. `errors` is the list of the errors. The [tree contract](../docs/contracts/tree.md#compose) gives the rules. The kind is new in release 1.3.0 and experimental.
 
 A validator that does not have a reader for a kind cannot pass that kind. Select the kinds that it has with `--kind`.
 

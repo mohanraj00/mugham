@@ -1,0 +1,547 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mohanraj00/mugham/src/replay/record-v1.schema.json",
+  "title": "Mugham replay record, version 1",
+  "description": "The first screen of an answer, for a read-only replay. The kit also checks the sources and the contract versions against the content. docs/contracts/replay.md gives the rules.",
+  "type": "object",
+  "required": [
+    "format",
+    "captured",
+    "kit",
+    "theme",
+    "contracts",
+    "content",
+    "sources",
+    "fixed"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": 1
+    },
+    "captured": {
+      "description": "The time of the capture in UTC.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    },
+    "kit": {
+      "description": "The release of the kit that made the record.",
+      "$ref": "#/$defs/version"
+    },
+    "theme": {
+      "description": "The name of the theme of the page.",
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "contracts": {
+      "description": "The contract version of each component in the record, at each depth.",
+      "type": "object",
+      "maxProperties": 200,
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/version"
+      }
+    },
+    "producer": {
+      "$ref": "#/$defs/producer"
+    },
+    "content": {
+      "description": "The content by its kind. A later release can add a kind.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/fillContent"
+        },
+        {
+          "$ref": "#/$defs/arrangeContent"
+        },
+        {
+          "$ref": "#/$defs/messageContent"
+        }
+      ]
+    },
+    "sources": {
+      "description": "One entry for each component that shows a bound source.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "values": {
+      "description": "Optional. One entry for each component that the page gave bound values.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "$ref": "#/$defs/values"
+      }
+    },
+    "fixed": {
+      "description": "The fills of each fixed region of the page.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/fixed"
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+    },
+    "sourceName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "fill": {
+      "description": "An outer fill with its author.",
+      "type": "object",
+      "required": [
+        "component",
+        "version",
+        "data"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "$ref": "#/$defs/name"
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        },
+        "data": {
+          "type": "object",
+          "maxProperties": 40
+        },
+        "slots": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "authorship": {
+              "type": "object",
+              "required": [
+                "type",
+                "id"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "enum": [
+                    "human",
+                    "agent",
+                    "system"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              }
+            },
+            "citation": {
+              "type": "object",
+              "required": [
+                "source",
+                "locator"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "locator": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "pattern": "^https://[^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff/?#@]+([/?#][^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]*)?$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "fillContent": {
+      "type": "object",
+      "required": [
+        "kind",
+        "fill"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "fill"
+        },
+        "fill": {
+          "$ref": "#/$defs/fill"
+        }
+      }
+    },
+    "arrangeContent": {
+      "type": "object",
+      "required": [
+        "kind",
+        "region",
+        "items"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "arrange"
+        },
+        "region": {
+          "$ref": "#/$defs/name"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/fill"
+          }
+        }
+      }
+    },
+    "messageContent": {
+      "type": "object",
+      "required": [
+        "kind",
+        "messageId",
+        "actor",
+        "parts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "message"
+        },
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/part"
+          }
+        }
+      }
+    },
+    "part": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "text"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 100000
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "fill"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "component"
+            },
+            "fill": {
+              "$ref": "#/$defs/fill"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "notice"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          }
+        }
+      ]
+    },
+    "actor": {
+      "type": "object",
+      "required": [
+        "type",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "producerText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "An opaque text. The kit shows it only as text."
+    },
+    "producer": {
+      "description": "The producer record of an agent message, from release 1.2.0. The application sets it. Only a message with the actor type agent can have it, and only a record with fallback equal to true can have a reason. docs/contracts/envelope.md gives the rules.",
+      "type": "object",
+      "required": [
+        "label"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/producerText"
+        },
+        "model": {
+          "type": "object",
+          "required": [
+            "name",
+            "version"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/producerText"
+            },
+            "version": {
+              "$ref": "#/$defs/producerText"
+            }
+          }
+        },
+        "content": {
+          "$ref": "#/$defs/producerText"
+        },
+        "lock": {
+          "$ref": "#/$defs/producerText"
+        },
+        "fallback": {
+          "type": "boolean"
+        },
+        "reason": {
+          "$ref": "#/$defs/producerText"
+        }
+      }
+    },
+    "column": {
+      "type": "object",
+      "required": [
+        "name",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/sourceName"
+        },
+        "type": {
+          "enum": [
+            "text",
+            "number",
+            "date",
+            "boolean",
+            "enum"
+          ]
+        },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "maxLength": 10000
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "at",
+        "name",
+        "version",
+        "columns",
+        "view",
+        "rows",
+        "total"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "description": "The path of the fill in the record, for example content.items[0].",
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^(content|fixed)[a-z0-9.\\[\\]]*$"
+        },
+        "name": {
+          "$ref": "#/$defs/sourceName"
+        },
+        "version": {
+          "description": "The version of the source that the page gave at the capture.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "key": {
+          "description": "The key column. A source with no key column has no value here.",
+          "$ref": "#/$defs/sourceName"
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/column"
+          }
+        },
+        "view": {
+          "description": "The start view state.",
+          "type": "object",
+          "maxProperties": 8
+        },
+        "rows": {
+          "description": "The rows of the start page, in their order.",
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "maxProperties": 64
+          }
+        },
+        "groups": {
+          "description": "The group headers of the start page, in their order. Only a view with a group has them.",
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "type": "object",
+            "required": [
+              "value",
+              "collapsed",
+              "count"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The value of the group column, or null for no value."
+              },
+              "collapsed": {
+                "type": "boolean"
+              },
+              "count": {
+                "description": "The count of the rows of the group on all pages.",
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "total": {
+          "description": "The count of the rows of the start view on all pages.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "fixed": {
+      "type": "object",
+      "required": [
+        "name",
+        "fills"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "fills": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/fill"
+          }
+        }
+      }
+    },
+    "values": {
+      "type": "object",
+      "required": [
+        "at",
+        "values",
+        "bound"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "description": "The path of the fill in the record, for example content.items[0].",
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^(content|fixed)[a-z0-9.\\[\\]]*$"
+        },
+        "values": {
+          "description": "The bindings that the fill names.",
+          "type": "object",
+          "maxProperties": 100
+        },
+        "bound": {
+          "description": "The meanings that the region permits for each bound field.",
+          "type": "object",
+          "maxProperties": 200
+        }
+      }
+    }
+  }
+}

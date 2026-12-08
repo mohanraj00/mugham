@@ -16,7 +16,7 @@ const KEYWORDS = new Set(['$schema', '$id', '$defs', '$ref', 'title', 'descripti
   'uniqueItems', 'enum', 'const', 'pattern', 'minLength', 'maxLength', 'minimum', 'maximum', 'oneOf']);
 const TYPE_NAMES = { object: 'an object', array: 'a list', string: 'a string', boolean: 'true or false',
   integer: 'an integer', number: 'a number', null: 'null' };
-const MAX_DEPTH = 8;
+export const MAX_DEPTH = 8;
 // The maximum number of unknown keys that get one error each. More unknown keys get one error in all.
 const MAX_UNKNOWN = 10;
 // A declared name has 40 characters at most. An error shows only the first 40 characters of a longer key,
@@ -54,7 +54,10 @@ const STOPPED = `more than ${MAX_CHECK_ERRORS} errors, and the validator stopped
 const tooManyErrors = (path) => diagnostic(path, 'too-many-errors', STOPPED);
 const full = (errors) => errors.at(-1)?.code === 'too-many-errors' && errors.at(-1).path === '(fill)';
 
-function append(errors, more) {
+// The detail of the error for a literal in a field that takes only a bound value.
+export const BOUND_ONLY = 'this field takes only a value that the page bound, as { "bind": "<name>" }';
+
+export function append(errors, more) {
   for (const error of more) {
     if (full(errors)) break;
     errors.push(errors.length >= MAX_CHECK_ERRORS ? tooManyErrors('(fill)') : error);
@@ -226,8 +229,8 @@ function fieldsOf(contract) {
 }
 
 // The component names that a component field accepts: its name, or each item of its names.
-const targets = (field) => (own(field, 'names') ? field.names : [field.name]);
-const references = (contract) => fieldsOf(contract).filter(([, field]) => field.type === 'component' && !field.field)
+export const targets = (field) => (own(field, 'names') ? field.names : [field.name]);
+export const references = (contract) => fieldsOf(contract).filter(([, field]) => field.type === 'component' && !field.field)
   .flatMap(([path, field]) => targets(field).map((target) => [path, target]));
 
 function reaches(catalog, start, goal) {
@@ -285,6 +288,30 @@ export function contractDiagnostics(contract, catalog) {
     }
     if (field.required) errors.push(diagnostic(`data.${key}.columns_of`, 'conflicting-fields', `the field ${key} must be optional`));
     if (field.items.type !== 'text') errors.push(diagnostic(`data.${key}.columns_of`, 'type-mismatch', `the items of the field ${key} must be text`));
+  }
+  // A field that takes a value that the page bound (catalog/schema/README.md, "Model text and bound values").
+  const labelled = new Map();
+  for (const [path, field] of fieldsOf(contract)) {
+    if (field.model_text === false && !own(field, 'bind')) {
+      errors.push(diagnostic(path + '.model_text', 'conflicting-fields', 'a field with model_text false must declare bind'));
+    }
+    if (!own(field, 'bind')) continue;
+    if (path.split('.').length !== 2) {
+      errors.push(diagnostic(path + '.bind', 'not-allowed-value', 'only a top-level text field can take a bound value'));
+      continue;
+    }
+    const name = field.bind.label;
+    const sibling = own(contract.data, name) ? contract.data[name] : undefined;
+    if (`data.${name}` === path || sibling?.type !== 'text' || own(sibling, 'bind')) {
+      errors.push(diagnostic(path + '.bind.label', 'unknown-field', `the contract has no other text field ${name} with no bind`));
+      continue;
+    }
+    // A binding gives the text of its label field. Thus the field cannot be a choice of the fill or have two bindings.
+    if (contract.exactly_one?.some((group) => group.includes(name))) {
+      errors.push(diagnostic(path + '.bind.label', 'conflicting-fields', `the field ${name} must not be in exactly_one`));
+    }
+    if (labelled.has(name)) errors.push(diagnostic(path + '.bind.label', 'conflicting-fields', `the field ${labelled.get(name)} uses the label field ${name}`));
+    else labelled.set(name, path.slice('data.'.length));
   }
   (contract.exactly_one ?? []).forEach((group, index) => group.forEach((name, item) => {
     const path = `exactly_one[${index}][${item}]`;
@@ -399,11 +426,12 @@ function fieldHint(field) {
   }
 }
 
-function valueErrors(value, field, path, catalog, depth) {
+function valueErrors(value, field, path, catalog, depth, placed) {
   const fail = (code, detail) => [diagnostic(path, code, detail, { hint: fieldHint(field) })];
   switch (field.type) {
     case 'text':
       if (typeof value !== 'string') return fail('type-mismatch', 'must be a string');
+      if (field.model_text === false && !placed?.has(path)) return [diagnostic(path, 'model-text-not-allowed', BOUND_ONLY)];
       if (length(value, field.max_length) > field.max_length) return fail('too-long', `more than ${field.max_length} characters`);
       if (length(value, field.max_length) < (field.min_length ?? 0)) return fail('too-short', `fewer than ${field.min_length} characters`);
       if (field.format === 'name') return schemaDiagnostics(value, CONTRACT_SCHEMA.$defs.field_name, CONTRACT_SCHEMA, path);
@@ -429,7 +457,7 @@ function valueErrors(value, field, path, catalog, depth) {
       if (value.length > field.max_items) return fail('too-many', `more than ${field.max_items} items`);
       const errors = [];
       for (let index = 0; index < value.length && !full(errors); index += 1) {
-        append(errors, valueErrors(own(value, index) ? value[index] : undefined, field.items, `${path}[${index}]`, catalog, depth));
+        append(errors, valueErrors(own(value, index) ? value[index] : undefined, field.items, `${path}[${index}]`, catalog, depth, placed));
       }
       if (!errors.length && field.unique_items && new Set(value.map(canonical)).size !== value.length) {
         errors.push(diagnostic(path, 'duplicate-value', 'the items are not unique'));
@@ -437,7 +465,7 @@ function valueErrors(value, field, path, catalog, depth) {
       return errors;
     }
     case 'record':
-      return isObject(value) ? dataErrors(value, field.fields, path + '.', catalog, depth) : fail('type-mismatch', 'must be an object');
+      return isObject(value) ? dataErrors(value, field.fields, path + '.', catalog, depth, placed) : fail('type-mismatch', 'must be an object');
     case 'component':
       if (isObject(value)) {
         const name = value.component;
@@ -449,7 +477,7 @@ function valueErrors(value, field, path, catalog, depth) {
           return [diagnostic(path + '.component', 'not-allowed-value', `must be ${targets(field).join(' or ')}`, { hint: fieldHint(field) })];
         }
       }
-      return fillDiagnostics(value, catalog, path, depth + 1);
+      return fillDiagnostics(value, catalog, path, depth + 1, placed);
     case 'source':
       return sourceShapeDiagnostics(value, field.operations, path);
     case 'follow_up':
@@ -540,7 +568,7 @@ function multiChoiceErrors({ choices, value = [], ...limits }, prefix) {
   return [];
 }
 
-function dataErrors(data, fields, prefix, catalog, depth) {
+function dataErrors(data, fields, prefix, catalog, depth, placed) {
   const keys = Object.keys(data);
   const max = FILL_SCHEMA.properties.data.maxProperties;
   const path = prefix.slice(0, -1);
@@ -553,7 +581,7 @@ function dataErrors(data, fields, prefix, catalog, depth) {
   }
   for (const [key, field] of Object.entries(fields)) {
     if (full(errors)) break;
-    if (own(data, key)) append(errors, valueErrors(data[key], field, prefix + key, catalog, depth));
+    if (own(data, key)) append(errors, valueErrors(data[key], field, prefix + key, catalog, depth, placed));
     else if (field.required) append(errors, [diagnostic(prefix + key, 'missing-required', 'a required field is missing',
       { hint: fieldHint(field) })]);
   }
@@ -594,7 +622,9 @@ export function fillErrors(fill, catalog, path = '', depth = 0) {
   return errorTexts(fillDiagnostics(fill, catalog, path, depth));
 }
 
-export function fillDiagnostics(fill, catalog, path = '', depth = 0) {
+// placed is the set of the paths whose text comes from a bound value (bind.js), or nothing. Only such a text can be in a
+// field with model_text false.
+export function fillDiagnostics(fill, catalog, path = '', depth = 0, placed = undefined) {
   const prefix = path ? path + '.' : '';
   if (depth > MAX_DEPTH) return [diagnostic(path || '(fill)', 'too-deep', 'the fill is nested too deep',
     { hint: `Use at most ${MAX_DEPTH} levels of nested fills.` })];
@@ -605,7 +635,7 @@ export function fillDiagnostics(fill, catalog, path = '', depth = 0) {
   const version = versionProblem(fill.version, contract.version);
   if (version) return [diagnostic(prefix + 'version', 'unknown-version', version, { hint: `The version ${version}.` })];
   const data = fill.data;
-  const errors = dataErrors(data, contract.data, prefix + 'data.', catalog, depth);
+  const errors = dataErrors(data, contract.data, prefix + 'data.', catalog, depth, placed);
   if (!errors.length) append(errors, exactlyOneErrors(contract, data, prefix));
   if (!errors.length) append(errors, columnsOfErrors(contract, data, prefix));
   if (!errors.length && fill.component === 'range-field' && contract.data.value?.type === 'number-or-pair'

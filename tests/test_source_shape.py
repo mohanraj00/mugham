@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import source_shape  # noqa: E402
 
-OPERATIONS = ['sort', 'filter', 'page']
+OPERATIONS = ['sort', 'filter', 'group', 'page', 'expand']
 BASE = {'source': 'loans', 'columns': ['title', 'due']}
 VALUES = [
     BASE,
@@ -35,6 +35,15 @@ VALUES = [
     {**BASE, 'view': {'filter': {'column': 'title', 'equals': '\U0001F600' * 101}}},
     {**BASE, 'view': {'filter': [{'column': 'title', 'equals': 'x'}] * 9}},
     {**BASE, 'view': {'group': {'column': 'title'}, 'expand': {'key': 'L-1'}}},
+    {**BASE, 'view': {'group': {'column': 'title', 'collapsed': ['absent']}}},
+    {**BASE, 'view': {'group': {'column': 'title', 'collapsed': ['x' * 10000]}}},
+    {**BASE, 'view': {'group': {'column': 'title', 'collapsed': ['x' * 10001]}}},
+    {**BASE, 'view': {'group': {'column': 'title', 'collapsed': ['<script>', None, '']}}},
+    {**BASE, 'view': {'group': {'column': 'title', 'collapsed': [{}, True, 1, True]}}},
+    {**BASE, 'view': {'group': {'column': 'title', 'collapsed': list(range(501))}}},
+    {**BASE, 'view': {'group': {'column': 'title', 'collapsed': list(range(10001))}}},
+    {**BASE, 'view': {'group': {'column': 'title', 'collapsed': 'open'}}},
+    {**BASE, 'view': {'expand': {'key': '<script>' + 'x' * 501}}},
     {**BASE, 'view': {'pivot': {}}},
     {**BASE, 'view': {'sort': {'column': 'due'}}},
     {**BASE, 'view': {'sort': {'column': 'due', 'order': 'up', 'by': 1}}},

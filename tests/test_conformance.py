@@ -43,17 +43,17 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(sorted(manifest), ['files', 'format', 'kit', 'set'])
         self.assertEqual((manifest['format'], manifest['set']), (1, 1))
         self.assertEqual(sorted(manifest['files']),
-                         ['arrange/arranges.json', 'catalog/contracts.json', 'catalog/fills.json',
-                          'catalog/resolved.json', 'catalog/short.json',
+                         ['arrange/arranges.json', 'arrange/bound-values.json', 'catalog/contracts.json', 'catalog/fills.json',
+                          'catalog/resolved.json', 'catalog/short.json', 'compose/composes.json',
                           'envelope/envelopes.json', 'envelope/generate.py', 'envelope/streams.json',
                           'queue/records.json', 'surface/error-codes.json', 'surface/exports.json', 'surface/parts.json',
-                          'surface/refusal.json', 'surface/tokens.json'])
+                          'surface/refusal.json', 'surface/tokens.json', 'view/operations.json'])
         self.assertEqual(run.read_manifest(SET), manifest)
 
     def test_the_committed_manifest_is_the_output_of_the_runner(self):
         text = (SET / 'manifest.json').read_text(encoding='utf-8')
         self.assertEqual(run.manifest_text(SET, json.loads(text)['kit']), text,
-                         'Run python3 -B conformance/run.py --write-manifest.')
+                         'Run python3 -B tools/build.py --write-manifest.')
 
     def test_the_kit_version_of_the_manifest_agrees_with_the_changelog(self):
         # The manifest names the release that the set goes out with. With an Unreleased section, that release is
@@ -75,7 +75,7 @@ class ManifestTest(unittest.TestCase):
                 self.assertLessEqual(run.version(case['since']), run.version(manifest['kit']))
         for name in ('catalog/fills.json', 'catalog/contracts.json', 'catalog/short.json',
                      'envelope/envelopes.json', 'envelope/streams.json', 'queue/records.json',
-                     'arrange/arranges.json'):
+                     'arrange/arranges.json', 'arrange/bound-values.json', 'compose/composes.json'):
             for item in json.loads((SET / name).read_text(encoding='utf-8'))['cases']:
                 with self.subTest(file=name, case=item['name']):
                     self.assertEqual(list(item)[:2], ['name', 'since'])
@@ -287,7 +287,8 @@ class ErrorPathTest(unittest.TestCase):
     def test_each_fill_contract_short_and_arrange_error_has_one_stable_code(self):
         codes = json.loads((SET / 'surface/error-codes.json').read_text(encoding='utf-8'))['codes']
         self.assertEqual(sorted(set(codes)), codes)
-        for name in ('catalog/fills.json', 'catalog/contracts.json', 'catalog/short.json', 'arrange/arranges.json'):
+        for name in ('catalog/fills.json', 'catalog/contracts.json', 'catalog/short.json', 'arrange/arranges.json',
+                     'arrange/bound-values.json', 'compose/composes.json'):
             for case in json.loads((SET / name).read_text(encoding='utf-8'))['cases']:
                 with self.subTest(file=name, case=case['name']):
                     self.assertEqual(len(case['errors']), len(case['errorCodes']))

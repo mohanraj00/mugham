@@ -1,6 +1,7 @@
 // The primitives: text, button, the fields of src/primitives/fields.js, stack and grid. Each one has a contract in catalog/.
 import { MuElement } from './base.js';
 import { ReadMoreElement, READ_MORE_CSS } from './read-more.js';
+import { BOUND_VALUES, MODEL_TEXT_LABEL } from '../render/bind.js';
 import { el, sheet } from '../render/dom.js';
 import { FieldElement, MuChoiceField, MuDateField, MuField, MuLongTextField, MuNumberField, MuToggleField } from './fields.js';
 import { MuDateRangeField, MuDateTimeField, MuTimeField } from './date-time-fields.js';
@@ -8,6 +9,7 @@ import { MuMultiChoiceField } from './multi-choice-field.js';
 import { MuRangeField } from './range-field.js';
 import { MuRichTextField } from './rich-text-field.js';
 import { MuSelectField } from './select-field.js';
+import { watchConnect } from '../session.js';
 
 export { FieldElement, MuChoiceField, MuDateField, MuField, MuLongTextField, MuMultiChoiceField, MuNumberField, MuRangeField, MuRichTextField, MuSelectField, MuToggleField };
 export { MuDateRangeField, MuDateTimeField, MuTimeField };
@@ -85,6 +87,11 @@ export class MuButton extends MuElement {
 // gives a breakpoint (docs/contracts/composition.md, "Responsive default").
 export const ONE_COLUMN_REM = 30;
 
+const CAPTION_CSS = sheet(`
+  [part="caption"] { margin: 0 0 var(--mu-space-2); font: var(--mu-type-caption); color: var(--mu-color-text-muted); overflow-wrap: anywhere; }
+  [part="model-mark"] { border: 1px dashed var(--mu-color-border); border-radius: var(--mu-radius-2); padding: 0 var(--mu-space-1); }
+`);
+
 // A layout part: a stack or a grid. It puts the density of the fill on the host, so that the host and its children
 // use the density tokens, and it shows one column below the declared width.
 class LayoutElement extends MuElement {
@@ -112,6 +119,11 @@ class LayoutElement extends MuElement {
     this.#fit();
   }
 
+  // In a surface with bound values, the label is visible model text, with its mark. Else it is only the accessible name.
+  caption({ label }) {
+    return this[BOUND_VALUES] ? [el('p', { part: 'caption' }, el('span', { part: 'model-mark' }, MODEL_TEXT_LABEL), ' ', label)] : [];
+  }
+
   #observe() {
     if (this.#observer || typeof ResizeObserver !== 'function') return;
     this.#observer = new ResizeObserver(() => this.#fit());
@@ -129,7 +141,7 @@ class LayoutElement extends MuElement {
 
 export class MuStack extends LayoutElement {
   static component = 'stack';
-  static styles = [sheet(`
+  static styles = [CAPTION_CSS, sheet(`
     :host { display: block; }
     .layout { display: flex; flex-direction: column; }
     .layout.row { flex-direction: row; flex-wrap: wrap; }
@@ -140,13 +152,13 @@ export class MuStack extends LayoutElement {
     const layout = el('div', { role: 'group', 'aria-label': data.label, part: 'layout', class: 'layout ' + (data.direction ?? 'column') },
       document.createElement('slot'));
     layout.style.gap = GAPS[data.gap ?? 'medium'];
-    return [layout];
+    return [...this.caption(data), layout];
   }
 }
 
 export class MuGrid extends LayoutElement {
   static component = 'grid';
-  static styles = [sheet(`
+  static styles = [CAPTION_CSS, sheet(`
     :host { display: block; }
     .layout { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--column)), 1fr)); }
     .layout.one-column { grid-template-columns: minmax(0, 1fr); }
@@ -157,13 +169,13 @@ export class MuGrid extends LayoutElement {
       document.createElement('slot'));
     layout.style.gap = GAPS[data.gap ?? 'medium'];
     layout.style.setProperty('--column', COLUMNS[data.min_column ?? 'medium']);
-    return [layout];
+    return [...this.caption(data), layout];
   }
 }
 
 export function define(registry = customElements) {
   for (const [name, element] of [['mu-text', MuText], ['mu-button', MuButton], ...Object.values(FIELDS),
     ['mu-stack', MuStack], ['mu-grid', MuGrid]]) {
-    if (!registry.get(name)) registry.define(name, element);
+    if (!registry.get(name)) registry.define(name, watchConnect(element));
   }
 }

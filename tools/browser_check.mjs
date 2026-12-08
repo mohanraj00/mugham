@@ -37,6 +37,7 @@ import { producersExampleChecks } from '../tests/browser/producers.js';
 import { arrangeExampleChecks } from '../tests/browser/arrange.js';
 import { serviceStatusChecks } from '../tests/browser/service-status.js';
 import { pageWidthChecks } from '../tests/browser/page-width.js';
+import { groupedSourceChecks } from '../tests/browser/grouped-source.js';
 import { tableWidthChecks } from '../tests/browser/table-width.js';
 import { waitFor } from '../tests/browser/wait.js';
 
@@ -65,7 +66,7 @@ const PAGES = {
     ['StaticText', 'Synthetic notes describe the east path and the small gate. '.repeat(16)
       + 'Last searchable sentence. Search target rich-text.']],
   'tests/browser/card.html': [['button', 'Keyboard target'], ['article', 'Keyboard card'], ['button', 'Collapse Keyboard card'],
-    ['button', 'Expand all'], ['button', 'Collapse all']],
+    ['button', 'Expand all'], ['button', 'Collapse all'], ['button', 'Open source: Synthetic fee schedule']],
   'tests/browser/chart.html': [['button', 'Keyboard target'], ['group', 'Weekly tickets'], ['image', 'Received, Week 1: 12 tickets'], ['table', 'Weekly tickets'], ['columnheader', 'Received'], ['cell', '12 tickets']],
   'tests/browser/source.html': [['button', 'Keyboard target'], ['table', 'Loans'], ['columnheader', 'Title'], ['button', 'Next page'], ['grid', 'Loans'], ['rowheader', 'L-01']],
   'tests/browser/table.html': [['button', 'Keyboard target'], ['group', 'Sample rows'], ['table', 'Sample rows'], ['columnheader', 'Name'], ['columnheader', 'Status'], ['cell', 'Ready']],
@@ -142,6 +143,8 @@ const EXAMPLES = {
     ['group', 'Household'], ['button', 'Edit Children: 1'], ['button', 'Send changes']]],
   'examples/screens/arranged-answers.html': [0, 0, [['heading', 'Library desk'], ['group', 'Ask the desk'],
     ['button', 'Which loans are due this week?'], ['region', 'Answer']]],
+  'examples/screens/composed-answer.html': [0, 0, [['heading', 'Loan desk'], ['group', 'Ask about the loan'],
+    ['button', 'What do I owe?'], ['region', 'Answer'], ['region', 'Sources']]],
   'examples/thread/producers.html': [1, 0, [['list', 'Thread'], ['article', 'Message from Library helper, Agent'],
     ['group', 'Ask the library'], ['button', 'Network available']]],
   'examples/cards/register.html': [4, 1, [['article', 'Tray A1'], ['list', 'Thread'], ['article', 'Message from Garden helper, Agent'], ['article', 'Tray B2']]],
@@ -1259,6 +1262,8 @@ async function main() {
     report.keyboard.push(...await serviceStatusChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
     report.keyboard.push(...await pageWidthChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
     report.keyboard.push(...await (await import('../tests/browser/services.js')).servicesExampleChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
+    report.keyboard.push(...await groupedSourceChecks(session, sessionId, base, MODES,
+      { evaluate, open, key, axErrors }, problems));
     report.keyboard.push(...await tableWidthChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
     report.examples.push(...await newsletterExampleChecks(session, sessionId, base, MODES, { evaluate, open, pageRules }, problems));
     report.keyboard.push(...await rangeExampleChecks(session, sessionId, base, MODES, { evaluate, open, key }, problems));

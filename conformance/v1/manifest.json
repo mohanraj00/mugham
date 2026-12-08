@@ -1,21 +1,24 @@
 {
   "files": {
     "arrange/arranges.json": "df726caba640924da1111becd7cf16877b4b722f11cfcd62eeeca791707a2872",
-    "catalog/contracts.json": "483705d4348924283eaaf068bf03bb49d74cbb1b5e90309285a5a25d42ad7400",
-    "catalog/fills.json": "6db5014b7040f6a044af01d1193b6c53de8022f761abb46546de89a8cd36ff1a",
-    "catalog/resolved.json": "0cb63ef9e5acc1ce507356cddd800f315b3265f447c495ab6e127c0353425591",
+    "arrange/bound-values.json": "f973f10669c21de8ff01990e550413f0e5621386d476bef95deee37c9d88cd7a",
+    "catalog/contracts.json": "287635252e5f58751261dbfa83a5a978a60bfc42c9065f3264668f0f33898fbf",
+    "catalog/fills.json": "54279f24713b1d2f8d290007b4dbff4aec8994709031a4b85f1f235e18290aad",
+    "catalog/resolved.json": "c538142d7d5c0437a5bb19153f9dcd687ff47a401f190e7d3f2372dc47ae8783",
     "catalog/short.json": "2cef44d7477f6ba81a39bfb1fe8b80a01cc3daf3ea7e5b064ad609811a8daa91",
+    "compose/composes.json": "a27c6ea72c6f3deb8dce8110624ddabcb2ce0f8f55ce1acb485fcdbb1e1e7c24",
     "envelope/envelopes.json": "b418e96502fb6ae5aa105b57f467db9d764fd81d06148db7392694ca26c90857",
     "envelope/generate.py": "4e3307c0afaadfa1b333830d9c3bf65173ac0d4169057266ae882fd86bd5e505",
     "envelope/streams.json": "387871b05479859ef01cf13ad2287a02d5c1b5557727748e40789550d8982235",
     "queue/records.json": "b7d157b7cf1f66568bfee0048fe383fcb91d9cf2cbb78dd21cbbcef4568a5664",
-    "surface/error-codes.json": "d8e6eb9404a7fe105ea82f22af7c603b622129bb0d435a75be6c83b40f7f7a1e",
-    "surface/exports.json": "250af476a76a0f5f1f274d64f8799679a2b0390937b2ebd99fba17038ddce66a",
-    "surface/parts.json": "e5dafe8a211f1659e5966c26868b244bdfb6a09b8f13be93bfa390b91e60c6b3",
+    "surface/error-codes.json": "8d59520a3e28c0cfab4fc6d240edc6fd24e762bab40bddfd922c6684b1a9769b",
+    "surface/exports.json": "7e314393188193e5a74e6c9ae0bcdd95c7e9c2fefb690bab10c2e3d89b4e9303",
+    "surface/parts.json": "4cc87ab7212296e9a40803616449d9b5a44aa9a94733b41811f4fe6825e3c761",
     "surface/refusal.json": "13e1608b5c0c440ba3ee5f93afb73a4d91cd87d9f23f41d764969591617d3bf8",
-    "surface/tokens.json": "b38068a2edcbf2a8bdf46e811b63dda510763190e9a216a2a7c0f07a7ace28c7"
+    "surface/tokens.json": "b38068a2edcbf2a8bdf46e811b63dda510763190e9a216a2a7c0f07a7ace28c7",
+    "view/operations.json": "8ebbd11a9d3debda15758758197852083e8b3c1b68256ca2a8dd6225c0b30afb"
   },
   "format": 1,
-  "kit": "1.2.1",
+  "kit": "1.3.0",
   "set": 1
 }

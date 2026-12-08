@@ -559,4 +559,4 @@ export function readStream(events, catalog = CONTRACTS) {
 }
 
 // The event adapter uses the same checks and limits as the reader.
-export { MAX_ID, MAX_NAME, actorCopy, actorErrors, cut, isId };
+export { MAX_ID, MAX_NAME, actorCopy, actorErrors, cut, isId, producerErrors };

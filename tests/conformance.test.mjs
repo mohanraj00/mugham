@@ -11,7 +11,7 @@ const run = (...args) => {
     { cwd: ROOT, encoding: 'utf8', timeout: 120000 });
   return { code: result.status, report: JSON.parse(result.stdout) };
 };
-const KINDS = ['fill', 'contract', 'short', 'resolve', 'envelope', 'stream', 'record', 'arrange'];
+const KINDS = ['fill', 'contract', 'short', 'resolve', 'envelope', 'stream', 'record', 'arrange', 'compose'];
 
 for (const [name, mode] of [
   ['paths', []], ['texts', ['--full-text']], ['paths and codes', ['--codes']], ['texts and codes', ['--full-text', '--codes']],

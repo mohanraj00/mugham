@@ -5,10 +5,12 @@
   "version": "1.1.0",
   "ai_content": false,
   "parts": [
+    {"name": "caption", "description": "Visible label, when the page bound values for the layout.", "guardrail": true},
     {"name": "copy", "description": "Button that copies text.", "guardrail": true},
     {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
     {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
     {"name": "layout", "description": "Grid that arranges its children.", "guardrail": false},
+    {"name": "model-mark", "description": "Caption that marks the label as model text.", "guardrail": true},
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
     {"name": "reason", "description": "Reason for a refusal or an edit error.", "guardrail": true}
   ],
@@ -18,6 +20,6 @@
     "gap": {"type": "enum", "values": ["small", "medium", "large"]},
     "density": {"type": "enum", "values": ["compact", "comfortable"]}
   },
-  "tokens": ["space.1", "space.2", "space.4", "size.column-narrow", "size.column-medium", "size.column-wide"],
+  "tokens": ["color.border", "color.text-muted", "radius.2", "type.caption", "space.1", "space.2", "space.4", "size.column-narrow", "size.column-medium", "size.column-wide"],
   "accessibility": {"role": "group", "name": {"field": "label"}}
 }
