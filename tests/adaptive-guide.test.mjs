@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validateArrange, validateComposition, validateFill } from '../src/kit.js';
+import { validateArrange, validateCompose, validateComposition, validateFill } from '../src/kit.js';
 import { bindFollowUp, validateFollowUp } from '../src/actions/follow-up.js';
 import { bindSource, checkView } from '../src/render/source.js';
 
@@ -42,6 +42,8 @@ function samples(name) {
 
 function kindOf(value) {
   if ('regions' in value) return 'declaration';
+  if (Array.isArray(value.compose)) return 'compose declaration';
+  if ('compose' in value) return 'compose';
   if ('fill' in value && 'width' in value) return 'composition';
   if ('arrange' in value) return 'arrange';
   if ('columns' in value && ('rows' in value || 'fetch' in value)) return 'source';
@@ -55,6 +57,7 @@ function kindOf(value) {
 function check(name) {
   const counts = {};
   const declarations = [];
+  let areas = null;
   let source = null;
   let binding = null;
   for (const { value, expected, line } of samples(name)) {
@@ -71,6 +74,13 @@ function check(name) {
       const declaration = declarations.find(({ regions }) => regions.some((region) => region.name === value.arrange)) ?? declarations[0];
       assert.ok(declaration, `${where}: a declaration must come before an arrange fill`);
       assert.deepEqual(validateArrange(value, declaration), expected, where);
+    } else if (kind === 'compose declaration') {
+      assert.doesNotThrow(() => validateCompose({}, value), where);
+      assert.deepEqual(expected, [], where);
+      areas = value;
+    } else if (kind === 'compose') {
+      assert.ok(areas, `${where}: a declaration with areas must come before a compose tree`);
+      assert.deepEqual(validateCompose(value, areas).map(({ message }) => message), expected, where);
     } else if (kind === 'source') {
       assert.deepEqual(expected, [], where);
       source = value;
@@ -105,6 +115,7 @@ test('each code block of the adaptive screens guide is accepted, or refused with
   const counts = check('adaptive.md');
   assert.deepEqual(counts, {
     declaration: 2, arrange: 7, source: 1, view: 2, fill: 5, 'follow-up binding': 1, 'follow-up': 2,
+    'compose declaration': 1, compose: 3,
   });
 });
 
@@ -117,5 +128,5 @@ test('a refused sample has a text block, and an accepted sample has none', () =>
     const refused = samples(name).filter((sample) => sample.expected.length);
     for (const sample of refused) assert.ok(sample.expected.every((line) => line.length > 0), `${name}:${sample.line}`);
   }
-  assert.equal(samples('adaptive.md').filter((sample) => sample.expected.length).length, 8);
+  assert.equal(samples('adaptive.md').filter((sample) => sample.expected.length).length, 10);
 });

@@ -160,6 +160,97 @@
       "guide": "adaptive"
     },
     {
+      "id": "compose",
+      "title": "Adaptive screens: compose",
+      "text": "A model composes the layout of one area that the page declared. The kit checks the full tree first, and no tree changes a fixed region.",
+      "page": "screens/composed-answer.html",
+      "contract": "docs/contracts/compose-v1.schema.json",
+      "sample": {
+        "compose": "answer",
+        "root": {
+          "component": "stack",
+          "version": "1.1.0",
+          "data": {
+            "label": "Payments of the loan"
+          },
+          "children": [
+            {
+              "component": "card",
+              "version": "1.0.0",
+              "data": {
+                "title": "Four payments in 2026"
+              }
+            },
+            {
+              "component": "tabs",
+              "version": "1.1.0",
+              "data": {
+                "label": "Views",
+                "tabs": [
+                  {
+                    "name": "rows",
+                    "label": "Rows"
+                  },
+                  {
+                    "name": "chart",
+                    "label": "Chart"
+                  }
+                ]
+              },
+              "children": [
+                {
+                  "component": "table",
+                  "version": "1.0.0",
+                  "data": {
+                    "label": "Payments",
+                    "columns": [
+                      "Due",
+                      "Amount"
+                    ],
+                    "source": {
+                      "source": "payments",
+                      "columns": [
+                        "due",
+                        "amount"
+                      ],
+                      "view": {
+                        "sort": {
+                          "column": "due",
+                          "order": "ascending"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "component": "chart",
+                  "version": "1.0.0",
+                  "data": {
+                    "title": "Payments by due date",
+                    "type": "bar",
+                    "units": "EUR",
+                    "x_label": "Due date",
+                    "y_label": "Amount",
+                    "labels": [
+                      "Amount"
+                    ],
+                    "source": {
+                      "source": "payments",
+                      "columns": [
+                        "due",
+                        "amount"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "guide": "adaptive"
+    },
+    {
       "id": "view-operations",
       "title": "A bound source",
       "text": "A fill names a source that the page binds in code. A person sorts, filters and pages the rows with no model call.",

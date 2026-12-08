@@ -17,7 +17,7 @@ import { pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { ROOT, evaluate, newPage, sleep, startChrome } from './browser_check.mjs';
 
-export const SCREENS = ['library-desk', 'service-status', 'approval-queue', 'grouped-loans'];
+export const SCREENS = ['library-desk', 'service-status', 'approval-queue', 'grouped-loans', 'composed-loan'];
 export const THEMES = ['default', 'slate', 'harbor'];
 export const MODES = ['light', 'dark'];
 export const VIEWPORT = { width: 1200, height: 800 };
@@ -177,6 +177,7 @@ const READY = (pack) => `(async () => {
   if (!document.querySelector('mu-app-shell')?.shadowRoot) return false;
   if (location.pathname.endsWith('/grouped-loans.html')
     && !document.querySelector('mu-table')?.shadowRoot.querySelector('[part="group-toggle"][aria-expanded="true"]')) return false;
+  if (location.pathname.endsWith('/composed-loan.html') && !document.querySelector('mu-table')?.shadowRoot.querySelector('tbody tr')) return false;
   document.querySelector('body > header.examples-frame')?.remove();
   document.querySelector('aside.example-docs')?.remove();
   document.body.classList.remove('has-docs');

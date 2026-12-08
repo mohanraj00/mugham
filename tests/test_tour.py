@@ -19,9 +19,8 @@ PAGES = {example['path'] for group in LIST['groups'] for example in group['examp
 # The order of the issue. A later step for arrange, compose, view operations or follow-up goes before themes.
 FIRST = ['card-action', 'forms', 'tables', 'evidence', 'thread', 'apps']
 LAST = 'themes'
-ADAPTIVE = ['fill', 'arrange', 'view-operations', 'follow-up']
+ADAPTIVE = ['fill', 'arrange', 'compose', 'view-operations', 'follow-up']
 CATALOG, CATALOG_ERRORS = catalog.load_catalog(ROOT / 'catalog')
-ARRANGE = json.loads((ROOT / 'docs' / 'contracts' / 'arrange-v1.schema.json').read_text(encoding='utf-8'))
 
 
 class TourTest(unittest.TestCase):
@@ -62,11 +61,15 @@ class TourTest(unittest.TestCase):
                     self.assertEqual(sample['component'], step['component'])
                     self.assertEqual(catalog.fill_errors(sample, CATALOG), [])
                     continue
-                # An arrange fill: its shape, then each item as a fill. The page gives the actor of each item.
-                self.assertEqual(catalog.schema_errors(sample, ARRANGE), [])
-                for item in sample['items']:
-                    item = {key: value for key, value in item.items() if key != 'action'}
-                    item['slots'] = {**item.get('slots', {}), 'authorship': {'type': 'agent', 'id': 'tour-check'}}
+                # An arrange fill or a compose tree: its shape, then each item or node as a fill. The page gives the actor.
+                schema = json.loads((ROOT / step['contract']).read_text(encoding='utf-8'))
+                self.assertEqual(catalog.schema_errors(sample, schema), [])
+                items = list(sample['items']) if 'items' in sample else [sample['root']]
+                for item in items:
+                    items.extend(item.get('children', []))
+                    item = {key: value for key, value in item.items() if key not in ('action', 'children')}
+                    if 'authorship' in CATALOG[item['component']].get('slots', {}):
+                        item['slots'] = {**item.get('slots', {}), 'authorship': {'type': 'agent', 'id': 'tour-check'}}
                     self.assertEqual(catalog.fill_errors(item, CATALOG), [])
 
     def test_the_tour_page_is_a_list_page_with_the_frame_and_no_inline_code(self):

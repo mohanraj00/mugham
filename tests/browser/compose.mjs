@@ -143,6 +143,19 @@ async function main() {
         && await run(`composedTabs === ${tabs} && composedTabs.selected === 'chart'`) && equal(await run(SOURCES), sources), again);
       steps.push(...await pageRules(session, sessionId, PAGE));
     }
+    await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' },
+      { name: 'prefers-reduced-motion', value: 'reduce' }] }, sessionId);
+    await open(session, sessionId, `${base}/${PAGE}`, problems);
+    await ask(1);
+    const forced = await run(`(() => {
+      const root = ${AREA}.querySelector('mu-tabs').shadowRoot;
+      const mark = getComputedStyle(root.querySelector('[part="model-mark"]'));
+      const tab = getComputedStyle(root.querySelector('[role="tab"]'));
+      return { active: matchMedia('(forced-colors: active)').matches, mark: mark.borderTopStyle, tab: tab.borderTopStyle,
+        transition: parseFloat(tab.transitionDuration) || 0 };
+    })()`);
+    step('the mark and the tabs keep their borders in forced colors, with no motion', forced.active && forced.mark === 'dashed'
+      && forced.tab === 'solid' && forced.transition === 0, forced);
     for (const problem of problems) step('no page error', false, problem);
   } catch (error) {
     steps.push({ step: 'the check ran to the end', ok: false, detail: String(error.stack || error) });
