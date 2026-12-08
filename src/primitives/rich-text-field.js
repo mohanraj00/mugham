@@ -1,6 +1,6 @@
 import { t } from '../locale.js';
 import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, FLOATING_TOOLTIP_CSS, compactControls, el, formatIcon, icon,
-  setText, sheet, text } from '../render/dom.js';
+  readingKey, setText, sheet, text } from '../render/dom.js';
 import { parseLinkURL } from '../render/validate.js';
 import { richNode, richTextEditProblem, richTextLinkSchemes, richTextValueErrors, sameRichTextValue,
   watchRichTextLinkSchemes } from '../render/rich-text.js';
@@ -70,6 +70,7 @@ export class MuRichTextField extends FieldElement {
       border-inline-start: 3px solid var(--mu-color-border); padding-inline-start: var(--mu-space-3);
     }
     .editor pre { white-space: inherit; }
+    .editor :is(pre, code) { direction: ltr; unicode-bidi: isolate; }
     .editor a { color: var(--mu-color-accent); text-decoration: underline; }
     .editor[aria-disabled="true"] { opacity: 0.6; }
     .editor[aria-invalid="true"] { border-color: var(--mu-color-danger); }
@@ -279,10 +280,11 @@ export class MuRichTextField extends FieldElement {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       let index = this.#buttons.indexOf(event.target);
       if (index === -1) return;
-      if (event.key === 'Home') index = 0;
-      else if (event.key === 'End') index = this.#buttons.length - 1;
-      else if (['ArrowRight', 'ArrowDown'].includes(event.key)) index += 1;
-      else if (['ArrowLeft', 'ArrowUp'].includes(event.key)) index -= 1;
+      const key = readingKey(event, toolbar);
+      if (key === 'Home') index = 0;
+      else if (key === 'End') index = this.#buttons.length - 1;
+      else if (['ArrowRight', 'ArrowDown'].includes(key)) index += 1;
+      else if (['ArrowLeft', 'ArrowUp'].includes(key)) index -= 1;
       else return;
       event.preventDefault();
       this.#buttons[(index + this.#buttons.length) % this.#buttons.length].focus();

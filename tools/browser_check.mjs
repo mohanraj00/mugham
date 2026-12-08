@@ -89,6 +89,7 @@ const PAGES = {
     ['StaticText', 'Author: Catalog agent (agent, a-catalog)'], ['StaticText', 'Author: agent, a-catalog']],
   'tests/browser/register.html': [['button', 'Keyboard target'], ['article', 'Plot 4'], ['article', 'Plot 7']],
   'tests/browser/locale.html': [['button', 'Keyboard target'], ['button', 'Erneut versuchen: Reserve'], ['button', 'Cancel Reserve'], ['article', 'Tray B2']],
+  'tests/browser/formats.html': [['button', 'Keyboard target'], ['article', 'Tray A1'], ['table', 'Trays'], ['grid', 'Tray plan'], ['group', 'Fees']],
   'tests/browser/marked-locale.html': [['button', 'Keyboard target'], ['article', 'TRAY A1']],
   'tests/browser/states.html': [['button', 'Keyboard target'], ['button', 'Collapse Field guide to moss'], ['button', 'Expand Rivers and deltas'],
     ['button', 'Expand all'], ['button', 'Copy code'], ['button', 'Copy reference'], ['radio', 'South'], ['columnheader', 'Plot']],

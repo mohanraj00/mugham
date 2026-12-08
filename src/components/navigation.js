@@ -201,10 +201,14 @@ export class MuPagination extends MuElement {
       'aria-label': t('nav.previous_name') }, t('nav.previous')), page - 1);
     const next = request(el('button', { type: 'button', part: 'next-page', id: 'next-page',
       'aria-label': t('nav.next_name') }, t('nav.next')), page + 1);
-    const numbers = visiblePages(page, page_count).map((number) => number === null
-      ? el('span', { part: 'gap', 'aria-hidden': 'true' }, '…')
-      : request(el('button', { type: 'button', part: 'page', id: 'page-' + number,
-        'aria-label': t('nav.page', { page: number }), 'aria-current': number === page ? 'page' : null }, number), number));
+    const numbers = visiblePages(page, page_count).map((number) => {
+      if (number === null) return el('span', { part: 'gap', 'aria-hidden': 'true' }, '…');
+      const name = t('nav.page', { page: number });
+      // The button shows the number in the form that its name has.
+      const label = name.pieces?.find((piece) => piece.value).value[0] ?? number;
+      return request(el('button', { type: 'button', part: 'page', id: 'page-' + number,
+        'aria-label': name, 'aria-current': number === page ? 'page' : null }, label), number);
+    });
     const controls = [previous, ...numbers, next];
     if (active) {
       this.#focusAfterRender = controls.find((node) => node.id === active.id && !node.disabled)
