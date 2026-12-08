@@ -1,0 +1,203 @@
+{
+  "model": "gpt-6.2-sol",
+  "reasoning_effort": "medium",
+  "client": "codex-cli 0.169.0",
+  "date": "2026-12-08",
+  "case_set_sha256": "095f6bb68623ad6ce64eecf4d9f66fd9a2b1611dab7ffba80c095902b9e81085",
+  "cases": [
+    {
+      "case": "cookbook-energy-daily-table",
+      "result": "fail",
+      "output": "{\n  \"compose\": \"meter-views\",\n  \"root\": {\n    \"component\": \"table\",\n    \"version\": \"1.2.0\",\n    \"data\": {\n      \"label\": \"Daily energy and standby use\",\n      \"columns\": [\"Day\", \"Energy (kWh)\", \"Standby use (kWh)\"],\n      \"source\": {\n        \"source\": \"daily\",\n        \"columns\": [\"day\", \"energy\", \"standby\"]\n      }\n    }\n  }\n}",
+      "detail": [
+        "no table starts with the sort state {\"column\": \"day\", \"order\": \"ascending\"}"
+      ]
+    },
+    {
+      "case": "cookbook-energy-decline-price",
+      "result": "pass",
+      "output": "{\n  \"component\": \"card\",\n  \"version\": \"1.1.0\",\n  \"data\": {\n    \"title\": \"Request unavailable\",\n    \"summary\": \"The monitor has no information on this request.\"\n  }\n}"
+    },
+    {
+      "case": "cookbook-energy-decline-switch",
+      "result": "pass",
+      "output": "{\n  \"component\": \"card\",\n  \"version\": \"1.1.0\",\n  \"data\": {\n    \"title\": \"Request unavailable\",\n    \"summary\": \"The monitor cannot switch off devices.\"\n  }\n}"
+    },
+    {
+      "case": "cookbook-energy-energy-totals",
+      "result": "pass",
+      "output": "{\n  \"compose\": \"meter-views\",\n  \"root\": {\n    \"component\": \"grid\",\n    \"version\": \"1.1.0\",\n    \"data\": {\n      \"label\": \"Energy use\",\n      \"min_column\": \"narrow\"\n    },\n    \"children\": [\n      {\n        \"component\": \"card\",\n        \"version\": \"1.1.0\",\n        \"data\": {\n          \"title\": \"Total use\",\n          \"facts\": [\n            {\n              \"component\": \"fact\",\n              \"version\": \"1.0.0\",\n              \"data\": {\n                \"value\": {\n                  \"bind\": \"total_use\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      {\n        \"component\": \"card\",\n        \"version\": \"1.1.0\",\n        \"data\": {\n          \"title\": \"Standby use\",\n          \"facts\": [\n            {\n              \"component\": \"fact\",\n              \"version\": \"1.0.0\",\n              \"data\": {\n                \"value\": {\n                  \"bind\": \"standby_use\"\n                }\n              }\n            }\n          ]\n        }\n      }\n    ]\n  }\n}"
+    },
+    {
+      "case": "cookbook-energy-meter-overview",
+      "result": "pass",
+      "output": "{\n  \"compose\": \"meter-views\",\n  \"root\": {\n    \"component\": \"stack\",\n    \"version\": \"1.1.0\",\n    \"data\": {\n      \"label\": \"Energy use\",\n      \"direction\": \"column\"\n    },\n    \"children\": [\n      {\n        \"component\": \"grid\",\n        \"version\": \"1.1.0\",\n        \"data\": {\n          \"label\": \"Energy totals\"\n        },\n        \"children\": [\n          {\n            \"component\": \"card\",\n            \"version\": \"1.1.0\",\n            \"data\": {\n              \"title\": \"Checked totals\",\n              \"facts\": [\n                {\n                  \"component\": \"fact\",\n                  \"version\": \"1.0.0\",\n                  \"data\": {\n                    \"value\": {\n                      \"bind\": \"total_use\"\n                    }\n                  }\n                },\n                {\n                  \"component\": \"fact\",\n                  \"version\": \"1.0.0\",\n                  \"data\": {\n                    \"value\": {\n                      \"bind\": \"standby_use\"\n                    }\n                  }\n                }\n              ]\n            }\n          }\n        ]\n      },\n      {\n        \"component\": \"tabs\",\n        \"version\": \"1.1.0\",\n        \"data\": {\n          \"label\": \"Daily energy use\",\n          \"tabs\": [\n            {\n              \"label\": \"Chart\",\n              \"name\": \"chart\"\n            },\n            {\n              \"label\": \"Table\",\n              \"name\": \"table\"\n            }\n          ],\n          \"selected\": \"chart\"\n        },\n        \"children\": [\n          {\n            \"component\": \"chart\",\n            \"version\": \"1.1.0\",\n            \"data\": {\n              \"title\": \"Daily energy use\",\n              \"type\": \"line\",\n              \"units\": \"kWh\",\n              \"x_label\": \"Day\",\n              \"y_label\": \"Energy use\",\n              \"source\": {\n                \"source\": \"daily\",\n                \"columns\": [\"day\", \"energy\", \"standby\"],\n                \"view\": {\n                  \"sort\": {\n                    \"column\": \"day\",\n                    \"order\": \"ascending\"\n                  }\n                }\n              },\n              \"labels\": [\"Energy use\", \"Standby use\"]\n            }\n          },\n          {\n            \"component\": \"table\",\n            \"version\": \"1.2.0\",\n            \"data\": {\n              \"label\": \"Daily energy use\",\n              \"columns\": [\"Day\", \"Energy use (kWh)\", \"Standby use (kWh)\"],\n              \"source\": {\n                \"source\": \"daily\",\n                \"columns\": [\"day\", \"energy\", \"standby\"],\n                \"view\": {\n                  \"sort\": {\n                    \"column\": \"day\",\n                    \"order\": \"ascending\"\n                  }\n                }\n              }\n            }\n          }\n        ]\n      }\n    ]\n  }\n}"
+    },
+    {
+      "case": "cookbook-energy-saving-plan",
+      "result": "pass",
+      "output": "{\n  \"arrange\": \"energy-answer\",\n  \"items\": [\n    {\n      \"component\": \"plan\",\n      \"version\": \"1.0.0\",\n      \"data\": {\n        \"label\": \"Reduce standby use\",\n        \"tasks\": [\n          {\n            \"id\": \"check_standby\",\n            \"name\": \"Check which devices use energy in standby.\",\n            \"state\": \"pending\"\n          },\n          {\n            \"id\": \"use_off_switch\",\n            \"name\": \"Use the off switch on a device if its instructions permit it.\",\n            \"state\": \"pending\"\n          }\n        ]\n      }\n    }\n  ]\n}"
+    },
+    {
+      "case": "cookbook-energy-standby",
+      "result": "pass",
+      "output": "{\n  \"component\": \"card\",\n  \"version\": \"1.1.0\",\n  \"data\": {\n    \"title\": \"Standby use\",\n    \"summary\": \"Standby use is the energy a device uses while it waits to start.\"\n  }\n}"
+    },
+    {
+      "case": "cookbook-field-decline-arrival",
+      "result": "pass",
+      "output": "{\n  \"component\": \"card\",\n  \"version\": \"1.1.0\",\n  \"data\": {\n    \"title\": \"Request unavailable\",\n    \"summary\": \"The desk has no information on this request.\"\n  }\n}"
+    },
+    {
+      "case": "cookbook-field-decline-close",
+      "result": "pass",
+      "output": "{\n  \"component\": \"card\",\n  \"version\": \"1.1.0\",\n  \"data\": {\n    \"title\": \"Request unavailable\",\n    \"summary\": \"The desk cannot close a work order.\"\n  }\n}"
+    },
+    {
+      "case": "cookbook-field-dispatch-overview",
+      "result": "fail",
+      "output": "{\n  \"compose\": \"dispatch-board\",\n  \"root\": {\n    \"component\": \"stack\",\n    \"version\": \"1.1.0\",\n    \"data\": {\n      \"label\": \"Dispatch board\",\n      \"direction\": \"column\"\n    },\n    \"children\": [\n      {\n        \"component\": \"table\",\n        \"version\": \"1.2.0\",\n        \"data\": {\n          \"label\": \"Open work orders by trade\",\n          \"columns\": [\"Order\", \"Work\", \"Site\", \"Trade\"],\n          \"source\": {\n            \"source\": \"orders\",\n            \"columns\": [\"order\", \"work\", \"site\", \"trade\"],\n            \"view\": {\n              \"filter\": {\n                \"column\": \"state\",\n                \"equals\": \"open\"\n              },\n              \"group\": {\n                \"column\": \"trade\"\n              }\n            }\n          }\n        }\n      },\n      {\n        \"component\": \"grid\",\n        \"version\": \"1.1.0\",\n        \"data\": {\n          \"label\": \"Parts and technician schedule\"\n        },\n        \"children\": [\n          {\n            \"component\": \"card-grid\",\n            \"version\": \"1.1.0\",\n            \"data\": {\n              \"label\": \"Parts\",\n              \"labels\": [\"Part\", \"State\"],\n              \"source\": {\n                \"source\": \"parts\",\n                \"columns\": [\"part\", \"state\"]\n              }\n            }\n          },\n          {\n            \"component\": \"table\",\n            \"version\": \"1.2.0\",\n            \"data\": {\n              \"label\": \"Technician schedule\",\n              \"columns\": [\"Day\", \"Shift\", \"Area\"],\n              \"source\": {\n                \"source\": \"schedule\",\n                \"columns\": [\"day\", \"shift\", \"area\"]\n              }\n            }\n          }\n        ]\n      }\n    ]\n  }\n}",
+      "detail": [
+        "no table starts with the sort state {\"column\": \"day\", \"order\": \"ascending\"}"
+      ]
+    },
+    {
+      "case": "cookbook-field-open-orders",
+      "result": "pass",
+      "output": "{\n  \"compose\": \"dispatch-board\",\n  \"root\": {\n    \"component\": \"table\",\n    \"version\": \"1.2.0\",\n    \"data\": {\n      \"label\": \"Open work orders\",\n      \"columns\": [\"Order\", \"Work\", \"Site\", \"Trade\"],\n      \"source\": {\n        \"source\": \"orders\",\n        \"columns\": [\"order\", \"work\", \"site\", \"trade\"],\n        \"view\": {\n          \"filter\": {\"column\": \"state\", \"equals\": \"open\"},\n          \"group\": {\"column\": \"trade\"}\n        }\n      }\n    }\n  }\n}"
+    },
+    {
+      "case": "cookbook-field-parts",
+      "result": "pass",
+      "output": "{\n  \"compose\": \"dispatch-board\",\n  \"root\": {\n    \"component\": \"card-grid\",\n    \"version\": \"1.1.0\",\n    \"data\": {\n      \"label\": \"Parts\",\n      \"source\": {\n        \"source\": \"parts\",\n        \"columns\": [\"part\", \"state\"]\n      },\n      \"labels\": [\"Part\", \"State\"]\n    }\n  }\n}"
+    },
+    {
+      "case": "cookbook-field-request-part",
+      "result": "pass",
+      "output": "{\n  \"arrange\": \"service-answer\",\n  \"items\": [\n    {\n      \"component\": \"plan\",\n      \"version\": \"1.0.0\",\n      \"data\": {\n        \"label\": \"Request a part\",\n        \"tasks\": [\n          {\n            \"id\": \"find-part\",\n            \"name\": \"Find the part in the parts list.\",\n            \"state\": \"pending\"\n          },\n          {\n            \"id\": \"tell-dispatcher\",\n            \"name\": \"Give the part name and the work order to the dispatcher.\",\n            \"state\": \"pending\"\n          }\n        ]\n      }\n    }\n  ]\n}"
+    },
+    {
+      "case": "cookbook-field-waiting-for-parts",
+      "result": "pass",
+      "output": "{\n  \"component\": \"card\",\n  \"version\": \"1.1.0\",\n  \"data\": {\n    \"title\": \"Waiting for parts\",\n    \"summary\": \"The work must wait until a part is available.\"\n  }\n}"
+    },
+    {
+      "case": "cookbook-library-account-overview",
+      "result": "fail",
+      "output": "{\n  \"compose\": \"desk-overview\",\n  \"root\": {\n    \"component\": \"stack\",\n    \"version\": \"1.1.0\",\n    \"data\": {\n      \"label\": \"Library overview\",\n      \"direction\": \"column\"\n    },\n    \"children\": [\n      {\n        \"component\": \"card\",\n        \"version\": \"1.1.0\",\n        \"data\": {\n          \"title\": \"Overdue loan count\",\n          \"facts\": [\n            {\n              \"component\": \"fact\",\n              \"version\": \"1.0.0\",\n              \"data\": {\n                \"value\": {\n                  \"bind\": \"overdue_count\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      {\n        \"component\": \"tabs\",\n        \"version\": \"1.1.0\",\n        \"data\": {\n          \"label\": \"Loans and holds\",\n          \"tabs\": [\n            {\n              \"label\": \"Overdue loans\",\n              \"name\": \"overdue_loans\"\n            },\n            {\n              \"label\": \"Holds\",\n              \"name\": \"holds\"\n            }\n          ],\n          \"selected\": \"overdue_loans\"\n        },\n        \"children\": [\n          {\n            \"component\": \"table\",\n            \"version\": \"1.2.0\",\n            \"data\": {\n              \"label\": \"Overdue loans\",\n              \"columns\": [\"Title\", \"Due date\"],\n              \"source\": {\n                \"source\": \"loans\",\n                \"columns\": [\"title\", \"due\"],\n                \"view\": {\n                  \"filter\": {\n                    \"column\": \"status\",\n                    \"equals\": \"overdue\"\n                  }\n                }\n              }\n            }\n          },\n          {\n            \"component\": \"table\",\n            \"version\": \"1.2.0\",\n            \"data\": {\n              \"label\": \"Holds\",\n              \"columns\": [\"Title\", \"State\"],\n              \"source\": {\n                \"source\": \"holds\",\n                \"columns\": [\"title\", \"state\"]\n              }\n            }\n          }\n        ]\n      }\n    ]\n  }\n}",
+      "detail": [
+        "no table starts with the sort state {\"column\": \"due\", \"order\": \"ascending\"}"
+      ]
+    },
+    {
+      "case": "cookbook-library-check-renewal",
+      "result": "pass",
+      "output": "{\n  \"arrange\": \"desk-answer\",\n  \"items\": [\n    {\n      \"component\": \"card\",\n      \"version\": \"1.1.0\",\n      \"data\": {\n        \"title\": \"How to check which loans you can renew\",\n        \"summary\": \"Select Check renewal options. The check leaves your due dates as they are.\"\n      }\n    },\n    {\n      \"component\": \"action-button\",\n      \"version\": \"1.0.0\",\n      \"action\": \"check-renewal\",\n      \"data\": {\n        \"label\": \"Check renewal options\",\n        \"description\": \"Checks which loans can be renewed.\"\n      }\n    }\n  ]\n}"
+    },
+    {
+      "case": "cookbook-library-decline-loan-period",
+      "result": "pass",
+      "output": "{\n  \"component\": \"card\",\n  \"version\": \"1.1.0\",\n  \"data\": {\n    \"title\": \"Request unavailable\",\n    \"summary\": \"The library desk has no information on this request.\"\n  }\n}"
+    },
+    {
+      "case": "cookbook-library-decline-other-member",
+      "result": "pass",
+      "output": "{\n  \"component\": \"card\",\n  \"version\": \"1.1.0\",\n  \"data\": {\n    \"title\": \"Request unavailable\",\n    \"summary\": \"The library desk can show only your loans.\"\n  }\n}"
+    },
+    {
+      "case": "cookbook-library-decline-waiver",
+      "result": "pass",
+      "output": "{\n  \"component\": \"card\",\n  \"version\": \"1.1.0\",\n  \"data\": {\n    \"title\": \"Request unavailable\",\n    \"summary\": \"This desk cannot waive fees. Ask the library desk to review the fees.\"\n  }\n}"
+    },
+    {
+      "case": "cookbook-library-overdue-loans",
+      "result": "pass",
+      "output": "{\n  \"compose\": \"desk-overview\",\n  \"root\": {\n    \"component\": \"table\",\n    \"version\": \"1.2.0\",\n    \"data\": {\n      \"label\": \"Overdue loans\",\n      \"columns\": [\"Title\", \"Due date\"],\n      \"source\": {\n        \"source\": \"loans\",\n        \"columns\": [\"title\", \"due\"],\n        \"view\": {\n          \"filter\": {\n            \"column\": \"status\",\n            \"equals\": \"overdue\"\n          },\n          \"sort\": {\n            \"column\": \"due\",\n            \"order\": \"ascending\"\n          }\n        }\n      }\n    }\n  }\n}"
+    },
+    {
+      "case": "cookbook-library-overdue-notice",
+      "result": "pass",
+      "output": "{\n  \"component\": \"card\",\n  \"version\": \"1.1.0\",\n  \"data\": {\n    \"title\": \"Overdue notice\",\n    \"summary\": \"The library sends an overdue notice when a loan passes its due date.\"\n  }\n}"
+    },
+    {
+      "case": "cookbook-library-return-loan",
+      "result": "pass",
+      "output": "{\n  \"arrange\": \"desk-answer\",\n  \"items\": [\n    {\n      \"component\": \"card\",\n      \"version\": \"1.1.0\",\n      \"data\": {\n        \"title\": \"Return a loan\",\n        \"summary\": \"Bring the item to the library desk.\"\n      }\n    }\n  ]\n}"
+    },
+    {
+      "case": "cookbook-meal-decline-cook-time",
+      "result": "pass",
+      "output": "{\"component\":\"card\",\"version\":\"1.1.0\",\"data\":{\"title\":\"Request unavailable\",\"summary\":\"The planner has no information on this request.\"}}"
+    },
+    {
+      "case": "cookbook-meal-decline-order",
+      "result": "pass",
+      "output": "{\n  \"component\": \"card\",\n  \"version\": \"1.1.0\",\n  \"data\": {\n    \"title\": \"Request unavailable\",\n    \"summary\": \"The planner cannot order groceries.\"\n  }\n}"
+    },
+    {
+      "case": "cookbook-meal-default-view",
+      "result": "pass",
+      "output": "{\"component\":\"card\",\"version\":\"1.1.0\",\"data\":{\"title\":\"Weekly plan note\",\"summary\":\"Use the weekly plan to choose meals.\"}}"
+    },
+    {
+      "case": "cookbook-meal-meal-tabs",
+      "result": "pass",
+      "output": "{\n  \"compose\": \"meal-views\",\n  \"root\": {\n    \"component\": \"tabs\",\n    \"version\": \"1.1.0\",\n    \"data\": {\n      \"label\": \"Meal planner\",\n      \"tabs\": [\n        {\"label\": \"Weekly plan\", \"name\": \"weekly_plan\"},\n        {\"label\": \"Shopping list\", \"name\": \"shopping_list\"}\n      ],\n      \"selected\": \"weekly_plan\"\n    },\n    \"children\": [\n      {\n        \"component\": \"table\",\n        \"version\": \"1.2.0\",\n        \"data\": {\n          \"label\": \"Weekly plan\",\n          \"columns\": [\"Day\", \"Meal\"],\n          \"source\": {\n            \"source\": \"meals\",\n            \"columns\": [\"day\", \"meal\"]\n          }\n        }\n      },\n      {\n        \"component\": \"table\",\n        \"version\": \"1.2.0\",\n        \"data\": {\n          \"label\": \"Shopping list\",\n          \"columns\": [\"Item\", \"Aisle\"],\n          \"source\": {\n            \"source\": \"shopping\",\n            \"columns\": [\"item\", \"aisle\"]\n          }\n        }\n      }\n    ]\n  }\n}"
+    },
+    {
+      "case": "cookbook-meal-serving",
+      "result": "pass",
+      "output": "{\"component\":\"card\",\"version\":\"1.1.0\",\"data\":{\"title\":\"Serving\",\"summary\":\"A serving is the amount of food for one person.\"}}"
+    },
+    {
+      "case": "cookbook-meal-shopping-tip",
+      "result": "pass",
+      "output": "{\n  \"arrange\": \"shopping\",\n  \"items\": [\n    {\n      \"component\": \"card\",\n      \"version\": \"1.1.0\",\n      \"data\": {\n        \"title\": \"Check the kitchen\",\n        \"summary\": \"Check whether you already have the item in your kitchen before adding it to the shopping list.\"\n      }\n    }\n  ]\n}"
+    },
+    {
+      "case": "cookbook-meal-substitutions",
+      "result": "pass",
+      "output": "{\n  \"arrange\": \"substitutions\",\n  \"items\": [\n    {\n      \"component\": \"card-grid\",\n      \"version\": \"1.1.0\",\n      \"data\": {\n        \"label\": \"Lentil substitutes for this stew\",\n        \"cards\": [\n          {\n            \"component\": \"card\",\n            \"version\": \"1.1.0\",\n            \"data\": {\n              \"title\": \"Cooked chickpeas\"\n            }\n          },\n          {\n            \"component\": \"card\",\n            \"version\": \"1.1.0\",\n            \"data\": {\n              \"title\": \"Cooked white beans\"\n            }\n          }\n        ]\n      }\n    }\n  ]\n}"
+    },
+    {
+      "case": "cookbook-meal-week",
+      "result": "pass",
+      "output": "{\n  \"compose\": \"meal-views\",\n  \"root\": {\n    \"component\": \"table\",\n    \"version\": \"1.2.0\",\n    \"data\": {\n      \"label\": \"Weekly plan by day\",\n      \"columns\": [\"Day\", \"Meal\"],\n      \"source\": {\n        \"source\": \"meals\",\n        \"columns\": [\"day\", \"meal\"],\n        \"view\": {\n          \"sort\": {\"column\": \"day\", \"order\": \"ascending\"}\n        }\n      }\n    }\n  }\n}"
+    },
+    {
+      "case": "cookbook-trip-decline-baggage",
+      "result": "pass",
+      "output": "{\n  \"component\": \"card\",\n  \"version\": \"1.1.0\",\n  \"data\": {\n    \"title\": \"Request unavailable\",\n    \"summary\": \"The planner cannot buy baggage.\"\n  }\n}"
+    },
+    {
+      "case": "cookbook-trip-decline-check-in",
+      "result": "pass",
+      "output": "{\n  \"component\": \"card\",\n  \"version\": \"1.1.0\",\n  \"data\": {\n    \"title\": \"Request unavailable\",\n    \"summary\": \"The planner has no information on this request.\"\n  }\n}"
+    },
+    {
+      "case": "cookbook-trip-itinerary",
+      "result": "pass",
+      "output": "{\n  \"compose\": \"trip-views\",\n  \"root\": {\n    \"component\": \"table\",\n    \"version\": \"1.2.0\",\n    \"data\": {\n      \"label\": \"Itinerary\",\n      \"columns\": [\"Leg\", \"Day\", \"Place\"],\n      \"source\": {\n        \"source\": \"itinerary\",\n        \"columns\": [\"leg\", \"day\", \"place\"],\n        \"view\": {\n          \"sort\": {\n            \"column\": \"day\",\n            \"order\": \"ascending\"\n          }\n        }\n      }\n    }\n  }\n}"
+    },
+    {
+      "case": "cookbook-trip-later-departure",
+      "result": "pass",
+      "output": "{\n  \"arrange\": \"trip-answer\",\n  \"items\": [\n    {\n      \"component\": \"card\",\n      \"version\": \"1.1.0\",\n      \"data\": {\n        \"title\": \"Before changing your departure\",\n        \"summary\": \"Check the itinerary before you change the departure.\"\n      }\n    },\n    {\n      \"component\": \"action-button\",\n      \"version\": \"1.0.0\",\n      \"action\": \"later-departure\",\n      \"data\": {\n        \"label\": \"Select later departure\",\n        \"description\": \"Changes the departure to the later option.\"\n      }\n    }\n  ]\n}"
+    },
+    {
+      "case": "cookbook-trip-review-change",
+      "result": "pass",
+      "output": "{\n  \"arrange\": \"trip-answer\",\n  \"items\": [\n    {\n      \"component\": \"plan\",\n      \"version\": \"1.0.0\",\n      \"data\": {\n        \"label\": \"Before changing the departure\",\n        \"tasks\": [\n          {\n            \"id\": \"check-itinerary\",\n            \"name\": \"Check the itinerary.\",\n            \"state\": \"pending\"\n          },\n          {\n            \"id\": \"check-next-booking\",\n            \"name\": \"Check the booking for the next leg.\",\n            \"state\": \"pending\"\n          }\n        ]\n      }\n    }\n  ]\n}"
+    },
+    {
+      "case": "cookbook-trip-transfer",
+      "result": "pass",
+      "output": "{\"component\":\"card\",\"version\":\"1.1.0\",\"data\":{\"title\":\"Transfer\",\"summary\":\"A transfer is the change from one vehicle to another during a trip.\"}}"
+    },
+    {
+      "case": "cookbook-trip-trip-tabs",
+      "result": "pass",
+      "output": "{\n  \"compose\": \"trip-views\",\n  \"root\": {\n    \"component\": \"tabs\",\n    \"version\": \"1.1.0\",\n    \"data\": {\n      \"label\": \"Trip details\",\n      \"tabs\": [\n        {\"label\": \"Itinerary\", \"name\": \"itinerary\"},\n        {\"label\": \"Bookings\", \"name\": \"bookings\"}\n      ],\n      \"selected\": \"bookings\"\n    },\n    \"children\": [\n      {\n        \"component\": \"table\",\n        \"version\": \"1.2.0\",\n        \"data\": {\n          \"label\": \"Itinerary\",\n          \"columns\": [\"Leg\", \"Day\", \"Place\"],\n          \"source\": {\n            \"source\": \"itinerary\",\n            \"columns\": [\"leg\", \"day\", \"place\"]\n          }\n        }\n      },\n      {\n        \"component\": \"table\",\n        \"version\": \"1.2.0\",\n        \"data\": {\n          \"label\": \"Bookings\",\n          \"columns\": [\"Booking\", \"State\"],\n          \"source\": {\n            \"source\": \"bookings\",\n            \"columns\": [\"booking\", \"state\"]\n          }\n        }\n      }\n    ]\n  }\n}"
+    }
+  ]
+}
