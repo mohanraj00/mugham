@@ -3,7 +3,7 @@
 // the page is never called. No action is bound, and only the controls in VIEW_CONTROLS are active.
 import { CARD_MESSAGE_ACTOR } from '../components/index.js';
 import { BOUND_CONTEXT, isBindValue } from '../render/bind.js';
-import { t } from '../locale.js';
+import { kitMessage, t } from '../locale.js';
 import { BASE, EDGE, authorLine, authorType, between, el, sheet } from '../render/dom.js';
 import { BRAND, registeredTag } from '../render/registry.js';
 import { bindSource } from '../render/source.js';
@@ -235,7 +235,7 @@ export function showReplay(parent, value, { theme = 'default', session, componen
       arrange: () => [region(content.region, ...content.items.map((fill, index) => place(`content.items[${index}]`, fill)))],
       message: () => [region(t('replay.message'), el('p', { class: 'muted' }, t('replay.from', { who: who(content.actor) })),
         ...content.parts.map((part, index) => (part.type === 'component' ? place(`content.parts[${index}].fill`, part.fill)
-          : el('p', { class: part.type }, part.text))))],
+          : el('p', { class: part.type }, part.type === 'notice' ? kitMessage(part.text, 'refusal') : part.text))))],
     }[content.kind]();
     root.append(el('div', { class: 'replay' }, label, ...body,
       ...record.fixed.map(({ name, fills }, at) => region(name, ...fills.map((fill, index) => place(`fixed[${at}].fills[${index}]`, fill)))),

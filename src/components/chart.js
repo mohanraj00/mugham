@@ -292,9 +292,9 @@ export class MuChart extends MuElement {
         const point = svg('g');
         const title = svg('title');
         const id = `point-${points.length}`;
-        const description = `${item.label}, ${data.categories[index]}: ${withUnits(seriesIndex, index)}`;
+        const description = t('chart.point', { series: item.label, category: data.categories[index], value: withUnits(seriesIndex, index) });
         title.setAttribute('id', id);
-        title.append(text(description));
+        title.append(text(String(description)));
         point.setAttribute('role', 'img');
         point.setAttribute('aria-labelledby', id);
         point.setAttribute('tabindex', points.length === 0 ? '0' : '-1');
@@ -308,7 +308,7 @@ export class MuChart extends MuElement {
         const position = points.length;
         point.addEventListener('focus', () => {
           points.forEach((node, i) => node.setAttribute('tabindex', i === position ? '0' : '-1'));
-          pointText.textContent = description;
+          setText(pointText, description);
         });
         point.addEventListener('click', () => point.focus());
         point.addEventListener('keydown', (event) => {
@@ -324,7 +324,7 @@ export class MuChart extends MuElement {
       });
       plot.append(group);
     });
-    pointText.textContent = descriptions[0];
+    setText(pointText, descriptions[0]);
 
     // The table is the existing component. It gets the same trusted actor and provenance.
     const table = document.createElement('mu-table');

@@ -111,7 +111,7 @@ export class MuRunSteps extends MuWorkList {
   }
 
   render({ label, steps }) {
-    return this.updateList('ol', label, steps);
+    return this.updateList('ol', String(kitMessage(label, 'steps')), steps);
   }
 
   #makeRow(hasDetails) {

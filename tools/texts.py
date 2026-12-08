@@ -25,7 +25,7 @@ LABEL = re.compile(r'[A-Z][a-z]+|A [a-z]')
 # starts with a path or a lowercase word and has no period at its end.
 SENTENCE = re.compile(r'(: )?[a-z]+ ?[^/]*[a-z]\.')
 # The place of an accessible name. Each letter outside an expression is then a part of a text, also in lowercase.
-NAME = re.compile(r"('aria-label':|setAttribute\('aria-label',) *$")
+NAME = re.compile(r"""((['"`])aria-label\2:|setAttribute\((['"`])aria-label\3,) *$""")
 ERROR = re.compile(r'(new |throw )\w*Error\(')
 KEY_NAMES = {'Tab', 'Enter', 'Escape', 'Home', 'End', 'Backspace', 'Delete', 'Shift', 'PageUp', 'PageDown',
              'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'}
@@ -39,7 +39,7 @@ NO_KEY = {
     'src/kit.js': (1, 'The description in a tool schema, for a model.'),
     'src/locale.js': (9, 'The codes of the scripts that go from right to left.'),
     'src/narration/check.js': (1, 'A type name of JavaScript.'),
-    'src/offline/queue.js': (11, 'The errors of a request that the page code made.'),
+    'src/offline/queue.js': (10, 'The errors of a request that the page code made.'),
     'src/primitives/rich-text-field.js': (2, 'The values of aria-keyshortcuts.'),
     'src/render/bind.js': (5, 'The hints of a fill check.'),
     'src/render/brief.js': (7, 'The brief of a model.'),
@@ -134,6 +134,8 @@ def listing(table):
         '# Kit texts', '',
         'This list has the key and the English text of each kit text that a page can translate with `setLocale`. '
         '[Locale](locale.md) gives the rules. `python3 -B tools/texts.py --write` writes this file from `src/locale/texts.json`.', '',
+        'A control can have a key for its label and a key with the end `_name` for its accessible name, for example `upload.remove` and '
+        '`upload.remove_name`. Translate the two keys together. If only one has a translation, the other is in English.', '',
         '| Key | English text |', '|---|---|', *rows, ''])
 
 

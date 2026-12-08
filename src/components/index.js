@@ -298,6 +298,12 @@ class ActionElement extends MuElement {
     return data.disabled ? 'disabled' : this.#action.state;
   }
 
+  // The label that a person sees. The label of a decision in an approval queue has a key.
+  shownLabel(label) {
+    const key = this[APPROVAL_CONTROL]?.label;
+    return key ? t(key) : label;
+  }
+
   // Returns the confirm area and the receipt text. Each subclass puts them in its shadow root.
   attach(control, status) {
     this.#control = control;
@@ -405,7 +411,7 @@ class ActionElement extends MuElement {
       if (focused) this.#control.focus();
       return;
     }
-    const name = this.fill.data[this.constructor.labelField];
+    const name = this.shownLabel(this.fill.data[this.constructor.labelField]);
     const icons = this.#stepIcons('exit');
     const retry = kind === 'stalled' ? el('button', { type: 'button', part: 'retry', 'aria-label': t('action.retry_name', { name }),
       'data-icon': icons ? 'retry' : null }, t('action.retry')) : null;
@@ -561,19 +567,20 @@ export class MuActionButton extends ActionElement {
     const iconDisplay = display === 'icon';
     this.#graphic = display === 'text' ? null : icon(data.icon);
     this.#doneGraphic = this.#graphic ? icon('check') : null;
-    this.#label = data.label;
+    const label = this.shownLabel(data.label);
+    this.#label = label;
     this.#iconDisplay = iconDisplay;
     this.#iconOnly = null;
     const button = el('button', { type: 'button', part: 'button', class: this.#graphic ? 'with-icon' : null,
-      'data-icon': this.#graphic ? data.icon : null }, ...(iconDisplay ? [] : [this.#graphic, data.label]));
+      'data-icon': this.#graphic ? data.icon : null }, ...(iconDisplay ? [] : [this.#graphic, label]));
     this.#button = button;
-    approval?.nameControl(button, data.label);
+    approval?.nameControl(button, label);
     // A click closes the tooltip, so that it does not cover the confirm step.
     button.addEventListener('click', () => {
       this.#dismissTooltip?.();
       this.send();
     });
-    const control = iconDisplay ? this.#withTooltip(button, data.label) : button;
+    const control = iconDisplay ? this.#withTooltip(button, label) : button;
     this[UPDATE_CONTROL_DISPLAY]();
     return [approval?.title, control,
       data.description ? el('span', { class: 'muted' }, data.description) : null, ...this.attach(button, status)];
@@ -623,8 +630,9 @@ const DECISIONS = Object.freeze({
   approve: { label: 'approval.approve', confirm: 'approval.confirm_approve', result: 'approval.approved', state: 'approved' },
   reject: { label: 'approval.reject', confirm: 'approval.confirm_reject', result: 'approval.rejected', state: 'rejected' },
 });
-// The label of a control is data of its fill, so it is a plain string in the limit of the fill.
-const decisionLabel = (key) => cut(t(key), 80);
+
+// Two actors can have the same text in a locale, so compare their data.
+const sameActor = (one, other) => ['type', 'id', 'name'].every((key) => one?.[key] === other?.[key]);
 
 export class MuApprovalQueue extends MuElement {
   static component = 'approval-queue';
@@ -669,7 +677,7 @@ export class MuApprovalQueue extends MuElement {
     const entry = this.#rows.get(id);
     if (!this.fill || !entry || entry.bound) throw new TypeError('bind: give the id of an item with no binding');
     const bindings = Object.entries(DECISIONS).map(([kind, { label }]) => {
-      const binding = { ...decisions?.[kind], label: decisionLabel(label) };
+      const binding = { ...decisions?.[kind], label: TEXTS[label] };
       if (!binding.confirm) throw new TypeError('bind: give a confirm step for ' + TEXTS[label]);
       if (binding.icon !== undefined || binding.display !== undefined || binding.description !== undefined) {
         throw new TypeError('bind: the queue gives the text of the control');
@@ -769,10 +777,9 @@ export class MuApprovalQueue extends MuElement {
     const current = this.#snapshot(entry.proposal);
     if (entry.row.dataset.state === 'pending') {
       // The list header shows the current label and actor. Keep the bound context on this row.
-      const author = fullAuthor(bound.actor);
       const words = [
         ...(bound.label !== current.label ? [bound.label] : []),
-        ...(String(author) !== String(fullAuthor(current.actor)) ? [author] : []),
+        ...(sameActor(bound.actor, current.actor) ? [] : [fullAuthor(bound.actor)]),
       ];
       setText(context, ...between(words, '. '));
       context.hidden = !words.length;
@@ -807,8 +814,10 @@ export class MuApprovalQueue extends MuElement {
       child.setAttribute('exportparts', 'button: action-button-button, accept: action-button-accept, cancel: action-button-cancel, confirm: action-button-confirm, copy: action-button-copy, copy-status: action-button-copy-status, exit: action-button-exit, reference: action-button-reference, retry: action-button-retry');
       const name = el('span', { id: 'proposal-title' });
       name.hidden = true;
+      // The fill and the binding have the English label, because the offline queue stores it. The control shows the key.
       child[APPROVAL_CONTROL] = {
         title: name,
+        label,
         // Start the name with the visible button label, then add the proposal title.
         nameControl(control, label) {
           control.id = 'decision-' + control.getAttribute('part');
@@ -817,7 +826,7 @@ export class MuApprovalQueue extends MuElement {
         },
         changed: (state, words, outcome) => this.#changed(entry, kind, state, words, outcome),
       };
-      child.fill = { component: 'action-button', version: '1.0.0', data: { label: decisionLabel(label) } };
+      child.fill = { component: 'action-button', version: '1.0.0', data: { label: TEXTS[label] } };
       entry.actions[kind] = child;
       entry.names.push(name);
       controls.append(child);
@@ -1038,7 +1047,7 @@ export class MuCard extends MuElement {
     this.#summary = null;
     const date = data.date ? el('p', { class: 'muted' }) : null;
     const day = valueText(data.date, { type: 'date' });
-    if (date) setText(date, ...(!data.date_label ? [t('card.date', { date: day })] : typeof day === 'string' ? [`${data.date_label}: ${day}`] : [`${data.date_label}: `, day]));
+    if (date) setText(date, ...(data.date_label === undefined ? [t('card.date', { date: day })] : typeof day === 'string' ? [`${data.date_label}: ${day}`] : [`${data.date_label}: `, day]));
     // In a surface or a mount with bound values, the kit gives the binding of each bound field. A bound fact shows
     // the full binding from the frozen copy of the page. Each other text of the fill is model text, with a caption.
     const bound = this[BOUND_VALUES];
@@ -2075,8 +2084,8 @@ export class MuActionQueue extends MuElement {
       .filter(([count]) => count).map(([count, key]) => t(key, { count }));
     const summary = counts.length ? t('queue.summary', { counts: between(counts, t('common.separator')) }) : t('queue.none');
     const items = entries.map(({ data: action }) => {
-      // The queue writes English sentences into the fill. A person sees them in the locale.
-      const label = action.state === 'unreadable' ? kitMessage(action.label, 'entry') : action.label;
+      // The queue writes English texts into the fill. A person sees them in the locale.
+      const label = action.state === 'unreadable' ? kitMessage(action.label, 'entry') : kitMessage(action.label, 'label');
       const state = t(QUEUE_STATES[action.state]);
       const note = action.message !== undefined ? kitMessage(action.message) : QUEUE_NOTES[action.state] && t(QUEUE_NOTES[action.state]);
       const buttons = MuActionQueue.#steps[action.state].map(([attributes, word, name]) => {

@@ -303,7 +303,7 @@ export class MuUpload extends MuElement {
 
   #row(entry) {
     const { name } = entry.file;
-    const remove = el('button', { type: 'button', part: 'remove', 'aria-label': t('field.remove', { name }) }, t('upload.remove'));
+    const remove = el('button', { type: 'button', part: 'remove', 'aria-label': t('upload.remove_name', { name }) }, t('upload.remove'));
     const retry = el('button', { type: 'button', part: 'retry', 'aria-label': t('action.retry_name', { name }) }, t('action.retry'));
     const cancel = el('button', { type: 'button', part: 'cancel', 'aria-label': t('action.cancel_name', { name }) }, t('action.cancel'));
     remove.addEventListener('click', () => this.#remove(entry));
@@ -397,7 +397,7 @@ export class MuUpload extends MuElement {
     setText(summary, ...between(words, ' '));
     problems.replaceChildren(...this.#problems.map(({ name, reason }) => {
       const item = el('li');
-      setText(item, `${name}: `, reason);
+      setText(item, t('upload.refused', { name, reason }));
       return item;
     }));
     if (this.fill) this.dataset.state = state;
