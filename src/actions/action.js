@@ -5,7 +5,7 @@
 // docs/contracts/offline-queue.md gives the rules.
 import actionButton from '../../catalog/action-button.json' with { type: 'json' };
 import TEXTS from '../locale/texts.json' with { type: 'json' };
-import { kitMessage, t } from '../locale.js';
+import { KitText, kitMessage, t } from '../locale.js';
 import { copyArgs, copyValue, isEditType, isTextList, receiptOf, typedEditsError } from '../offline/queue.js';
 import { isOrderedPair, sameValue } from '../render/range.js';
 import { RICH_TEXT_SCHEMES, richTextValueErrors, sameRichTextValue } from '../render/rich-text.js';
@@ -53,9 +53,13 @@ export function outcomeText(message, service = '', code = '') {
 // The same words as a list of texts, so that the element can show each kit text with its language.
 export function outcomeParts(message, service = '', code = '') {
   const details = [service && t('action.service', { service }), code && t('action.code', { code })].filter(Boolean);
-  if (!details.length) return message ? [kitMessage(message)] : [];
-  const lead = !message || /[.!?]$/u.test(message) ? message : message + '.';
-  return [lead, ...details].filter(Boolean).flatMap((part, index) => (index ? [' ', part] : [part]));
+  const shown = message ? kitMessage(message) : '';
+  if (!details.length) return shown ? [shown] : [];
+  // The message ends with a mark before the details. A translation keeps its language, so its period is a separate text.
+  const translated = shown instanceof KitText;
+  const stop = shown && !(translated ? /\p{P}$/u : /[.!?]$/u).test(shown) ? '.' : '';
+  const lead = translated ? [shown, stop] : [shown + stop];
+  return [...lead, ...details.flatMap((detail, index) => (shown || index ? [' ', detail] : [detail]))].filter(Boolean);
 }
 
 // The arguments of each action that a person tried again. All tries of an action have the same arguments object.
