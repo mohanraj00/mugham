@@ -104,7 +104,7 @@ mount('card', answer, {
 });
 ```
 
-Start the example server as described in the [quickstart](../../README.md#quickstart). On the address that the server prints, open `/examples/book/01-loan-desk.html`. The question stays above the card. The card shows `Tide tables`, `Return this book by 6 May 2026.` and `Author: Loan helper (agent, loan-helper)`.
+Start the example server as described in [Run the local examples](../../README.md#run-the-local-examples). On the address that the server prints, open `/examples/book/01-loan-desk.html`. The question stays above the card. The card shows `Tide tables`, `Return this book by 6 May 2026.` and `Author: Loan helper (agent, loan-helper)`.
 
 Look at which code supplies each piece. The question comes from the HTML file. The title and answer come from `answer`. The card adds the credit line from the `actor` value in page code. If you replace only the summary with the earlier HTML string, the card shows the tags and their brackets in the summary. There is no clickable **Pay now** link. The Node test gives the card that same string and checks that the summary contains a text node.
 

@@ -248,7 +248,7 @@ A follow-up is a page-bound action that sends a message from the person to the a
 
 ## Replay
 
-The message keeps the tree, the version of each bound source and the producer record ([envelope](envelope.md), "The producer record"). The same tree, source versions and producer record give the same screen. [Replay](replay.md) gives the record and the read-only render. The replay record does not keep a compose tree now (mohanraj00/mugham#330). `captureReplay` gives an error for an area that shows a layout part.
+The message keeps the tree, the version of each bound source and the producer record ([envelope](envelope.md), "The producer record"). The same tree, source versions and producer record give the same screen. [Replay](replay.md) gives the record and the read-only render. The record of a composed area keeps the tree with no action id (mohanraj00/mugham#330).
 
 ## A session change
 

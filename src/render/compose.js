@@ -31,17 +31,22 @@ const twice = (list, index) => list.indexOf(list[index]) !== index;
 const fieldsWith = (name, catalog) => Object.entries(catalog).flatMap(([owner, contract]) => references(contract)
   .filter(([, target]) => target === name).map(([path]) => `${owner}.${path.split('.')[1]}`));
 
+// The reason that a contract of the catalog cannot be a node of a tree, or null.
+export function nodeProblem(name, catalog) {
+  if (PART_CONTRACTS.has(name)) {
+    return `${name} has no element of its own, so it cannot be a node. Use it in ${fieldsWith(name, catalog).join(' or ')}`;
+  }
+  return catalog[name].ai_content !== true && !BOUND_TEXT.has(name) && !isLayout(name)
+    ? `${name} has no model content, so a model cannot compose it` : null;
+}
+
 function allowErrors(allow, path, catalog) {
   if (!Array.isArray(allow) || allow.length < 1) return [`${path}: must be a list of 1 or more component names`];
   return allow.flatMap((name, index) => {
     const at = `${path}[${index}]`;
     if (typeof name !== 'string' || !own(catalog, name)) return [`${at}: no contract has the name ${shown(name)}`];
-    if (PART_CONTRACTS.has(name)) {
-      return [`${at}: ${name} has no element of its own, so it cannot be a node. Use it in ${fieldsWith(name, catalog).join(' or ')}`];
-    }
-    if (catalog[name].ai_content !== true && !BOUND_TEXT.has(name) && !isLayout(name)) {
-      return [`${at}: ${name} has no model content, so a model cannot compose it`];
-    }
+    const problem = nodeProblem(name, catalog);
+    if (problem) return [`${at}: ${problem}`];
     return twice(allow, index) ? [`${at}: the name ${name} is in the list two times`] : [];
   });
 }
@@ -119,7 +124,7 @@ export function areaErrors(declaration, catalog) {
 
 // The limits of the area. The walk reads max_nodes + 1 nodes at most and goes to max_depth + 1 at most, so a very large
 // tree gets its error quickly. It also counts the children of a leaf, which the policy check refuses.
-function limitDiagnostics(root, { max_depth, max_nodes }) {
+export function limitDiagnostics(root, { max_depth, max_nodes }) {
   const errors = [];
   let count = 0;
   const walk = (node, path, depth) => {
@@ -185,7 +190,7 @@ function sourceDiagnostics({ source, columns, view = {} }, path, sources) {
 }
 
 // The rules of tabs that the element also checks, so that a check with no page gives the same errors.
-function tabsDiagnostics({ label, tabs, selected }, path) {
+export function tabsDiagnostics({ label, tabs, selected }, path) {
   const errors = [];
   const blank = (at) => errors.push(diagnostic(path + at, 'too-short', 'give text', { hint: 'Include a non-space character.' }));
   if (!label.trim()) blank('.label');
@@ -202,7 +207,7 @@ function tabsDiagnostics({ label, tabs, selected }, path) {
 }
 
 // The check of the list of children of a layout part. fill is the checked fill of the part, or null.
-function childListDiagnostics(node, name, fill, path) {
+export function childListDiagnostics(node, name, fill, path) {
   const at = path + '.children';
   if (!own(node, 'children')) return [diagnostic(at, 'missing-required', 'a required field is missing')];
   const { children } = node;
