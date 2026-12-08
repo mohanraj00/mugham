@@ -306,7 +306,7 @@ From release 1.0.0, the declared parts and the exported parts are stable. A mino
 | `mu-excerpt` | `authorship`\*, `citation`\*, `copy`\*, `copy-status`\*, `details`\*, `excerpt`, `locator`\*, `mark`, `next`\*, `open`\*, `passage`, `provenance`\*, `read-more-content`\*, `read-more-toggle`\*, `reason`\*, `span` |
 | `mu-field` | `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `input`\*, `label`\*, `next`\*, `problem`\*, `reason`\* |
 | `mu-form-card` | `accept`\*, `authorship`\*, `button`, `cancel`\*, `changed`\*, `citation`\*, `confirm`\*, `copy`\*, `copy-status`\*, `details`\*, `editor`, `exit`\*, `form`, `icon`\*, `label`, `line`, `line-number`, `lines`, `locator`\*, `next`\*, `note`\*, `open`\*, `provenance`\*, `read-only`\*, `reason`\*, `reference`\*, `retry`\*, `save`, `section`, `status`\*, `tooltip`\*, `value` |
-| `mu-grid` | `copy`\*, `copy-status`\*, `details`\*, `layout`, `next`\*, `reason`\* |
+| `mu-grid` | `caption`\*, `copy`\*, `copy-status`\*, `details`\*, `layout`, `model-mark`\*, `next`\*, `reason`\* |
 | `mu-image` | `authorship`\*, `box`\*, `caption`\*, `copy`\*, `copy-status`\*, `details`\*, `dialog`\*, `image`, `next`\*, `open`\*, `reason`\*, `status`\* |
 | `mu-long-text-field` | `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `input`\*, `label`\*, `next`\*, `problem`\*, `reason`\* |
 | `mu-menu` | `copy`\*, `copy-status`\*, `details`\*, `item`\*, `menu`\*, `next`\*, `reason`\*, `trigger`\* |
@@ -323,11 +323,11 @@ From release 1.0.0, the declared parts and the exported parts are stable. A mino
 | `mu-service-status` | `copy`\*, `copy-status`\*, `details`\*, `empty`, `label`\*, `metadata`\*, `next`\*, `reason`\*, `service`\*, `state`\*, `strip`\*, `trigger`\* |
 | `mu-skeleton` | `copy`\*, `copy-status`\*, `details`\*, `line`\*, `next`\*, `reason`\*, `status`\* |
 | `mu-source-status` | `checked`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `label`, `next`\*, `reason`\*, `source`\*, `state`\* |
-| `mu-stack` | `copy`\*, `copy-status`\*, `details`\*, `layout`, `next`\*, `reason`\* |
+| `mu-stack` | `caption`\*, `copy`\*, `copy-status`\*, `details`\*, `layout`, `model-mark`\*, `next`\*, `reason`\* |
 | `mu-status` | `authorship`\*, `copy`\*, `copy-status`\*, `details`\*, `label`\*, `next`\*, `reason`\*, `status`\*, `text`\* |
 | `mu-steps` | `back`\*, `copy`\*, `copy-status`\*, `details`\*, `list`\*, `next`\*, `position`\*, `reason`\*, `state`\*, `step`\* |
 | `mu-table` | `authorship`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `expand`, `filter`, `follow-up`, `follow-up-cell`, `group`, `group-toggle`, `icon`, `next`\*, `page-next`, `page-previous`, `reason`\*, `sort`, `sort-mark`, `sort-status`\*, `table`, `view-controls`, `view-status`\* |
-| `mu-tabs` | `copy`\*, `copy-status`\*, `details`\*, `next`\*, `panel`\*, `reason`\*, `tab`\*, `tablist`\* |
+| `mu-tabs` | `caption`\*, `copy`\*, `copy-status`\*, `details`\*, `model-mark`\*, `next`\*, `panel`\*, `reason`\*, `tab`\*, `tablist`\* |
 | `mu-text` | `copy`\*, `copy-status`\*, `details`\*, `next`\*, `read-more-content`\*, `read-more-toggle`\*, `reason`\*, `text` |
 | `mu-thread` | `copy`\*, `copy-status`\*, `details`\*, `list`, `next`\*, `producer`\*, `read-more-content`\*, `read-more-toggle`\*, `reason`\*, `source`\*, `state`\*, `stream`\* |
 | `mu-time-field` | `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `input`\*, `label`\*, `next`\*, `problem`\*, `reason`\* |

@@ -17,7 +17,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 MANIFEST = 'manifest.json'
 MANIFEST_FORMAT = 1
-KINDS = ['fill', 'contract', 'short', 'resolve', 'envelope', 'stream', 'record', 'arrange']
+KINDS = ['fill', 'contract', 'short', 'resolve', 'envelope', 'stream', 'record', 'arrange', 'compose']
 # The kinds that need the files of a kit: the input of each case is a contract file of the kit catalog.
 KIT_KINDS = ['resolve']
 VERSION = re.compile(r'(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})')
@@ -152,6 +152,11 @@ def load_cases(folder, manifest, kit=None):
             add('arrange', name, index, item,
                 {'catalog': arranges['catalog'], 'surface': arranges['surface'], 'arrange': item['arrange']},
                 {'errors': item['errors']})
+    composes = read_json(folder / 'compose/composes.json')
+    for index, item in enumerate(composes['cases']):
+        add('compose', 'compose/composes.json', index, item,
+            {'catalog': composes['catalog'], 'surface': composes['surface'], 'compose': item['compose']},
+            {'errors': item['errors']})
     return cases
 
 

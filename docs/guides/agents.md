@@ -23,6 +23,7 @@ This guide is for a coding agent that builds a UI with the kit. Obey each rule. 
 | Use one operation of the kit | The page of the operation in [Operations](README.md#operations) |
 | Fill a component | The contract in [catalog/](../../catalog/README.md), then [contracts.md](contracts.md) |
 | Let a model show an answer as a screen | [adaptive.md](adaptive.md) |
+| Write the instructions for a model that fills components | [Brief a model](operations/brief-a-model.md) |
 | Build a tool schema or check a fill | [Check a fill](operations/check-a-fill.md), then [Kit helpers](../../src/kit.md) |
 | Know the contract format | [catalog/schema/README.md](../../catalog/schema/README.md) |
 | Bind an action, a confirm step or a form | [catalog/README.md#actions](../../catalog/README.md#actions) |

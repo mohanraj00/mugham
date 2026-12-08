@@ -76,20 +76,34 @@ const queue = await openQueue({ principal: memberId, send: (request, { signal, p
 const stop = queueActions(document.body, queue);
 ```
 
-## `describe(name)`
+## `describe(name, { values, bound } = {})`
 
 Get a JSON Schema (Draft 2020-12) for the component's `data`. The schema has the resolved fields, types, limits and allowed values. A component field refers to the schema of a nested fill.
+
+With `values` and `bound`, the options of `validateFill`, each field that takes a bound value gets its declaration. The field accepts `{ "bind": "<name>" }` with the binding names of the page that fit. Where the field permits only a binding, the schema refuses text. If a field can have two forms, the data schema is a `oneOf` of object schemas. The schema refuses a label next to a binding, because the kit shows the label of the binding. A contract with more than 64 forms causes a `TypeError`. With no options, the schema has no binding. The two options are experimental.
 
 ```js
 const cardDataSchema = describe('card');
 ```
 
-## `toolSchema(name)`
+## `toolSchema(name, { values, bound } = {})`
 
 Get a JSON Schema (Draft 2020-12) for the full fill. The schema includes the component name, version, data and declared slots. You can give this schema to a tool that builds fills. Enable date format checks in your JSON Schema validator. Use `validateFill` for all the catalog checks. The element also checks its bound actor and its own rules.
 
 ```js
 const cardFillSchema = toolSchema('card');
+```
+
+The options are the options of `describe`. They also apply to each nested fill.
+
+## `brief(names, { labels, values, bound } = {})`
+
+Get a short text for the instructions of a model. The text has the version, the description, the fields, the slots and the limits of each component in `names`. A component that a field needs comes after them with the mark `(part)`. If a field accepts several components and `names` has one or more of them, the text gives only those. The same input always gives the same text.
+
+`labels` gives the visible label of each action: `{ "<component>": "<label>" }`, or a list of labels. `values` and `bound` are the options of `validateFill`. The text gives the name, the label and the meaning of each binding that a field accepts. It never has a tool name, a row or a bound value. An unknown name causes the same `TypeError` as in `describe`. The helper is experimental. [Brief a model](../docs/guides/operations/brief-a-model.md) shows it together with `toolSchema`.
+
+```js
+const instructions = brief(['card', 'action-button'], { labels: { 'action-button': 'Renew loan' } });
 ```
 
 ## `surface(root, { regions, actions, actor, values })`
@@ -106,6 +120,37 @@ const desk = surface(main, {
   actor: { type: 'agent', id: 'desk-helper' },
 });
 const errors = desk.arrange({ arrange: 'answer', items: [fill('card', { title: 'Renew a loan' })] });
+```
+
+### `surface.compose(value, { session })`
+
+Check a compose tree `{ compose, root }` and show it in its area. This method, the declaration keys below and `validateCompose` are experimental in release 1.3. The [tree contract](../docs/contracts/tree.md#compose) gives the format, the checks and the codes.
+
+The declaration of `surface` takes three more keys, and `regions` is then optional:
+
+- `compose`: a list of areas `{ name, allow, children, max_depth, max_nodes, width, bound }`. `children` gives the permitted children of each layout part: `stack`, `grid` and `tabs`. The element of an area has the attribute `data-mu-region` with the name of the area. Its children are the fallback view.
+- `fixed`: the names of the fixed regions. The element of each has the attribute `data-mu-fixed` with its name. No tree changes it.
+- `sources`: the columns that a tree can name for each source, for example `{ payments: ['due', 'amount'] }`. Bind the rows with `bindSource` at or above the area before you show a tree.
+
+`surface.areas` gives the names of the areas. With a valid tree, the area shows the tree, and the method gives an empty list. With an error, the area keeps its earlier content, and the method gives a list of errors `{ path, code, message }`. Pass that list to `correction` to ask the model for a new tree. Discard a tree that gets the code `late-result`. A tree that gets the code `page-state` can be valid later, for example after the page binds a source. With a session bound above the area, give the session value of the call that asked for the tree, as for `arrange`.
+
+```js
+const answers = surface(main, {
+  compose: [{ name: 'answer', allow: ['stack', 'card'], children: { stack: ['card'] }, max_depth: 2, max_nodes: 5 }],
+  actor: { type: 'agent', id: 'desk-helper' },
+});
+const refused = answers.compose({ compose: 'answer', root: { ...fill('stack', { label: 'Loans' }), children: [fill('card', { title: 'Renew a loan' })] } });
+```
+
+### `validateCompose(value, declaration)`
+
+Check a compose tree against a surface declaration with no page. Get the same list of errors as `surface.compose`, without the errors that need the page. An invalid declaration causes a `TypeError`.
+
+```js
+const codes = validateCompose({ compose: 'sidebar', root: fill('card', { title: 'Loan' }) }, {
+  compose: [{ name: 'answer', allow: ['card'], max_depth: 1, max_nodes: 1 }], actor: { type: 'agent', id: 'desk-helper' },
+}).map(({ code }) => code);
+// ['unknown-area']
 ```
 
 ## `validateArrange(value, declaration)`
@@ -127,7 +172,7 @@ Binds a data source to a node of the page. The spec gives `columns`, an optional
 
 ## `bindSession(root, { value, read })`
 
-Binds an opaque session value on a node of the page, for example the id of the person, the tenant and the sign-in. The function gives `{ errors, session }`. Call `session.change(next)` when the person or the tenant changes, and `session.end()` at a sign-out. The kit then discards each late result of the old session below the node: stream events and snapshots of `mu-thread`, rows of a bound source, queue receipts, follow-ups of old rows and arrange fills. Each region of a surface shows its default content again. The kit sends `mu-session-discard` with the kind of each discarded result. With a session, give the session value to `thread.push(event, { session })` and to `surface(...).arrange(value, { session })`. The optional `read` function gives the session value of the origin for several tabs. [Session change](../docs/contracts/session.md) gives the rules.
+Binds an opaque session value on a node of the page, for example the id of the person, the tenant and the sign-in. The function gives `{ errors, session }`. Call `session.change(next)` when the person or the tenant changes, and `session.end()` at a sign-out. The kit then discards each late result of the old session below the node: stream events and snapshots of `mu-thread`, rows of a bound source, queue receipts, follow-ups of old rows, arrange fills and compose trees. Each region and each compose area of a surface shows its default content again. The kit sends `mu-session-discard` with the kind of each discarded result. With a session, give the session value to `thread.push(event, { session })` and to `surface(...).arrange(value, { session })`. The optional `read` function gives the session value of the origin for several tabs. [Session change](../docs/contracts/session.md) gives the rules.
 
 ## `captureReplay(target, options)` and `validateReplay(record)`
 
@@ -155,7 +200,7 @@ const errors = checkFill(fill('button', {}));
 
 ## `correction(errors, { maxErrors } = {})`
 
-Pass the error objects from `checkFill` to get one line per error, in order. Each line gives a path, a code and the applicable contract limit or rule. The helper uses the containing path for an undeclared key. It omits values and undeclared keys from the fill. For a field that needs a different bound value, the line gives the names of the bindings that the field accepts, and never their values. Pass the original error objects so the helper can use their contract details. A copied or deserialized object has no correction line.
+Pass the error objects from `checkFill`, `validateCompose` or `surface.compose` to get one line per error, in order. An error with the code `late-result` or `page-state` gets no line, because a model cannot correct it. Each line gives a path, a code and the applicable contract limit or rule. The helper uses the containing path for an undeclared key. It omits values and undeclared keys from the fill. For a field that needs a different bound value, the line gives the names of the bindings that the field accepts, and never their values. Pass the original error objects so the helper can use their contract details. A copied or deserialized object has no correction line.
 
 `maxErrors` is a nonnegative integer and defaults to 10. An invalid limit causes a `RangeError`. An empty list or a limit of zero gives an empty string.
 

@@ -14,7 +14,7 @@ All helpers are in `src/kit.js`:
 - `createKit({ actor })` binds a trusted actor. Its `outer` and `mount` put that actor in each authorship slot.
 - `validateFill(value)` gives a list of errors with paths. An empty list means that the fill is valid.
 - `describe(name)` gives a JSON Schema (Draft 2020-12) of the `data` of a component.
-- `toolSchema(name)` gives a JSON Schema of the full fill, for a tool that builds fills.
+- `toolSchema(name)` gives a JSON Schema of the full fill, for a tool that builds fills. [Brief a model](brief-a-model.md) shows it with bound values and with the text for the instructions.
 
 ## Example
 

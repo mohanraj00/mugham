@@ -14,6 +14,7 @@ import { openLocator, safeLocator } from '../render/locator.js';
 import { BOUND_CONTEXT, BOUND_VALUES, MODEL_TEXT_LABEL } from '../render/bind.js';
 import { CONTRACTS, registeredTag } from '../render/registry.js';
 import { MuTable } from './table.js';
+import { PLACE_ERRORS } from '../render/source.js';
 import { SourceView, cellText, cut } from '../render/source-view.js';
 import { checkFollowUp, followUpButton, markFollowUp, refText } from '../render/follow-up-view.js';
 export { MuTable } from './table.js';
@@ -893,6 +894,10 @@ export class MuCard extends MuElement {
       .author-name { color: CanvasText; }
     }
   `)];
+
+  static [PLACE_ERRORS](data, place) {
+    return data.follow_up ? checkFollowUp(place, data.follow_up, cardValueFields()).errors : [];
+  }
 
   #collapsed = false;
   #hasRendered = false;

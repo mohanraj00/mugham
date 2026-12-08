@@ -440,6 +440,27 @@ export function sourceColumns(root, name) {
   return source ? Object.freeze({ key: source.key, columns: source.columns }) : null;
 }
 
+// The key of a static method of an element class: (data, place, declared) gives the error texts of fill data for the
+// bindings at or above place. declared is { key, columns } of the source of the fill, or null. The element makes the same
+// checks when it connects.
+export const PLACE_ERRORS = Symbol('mugham place errors');
+
+// Check a valid source value { source, columns, view } for a component that is not at place yet, with the checks that the
+// component makes when it connects. Give { errors, declared }. A missing binding, a missing column and rows of an earlier
+// session have the code page-state, because the page makes the binding.
+export function sourceAt(place, value, operations, path) {
+  const wait = (detail) => ({ errors: [diagnostic(path, 'page-state', detail)], declared: null });
+  const name = value.source;
+  const root = sourceRoot(place, name);
+  if (!root) return wait(`no source with the name ${name} is bound above the area`);
+  const source = bound(root, name);
+  if (source.rows && !keepsRows(source, root, place)) return wait(`the bound rows of the source ${name} belong to an earlier session`);
+  // The check with no page accepts the keys of the value, so an unknown field is a column here.
+  const errors = viewDiagnostics(root, value, operationsOf(operations), path).map((error) => (error.code === 'unknown-field'
+    ? diagnostic(error.path, 'page-state', `the bound source ${name} does not have this column`) : error));
+  return { errors, declared: sourceColumns(root, name) };
+}
+
 // The fetch places of each bound source: { active, waiting }. An entry of waiting is the start function of an open.
 const places = new WeakMap();
 

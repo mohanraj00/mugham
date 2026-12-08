@@ -33,7 +33,7 @@ To use a pack, link it after `tokens.css`. Link only one pack. The later style s
 The gallery shows the kit with realistic synthetic data:
 
 - The [component gallery](../../examples/guides/gallery.html) shows each component in the three presets, in light mode and in dark mode.
-- The gallery screens in `examples/screens/` are full synthetic screens: the [library desk](../../examples/screens/library-desk.html), the [service status](../../examples/screens/service-status.html) and the [approval queue](../../examples/screens/approval-queue.html). Select a theme pack with the links at the top of a screen.
+- The gallery screens in `examples/screens/` are full synthetic screens: the [library desk](../../examples/screens/library-desk.html), the [service status](../../examples/screens/service-status.html), the [approval queue](../../examples/screens/approval-queue.html), the [grouped loans](../../examples/screens/grouped-loans.html) and the [composed loan](../../examples/screens/composed-loan.html). A model composes the answer of the last screen from the layout parts. Select a theme pack with the links at the top of a screen.
 
 Open a screen after `python3 tools/serve.py`. Use a gallery screen as the reference when you design a page. If a page needs a look that the gallery does not show, change the theme tokens. Do not add a style to a component.
 

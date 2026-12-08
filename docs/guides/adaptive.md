@@ -12,9 +12,9 @@ This guide is for an application author. A model can show an answer as a screen 
 |---|---|---|---|
 | Fill | The data of one component that page code placed. | The screen, each component and its position, each action and each data source. | The screen has a fixed form, for example a card for each loan. |
 | Arrange | For one region that the page declared, an ordered list of fills of permitted components. | The regions, the permitted components of each region, the maximum number of items, each action binding and the actor. | The best form of the answer changes with the question, for example a table for a list and a card for a how-to. |
-| Compose | A tree of layout parts and components. | The surface policy, the fixed regions, each bound value, each data source and each action. | The draft only. The kit has no code for Compose yet. |
+| Compose | For one area that the page declared, a tree of layout parts and permitted components. | The areas, the permitted children of each layout part, the limits, the fixed regions, each bound value, each data source, each action binding and the actor. | The best layout changes with the question, for example a grid of cards for one question and tabs for the next question. Experimental in release 1.3. |
 
-Start with Fill. Use Arrange only for a region where the form of the answer must change. Each level keeps the same rule: the model gives data only. It never gives markup, a style, a script, a tool name or the actor.
+Start with Fill. Use Arrange only for a region where the form of the answer must change, and Compose only for an area where the layout must change. Each level keeps the same rule: the model gives data only. It never gives markup, a style, a script, a tool name or the actor.
 
 ## What the page owns
 
@@ -205,7 +205,7 @@ The page gives the bound values in the key `values` of the declaration. Each key
 
 A region can give the key `bound`: an object that maps `<component>.<field>` to a list of 1 to 20 meanings, for example `{ "fact.value": ["amount-due"] }`. In that region, the field takes only a binding with one of these meanings. A region with no `bound` works as in release 1.2. The kit keeps a frozen copy of the values and of each `bound` map, so a later change of the page object changes nothing. A binding that is not valid, or a citation that the card provenance refuses, causes a `TypeError`.
 
-The key `bound` needs `values`. Each value and its label must fit each field that accepts its meaning. For example, the label of a value for `fact.value` has 40 characters maximum, because `fact.label` has that limit. A value that does not fit causes a `TypeError`.
+The key `bound` needs `values`. Each value and its label must fit each field that accepts its meaning. For example, the label of a value for `fact.value` has 40 characters maximum, because `fact.label` has that limit. A value for a field with the format `name` must also have that format. A value that does not fit causes a `TypeError`.
 
 This synthetic page binds two values of one loan. The region `balance` accepts only the amount due:
 
@@ -549,7 +549,7 @@ The value is opaque. The kit does not read its parts. Make a new value for each 
 
 Do these steps:
 
-1. Give the session value of each call to the late result that it starts. For a stream that the page pushes, give `thread.push(event, { session: value })`. For an arrange fill of the model, give `desk.arrange(fill, { session: value })`. `thread.read(source)`, a bound source, an action receipt and a follow-up keep their session without help.
+1. Give the session value of each call to the late result that it starts. For a stream that the page pushes, give `thread.push(event, { session: value })`. For an arrange fill of the model, give `desk.arrange(fill, { session: value })`. For a compose tree, give `desk.compose(tree, { session: value })`. `thread.read(source)`, a bound source, an action receipt and a follow-up keep their session without help.
 2. On a switch, call `session.change(next)`. At a sign-out, call `session.end()`.
 3. Connect the queue of the new principal with `queueActions` again. The kit closed the queue of the old principal, and its records stay in the store.
 4. Bind each source with `rows` again, with the rows of the new session. The kit does not show the rows of the old session. A source with `fetch` needs no new bind. If a surface has `values`, call `surface` again with the values of the new person. The old surface refuses each fill after a change.
@@ -567,6 +567,130 @@ For several tabs, keep the session record in a store that all tabs share, and gi
 In each other tab, listen for the `storage` event of the record, and call `session.change` or `session.end`. Until that event comes, `read` makes the kit discard the late results of the old session.
 
 Listen for `mu-session-discard` on the root to log the discards. The detail is `{ kind }`, with no data of the result. `examples/apps/session-change.html` shows each late result kind, a switch in another tab and a sign-out.
+
+## Compose an area
+
+With Compose, the model also selects the layout. Use it for an area where the best layout changes with the question, for example cards for one question and tabs for the next question. This part is experimental in release 1.3.
+
+The page declares each area in the key `compose`: the permitted components, the permitted children of each layout part, the maximum depth and the maximum number of nodes. The layout parts are `stack`, `grid` and `tabs`. `fixed` names the regions that no tree can change, and `sources` gives the columns that a tree can name:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "compose": [
+    {
+      "name": "overview",
+      "allow": ["stack", "tabs", "card", "table"],
+      "children": { "stack": ["card", "tabs"], "tabs": ["table"] },
+      "max_depth": 3,
+      "max_nodes": 8,
+      "bound": { "fact.value": ["fee-due"] }
+    }
+  ],
+  "fixed": ["sources"],
+  "sources": { "loans": ["title", "due"] },
+  "values": { "fee_due": { "value": "0.50", "label": "Fee due", "meaning": "fee-due", "unit": "EUR" } },
+  "actor": { "type": "agent", "id": "desk-helper", "name": "Desk helper" }
+}
+```
+
+In the page, the area has the attribute `data-mu-region="overview"`, and its children are the fallback view. The sources have the attribute `data-mu-fixed="sources"`. Bind the rows of `loans` with `bindSource` at or above the area before you show a tree. Else the kit refuses the tree with the code `page-state`.
+
+The kit accepts this tree. Each node is a fill, and each layout part has `children`:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "compose": "overview",
+  "root": {
+    "component": "stack",
+    "version": "1.1.0",
+    "data": { "label": "Your loans" },
+    "children": [
+      {
+        "component": "card",
+        "version": "1.0.0",
+        "data": { "title": "Fee", "facts": [{ "component": "fact", "version": "1.0.0", "data": { "value": { "bind": "fee_due" } } }] }
+      },
+      {
+        "component": "tabs",
+        "version": "1.1.0",
+        "data": { "label": "Views", "tabs": [{ "name": "by_date", "label": "By date" }, { "name": "by_title", "label": "By title" }] },
+        "children": [
+          {
+            "component": "table",
+            "version": "1.0.0",
+            "data": { "label": "Loans by date", "columns": ["Title", "Due"],
+              "source": { "source": "loans", "columns": ["title", "due"], "view": { "sort": { "column": "due", "order": "ascending" } } } }
+          },
+          {
+            "component": "table",
+            "version": "1.0.0",
+            "data": { "label": "Loans by title", "columns": ["Title", "Due"],
+              "source": { "source": "loans", "columns": ["title", "due"], "view": { "sort": { "column": "title", "order": "ascending" } } } }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The kit refuses a tree that names the fixed region:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "compose": "sources",
+  "root": { "component": "card", "version": "1.0.0", "data": { "title": "Sources" } }
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+compose: a tree cannot name the fixed region sources
+```
+
+The kit refuses a tree with a value that the page did not bind, and with a child that the layout part does not permit:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "compose": "overview",
+  "root": {
+    "component": "stack",
+    "version": "1.1.0",
+    "data": { "label": "Your loans" },
+    "children": [
+      {
+        "component": "card",
+        "version": "1.0.0",
+        "data": { "title": "Fee", "facts": [{ "component": "fact", "version": "1.0.0", "data": { "label": "Fee due", "value": "0.00" } }] }
+      },
+      {
+        "component": "table",
+        "version": "1.0.0",
+        "data": { "label": "Loans", "columns": ["Title"], "source": { "source": "loans", "columns": ["title"] } }
+      }
+    ]
+  }
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+root.children[0].data.facts[0].data.value: this field takes only a value that the page bound, as { "bind": "<name>" }
+root.children[1].component: stack does not permit the child table
+```
+
+Obey these rules in the page:
+
+1. Call `surface.compose(value)`. It gives a list of errors `{ path, code, message }`. `validateCompose(value, declaration)` gives the same errors with no page.
+2. If the list is empty, the area shows the tree. If not, the area keeps the last valid tree, or the fallback view before the first valid tree.
+3. Send `correction(errors)` to the model with the next request. Discard a tree with the code `late-result`.
+4. If the page has a session, give the session value of the call: `surface.compose(value, { session })`.
+
+[Compose an area](operations/compose-an-area.md) gives the operation, and the [tree contract](../contracts/tree.md#compose) gives each check and each code.
 
 ## Show a past answer again
 
@@ -591,7 +715,7 @@ Later, check the access of the person, read the record from the store, and show 
 A synthetic library desk page answers questions about loans. It uses the declaration of "Declare a surface policy".
 
 1. The page declares the surface in code. The `summary` and `answer` elements have the attribute `data-mu-region`. The page binds `renew-due` and `ask-desk`, and it gives the actor `desk-helper`.
-2. The page sends a request to the model. The request gives the question of the person, the regions, and the id, the label and the description of each action. It never gives a tool name. For each permitted component, the request gives `describe(name)` from `src/kit.js`, the short description of its fill.
+2. The page sends a request to the model. The request gives the question of the person, the regions, and the id, the label and the description of each action. It never gives a tool name. For each region, the request gives the text of `brief(allow, { labels, values, bound })` from `src/kit.js`, with the `allow` list and the `bound` map of the region. [Brief a model](operations/brief-a-model.md#an-arrange-item) gives the two differences between a full fill and an arrange item.
 3. The request tells the model these rules: give one arrange fill as JSON, name one declared region, use only the permitted components of that region, give `max` items or fewer, name an action only by its id, copy the label and the description of the action exactly, and give no markup, style, script or formula.
 4. The person asks "Which loans are due this week?" The model gives this arrange fill:
 
@@ -627,4 +751,4 @@ A synthetic library desk page answers questions about loans. It uses the declara
 6. The person selects "Renew the due loans". The kit sends `loans.renew` with the bound arguments `{ "due": "this-week" }`. The button shows `Done` only after the receipt of the service.
 7. If the list of errors is not empty, the page sends the errors to the model with the next request. The region keeps its earlier content.
 
-The [arranged answers screen](../../examples/screens/arranged-answers.html) shows a page that arranges a region. The [composition cases](../../cases/README.md) score a model on the same rules.
+The [arranged answers screen](../../examples/screens/arranged-answers.html) shows a page that arranges a region, and the [composed answer screen](../../examples/screens/composed-answer.html) shows a page that composes an area. The [composition cases](../../cases/README.md) score a model on the same rules.

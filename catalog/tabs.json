@@ -4,9 +4,11 @@
   "version": "1.1.0",
   "ai_content": false,
   "parts": [
+    {"name": "caption", "description": "Line before the tab list, when the page bound values for the tabs.", "guardrail": true},
     {"name": "copy", "description": "Button that copies text.", "guardrail": true},
     {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
     {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
+    {"name": "model-mark", "description": "Caption that marks the tab labels as model text.", "guardrail": true},
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
     {"name": "panel", "description": "Container for page content. The selected tab shows its panel.", "guardrail": true},
     {"name": "reason", "description": "Reason for a refusal.", "guardrail": true},
@@ -28,7 +30,7 @@
     "selected": {"type": "text", "label": "Start tab", "min_length": 1, "size": "short", "format": "name"}
   },
   "states": ["+refused"],
-  "tokens": ["+color.surface", "+color.focus", "+color.accent", "+space.2", "+space.3", "+radius.2", "+motion.fast"],
+  "tokens": ["+color.text-muted", "+type.caption", "+space.1", "+color.surface", "+color.focus", "+color.accent", "+space.2", "+space.3", "+radius.2", "+motion.fast"],
   "accessibility": {
     "role": "tablist", "name": {"field": "label"},
     "keyboard": ["Tab", "Shift+Tab", "Enter", "Space", "ArrowLeft", "ArrowRight", "Home", "End"]
