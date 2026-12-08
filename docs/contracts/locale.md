@@ -1,6 +1,6 @@
 # Locale
 
-This page gives the rules of `setLocale` and of the kit text table. [Set a locale](../guides/operations/set-a-locale.md) gives an example. [Kit texts](texts.md) lists each key with its English text.
+This page gives the rules of `setLocale`, of the kit text table and of the numbers and the dates. [Set a locale](../guides/operations/set-a-locale.md) gives an example. [Kit texts](texts.md) lists each key with its English text.
 
 ## What has a key
 
@@ -14,7 +14,7 @@ These texts have no key, and the kit never translates them:
 
 ## The call
 
-`setLocale(locale, { texts })` sets the language of the kit texts in the document. It does not change the `lang` attribute of the page.
+`setLocale(locale, { texts, timeZone })` sets the language of the kit texts and the form of the numbers and the dates in the document. It does not change the `lang` attribute of the page.
 
 1. Call `setLocale` before `define` and before `createRunSteps`. An element in the markup shows its texts at `define`, and the run steps make their label from kit texts.
 2. Give all the translations in one call. A second call before the first kit text replaces the locale and the full table.
@@ -82,10 +82,62 @@ The kit stores and sends its own sentences in English, and it translates them on
 
 A message of a service shows as the service gave it, with one exception. If the message is exactly equal to a kit sentence of the same place, the kit shows the translation of that sentence.
 
+## Numbers and dates
+
+With a locale, the kit shows a number, a date and an amount in the form of the locale. The page gives the format of a value in code. A fill cannot set a format, a currency or a time zone.
+
+| Type | Format | Raw value | In `de-DE` |
+|---|---|---|---|
+| `number`, `integer` | none | `1234.5` | `1234,5`, with no grouping, because a number such as `2026` can be a year |
+| `number`, `integer` | `number` | `1234.5` | `1.234,5` |
+| `number`, `integer` | `percent` | `0.07` | `7 %` |
+| `number`, `integer` | `currency`, with `currency: 'EUR'` | `1234.5` | `1.234,50 €` |
+| `date` | none or `date` | `2026-12-01` | `01.12.2026` |
+| `text` | `date-time` | `2026-12-01T23:30:00Z` | `02.12.2026, 00:30:00 MEZ`, with `timeZone: 'Europe/Berlin'` |
+
+The page gives a format in these places:
+
+- A column of a source: `{ name: 'fee', type: 'number', format: 'currency', currency: 'EUR' }`.
+- A field of a registered contract, with the same two keys. The element of the component shows the value with `formatValue(data.fee, CONTRACT.data.fee)`. The brief and the tool schema tell the model the meaning of the format, for example that `0.07` is 7 %.
+
+`currency` is a code of 3 capital letters. It is necessary with the format `currency`, and each other format refuses it.
+
+These rules apply to each format:
+
+- The kit does not round a value. `1234.567` in EUR shows 3 decimals.
+- `timeZone` of `setLocale` is the name of a time zone, for example `Europe/Berlin`. The default is `UTC`. An unknown name causes a `TypeError`. A date with no time has no time zone, so its day never changes.
+- The calendar is the Gregorian calendar, unless the locale names a calendar, for example `th-TH-u-ca-buddhist`.
+- A number in a translated kit text has the form of the locale. An English kit text keeps its digits.
+
+The kit shows the raw text in these conditions:
+
+- The page has no locale, or the browser has no data for the locale.
+- The text of the number has an exponent, for example `1e-7`, or more than 20 decimals.
+- The year is before 1000, the date does not exist, or a date and time has no offset.
+
+### Values that stay raw
+
+A format changes only the text that a person sees. These values never have a format:
+
+- the values that sort, filter, group and page use, and the keys of rows;
+- the arguments of an action, the request of a cell, the row of a follow-up and the replay record;
+- the value of an input and of a form line, and the limits in the error of an input;
+- a bound value, the cells of a table with no source, and the value of a `fact`, because the page or the model gives them as text.
+
+To show a bound value in the form of the locale, call `formatValue` after `setLocale`, and give the result as the `value` of the binding.
+
+In a chart, a value with the format `percent` or `currency` shows with no `units`. Each other value keeps `units`, also a value that shows its raw text. The ends of the axis have a format only if each series has the same one.
+
+Do not compare or store the result of `formatValue`. It can have invisible direction marks, and it can change with the version of the browser.
+
+## Right to left
+
+The page sets `dir` on its document, and the kit follows it. The left and right arrow keys go in the direction that a person sees. A code block and the plot of a chart go from left to right in each language.
+
 ## Compatibility
 
 - A key name, its placeholders and its plural type are stable from release 1.3.0. A later release can add a key. The English words of a key can change, but not the words of a refusal in a page with no locale.
-- `setLocale` and `kitTexts` are experimental.
+- `setLocale`, `kitTexts` and `formatValue` are experimental, and also the keys `format` and `currency` of a source column and of a number field.
 
 ## Add a kit text
 

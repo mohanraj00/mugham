@@ -510,3 +510,17 @@ for (const name of NAMES) {
     assert.equal(more > 0, Object.hasOwn(MORE_RULES, name));
   });
 }
+
+test('the brief and the tool schema name the format of a field, and a field with no format has no new text', () => {
+  const number = (more = {}) => ({ type: 'number', required: true, ...more });
+  registerText({ name: 'loan-fee', description: 'The fee of a loan.', data: { fee: number({ format: 'currency', currency: 'EUR' }),
+    share: number({ minimum: 0, format: 'percent' }), pages: number({ format: 'number' }), weight: number(),
+    sent: { type: 'text', required: true, max_length: 40, format: 'date-time' } } });
+  const lines = brief(['loan-fee']).split('\n');
+  const time = 'a date and time as YYYY-MM-DDTHH:MM:SSZ, or with an offset such as +02:00 and no Z';
+  for (const line of ['- fee: required, number, an amount in EUR', '- share: required, number, at least 0, a ratio, 0.07 is 7 %', '- pages: required, number', '- weight: required, number',
+    `- sent: required, text, at most 40 characters, ${time}`]) assert.ok(lines.includes(line), `${line}\n${lines.join('\n')}`);
+  const { properties } = toolSchema('loan-fee').properties.data;
+  assert.deepEqual(Object.entries(properties).map(([key, { description }]) => [key, description]),
+    [['fee', 'an amount in EUR'], ['share', 'a ratio, 0.07 is 7 %'], ['pages', undefined], ['weight', undefined], ['sent', time]]);
+});

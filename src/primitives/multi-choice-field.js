@@ -32,7 +32,8 @@ const MULTI_CHOICE_CSS = sheet(`
   [part="option"]::after {
     content: ""; flex: none; inline-size: 0.55em; block-size: 0.85em; transform: rotate(45deg);
   }
-  [part="option"][aria-selected="true"]::after { border-inline-end: 2px solid; border-block-end: 2px solid; }
+  /* The rotation does not follow the direction of the page, so the border also does not. */
+  [part="option"][aria-selected="true"]::after { border-right: 2px solid; border-bottom: 2px solid; }
   @media (forced-colors: active) {
     [part="tag"] { border-color: FieldText; }
     [part="remove"] { background: ButtonFace; color: ButtonText; border-color: ButtonText; }

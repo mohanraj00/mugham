@@ -2737,7 +2737,7 @@ test('restore of cleared rows gives no focus to a row control or to the new Grou
   top.append(bar, rows);
   body.append(top);
   try {
-    const source = { bar, view: { group: { column: 'title' } } };
+    const source = { bar, view: { group: { column: 'title' } }, text: (_, value) => value };
     const result = { groups: [{ value: 'Old first', count: 1, collapsed: false, rows: [] }] };
     bar.append(groupSelect());
     rows.append(...sourceViewRows(source, result, { width: 1 }).lines);

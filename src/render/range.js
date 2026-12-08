@@ -62,8 +62,9 @@ export function stepGrid({ minimum, maximum, step }) {
 
 export function rangeEditProblem(value, { minimum, maximum, step }, grid, [min, max]) {
   if (!Number.isFinite(value)) return t('field.range_number');
-  if (value < minimum || value > maximum) return t('field.range_outside', { minimum, maximum });
-  if (!grid.onStep(value)) return t('field.range_step', { step, minimum });
+  // A limit is a text here, because the input accepts only the raw form of a number and not the form of a locale.
+  if (value < minimum || value > maximum) return t('field.range_outside', { minimum: String(minimum), maximum: String(maximum) });
+  if (!grid.onStep(value)) return t('field.range_step', { step: String(step), minimum: String(minimum) });
   if (value < min || value > max) return t('field.range_order');
   return null;
 }

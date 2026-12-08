@@ -204,11 +204,19 @@ const CONTROL_ICONS = Object.freeze({
 const SVG = 'http://www.w3.org/2000/svg';
 
 // An icon is decoration. The control that holds it keeps the accessible name.
+// The key of an event in the reading order of node: with the direction right to left, the left key goes forward.
+export function readingKey({ key }, node) {
+  if (!['ArrowLeft', 'ArrowRight'].includes(key) || !node.matches(':dir(rtl)')) return key;
+  return key === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
+}
+
 export function icon(name) {
   if (!Object.hasOwn(ICONS, name)) throw new Error('icon not known: ' + name);
   const { node, path } = svgIcon();
   node.setAttribute('part', 'icon');
   path.setAttribute('d', ICONS[name]);
+  // This icon points forward, so it has a mirror form with the direction right to left.
+  if (name === 'send') node.setAttribute('class', 'icon forward');
   return node;
 }
 
@@ -410,6 +418,7 @@ export const BASE = sheet(`
   :is(input, textarea, select):disabled { cursor: not-allowed; opacity: 0.6; }
   .icon { inline-size: 1em; block-size: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
     stroke-linecap: round; stroke-linejoin: round; transition: transform var(--mu-motion-fast); }
+  .icon.forward:dir(rtl) { transform: scaleX(-1); }
   .copy-box { display: inline-flex; align-items: center; }
   .copy {
     font: var(--mu-type-caption); min-height: var(--mu-size-control); min-width: var(--mu-size-control); padding: 0 var(--mu-space-2); cursor: pointer;

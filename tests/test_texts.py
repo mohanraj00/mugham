@@ -66,6 +66,7 @@ class TextsTest(unittest.TestCase):
         found = texts.table_errors(table, {'src/x.js': "t('b.two'); t('Bad');", 'src/locale.js': "'a.one'"})
         self.assertEqual(found, ['texts.json: the key Bad must be <group>.<name> in lowercase words',
                                  'texts.json: the keys must be in order', 'texts.json: the key a.one has no use in src/'])
+        self.assertEqual(texts.table_errors({'a.one': 'One'}, {'src/locale.js': "['a.one']; t('a.one')"}), [])
 
 
 if __name__ == '__main__':

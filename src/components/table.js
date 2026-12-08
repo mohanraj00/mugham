@@ -5,7 +5,7 @@ import { MuElement } from '../primitives/base.js';
 import { EDGE, authorLine, controlIcon, el, setText, sheet } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { PLACE_ERRORS } from '../render/source.js';
-import { SourceView, cellText } from '../render/source-view.js';
+import { SourceView } from '../render/source-view.js';
 import { GROUP_VIEW_CSS, groupSelect, sourceViewRows } from '../render/group-view.js';
 import { checkFollowUp, followUpButton, refText } from '../render/follow-up-view.js';
 
@@ -246,11 +246,12 @@ export class MuTable extends MuElement {
     const component = refText(data.label);
     // A view row has the shown columns. The key of the row comes from the keys of the view.
     const cells = (row, rowKey) => {
-      const tds = names.map((column) => el('td', {}, cellText(row[column])));
+      const tds = names.map((column) => el('td', {}, this.#source.text(column, row[column])));
       if (!followUp) return tds;
       const value = { ...Object.fromEntries(names.map((column) => [column, row[column]])), [this.#key]: rowKey };
-      const key = refText(cellText(rowKey));
-      tds.push(el('td', { part: 'follow-up-cell' }, followUpButton(this, followUp, () => this.#slots, value, { component, row: key }, key)));
+      // The event has the raw key, and the name of the button has the key as the row shows it.
+      tds.push(el('td', { part: 'follow-up-cell' }, followUpButton(this, followUp, () => this.#slots, value, { component, row: refText(String(rowKey)) },
+        refText(String(this.#source.text(this.#key, rowKey))))));
       return tds;
     };
     this.#clear = () => {

@@ -2,9 +2,10 @@
 // with its key. A page gives its translations with setLocale. With no locale, each text is the plain English text.
 // The errors for a developer and the texts for a model have no key.
 import ENGLISH from './locale/texts.json' with { type: 'json' };
+import { checkFormat, formatter } from './format.js';
 
 const MAX_TEXT = 300;
-const OPTIONS = new Set(['texts']);
+const OPTIONS = new Set(['texts', 'timeZone']);
 const PLURALS = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
 // The labels that a component shows in the same place for different states. A person must see a different label for each state.
 const STATE_SETS = [
@@ -67,7 +68,7 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 const isPlain = (value) => isObject(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const placeholders = (text) => new Set([...text.matchAll(PLACEHOLDER)].map(([, name]) => name));
 
-// { tag, dir, texts, plural } after setLocale.
+// { tag, dir, texts, plural, format } after setLocale.
 let current = null;
 let shown = false;
 
@@ -112,8 +113,27 @@ export function textPieces(key, values = {}) {
   const plural = translated ? current.plural : ENGLISH_PLURAL;
   const text = typeof entry === 'string' ? entry : entry[plural?.select(values.count)] ?? entry.other;
   const pieces = piecesOf(text, values);
+  // A number in a translation has the form of the locale. An English text in a different locale keeps its digits.
+  if (translated) for (const piece of pieces) piece.value &&= piece.value.map((value) => (typeof value === 'number' ? current.format(value, { format: 'number' }) ?? value : value));
   if (!current) return { pieces, lang: null, dir: null };
   return translated ? { pieces, lang: current.tag, dir: current.dir } : { pieces, lang: 'en', dir: 'ltr' };
+}
+
+// The text of a value that the page or a model gave, for el() and setText(). options has the keys type, format and currency of a
+// source column or a contract field. With a locale, a number and a date have the form of the locale, with its language.
+// Each other value has its raw text, and a null value is empty.
+export function valueText(value, options = {}) {
+  shown = true;
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'boolean') return value ? t('common.yes') : t('common.no');
+  const words = current?.format(value, options) ?? null;
+  return words === null || words === String(value) ? String(value) : new KitText([{ text: words }], current.tag, current.dir, false);
+}
+
+// The same text as a string, for an element of the application. An unknown format or a currency with no code causes a TypeError.
+export function formatValue(value, options = {}) {
+  checkFormat(options);
+  return String(valueText(value, options));
 }
 
 // The message of a field, as a person sees it. kind is a kind of MESSAGES. If the message is a sentence of the kit, the result
@@ -174,6 +194,13 @@ function stateErrors(texts) {
   }))];
 }
 
+function zoneOf(timeZone) {
+  try {
+    if (typeof timeZone === 'string') return new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
+  } catch { /* The error below is the same for each zone that is not valid. */ }
+  throw new TypeError('setLocale: timeZone must be the name of a time zone, for example Europe/Berlin');
+}
+
 function tagOf(tag) {
   try {
     if (typeof tag === 'string') return new Intl.Locale(tag).toString();
@@ -182,7 +209,7 @@ function tagOf(tag) {
 }
 
 // Set the locale of the kit, before the first component shows. texts gives the translations { <key>: text }. A key with no
-// translation shows the English text. A second call before the first kit text replaces the locale and the full table.
+// translation shows the English text. timeZone gives the zone of each date and time, and the default is UTC. A second call before the first kit text replaces the locale and the full table.
 // An error refuses the full call with a TypeError.
 export function setLocale(locale, options = {}) {
   const tag = tagOf(locale);
@@ -190,7 +217,8 @@ export function setLocale(locale, options = {}) {
   if (!isObject(options)) throw new TypeError('setLocale: the options must be an object');
   const unknown = Object.keys(options).find((key) => !OPTIONS.has(key));
   if (unknown !== undefined) throw new TypeError(`setLocale: unknown option ${unknown}`);
-  const { texts: given = {} } = options;
+  const { texts: given = {}, timeZone = 'UTC' } = options;
+  const zone = zoneOf(timeZone);
   if (!isPlain(given)) throw new TypeError('setLocale: texts must be an object');
   let table;
   try {
@@ -207,7 +235,7 @@ export function setLocale(locale, options = {}) {
   if (!errors.length) errors.push(...stateErrors(texts));
   if (errors.length) throw new TypeError(`setLocale: ${errors.join('; ')}`);
   const dir = RTL_SCRIPTS.has(new Intl.Locale(tag).maximize().script) ? 'rtl' : 'ltr';
-  current = { tag, dir, texts, plural };
+  current = { tag, dir, texts, plural, format: formatter(tag, zone) };
 }
 
 // The English table, for a translation tool. docs/contracts/texts.md has the same list.

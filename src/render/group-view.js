@@ -1,7 +1,6 @@
 // Shared controls and rows for a table and a read-only grid backed by a source.
 import { t } from '../locale.js';
 import { el, sheet } from './dom.js';
-import { cellText } from './source-view.js';
 
 export const GROUP_VIEW_CSS = sheet(`
   [part="group"] { max-inline-size: 100%; }
@@ -13,6 +12,7 @@ export const GROUP_VIEW_CSS = sheet(`
   }
   [part="group-toggle"] { max-inline-size: min(100%, 16rem); font-weight: var(--mu-type-weight-strong); }
   [part="group-toggle"] > span { margin-inline-end: var(--mu-space-1); }
+  [part="group-toggle"]:dir(rtl) > [aria-hidden="true"] { display: inline-block; transform: scaleX(-1); }
   [part="group"] { scroll-margin-block: var(--mu-space-2); }
   [part="expand"], [part="group-toggle"] { scroll-margin-block: calc(var(--mu-size-control) + var(--mu-space-3)); }
   .group-row > td, .row-details > td { background: var(--mu-color-surface-subtle); }
@@ -42,7 +42,7 @@ function wideCell(columnCount, child) {
 
 function groupHeader(source, group, width, control) {
   const { value, count, collapsed } = group;
-  const label = t('table.group', { value: value === null ? t('common.no_value') : cellText(value), count });
+  const label = t('table.group', { value: value === null ? t('common.no_value') : source.text(source.view.group.column, value), count });
   const expanded = String(!collapsed);
   const button = control(value, { part: 'group-toggle', 'aria-label': label, 'aria-expanded': expanded }, () => {
     const view = source.view;
@@ -86,7 +86,7 @@ export function sourceViewRows(source, result, { columns, width, row, expandCell
     if (expandCell) {
       const open = result.expanded !== null && view.expand?.key === key;
       const id = `row-details-${index}`;
-      const name = cellText(key);
+      const name = source.text(source.columns.key, key);
       const button = control(key, { part: 'expand', 'aria-label': name ? t('table.details_name', { key: name }) : t('table.details_empty'),
         'aria-expanded': String(open), 'aria-controls': open ? id : null }, () => {
         const { expand, ...rest } = source.view;
@@ -96,7 +96,7 @@ export function sourceViewRows(source, result, { columns, width, row, expandCell
       if (open) {
         const fields = columns.filter(({ name }) => name !== source.columns.key);
         const detail = fields.length ? el('dl', { id }, ...fields.flatMap(({ name, label }) =>
-          [el('dt', {}, label), el('dd', {}, cellText(result.expanded[name]) || t('common.no_value'))])) : el('p', { id }, t('table.no_columns'));
+          [el('dt', {}, label), el('dd', {}, source.text(name, result.expanded[name]) || t('common.no_value'))])) : el('p', { id }, t('table.no_columns'));
         lines.push(el('tr', { class: 'row-details' }, wideCell(width, detail)));
       }
     }

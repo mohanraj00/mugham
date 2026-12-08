@@ -32,5 +32,5 @@ Each page gives the purpose, the API call, a minimal example, the result and the
 | [Show run steps](operations/show-run-steps.md) | `createRunSteps` |
 | [Check narration](operations/check-narration.md) | `checkNarration` |
 | [Theme a page](operations/theme-a-page.md) | `tokens.css`, `--mu-` properties |
-| [Set a locale](operations/set-a-locale.md) | `setLocale`, `kitTexts` |
+| [Set a locale](operations/set-a-locale.md) | `setLocale`, `kitTexts`, `formatValue` |
 | [Score a model](operations/score-a-model.md) | `tools/run_cases.py`, the composition cases in `cases/` |

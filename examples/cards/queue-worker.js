@@ -29,7 +29,7 @@ const SRC = [
   'actions/follow-up.js',
   'render/follow-up-view.js',
   'session.js',
-  'locale.js', 'locale/texts.json',
+  'format.js', 'locale.js', 'locale/texts.json',
   'version.js', 'replay/mark.js', 'replay/record.js', 'replay/record-v1.schema.json', 'replay/show.js',
 ];
 const CATALOG = [
@@ -45,5 +45,5 @@ const CATALOG = [
   'tabs.json', 'text-cell.json', 'text.json', 'time-field.json', 'toast.json', 'toggle-field.json', 'tooltip.json', 'upload.json',
 ];
 
-mughamOffline.serve(self, { version: 'queue-example-28', files: [...PAGE, ...EXAMPLES.map((name) => '../' + name),
+mughamOffline.serve(self, { version: 'queue-example-29', files: [...PAGE, ...EXAMPLES.map((name) => '../' + name),
   ...SRC.map((name) => '../../src/' + name), ...CATALOG.map((name) => '../../catalog/' + name)] });

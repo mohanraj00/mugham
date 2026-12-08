@@ -298,6 +298,8 @@ The page binds each source in code, with `bindSource(root, name, spec)` from `sr
 
 The column types are `text`, `number`, `date` (`YYYY-MM-DD`), `boolean` and `enum`. An `enum` column declares its values, and it sorts in the declared order. A cell is a value of its column type or `null`.
 
+On a page with a locale, a column can have a `format` for its shown text. A `number` column has `number`, `percent` or `currency`, and `currency` also needs the key `currency`, for example `{ "name": "fee", "type": "number", "format": "currency", "currency": "EUR" }`. A `date` column has `date`, and a `text` column has `date-time`. The rows, the view and each event keep the raw value. A fill cannot set a format. [Locale](../contracts/locale.md#numbers-and-dates) gives the rules.
+
 A fill names the source, the shown columns and the start view. In this guide, the table declares the operations `sort`, `filter`, `group`, `page` and `expand`. `checkView(root, value, operations)` gives an empty list for this value:
 
 <!-- source: tests/adaptive-guide.test.mjs -->

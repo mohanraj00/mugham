@@ -57,12 +57,12 @@ A contract, a part and a data field can have the optional key `deprecated`. Its 
 
 | Type | Value in a fill | Limits |
 |---|---|---|
-| `text` | A string. The kit always shows it as text, never as markup. | `max_length` is necessary. `min_length` is optional. Use `format: "name"` for a name of up to 40 characters. Start with a lower-case letter. Use lower-case letters and digits, with single underscores between groups. |
-| `number` | A number. | `minimum` and `maximum` are optional. |
-| `integer` | An integer. | `minimum` and `maximum` are optional. |
+| `text` | A string. The kit always shows it as text, never as markup. | `max_length` is necessary. `min_length` is optional. Use `format: "name"` for a name of up to 40 characters. Start with a lower-case letter. Use lower-case letters and digits, with single underscores between groups. Use `format: "date-time"` for a date and time with an offset. The fill check does not read this time. |
+| `number` | A number. | `minimum` and `maximum` are optional. `format` is optional: `number`, `percent` (0.07 is 7 %) or `currency`. `currency` is the code of 3 capital letters, only and always with the format `currency`. [Numbers and dates](../../docs/contracts/locale.md#numbers-and-dates) gives the rules. |
+| `integer` | An integer. | The same keys as `number`. |
 | `number-or-pair` | A finite number or an array of two finite numbers. | A field of this type can be editable. |
 | `boolean` | `true` or `false`. | |
-| `date` | A calendar date as `YYYY-MM-DD`. | The date must exist. |
+| `date` | A calendar date as `YYYY-MM-DD`. | The date must exist. `format: "date"` is optional and changes nothing: each date has this format. |
 | `enum` | One string from `values`. | |
 | `list` | An array of items. An item is a scalar field, a record or a component field. | `max_items` is necessary. Use `min_items` for a lower limit and `unique_items` to require distinct items. An optional list of text items can state `columns_of: {field, skip}`, where `field` names a `source` field and `skip` is 0 or 1. Then the list goes only with that field, and it has one item for each source column after the first `skip` columns. For example, a `chart` gives one series label for each column after the first. |
 | `record` | An object with the scalar fields declared in `fields`. | For list items only. Include each required field. Each key must be in `fields`. |

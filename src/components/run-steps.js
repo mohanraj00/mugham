@@ -95,7 +95,7 @@ export class MuRunSteps extends MuWorkList {
     dt { font: var(--mu-type-caption); }
     dt:not(:first-child), p + dl { margin-block-start: var(--mu-space-2); }
     p, pre { white-space: pre-wrap; }
-    pre { font: var(--mu-type-code); }
+    pre { font: var(--mu-type-code); direction: ltr; }
     @media (forced-colors: active) {
       [part="toggle"] { color: ButtonText; background: ButtonFace; border-color: ButtonText; }
       [part="panel"] { color: CanvasText; background: Canvas; border-color: CanvasText; }

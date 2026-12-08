@@ -279,6 +279,8 @@ export function contractDiagnostics(contract, catalog) {
     if ((field.min_length ?? 0) > (field.max_length ?? Infinity)) errors.push(diagnostic(path, 'invalid-limits', 'min_length is more than max_length'));
     if ((field.min_items ?? 0) > (field.max_items ?? Infinity)) errors.push(diagnostic(path, 'invalid-limits', 'min_items is more than max_items'));
     if ((field.minimum ?? -Infinity) > (field.maximum ?? Infinity)) errors.push(diagnostic(path, 'invalid-limits', 'minimum is more than maximum'));
+    if (field.format === 'currency' && !own(field, 'currency')) errors.push(diagnostic(path + '.currency', 'missing-required', 'the format currency needs a currency code'));
+    if (field.format !== 'currency' && own(field, 'currency')) errors.push(diagnostic(path + '.currency', 'conflicting-fields', 'only the format currency has a currency code'));
   }
   for (const [key, field] of Object.entries(contract.data)) {
     if (!own(field, 'columns_of')) continue;

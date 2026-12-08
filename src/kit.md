@@ -180,9 +180,9 @@ Binds an opaque session value on a node of the page, for example the id of the p
 
 `showReplay(parent, record, { theme, session, components })` from `src/replay/show.js` shows a record read-only. It calls no fetch of the page, and no event of the replay reaches the page. It is not an export of `kit.js`, because it needs a browser to load. [Replay](../docs/contracts/replay.md) gives the rules.
 
-## `setLocale(locale, { texts } = {})` and `kitTexts()`
+## `setLocale(locale, { texts, timeZone } = {})`, `kitTexts()` and `formatValue(value, { type, format, currency } = {})`
 
-`setLocale` sets the language of the kit texts and their translations. It does not change the `lang` attribute of the document. Call it before `define` and `createRunSteps`. A second call before the first kit text replaces the full table. A key with no translation shows the English text. An error in the table causes a `TypeError`, and the kit keeps no part of the table. `kitTexts` gives the English table. The two functions are experimental. [Set a locale](../docs/guides/operations/set-a-locale.md) shows the call, and [Locale](../docs/contracts/locale.md) gives the rules.
+`setLocale` sets the language of the kit texts and their translations. It does not change the `lang` attribute of the document. Call it before `define` and `createRunSteps`. A second call before the first kit text replaces the full table. A key with no translation shows the English text. An error in the table causes a `TypeError`, and the kit keeps no part of the table. `kitTexts` gives the English table. `timeZone` is the time zone of each date and time, and the default is `UTC`. `formatValue` gives a value in the form of the locale as a string, for an element of the application. `format` is `number`, `percent`, `currency`, `date` or `date-time`. With no locale, the result is the raw text. An unknown format, or the format `currency` with no code, causes a `TypeError`. The three functions are experimental. [Set a locale](../docs/guides/operations/set-a-locale.md) shows the call, and [Locale](../docs/contracts/locale.md) gives the rules.
 
 ## `validateFill(value, { values, bound } = {})`
 
