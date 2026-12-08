@@ -17,6 +17,12 @@ const itinerary = [['Ferry', '2026-12-13', 'Reedwatch Pier'], ['Shuttle', '2026-
 const bookings = [['Pier ferry seat', 'reserved'], ['Basin shuttle seat', 'held']];
 const energy = [['2026-12-14', '9', '2'], ['2026-12-15', '12', '3']];
 const totals = [['Total use', '21', 'kWh'], ['Standby use', '5', 'kWh']];
+const orders = [['WO-A', 'Check pump', 'Sedge Court', 'water'], ['WO-B', 'Check lamp', 'Flint Yard', 'electrical']];
+const groups = ['water (1 row)', 'electrical (1 row)'];
+const parts = [['Pump seal', 'in stock'], ['Lamp cover', 'on order']];
+const schedule = [['2026-12-15', 'Early', 'North bank'], ['2026-12-16', 'Late', 'South bank']];
+const meals = [['2026-12-15', 'Lentil and leek stew'], ['2026-12-16', 'Oat and squash bake']];
+const shopping = [['Leeks', 'produce'], ['Oats', 'dry goods']];
 const ownPage = 'examples/cookbook/own-page.html';
 export const ownPageRefusal = {
   path: 'compose', code: 'fixed-region', hint: 'Use one of these names: desk-overview.',
@@ -116,6 +122,59 @@ export const expectations = {
         other: { selected: 'table', tables: { 'Daily energy': energy } } },
       'decline-switch': decline('The monitor cannot switch off devices.'),
       'decline-price': decline('The monitor has no information on this request.', true),
+    },
+  },
+  'field-service': {
+    prefix: 'field', chapter: '04-field-service', defaultTitle: 'Dispatch note', fixed: 'This preview uses a sample service shift.',
+    components: ['card', 'plan', 'stack', 'grid', 'table', 'card-grid'],
+    refusal: {
+      sample: 'dispatch-overview', code: 'fixed-region', path: 'compose',
+      message: 'a tree cannot name the fixed region dispatch-info',
+      hint: 'Use one of these names: dispatch-board.',
+      excerpt: '  "compose": "dispatch-info",',
+    },
+    common: [
+      ['dispatch-overview', (tree) => {
+        const [table, grid] = tree.root.children;
+        tree.root = grid;
+        grid.children[1] = { component: 'stack', version: '1.1.0', data: { label: 'Work' }, children: [table] };
+      }, 'child-not-permitted'],
+      ['open-orders', (tree) => { tree.root.data.source.view.group.column = 'floor'; }, 'unknown-column'],
+    ],
+    answers: {
+      'waiting-for-parts': note('Waiting for parts', 'Waiting for parts means the work must wait until a part is available.'),
+      'request-part': { level: 'arrange', tasks: ['Find the part in the parts list.', 'Give the part name and the work order to the dispatcher.'] },
+      parts: { level: 'compose', grids: { Parts: parts } },
+      'open-orders': { level: 'compose', tables: { 'Open work orders': orders }, groups },
+      'dispatch-overview': { level: 'compose', tables: { 'Open work orders': orders, 'Technician schedule': schedule }, groups, grids: { Parts: parts } },
+      'decline-close': decline('The desk cannot close a work order.'),
+      'decline-arrival': decline('The desk has no information on this request.', true),
+    },
+  },
+  'meal-planner': {
+    prefix: 'meal', chapter: '05-meal-planner', defaultTitle: 'Weekly plan note', fixed: 'This preview uses a sample week.',
+    components: ['card', 'card-grid', 'tabs', 'table'],
+    refusal: {
+      sample: 'substitutions', code: 'unknown-region', path: 'arrange', message: 'no region has the name ingredients',
+      hint: 'Use a declared region.',
+      excerpt: '  "arrange": "ingredients",',
+    },
+    common: [
+      ['substitutions', (fill) => { fill.arrange = 'shopping'; }, 'not-allowed-value'],
+      ['shopping-tip', (fill) => { fill.items.push(fill.items[0]); }, 'too-many'],
+    ],
+    answers: {
+      serving: note('Serving', 'A serving is the amount of food for one person.'),
+      'shopping-tip': { level: 'arrange', titles: ['Shopping list check'], region: 'shopping',
+        text: 'Check the kitchen for an item before you add it to the shopping list.' },
+      substitutions: { level: 'arrange', titles: ['Shopping list check'], region: 'substitutions', keepRegion: 'shopping',
+        grids: { 'Lentil substitutions': [['Chickpeas'], ['White beans']] } },
+      week: { level: 'compose', tables: { 'Weekly plan': meals } },
+      'meal-tabs': { level: 'compose', selected: 'week', tables: { 'Weekly plan': meals },
+        other: { selected: 'shopping', tables: { 'Shopping list': shopping } } },
+      'default-view': { ...note('Weekly plan note', 'Use the weekly plan to choose meals.'), default: true },
+      'decline-order': decline('The planner cannot order groceries.'),
+      'decline-cook-time': decline('The planner has no information on this request.', true),
     },
   },
 };

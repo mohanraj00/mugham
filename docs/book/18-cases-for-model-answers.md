@@ -125,7 +125,7 @@ for (const [variant, { case_score, check_score }] of Object.entries(scores)) {
 
 A common error is to read a check score as if it were a case score. In the refused run, four checks pass. The report still gives the case result `fail`. The source requirement is one reason. The answer asks for a shelf instead of giving a due date, and the check for the due column fails. The book test compares both scores, the failed checks, and the exact source error. Read the check details before you decide which rule or which output to change.
 
-A case only scores the checks it lists. Keep a case that should pass and a fixed answer that should fail to show what those checks cover. Use the [case format and report reference](../../cases/README.md) to add other questions and requirements. The [prompt cookbook](../cookbook/README.md) gives full system prompts and more cases for three products.
+A case only scores the checks it lists. Keep a case that should pass and a fixed answer that should fail to show what those checks cover. Use the [case format and report reference](../../cases/README.md) to add other questions and requirements. The [prompt cookbook](../cookbook/README.md) gives full system prompts and more cases for five products.
 
 ## What you know now
 

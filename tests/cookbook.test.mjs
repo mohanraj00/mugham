@@ -83,11 +83,11 @@ function valuesAtNodes(nodes, values) {
   }));
 }
 
-test('all three products have a linked chapter and a common set of expectations', () => {
+test('all five products have a linked chapter and a common set of expectations', () => {
   const readme = read('docs/cookbook/README.md');
-  assert.equal(Object.keys(products).length, 3);
+  assert.equal(Object.keys(products).length, 5);
   assert.deepEqual(Object.keys(expectations), Object.keys(products));
-  assert.equal(new Set(Object.values(expectations).map(({ refusal }) => refusal.code)).size, 3);
+  assert.equal(new Set(Object.values(expectations).map(({ refusal }) => refusal.code)).size, 5);
   assert.ok(readme.includes('No run of a system prompt on a model made them.'));
   for (const { chapter } of Object.values(expectations)) assert.ok(readme.includes('](' + chapter + '.md)'));
   for (const [name, { chapter }] of Object.entries(expectations)) {
@@ -411,7 +411,7 @@ test('the case runner passes all cookbook cases with its fixed command', () => {
     '--label', 'cookbook-fixtures', ...selected], { cwd: root, encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr || run.stdout);
   const { summary, cases } = JSON.parse(run.stdout);
-  assert.deepEqual(summary.cases, { pass: 22, fail: 0, error: 0, skip: 0 });
+  assert.deepEqual(summary.cases, { pass: 37, fail: 0, error: 0, skip: 0 });
   assert.equal(summary.case_score, 1);
   assert.equal(summary.check_score, 1);
   assert.deepEqual(cases.map(({ name }) => name).sort(), names.slice().sort());

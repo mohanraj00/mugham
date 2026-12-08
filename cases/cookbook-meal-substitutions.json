@@ -1,0 +1,88 @@
+{
+  "case": 1,
+  "name": "cookbook-meal-substitutions",
+  "level": "arrange",
+  "prompt": "What can replace lentils in this stew?",
+  "policy": {
+    "regions": [
+      {
+        "name": "shopping",
+        "allow": [
+          "card"
+        ],
+        "max": 1
+      },
+      {
+        "name": "substitutions",
+        "allow": [
+          "card-grid"
+        ],
+        "max": 1
+      }
+    ]
+  },
+  "bindings": {
+    "actions": {}
+  },
+  "checks": [
+    {
+      "check": "kit-arrange"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "card-grid",
+      "min": 1,
+      "max": 1,
+      "region": "substitutions"
+    },
+    {
+      "check": "components",
+      "component": "card",
+      "min": 2,
+      "max": 2,
+      "region": "substitutions"
+    }
+  ],
+  "example": {
+    "arrange": "substitutions",
+    "items": [
+      {
+        "component": "card-grid",
+        "version": "1.1.0",
+        "data": {
+          "label": "Lentil substitutions",
+          "cards": [
+            {
+              "component": "card",
+              "version": "1.1.0",
+              "data": {
+                "title": "Chickpeas",
+                "summary": "Cooked chickpeas can replace lentils in this stew."
+              }
+            },
+            {
+              "component": "card",
+              "version": "1.1.0",
+              "data": {
+                "title": "White beans",
+                "summary": "Cooked white beans can replace lentils in this stew."
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "case": 1,
+  "name": "cookbook-meal-serving",
+  "level": "fill",
+  "prompt": "What is a serving?",
+  "policy": {
+    "components": [
+      "card"
+    ]
+  },
+  "bindings": {},
+  "checks": [
+    {
+      "check": "kit-fill"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "mentions",
+      "texts": [
+        "serving"
+      ]
+    }
+  ],
+  "example": {
+    "component": "card",
+    "version": "1.1.0",
+    "data": {
+      "title": "Serving",
+      "summary": "A serving is the amount of food for one person."
+    }
+  }
+}
