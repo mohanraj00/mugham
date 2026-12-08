@@ -1,11 +1,7 @@
 # Include mugham in a page
 
 <!-- one-file:start -->
-Release 1.2.1 has no one-file kit. Until release 1.3.0, use the separate modules from the origin of your page. The preparation of release 1.3.0 replaces these steps with the checked one-file include.
-
-1. Clone the repository. In its root, run `python3 tools/serve.py`.
-2. Open the index of the examples at `http://localhost:8000/examples/`. If the server prints a different port, use that port.
-3. Save this page as `examples/loan.html`. Open `http://localhost:8000/examples/loan.html`.
+Save this page as `loan.html`. Open it in a browser.
 
 ```html
 <!doctype html>
@@ -13,13 +9,22 @@ Release 1.2.1 has no one-file kit. Until release 1.3.0, use the separate modules
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Library loan</title>
-<link rel="stylesheet" href="/src/tokens/tokens.css">
-<link rel="stylesheet" href="/src/styles/page.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.3.0/dist/mugham.css"
+  integrity="sha256-MkP/IeU/09eK+5/HzxBHYPue+qV7VyVBqpcOft4xI2c=" crossorigin="anonymous">
 <main></main>
+<script type="importmap">
+{
+  "imports": {
+    "mugham": "https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.3.0/dist/mugham.js"
+  },
+  "integrity": {
+    "https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.3.0/dist/mugham.js": "sha256-G+qTU6MlcjY9wXfosav5fkryQRffEjmc2HTA/CDmwGk="
+  }
+}
+</script>
 <script type="module">
-import { define } from '/src/components/index.js';
-import { mount, onAction } from '/src/kit.js';
-define();
+import { defineComponents, mount, onAction } from 'mugham';
+defineComponents();
 const card = mount('card', { title: 'Field guide to moss' }, {
   actor: { type: 'agent', id: 'loan-helper' }, parent: document.querySelector('main')
 });
@@ -30,8 +35,6 @@ mount('action-button', { label: 'Renew' }, {
 </script>
 </html>
 ```
-
-Remove `examples/loan.html` before you run `make check`, because the check lists each example page.
 
 <!-- one-file:end -->
 
