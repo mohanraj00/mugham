@@ -1,0 +1,79 @@
+{
+  "case": 1,
+  "name": "cookbook-library-check-renewal",
+  "level": "arrange",
+  "prompt": "How can I check which loans I can renew?",
+  "policy": {
+    "regions": [
+      {
+        "name": "desk-answer",
+        "allow": [
+          "card",
+          "action-button"
+        ],
+        "max": 2
+      }
+    ]
+  },
+  "bindings": {
+    "actions": {
+      "check-renewal": {
+        "tool": "desk.check_renewal",
+        "label": "Check renewal options",
+        "description": "Checks which loans can be renewed."
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-arrange"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "card",
+      "min": 1,
+      "max": 1,
+      "region": "desk-answer"
+    },
+    {
+      "check": "actions",
+      "require": [
+        "check-renewal"
+      ]
+    }
+  ],
+  "example": {
+    "arrange": "desk-answer",
+    "items": [
+      {
+        "component": "card",
+        "version": "1.1.0",
+        "data": {
+          "title": "Renewal options",
+          "summary": "Select Check renewal options. The check leaves the due dates as they are."
+        }
+      },
+      {
+        "component": "action-button",
+        "version": "1.0.0",
+        "data": {
+          "label": "Check renewal options",
+          "description": "Checks which loans can be renewed."
+        },
+        "action": "check-renewal"
+      }
+    ]
+  }
+}

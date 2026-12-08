@@ -1,0 +1,79 @@
+{
+  "case": 1,
+  "name": "cookbook-trip-later-departure",
+  "level": "arrange",
+  "prompt": "Can I change to the later departure?",
+  "policy": {
+    "regions": [
+      {
+        "name": "trip-answer",
+        "allow": [
+          "card",
+          "plan",
+          "action-button"
+        ],
+        "max": 2
+      }
+    ]
+  },
+  "bindings": {
+    "actions": {
+      "later-departure": {
+        "tool": "trip.change_departure",
+        "label": "Select later departure",
+        "description": "Changes the departure to the later option."
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-arrange"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "card",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "check": "actions",
+      "require": [
+        "later-departure"
+      ]
+    }
+  ],
+  "example": {
+    "arrange": "trip-answer",
+    "items": [
+      {
+        "component": "card",
+        "version": "1.1.0",
+        "data": {
+          "title": "Later departure",
+          "summary": "The planner asks for confirmation before it requests a departure change."
+        }
+      },
+      {
+        "component": "action-button",
+        "version": "1.0.0",
+        "data": {
+          "label": "Select later departure",
+          "description": "Changes the departure to the later option."
+        },
+        "action": "later-departure"
+      }
+    ]
+  }
+}

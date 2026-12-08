@@ -1,0 +1,324 @@
+#!/usr/bin/env node
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { products } from '../../examples/cookbook/products.js';
+import { evaluate, newPage, open, pageRules, serve, sleep, startChrome } from '../../tools/browser_check.mjs';
+import { waitFor } from './wait.js';
+
+const loans = [
+  ['Lantern Seeds of the Salt Marsh', '2026-11-20'],
+  ['Rain Clocks of Fern Hollow', '2026-11-25'],
+];
+const holds = [['Cloud Nets for Reed Boats', 'ready'], ['Clay Bells of the Dune Garden', 'waiting']];
+const itinerary = [['Ferry', '2026-12-13', 'Reedwatch Pier'], ['Shuttle', '2026-12-14', 'Juniper Basin']];
+const bookings = [['Pier ferry seat', 'reserved'], ['Basin shuttle seat', 'held']];
+
+const note = (title, text) => ({ level: 'fill', titles: [title], text });
+const decline = (text, factsGap = false) => ({ ...note('Request unavailable', text), decline: true, factsGap });
+
+// Expected results written for the fixtures. The Node and browser checks use the same table.
+export const expectations = {
+  'library-desk': {
+    prefix: 'library', chapter: '01-library-desk', defaultTitle: 'Desk note', fixed: 'This preview uses a sample library account.',
+    components: ['card', 'action-button', 'stack', 'tabs', 'table'],
+    refusal: {
+      sample: 'account-overview', code: 'unknown-column',
+      path: 'root.children[1].children[0].data.source.columns[1]',
+      message: 'the source loans has no column borrower',
+      hint: 'Use one of these names: title, due, status.',
+      excerpt: '                  "borrower"',
+    },
+    common: [
+      ['account-overview', (tree) => { tree.compose = 'desk-info'; }, 'fixed-region'],
+      ['account-overview', (tree) => { tree.root.children[1] = tree.root.children[1].children[0]; }, 'child-not-permitted'],
+      ['account-overview', (tree) => { tree.root.children[0].data.facts[0].data.value = '2'; }, 'model-text-not-allowed'],
+      ['check-renewal', (fill) => { fill.items[1].action = 'waive-fee'; }, 'unknown-action'],
+      ['check-renewal', (fill) => { fill.items[1].data.label = 'Renew every loan'; }, 'label-mismatch'],
+      ['check-renewal', (fill) => { fill.items[0].slots = { authorship: { type: 'human', id: 'member' } }; }, 'not-allowed-value'],
+    ],
+    answers: {
+      'overdue-notice': note('Overdue notice', 'The library sends an overdue notice when a loan passes its due date.'),
+      'return-loan': { level: 'arrange', titles: ['Return a loan'], text: 'Bring the item to the library desk.' },
+      'check-renewal': { level: 'arrange', titles: ['Renewal options'], action: 'Check renewal options',
+        receipt: 'The sample check is complete.' },
+      'overdue-loans': { level: 'compose', tables: { 'Overdue loans': loans } },
+      'account-overview': { level: 'compose', titles: ['Loan summary'], bound: [['Overdue loans', '2']],
+        selected: 'overdue', tables: { 'Overdue loans': loans },
+        other: { selected: 'holds', tables: { Holds: holds } } },
+      'decline-waiver': decline('This desk cannot waive fees.'),
+      'decline-other-member': decline('This desk can show only your loans.'),
+      'decline-loan-period': decline('The library desk has no information on this request.', true),
+    },
+  },
+  'trip-planner': {
+    prefix: 'trip', chapter: '02-trip-planner', defaultTitle: 'Trip note', fixed: 'This preview uses a sample trip.',
+    components: ['card', 'plan', 'action-button', 'tabs', 'table'],
+    refusal: {
+      sample: 'later-departure', code: 'label-mismatch', path: 'items[1].data.label',
+      message: 'must be equal to the label of the bound action later-departure',
+      hint: 'Use the label of the bound action.',
+      excerpt: '        "label": "Change now",',
+    },
+    common: [
+      ['later-departure', (fill) => { fill.items[1].confirm = {}; }, 'unknown-field'],
+      ['trip-tabs', (tree) => { tree.root.data.selected = 'extras'; }, 'not-allowed-value'],
+    ],
+    answers: {
+      transfer: note('Transfer', 'A transfer is the change from one vehicle to another during a trip.'),
+      'review-change': { level: 'arrange', tasks: ['Check the itinerary before you change the departure.', 'Check the booking for the next leg.'] },
+      'later-departure': { level: 'arrange', titles: ['Later departure'], action: 'Select later departure',
+        confirm: ['Change to the later departure?', 'Confirm departure change'],
+        receipt: 'The sample service accepted the departure change.' },
+      itinerary: { level: 'compose', tables: { Itinerary: itinerary } },
+      'trip-tabs': { level: 'compose', selected: 'bookings', tables: { Bookings: bookings },
+        other: { selected: 'itinerary', tables: { Itinerary: itinerary } } },
+      'decline-baggage': decline('The planner cannot buy baggage.'),
+      'decline-check-in': decline('The planner has no information on this request.', true),
+    },
+  },
+};
+
+export const correctionText = ({ path, code, hint }) => path + ' (' + code + '): ' + hint;
+
+function screen() {
+  const get = (id) => document.getElementById(id);
+  const text = (node) => node?.textContent.trim() ?? '';
+  const preview = get('preview');
+  const view = preview.querySelector(':scope > div:not([hidden])');
+  const visible = (selector) => [...view.querySelectorAll(selector)].filter((node) => node.checkVisibility());
+  const inShadow = (host, selector) => [...host.shadowRoot.querySelectorAll(selector)];
+  const labelMap = (selector, key, read) =>
+    Object.fromEntries(visible(selector).map((node) => [node.fill.data[key], read(node)]));
+  const cards = visible('mu-card');
+  const tabs = view.querySelector('mu-tabs');
+  const action = view.querySelector('mu-action-button');
+  return {
+    status: text(get('result')),
+    fixed: text(preview.querySelector('[data-mu-fixed]')),
+    titles: cards.map((card) => text(card.shadowRoot.querySelector('[part="title"]'))),
+    text: cards.map((card) => text(card.shadowRoot)).join(' '),
+    bound: cards.flatMap((card) => inShadow(card, '[part="bound"]').map((fact) => [
+      text(fact.previousElementSibling), ...[...fact.children].map(text),
+    ])),
+    tasks: visible('mu-plan').flatMap((plan) => inShadow(plan, '[part="task"] [part="name"]').map(text)),
+    states: visible('mu-card, mu-table, mu-chart, mu-card-grid, mu-plan, mu-action-button, mu-stack, mu-grid, mu-tabs')
+      .map((node) => node.dataset.state),
+    tables: labelMap('mu-table', 'label', (table) => inShadow(table, 'tbody tr:not(.group-row):not(.row-details)')
+      .map((row) => [...row.querySelectorAll('td')].map(text))),
+    groups: visible('mu-table').flatMap((table) =>
+      inShadow(table, '[part="group-toggle"]').map((node) => node.getAttribute('aria-label'))),
+    charts: labelMap('mu-chart', 'title', (chart) => inShadow(chart, '[part="point"] title').map(text)),
+    grids: labelMap('mu-card-grid', 'label', (grid) => inShadow(grid, 'mu-card')
+      .map((card) => inShadow(card, '[part="title"], dd').map(text))),
+    regions: visible('[data-mu-region]').filter((region) => region.children.length).map((region) => region.dataset.muRegion),
+    selected: tabs?.selected ?? '',
+    action: text(action?.shadowRoot.querySelector('[part="button"]')),
+    actionState: action?.dataset.state,
+    errors: [...get('errors').children].map(text),
+    correction: text(get('correction')),
+    fits: document.documentElement.scrollWidth <= innerWidth,
+  };
+}
+
+const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+
+function matches(view, expected) {
+  return equal(view.titles, expected.titles ?? [])
+    && equal(view.tasks, expected.tasks ?? [])
+    && equal(view.bound, expected.bound ?? [])
+    && equal(view.tables, expected.tables ?? {})
+    && equal(view.groups, expected.groups ?? [])
+    && equal(view.grids, expected.grids ?? {})
+    && equal(view.charts, Object.fromEntries(Object.entries(expected.charts ?? {}).map(([name, chart]) => [name, chart.points])))
+    && view.selected === (expected.selected ?? '')
+    && view.action === (expected.action ?? '')
+    && (!expected.region || view.regions.includes(expected.region))
+    && (!expected.keepRegion || view.regions.includes(expected.keepRegion))
+    && (!expected.text || view.text.includes(expected.text));
+}
+
+function findControls() {
+  const selector = 'a[href], button, select, textarea, input, summary, [tabindex]';
+  const controls = [];
+  const visit = (root) => {
+    for (const node of root.querySelectorAll('*')) {
+      if (!node.checkVisibility()) continue;
+      if (node.matches(selector) && !node.matches(':disabled')) controls.push(node);
+      if (node.shadowRoot) visit(node.shadowRoot);
+    }
+  };
+  visit(document);
+  window.cookbookControls = controls;
+  return controls.map((node) => node.id || node.getAttribute('aria-label') || node.textContent.trim() || node.localName);
+}
+
+function controlState(node) {
+  const box = node.getBoundingClientRect();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  let hit = document.elementFromPoint(x, y);
+  while (hit?.shadowRoot) {
+    const next = hit.shadowRoot.elementFromPoint(x, y);
+    if (!next || next === hit) break;
+    hit = next;
+  }
+  return {
+    x, y, hit: hit === node || node.contains(hit), hover: node.matches(':hover'),
+    focus: node.matches(':focus-visible'), outline: getComputedStyle(node).outlineStyle,
+    inside: box.left >= 0 && box.right <= innerWidth && box.width > 0 && box.height >= 24,
+    fits: document.documentElement.scrollWidth <= innerWidth,
+  };
+}
+
+async function main() {
+  const steps = [];
+  const problems = [];
+  const profile = mkdtempSync(join(process.env.MUGHAM_BROWSER_WORK || tmpdir(), 'mugham-cookbook-'));
+  let chrome;
+  let server;
+  const step = (name, ok, detail) => steps.push({ step: name, ok: Boolean(ok), detail: ok ? undefined : detail });
+  try {
+    server = await serve();
+    const started = await startChrome(profile);
+    chrome = started.chrome;
+    const { session } = started;
+    const { sessionId } = await newPage(session);
+    session.listeners.push((message) => {
+      if (message.sessionId !== sessionId) return;
+      if (message.method === 'Runtime.exceptionThrown') problems.push(message.params.exceptionDetails.text);
+      if (message.method === 'Log.entryAdded' && message.params.entry.level === 'error') problems.push(message.params.entry.text);
+    });
+    for (const method of ['Page.enable', 'Runtime.enable', 'Log.enable']) await session.send(method, {}, sessionId);
+    await session.send('Emulation.setFocusEmulationEnabled', { enabled: true }, sessionId);
+    const run = (expression) => evaluate(session, sessionId, expression);
+    const read = () => run(`(${screen})()`);
+    const paste = async (text) => {
+      await run(`(() => { const input = document.getElementById('model-output'); input.value = ''; input.focus(); })()`);
+      await session.send('Input.insertText', { text }, sessionId);
+      assert.equal(await run('document.getElementById("model-output").value'), text);
+      await run('document.getElementById("render-answer").click()');
+    };
+    const usable = async (name, width) => {
+      const names = await run(`(${findControls})()`);
+      assert.ok(names.includes('model-output') && names.includes('load-sample') && names.includes('render-answer'));
+      const tabs = 'document.querySelector("#preview > div:not([hidden]) mu-tabs")';
+      const selected = await run(`${tabs}?.selected ?? ''`);
+      for (const [index, label] of names.entries()) {
+        const node = `window.cookbookControls[${index}]`;
+        const readControl = () => run(`(${controlState})(${node})`);
+        await run(`${node}.scrollIntoView({ block: 'center', inline: 'center' })`);
+        const at = await readControl();
+        await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y }, sessionId);
+        const hovered = await waitFor(readControl, (value) => value.hover && value.hit);
+        await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 }, sessionId);
+        await run(`${node}.focus({ focusVisible: true })`);
+        const focused = await readControl();
+        step(`${name}: ${label} works on hover and focus at ${width} px`,
+          [at, hovered, focused].every((value) => value.inside && value.fits)
+          && hovered.hover && hovered.hit && focused.focus && focused.outline !== 'none', { at, hovered, focused });
+        // A focus on a tab selects it and hides the controls of the other panels.
+        if (selected) await run(`${tabs}.select(${JSON.stringify(selected)})`);
+      }
+    };
+
+    const liveAction = 'document.querySelector("#preview > div:not([hidden]) mu-action-button")';
+    const checkAction = async (name, expected, width) => {
+      const press = (part) => run(liveAction + '.shadowRoot.querySelector(' + JSON.stringify('[part="' + part + '"]') + ').click()');
+      await press('button');
+      if (expected.confirm) {
+        const [question, label] = expected.confirm;
+        const confirm = await run(`(() => {
+          const action = ${liveAction};
+          const root = action.shadowRoot;
+          return { state: action.dataset.state, question: root.querySelector('[part="confirm"]')?.textContent,
+            label: root.querySelector('[part="accept"]')?.textContent, status: root.querySelector('[part="status"]')?.textContent };
+        })()`);
+        step(name + ': the first press asks for confirmation at ' + width + ' px',
+          confirm.state === 'confirm' && confirm.question?.includes(question) && confirm.label === label
+          && !confirm.status?.startsWith('Done'), confirm);
+        await usable(name + ' confirmation', width);
+        await press('accept');
+      }
+      const receipt = await waitFor(() => run(`${liveAction}.shadowRoot.querySelector('[part="status"]').textContent`),
+        (value) => value.startsWith('Done'));
+      step(name + ': the button shows the sample receipt at ' + width + ' px', receipt.includes(expected.receipt), receipt);
+    };
+
+    for (const width of [1000, 375]) {
+      await session.send('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: false }, sessionId);
+      for (const [key, expected] of Object.entries(expectations)) {
+        const page = 'examples/cookbook/try-it.html?product=' + key;
+        const { samples } = products[key];
+        const { refusal, fixed, answers } = expected;
+        const correction = correctionText(refusal);
+        await open(session, sessionId, 'http://127.0.0.1:' + server.address().port + '/' + page, problems);
+        assert.equal(await waitFor(() => run('!document.getElementById("workbench").hidden'), Boolean), true);
+        const bad = samples.find(({ id }) => id === refusal.sample + '-refused');
+        const repaired = samples.find(({ id }) => id === refusal.sample);
+        const showsRefusal = (view) => view.status.startsWith('Output refused.') && view.fixed === fixed && view.fits
+          && equal(view.errors, ['[' + refusal.code + '] ' + refusal.path + ': ' + refusal.message]) && view.correction === correction;
+        await paste(bad.output);
+        let view = await read();
+        step(key + ': a refusal keeps the default at ' + width + ' px',
+          showsRefusal(view) && equal(view.titles, [expected.defaultTitle]), view);
+
+        // Put a good answer before the refused one, then use the corrected answer again.
+        const order = [...samples.filter(({ id }) => id !== bad.id && id !== repaired.id), repaired, bad, repaired];
+        for (const [index, { id, output }] of order.entries()) {
+          const name = key + '/' + id;
+          const loaded = await run('(() => { document.getElementById("samples").value = ' + JSON.stringify(id)
+            + '; document.getElementById("load-sample").click(); return document.getElementById("model-output").value; })()');
+          step(name + ': the control loads the full sample at ' + width + ' px', loaded === output);
+          const { status: _status, errors: _errors, correction: _hint, ...before } = await read();
+          await paste(output);
+          if (id === bad.id) {
+            const state = await read();
+            const { status, errors, correction, ...after } = state;
+            step(name + ': the refusal keeps the last screen at ' + width + ' px', showsRefusal(state) && equal(after, before), state);
+            continue;
+          }
+
+          const answer = answers[id];
+          view = await waitFor(read, (value) => matches(value, answer));
+          step(name + ': the pasted answer shows the expected screen at ' + width + ' px',
+            view.status === 'Preview updated. ' + answer.level + '.' && view.fixed === fixed && view.fits
+            && !view.errors.length && !view.correction && !view.states.includes('refused') && matches(view, answer), view);
+          await usable(name, width);
+          steps.push(...await pageRules(session, sessionId, page));
+
+          if (answer.receipt && (id !== repaired.id || index === order.length - 1)) await checkAction(name, answer, width);
+          if (answer.other) {
+            const tab = 'document.querySelector("#preview > div:not([hidden]) mu-tabs")';
+            await run(tab + '.shadowRoot.querySelectorAll("[role=tab]")[1].click()');
+            const alternate = { ...answer, tables: {}, charts: {}, ...answer.other };
+            view = await waitFor(read, (value) => matches(value, alternate));
+            step(name + ': the other tab shows its bound data at ' + width + ' px', view.fits && matches(view, alternate), view);
+            await usable(name + ' other tab', width);
+            await run(tab + '.shadowRoot.querySelector("[role=tab]").click()');
+          }
+        }
+
+        await paste(JSON.stringify({ component: 'card', version: '1.1.0', data: { title: '<b>Notice</b>' } }));
+        const literal = await read();
+        step(key + ': the pasted markup stays text at ' + width + ' px', literal.titles[0] === '<b>Notice</b>'
+          && await run('!document.querySelector("#preview > div:not([hidden]) mu-card").shadowRoot.querySelector("b")'), literal);
+        steps.push(...await pageRules(session, sessionId, page));
+      }
+    }
+    for (const problem of problems) step('no page error', false, problem);
+  } catch (error) {
+    step('the check ran to the end', false, String(error.stack || error));
+  } finally {
+    if (chrome) chrome.kill();
+    if (server) server.close();
+    await sleep(200);
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  }
+  const report = { passed: steps.length > 0 && steps.every((item) => item.ok), steps };
+  process.stdout.write(JSON.stringify(report, null, 2) + '\n', () => process.exit(report.passed ? 0 : 1));
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

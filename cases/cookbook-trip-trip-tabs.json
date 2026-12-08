@@ -1,0 +1,158 @@
+{
+  "case": 1,
+  "name": "cookbook-trip-trip-tabs",
+  "level": "compose",
+  "prompt": "Show my itinerary and bookings in separate tabs. Start with the bookings.",
+  "policy": {
+    "areas": [
+      {
+        "name": "trip-views",
+        "allow": [
+          "tabs",
+          "table"
+        ],
+        "children": {
+          "tabs": [
+            "table"
+          ]
+        },
+        "max_depth": 2,
+        "max_nodes": 3,
+        "width": "medium"
+      }
+    ],
+    "fixed": [
+      "trip-info"
+    ]
+  },
+  "bindings": {
+    "sources": {
+      "itinerary": {
+        "columns": [
+          "leg",
+          "day",
+          "place"
+        ]
+      },
+      "bookings": {
+        "columns": [
+          "booking",
+          "state"
+        ]
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-compose"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "rules"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "components",
+      "component": "tabs",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "check": "components",
+      "component": "table",
+      "min": 2,
+      "max": 2
+    },
+    {
+      "check": "sources",
+      "require": {
+        "itinerary": [
+          "leg",
+          "day",
+          "place"
+        ],
+        "bookings": [
+          "booking",
+          "state"
+        ]
+      }
+    }
+  ],
+  "example": {
+    "compose": "trip-views",
+    "root": {
+      "component": "tabs",
+      "version": "1.1.0",
+      "data": {
+        "label": "Trip views",
+        "tabs": [
+          {
+            "name": "bookings",
+            "label": "Bookings"
+          },
+          {
+            "name": "itinerary",
+            "label": "Itinerary"
+          }
+        ],
+        "selected": "bookings"
+      },
+      "children": [
+        {
+          "component": "table",
+          "version": "1.2.0",
+          "data": {
+            "label": "Bookings",
+            "columns": [
+              "Booking",
+              "State"
+            ],
+            "source": {
+              "source": "bookings",
+              "columns": [
+                "booking",
+                "state"
+              ]
+            }
+          }
+        },
+        {
+          "component": "table",
+          "version": "1.2.0",
+          "data": {
+            "label": "Itinerary",
+            "columns": [
+              "Leg",
+              "Day",
+              "Place"
+            ],
+            "source": {
+              "source": "itinerary",
+              "columns": [
+                "leg",
+                "day",
+                "place"
+              ],
+              "view": {
+                "sort": {
+                  "column": "day",
+                  "order": "ascending"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

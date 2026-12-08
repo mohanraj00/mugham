@@ -1,0 +1,114 @@
+{
+  "case": 1,
+  "name": "cookbook-trip-itinerary",
+  "level": "compose",
+  "prompt": "Show my itinerary in day order.",
+  "policy": {
+    "areas": [
+      {
+        "name": "trip-views",
+        "allow": [
+          "tabs",
+          "table"
+        ],
+        "children": {
+          "tabs": [
+            "table"
+          ]
+        },
+        "max_depth": 2,
+        "max_nodes": 3,
+        "width": "medium"
+      }
+    ],
+    "fixed": [
+      "trip-info"
+    ]
+  },
+  "bindings": {
+    "sources": {
+      "itinerary": {
+        "columns": [
+          "leg",
+          "day",
+          "place"
+        ]
+      },
+      "bookings": {
+        "columns": [
+          "booking",
+          "state"
+        ]
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "kit-compose"
+    },
+    {
+      "check": "format"
+    },
+    {
+      "check": "policy"
+    },
+    {
+      "check": "bindings"
+    },
+    {
+      "check": "rules"
+    },
+    {
+      "check": "no-code"
+    },
+    {
+      "check": "sources",
+      "require": {
+        "itinerary": [
+          "leg",
+          "day",
+          "place"
+        ]
+      }
+    },
+    {
+      "check": "views",
+      "component": "table",
+      "require": {
+        "sort": {
+          "column": "day",
+          "order": "ascending"
+        }
+      }
+    }
+  ],
+  "example": {
+    "compose": "trip-views",
+    "root": {
+      "component": "table",
+      "version": "1.2.0",
+      "data": {
+        "label": "Itinerary",
+        "columns": [
+          "Leg",
+          "Day",
+          "Place"
+        ],
+        "source": {
+          "source": "itinerary",
+          "columns": [
+            "leg",
+            "day",
+            "place"
+          ],
+          "view": {
+            "sort": {
+              "column": "day",
+              "order": "ascending"
+            }
+          }
+        }
+      }
+    }
+  }
+}
