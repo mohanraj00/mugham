@@ -149,6 +149,10 @@ Binds an opaque session value on a node of the page, for example the id of the p
 
 `showReplay(parent, record, { theme, session, components })` from `src/replay/show.js` shows a record read-only. It calls no fetch of the page, and no event of the replay reaches the page. It is not an export of `kit.js`, because it needs a browser to load. [Replay](../docs/contracts/replay.md) gives the rules.
 
+## `setLocale(locale, { texts } = {})` and `kitTexts()`
+
+`setLocale` sets the language tag of the document and the translations of the kit texts. Call it one time, before `define`. A key with no translation shows the English text. An error in the table causes a `TypeError`, and the kit keeps no part of the table. `kitTexts` gives the English table. The two functions are experimental. [Set a locale](../docs/guides/operations/set-a-locale.md) shows the call, and [Locale](../docs/contracts/locale.md) gives the rules.
+
 ## `validateFill(value, { values, bound } = {})`
 
 Check an outer fill against the registry. Get a list of readable errors with paths, or an empty list when the fill is valid. With `values` and `bound`, the check reads each bound value, as `mount` does with the same options. With no options, the check has no bound value, and it refuses a bind object. The two options are experimental.

@@ -11,9 +11,10 @@
     "envelope/streams.json": "387871b05479859ef01cf13ad2287a02d5c1b5557727748e40789550d8982235",
     "queue/records.json": "b7d157b7cf1f66568bfee0048fe383fcb91d9cf2cbb78dd21cbbcef4568a5664",
     "surface/error-codes.json": "52c78fcd4c60926b0b71a54c0adfdfa2657c4967bb126c74bcf2d5705e914312",
-    "surface/exports.json": "3f8916350d853afd314e24711f6b00ae8f784e05cea8a1ff57aa447251648f68",
+    "surface/exports.json": "bbd8a85b2b4b988a9b68bec38fa10ed371dff0c1aa2f80af9805bcbbdc85eb1b",
     "surface/parts.json": "356e72bab9a32bc06b5096f05ba12a9a998504ce08fca86ef6b14aaf339722cd",
     "surface/refusal.json": "13e1608b5c0c440ba3ee5f93afb73a4d91cd87d9f23f41d764969591617d3bf8",
+    "surface/texts.json": "0930bccd17ae3314644de3725c9bc6cfc3274674b641cd5d8edde068ebd62f23",
     "surface/tokens.json": "b38068a2edcbf2a8bdf46e811b63dda510763190e9a216a2a7c0f07a7ace28c7",
     "view/operations.json": "8ebbd11a9d3debda15758758197852083e8b3c1b68256ca2a8dd6225c0b30afb"
   },

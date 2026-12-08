@@ -6,12 +6,14 @@ import { define as definePrimitives, FIELDS } from '../primitives/index.js';
 import { ActionState, BINDING_KEYS, bindingErrors, copyActionValue, isActionValue, isEditType } from '../actions/action.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, EDGE, FLOATING_TOOLTIP_CSS, LIFT, compactControls, controlIcon, textDisplayOf,
-  el, floatingTooltip, icon, setDisclosure, sheet } from '../render/dom.js';
+  el, floatingTooltip, icon, setDisclosure, setText, sheet } from '../render/dom.js';
 import { ACTION_RESULT_CSS, REFERENCE_CSS, showReference } from './receipt.js';
 import { sameRichTextValue } from '../render/rich-text.js';
 import { fillErrors } from '../render/validate.js';
 import { openLocator, safeLocator } from '../render/locator.js';
-import { BOUND_CONTEXT, BOUND_VALUES, MODEL_TEXT_LABEL } from '../render/bind.js';
+import { BOUND_CONTEXT, BOUND_VALUES } from '../render/bind.js';
+import TEXTS from '../locale/texts.json' with { type: 'json' };
+import { t } from '../locale.js';
 import { CONTRACTS, registeredTag } from '../render/registry.js';
 import { MuTable } from './table.js';
 import { SourceView, cellText, cut } from '../render/source-view.js';
@@ -172,9 +174,8 @@ function cardAuthorLine({ type, id, name }, messageActor) {
   return name ? ['Author: ', el('span', { class: 'author-name' }, name), ` (${identity})`] : [`Author: ${identity}`];
 }
 
-const STALE = 'Saved the values from before your last edit. Save again to send the edit.';
-// The text of each state. A pending action never shows as done.
-const STATUS = { default: '', disabled: '', confirm: '', pending: 'Pending', done: 'Done', error: 'Not done' };
+// The key of the text of each state. A pending action never shows as done.
+const STATUS = { pending: 'action.pending', done: 'action.done', error: 'action.not_done' };
 const APPROVAL_CONTROL = Symbol('approval control');
 const BLOCK_ACTION = Symbol('block action');
 
@@ -224,7 +225,7 @@ class ActionElement extends MuElement {
     const accepted = this.#action.receipt(value);
     // A receipt confirms only the values of its request. If the data changed after the request, the
     // element does not show done. It asks for a new request.
-    if (accepted && this.#action.state === 'done' && this.stale()) this.#action.reopen(STALE);
+    if (accepted && this.#action.state === 'done' && this.stale()) this.#action.reopen(TEXTS['action.saved_before_edit']);
     if (accepted) this.#update();
     return accepted;
   }
@@ -325,16 +326,16 @@ class ActionElement extends MuElement {
     }
     const icons = this.#stepIcons('confirm');
     const cancel = el('button', { type: 'button', part: 'cancel', 'data-icon': icons ? 'cross' : null,
-      'aria-label': icons ? 'Cancel' : null }, 'Cancel');
+      'aria-label': icons ? t('action.cancel') : null }, t('action.cancel'));
     const accept = el('button', { type: 'button', part: 'accept', 'data-icon': icons ? 'check' : null,
       'aria-label': icons ? confirm.label : null }, confirm.label);
     const nameControl = this[APPROVAL_CONTROL]?.nameControl;
-    nameControl?.(cancel, 'Cancel');
+    nameControl?.(cancel, t('action.cancel'));
     nameControl?.(accept, confirm.label);
     const step = el('div', { class: 'step', role: 'group', 'aria-label': confirm.message, part: 'confirm' },
       el('p', {}, confirm.message), cancel, accept);
     this.#compactStep(step, icons && [
-      { button: cancel, label: 'Cancel', graphic: icon('cross') },
+      { button: cancel, label: t('action.cancel'), graphic: icon('cross') },
       { button: accept, label: confirm.label, graphic: icon('check') },
     ]);
     cancel.addEventListener('click', () => this.#close());
@@ -409,18 +410,19 @@ class ActionElement extends MuElement {
     }
     const name = this.fill.data[this.constructor.labelField];
     const icons = this.#stepIcons('exit');
-    const retry = kind === 'stalled' ? el('button', { type: 'button', part: 'retry', 'aria-label': `Retry ${name}`,
-      'data-icon': icons ? 'retry' : null }, 'Retry') : null;
-    const cancel = el('button', { type: 'button', part: 'cancel', 'aria-label': `Cancel ${name}`, 'data-icon': icons ? 'cross' : null }, 'Cancel');
+    const retry = kind === 'stalled' ? el('button', { type: 'button', part: 'retry', 'aria-label': t('action.retry_name', { name }),
+      'data-icon': icons ? 'retry' : null }, t('action.retry')) : null;
+    const cancel = el('button', { type: 'button', part: 'cancel', 'aria-label': t('action.cancel_name', { name }),
+      'data-icon': icons ? 'cross' : null }, t('action.cancel'));
     const nameControl = this[APPROVAL_CONTROL]?.nameControl;
-    if (retry) nameControl?.(retry, 'Retry ' + name);
-    nameControl?.(cancel, 'Cancel ' + name);
+    if (retry) nameControl?.(retry, t('action.retry_name', { name }));
+    nameControl?.(cancel, t('action.cancel_name', { name }));
     retry?.addEventListener('click', () => this.#retry());
     cancel.addEventListener('click', () => this.#cancel());
-    const step = el('div', { class: 'step', role: 'group', 'aria-label': `Pending: ${name}`, part: 'exit' }, retry, cancel);
+    const step = el('div', { class: 'step', role: 'group', 'aria-label': t('action.pending_name', { name }), part: 'exit' }, retry, cancel);
     this.#compactStep(step, icons && [
-      ...(retry ? [{ button: retry, label: 'Retry', graphic: icon('retry') }] : []),
-      { button: cancel, label: 'Cancel', graphic: icon('cross') },
+      ...(retry ? [{ button: retry, label: t('action.retry'), graphic: icon('retry') }] : []),
+      { button: cancel, label: t('action.cancel'), graphic: icon('cross') },
     ]);
     this.#area.replaceChildren(step);
     if (focused) (retry ?? cancel).focus();
@@ -461,13 +463,15 @@ class ActionElement extends MuElement {
     this.#exits(wait);
     this.#timer.watch(wait, this.#patience, () => this.hold({ key: this.#action.key, wait: 'stalled' }));
     this.#updateControl(state);
-    const words = [STATUS[state], state === 'confirm' ? '' : this.#action.outcome].filter(Boolean).join(': ');
+    const label = STATUS[state] ? t(STATUS[state]) : '';
+    const message = state === 'confirm' ? [] : this.#action.outcomeParts;
+    const words = label && message.length ? [t('action.status', { state: label, message })] : label ? [label] : message;
     if (this.#status) {
       this.#status.className = 'status ' + state;
-      this.#status.textContent = words;
+      setText(this.#status, ...words);
     }
     showReference(this.#reference, state === 'confirm' ? '' : this.#action.reference, this[APPROVAL_CONTROL]?.nameControl);
-    this.updated(state, words);
+    this.updated(state, words.join(''), message.join(''));
   }
 
   [BLOCK_ACTION](blocked) {
@@ -578,8 +582,8 @@ export class MuActionButton extends ActionElement {
       data.description ? el('span', { class: 'muted' }, data.description) : null, ...this.attach(button, status)];
   }
 
-  updated(state, words) {
-    this[APPROVAL_CONTROL]?.changed(state, words);
+  updated(state, words, outcome) {
+    this[APPROVAL_CONTROL]?.changed(state, words, outcome);
     if (!this.#graphic) return;
     if (state === 'done') this.#graphic.replaceWith(this.#doneGraphic);
     else this.#doneGraphic.replaceWith(this.#graphic);
@@ -816,7 +820,7 @@ export class MuApprovalQueue extends MuElement {
           control.setAttribute('aria-label', label + ':');
           control.setAttribute('aria-labelledby', control.id + ' ' + name.id);
         },
-        changed: (state, words) => this.#changed(entry, kind, state, words),
+        changed: (state, words, outcome) => this.#changed(entry, kind, state, words, outcome),
       };
       child.fill = { component: 'action-button', version: '1.0.0', data: { label } };
       entry.actions[kind] = child;
@@ -826,7 +830,8 @@ export class MuApprovalQueue extends MuElement {
     return entry;
   }
 
-  #changed(entry, kind, state, words) {
+  // words is the text of the state with the outcome of the action, and outcome is only the outcome.
+  #changed(entry, kind, state, words, outcome) {
     entry.views[kind] = { state, words };
     if (!entry.bound) return;
     const other = kind === 'approve' ? 'reject' : 'approve';
@@ -835,7 +840,7 @@ export class MuApprovalQueue extends MuElement {
       ({ state, words } = entry.views[other]);
     }
     if (state === 'confirm') words = DECISIONS[kind].confirm;
-    if (state === 'done') words = DECISIONS[kind].result + words.slice(STATUS.done.length);
+    if (state === 'done') words = [DECISIONS[kind].result, outcome].filter(Boolean).join(': ');
     if (!words) words = 'Awaiting decision';
     if (entry.row.dataset.state === state && entry.state.textContent === words) return;
     const resolved = entry.row.dataset.state === 'pending' && state !== 'pending';
@@ -1033,7 +1038,7 @@ export class MuCard extends MuElement {
     // In a surface or a mount with bound values, the kit gives the binding of each bound field. A bound fact shows
     // the full binding from the frozen copy of the page. Each other text of the fill is model text, with a caption.
     const bound = this[BOUND_VALUES];
-    const marked = (text) => (bound ? [el('span', { part: 'model-mark' }, MODEL_TEXT_LABEL), ' ', text] : [text]);
+    const marked = (text) => (bound ? [el('span', { part: 'model-mark' }, t('bound.model_text')), ' ', text] : [text]);
     const facts = (data.facts ?? []).length ? el('dl', { part: 'facts' }, ...data.facts.flatMap((item, index) => {
       const binding = bound?.get(`data.facts[${index}].data.value`);
       if (!binding) return [el('dt', {}, item.data.label), el('dd', {}, ...marked(item.data.value))];

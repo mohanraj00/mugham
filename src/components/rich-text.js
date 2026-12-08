@@ -4,6 +4,7 @@
 import { ReadMoreElement, READ_MORE_CSS } from '../primitives/read-more.js';
 import { APPROVAL_MARK_CSS, APPROVAL_STATES, approvalMark } from '../primitives/badge.js';
 import { copyControl, el, sheet, text } from '../render/dom.js';
+import { t } from '../locale.js';
 import { richTextLinkSchemes, richTextRules, setRichTextLinkSchemes } from '../render/rich-text.js';
 import { isLocalDateTime, parseLinkURL, schemaErrors } from '../render/validate.js';
 
@@ -259,7 +260,7 @@ export class MuRichText extends ReadMoreElement {
         return el(data.ordered ? 'ol' : 'ul', {}, ...data.items.map(({ data }) =>
           el('li', {}, ...this.#inline(data.content))));
       case 'rich-code':
-        return el('div', { class: 'code' }, el('pre', { part: 'code' }, el('code', {}, data.text)), copyControl(data.text, 'code'));
+        return el('div', { class: 'code' }, el('pre', { part: 'code' }, el('code', {}, data.text)), copyControl(data.text, t('copy.code')));
       case 'rich-quote':
         return el('blockquote', {}, ...data.paragraphs.map((item) => this.#block(item)));
       default:

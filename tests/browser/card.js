@@ -284,7 +284,6 @@ async function browserChecks() {
 
   // A value that the page bound shows as one unit from the frozen copy of the page: the label, the value, the unit,
   // the subject and the source. Each other text of the card shows the model text caption (catalog/schema/README.md).
-  const { MODEL_TEXT_LABEL } = await import('../../src/render/bind.js');
   const kit = await import('../../src/kit.js');
   const FEES = { source: 'Synthetic fee schedule', locator: 'https://example.org/fees#late' };
   const page = { due_l1: { value: '80.00', label: 'Amount due', unit: 'EUR', subject: 'loan L-1', citation: FEES, meaning: 'amount-due' },
@@ -304,7 +303,7 @@ async function browserChecks() {
     chosen.shadowRoot.querySelector('dt').textContent === 'Amount due' && unit?.textContent === '15.00EURloan L-2'
     && unit.querySelector('[part="subject"]').getBoundingClientRect().height > 0, unit?.textContent);
   check('bound: the summary shows the model text caption, and the bound value shows none',
-    chosen.shadowRoot.querySelector('[part="model-mark"]')?.textContent === MODEL_TEXT_LABEL
+    chosen.shadowRoot.querySelector('[part="model-mark"]')?.textContent === 'Model text'
     && chosen.shadowRoot.querySelectorAll('[part="model-mark"]').length === 1 && !unit.querySelector('[part="model-mark"]'));
   const cited = boundCard([factOf({ bind: 'due_l1' })]);
   const open = cited.shadowRoot.querySelector('[part="bound"] [part="open"]');
@@ -316,7 +315,7 @@ async function browserChecks() {
     && cited.shadowRoot.querySelector('[part="bound"] [part="citation"]').textContent === `Source: ${FEES.source}`, opened);
   const literal = boundCard([{ component: 'fact', version: '1.0.0', data: { label: 'Step 1', value: 'Pay at the desk.' } }], {}, {});
   check('bound: a literal fact in a card with bound values shows the model text caption',
-    literal.shadowRoot.querySelector('dd [part="model-mark"]')?.textContent === MODEL_TEXT_LABEL);
+    literal.shadowRoot.querySelector('dd [part="model-mark"]')?.textContent === 'Model text');
   const text = [{ component: 'fact', version: '1.0.0', data: { label: 'Amount due', value: '0.00' } }];
   chosen.fill = { ...chosen.fill, data: { title: 'Loan L-2', facts: text } };
   check('bound: the card refuses a later fill with a text in a bound field',

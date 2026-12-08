@@ -1,0 +1,145 @@
+{
+ "keys": {
+  "action.cancel": {
+   "placeholders": [],
+   "plural": false
+  },
+  "action.cancel_name": {
+   "placeholders": [
+    "name"
+   ],
+   "plural": false
+  },
+  "action.canceled": {
+   "placeholders": [],
+   "plural": false
+  },
+  "action.canceled_unknown": {
+   "placeholders": [],
+   "plural": false
+  },
+  "action.code": {
+   "placeholders": [
+    "code"
+   ],
+   "plural": false
+  },
+  "action.done": {
+   "placeholders": [],
+   "plural": false
+  },
+  "action.no_receipt": {
+   "placeholders": [],
+   "plural": false
+  },
+  "action.not_done": {
+   "placeholders": [],
+   "plural": false
+  },
+  "action.not_sent": {
+   "placeholders": [],
+   "plural": false
+  },
+  "action.pending": {
+   "placeholders": [],
+   "plural": false
+  },
+  "action.pending_name": {
+   "placeholders": [
+    "name"
+   ],
+   "plural": false
+  },
+  "action.retry": {
+   "placeholders": [],
+   "plural": false
+  },
+  "action.retry_name": {
+   "placeholders": [
+    "name"
+   ],
+   "plural": false
+  },
+  "action.saved_before_edit": {
+   "placeholders": [],
+   "plural": false
+  },
+  "action.service": {
+   "placeholders": [
+    "service"
+   ],
+   "plural": false
+  },
+  "action.status": {
+   "placeholders": [
+    "message",
+    "state"
+   ],
+   "plural": false
+  },
+  "action.unconfirmed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "action.waiting": {
+   "placeholders": [],
+   "plural": false
+  },
+  "bound.model_text": {
+   "placeholders": [],
+   "plural": false
+  },
+  "copy.code": {
+   "placeholders": [],
+   "plural": false
+  },
+  "copy.copied": {
+   "placeholders": [],
+   "plural": false
+  },
+  "copy.copy": {
+   "placeholders": [],
+   "plural": false
+  },
+  "copy.details": {
+   "placeholders": [],
+   "plural": false
+  },
+  "copy.not_copied": {
+   "placeholders": [],
+   "plural": false
+  },
+  "copy.not_copied_help": {
+   "placeholders": [],
+   "plural": false
+  },
+  "copy.reference": {
+   "placeholders": [],
+   "plural": false
+  },
+  "copy.reference_value": {
+   "placeholders": [
+    "reference"
+   ],
+   "plural": false
+  },
+  "refusal.details": {
+   "placeholders": [],
+   "plural": false
+  },
+  "refusal.next": {
+   "placeholders": [],
+   "plural": false
+  },
+  "refusal.reason": {
+   "placeholders": [],
+   "plural": false
+  },
+  "upload.files": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  }
+ }
+}

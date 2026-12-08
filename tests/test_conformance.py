@@ -47,7 +47,7 @@ class ManifestTest(unittest.TestCase):
                           'catalog/resolved.json', 'catalog/short.json',
                           'envelope/envelopes.json', 'envelope/generate.py', 'envelope/streams.json',
                           'queue/records.json', 'surface/error-codes.json', 'surface/exports.json', 'surface/parts.json',
-                          'surface/refusal.json', 'surface/tokens.json', 'view/operations.json'])
+                          'surface/refusal.json', 'surface/texts.json', 'surface/tokens.json', 'view/operations.json'])
         self.assertEqual(run.read_manifest(SET), manifest)
 
     def test_the_committed_manifest_is_the_output_of_the_runner(self):

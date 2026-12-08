@@ -35,6 +35,7 @@ conformance/
       refusal.json     the refusal sentence, the next step, the disclosure label and the event name
       exports.json     the stable exports of the kit modules that the docs name
       error-codes.json the stable codes for fill, contract and Arrange errors
+      texts.json       the key, the placeholders and the plural type of each kit text
 ```
 
 Each major version of the contract has one folder. A major release starts a new folder, for example `v2/`. The old folder stays in the tree for one major release.
@@ -123,7 +124,7 @@ A validator that does not have a reader for a kind cannot pass that kind. Select
 
 ## The surface snapshots
 
-The files in `v1/surface/` are snapshots of the stable surface. The runner does not send them to a validator. They list part names, token names, refusal text, exports and validation error codes.
+The files in `v1/surface/` are snapshots of the stable surface. The runner does not send them to a validator. They list part names, token names, refusal text, exports, validation error codes and the keys of the kit texts.
 
 In the repository, `python3 -B tools/surface.py` compares the snapshots with the kit, and `tests/test_surface.py` runs the same check. The check fails if a listed item is not in the kit, has a new name or has a different guardrail value. These changes need a major release. The check also fails for a new item, until `python3 -B tools/surface.py --write` adds it to the snapshot. The tool never removes an item.
 
@@ -164,6 +165,6 @@ These rules apply to the command:
 - Do not change the expected result of an earlier case, apart from a security fix.
 - After each change of a file of the set, write the manifest again: `python3 -B conformance/run.py --write-manifest`. `tests/test_conformance.py` and `tools/build.py` fail if the manifest is not current.
 - The manifest names the release that the set goes out with. To change it, give the release: `python3 -B conformance/run.py --write-manifest 1.2.1`. When you prepare a release, give the manifest the version of that release. The release workflow stops if the manifest names a different release than the tag.
-- A new part, token, export or validation code changes a snapshot in `v1/surface/`. Run `python3 -B tools/surface.py --write`, then write the manifest again.
+- A new part, token, export, validation code or text key changes a snapshot in `v1/surface/`. Run `python3 -B tools/surface.py --write`, then write the manifest again.
 - A change of a catalog contract changes `v1/catalog/resolved.json`. Thus it changes this folder, and it is a level 1 change.
 - `make check` runs the set against the kit and against the Python validator. `tools/build.py` writes the conformance archive, and the byte check covers it.

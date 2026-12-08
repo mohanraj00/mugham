@@ -29,6 +29,7 @@ const SRC = [
   'actions/follow-up.js',
   'render/follow-up-view.js',
   'session.js',
+  'locale.js', 'locale/texts.json',
   'version.js', 'replay/mark.js', 'replay/record.js', 'replay/record-v1.schema.json', 'replay/show.js',
 ];
 const CATALOG = [

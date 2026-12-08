@@ -5,6 +5,7 @@
 - `render/validate.js`: the browser validator of a fill and of a contract. It gives the same errors as `tools/catalog.py` for each case in `conformance/v1/catalog/fills.json` and `conformance/v1/catalog/contracts.json`.
 - `render/rich-text-value.js` checks nested rich text values for the editor, the action path and the offline queue. It also checks heading order, inline limits and link policy for the rich text display.
 - `render/dom.js`: the only way the kit makes DOM nodes. Data goes only into text nodes and into a short list of attributes.
+- `locale.js`: the locale and the kit texts. `locale/texts.json` has the key and the English text of each kit text. [docs/contracts/locale.md](../docs/contracts/locale.md) gives the rules.
 - `styles/page.css`: the default page style. It uses only the tokens. [docs/guides/theme.md](../docs/guides/theme.md#the-default-page-style) gives its rules.
 - `render/catalog.js`: the contracts that the kit knows, in the full form.
 - `render/resolve.js`: the resolver of the short form of a contract. It gives the same full form as `tools/catalog.py` for each case in `conformance/v1/catalog/short.json`.

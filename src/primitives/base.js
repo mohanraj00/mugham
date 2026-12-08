@@ -4,8 +4,9 @@ import { BOUND_CONTEXT, BOUND_VALUES, boundDiagnostics } from '../render/bind.js
 import { errorTexts } from '../render/diagnostics.js';
 import { BRAND, CONTRACTS } from '../render/registry.js';
 import { GIVEN, PERSON, onSessionChange, sessionClearing, sessionGiven, sessionToken } from '../session.js';
-import { BASE, REFUSED_NEXT, REFUSED_REASON, el, refusalDetails } from '../render/dom.js';
+import { BASE, el, refusalDetails } from '../render/dom.js';
 import { inReplay } from '../replay/mark.js';
+import { t } from '../locale.js';
 
 export class MuElement extends HTMLElement {
   // register (src/render/registry.js) reads this key to accept only a subclass of MuElement.
@@ -123,7 +124,7 @@ export class MuElement extends HTMLElement {
     // The status gives the reason, then what the person does next.
     this.shadowRoot.replaceChildren(el('div', { class: 'refused' },
       el('div', { role: 'status' }, el('span', { part: 'reason' }, this.refusal(errors)), ' ',
-        el('span', { part: 'next' }, REFUSED_NEXT)),
+        el('span', { part: 'next' }, t('refusal.next'))),
       refusalDetails(this.constructor.component, errors)));
     this.dispatchEvent(new CustomEvent('mu-refused', { bubbles: true, composed: true, detail: { errors } }));
   }
@@ -136,7 +137,7 @@ export class MuElement extends HTMLElement {
 
   // A subclass can give a specific reason in plain words.
   refusal() {
-    return REFUSED_REASON;
+    return t('refusal.reason');
   }
 
   // A subclass can refuse a fill for a rule that the contract format cannot give.

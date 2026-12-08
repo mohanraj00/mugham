@@ -550,6 +550,8 @@ export function brief(names, options) {
   return briefText(names, options, contractOf);
 }
 
+// The locale of the kit and its text table (#316).
+export { kitTexts, setLocale } from './locale.js';
 export { createRunSteps } from './envelope/run-steps-events.js';
 export { receiptFromResponse, serviceHandler } from './actions/service.js';
 export { bindSource } from './render/source.js';

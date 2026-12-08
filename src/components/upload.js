@@ -6,6 +6,7 @@
 import { MuElement } from '../primitives/base.js';
 import { ActionState, BINDING_KEYS, bindingErrors } from '../actions/action.js';
 import { el, sheet } from '../render/dom.js';
+import { t } from '../locale.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { ACTION_RESULT_CSS, REFERENCE_CSS, showReference } from './receipt.js';
 import { PERSON, sendAction } from '../session.js';
@@ -23,7 +24,7 @@ const STATES = Object.freeze({ pending: 'Pending', uploading: 'Uploading', stall
 const UNAVAILABLE = 'This upload is not available.';
 
 const integer = (value, max) => Number.isInteger(value) && value >= 1 && value <= max;
-const files = (count) => (count === 1 ? '1 file' : `${count} files`);
+const files = (count) => t('upload.files', { count });
 
 function fileState(action) {
   if (action.state === 'default') return 'pending';
