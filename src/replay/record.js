@@ -9,7 +9,7 @@ import { STORED_GROUPS, groupValue } from '../render/group.js';
 import { BRAND, CONTRACTS, registeredTag } from '../render/registry.js';
 import { VIEW_OPERATIONS, bindSource, checkView, matches, sourceShapeErrors } from '../render/source.js';
 import { authorErrors, fillErrors, schemaErrors, versionProblem } from '../render/validate.js';
-import { GIVEN, sessionClearing, sessionHolds, sessionLeft, sessionOf, sessionSame, sessionShows } from '../session.js';
+import { GIVEN, sessionClearing, sessionFits, sessionHolds, sessionLeft, sessionOf, sessionSame, sessionShows } from '../session.js';
 import { KIT_VERSION } from '../version.js';
 import { PART_NODES, inReplay, startOf } from './mark.js';
 
@@ -241,6 +241,7 @@ function contentOf(target, messageId) {
   const elements = new Map();
   const take = (element, at) => {
     if (!isElement(element) || !element.fill) throw new TypeError(`${at}: the element shows no valid fill`);
+    if (inReplay(element)) throw new TypeError(`${at}: is in a replay`);
     // The page owns the child elements. They are not in the fill, so a record cannot show them again.
     if (element.childElementCount) throw new TypeError(`${at}: the element has child elements, and a record has only fills`);
     elements.set(at, element);
@@ -332,6 +333,10 @@ export function captureReplay(target, options = {}) {
     });
     // The first check also records the session of each fill before a read can move its element.
     belong(sessionSame);
+    // Each element can be current in its own session. A record has only one session.
+    for (const [at, element] of elements) {
+      if (!sessionFits(element, target)) throw new TypeError(`${at}: the fill belongs to a different session than the target`);
+    }
     if (!sessionShows(target)) throw new TypeError('target: the session is not current');
     belong(sessionHolds);
     const { theme = 'default' } = given;

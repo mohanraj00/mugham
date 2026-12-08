@@ -294,6 +294,12 @@ export function sessionShows(node) {
 // The session of the place of node, or the last one of an owner that is off the page with no session above it.
 const placeOf = (node) => sessionOf(node) ?? (node.isConnected === false ? last.get(node) : null) ?? null;
 
+// True if node has the session value of target, or no session. Call it after sessionSame, which records the session of node.
+export function sessionFits(node, target) {
+  const own = placeOf(node);
+  return !own || own.value === placeOf(target)?.value;
+}
+
 // True if the page moved an owner to a place of another session, and the kit did not compare yet, for example off the page.
 export const sessionLeft = (node) => last.has(node) && last.get(node) !== placeOf(node);
 

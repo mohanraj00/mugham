@@ -83,7 +83,7 @@ The target is one of these:
 |---|---|
 | `versions` | The version of each shown source, by name. It is necessary for each source in the record. |
 | `theme` | The name of the theme of the page. The default is `default`. |
-| `fixed` | The fixed regions: a list of `{ name, elements }`. |
+| `fixed` | The fixed regions: a list of `{ name, elements }`. Each element has the session value of the target, or no session. |
 | `producer` | The producer record of a fill or a region. For a message, the record has the producer record of the message, or none, and the kit ignores this option. |
 | `messageId` | The message of a thread. |
 
@@ -99,12 +99,17 @@ The check does not throw. It refuses a record if one of these conditions is true
 
 ### The session of a record
 
-A record has only content of the present session. With a session bound above the target, these rules apply:
+A record has only content of the present session. If a session is above the target or above an element of the record, these rules apply:
 
 1. Each fill must belong to the present session. A fill from before the first bind or the first connect belongs to the first session that governs its element. After a change, a sign-out or a move to a different session, the function gives an error until the page fills the element again. If the page moves a thread or a region to a different session off the page, the function gives an error.
 2. The function calls the `read` of the session. If `read` does not agree with the session, the function gives an error.
 3. If `read` changes the session, ends it or changes the content, the function gives an error. The same rule applies if `read` moves an element to a different session, replaces it or fills it again, also with equal data. The function copies the options before it reads the target.
 4. During the clear of a session, the function gives an error.
+5. Each element of the record, also in `fixed`, has the session value of the target, or it is page content with no session. If an element has a different session value, the function gives an error. The same rule applies to an element off the page, which keeps its last session. If the target has no session, no element can have one.
+
+A table can show fixed rows that the page bound above a nearer session. They are on the screen of the target, so the record has them.
+
+An element in a replay gives an error, as a target or in `fixed`.
 
 With an error, `record` is `null`.
 

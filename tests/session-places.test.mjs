@@ -3591,6 +3591,60 @@ for (const [name, swap] of Object.entries(SWAPS)) {
   });
 }
 
+// Each element of a record has the session value of the target, or no session. The place of the fixed card is the second key.
+const MIXES = {
+  'the same root': { value: ANA, fixed: ({ desk }) => desk, good: true },
+  'another root with the same value': { value: ANA, fixed: () => open(ANA).desk, good: true },
+  'no session': { value: ANA, fixed: () => plain(), good: true },
+  'another session': { value: ANA, fixed: () => open(BEN).desk, good: false },
+  'a nearer session': { value: ANA, fixed: ({ desk }) => { const inner = new Page('div'); desk.append(inner); bindSession(inner, { value: BEN }); return inner; }, good: false },
+  'a session, and the target has none': { value: null, fixed: () => open(BEN).desk, good: false },
+};
+for (const [name, make] of Object.entries(TARGETS)) {
+  for (const [where, { value, fixed, good }] of Object.entries(MIXES)) {
+    for (const away of where.includes('session') && !good ? [false, true] : [false]) {
+      test(`capture of ${name} with a fixed card in ${where}${away ? ', then off the page' : ''}: ${good ? 'a record' : 'an error'}`, async () => {
+        const desk = value === null ? plain() : open(value).desk;
+        const target = make(desk, value ?? undefined);
+        const place = fixed({ desk });
+        const side = kit.mount('card', { title: 'Side of Ben' }, { parent: place });
+        await ticks();
+        // The card keeps its session off the page.
+        if (away) side.remove();
+        const options = { ...target.options, fixed: [{ name: 'side', elements: [side] }] };
+        const { errors, record } = take({ ...target, options });
+        assert.equal(record !== null, good, errors[0]);
+        if (!good) assert.match(errors[0], /^fixed\[0\]\.fills\[0\]: the fill belongs to a different session than the target$/);
+        assert.equal(JSON.stringify({ errors, record }).includes('Side of Ben'), good);
+        for (const each of [desk, place]) if (each.isConnected) leave(each);
+      });
+    }
+  }
+}
+test('a capture of a region gives an error if an item has its own session', () => {
+  const { desk } = open();
+  const { node } = TARGETS.region(desk, ANA);
+  const item = kit.mount('card', { title: 'Item of Ben' });
+  bindSession(item, { value: BEN });
+  node.append(item);
+  const { errors, record } = take({ node });
+  assert.equal(record, null);
+  assert.match(errors[0], /^content\.items\[1\]: the fill belongs to a different session/);
+  leave(desk);
+});
+test('a capture gives an error if a fixed element is in a replay', () => {
+  const { desk } = open();
+  const { node } = TARGETS.card(desk, ANA);
+  const { record } = take({ node });
+  const shown = showReplay(desk, record, { session: ANA });
+  assert.equal(shown.state, 'full');
+  const [old] = desk.children.at(-1).shadowRoot.querySelectorAll('mu-card');
+  assert.ok(old);
+  const late = take({ node, options: { fixed: [{ name: 'side', elements: [old] }] } });
+  assert.deepEqual([late.record, late.errors], [null, ['fixed[0].fills[0]: is in a replay']]);
+  leave(desk);
+});
+
 for (const name of ['thread', 'region']) {
   test(`a capture of a ${name} that moved to another session off the page gives an error`, () => {
     const { desk } = open();
