@@ -208,6 +208,8 @@ Bound values
 
 ## Sample questions
 
+The answers in this chapter are written examples. No run of the prompt on a model made them. See [Sample outputs](README.md#sample-outputs).
+
 ### What is an overdue notice?
 
 Use Fill. A short definition fits in the note that the page placed.

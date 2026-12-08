@@ -210,6 +210,8 @@ Bound values
 
 ## Sample questions
 
+The answers in this chapter are written examples. No run of the prompt on a model made them. See [Sample outputs](README.md#sample-outputs).
+
 ### What is standby use?
 
 Use Fill. The note defines standby use.

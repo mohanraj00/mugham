@@ -21,7 +21,7 @@ You can also select a question and use **Load sample** to try an example without
 
 ## Sample outputs
 
-For this cookbook, the outputs are examples that were written with the cookbook, and no run of the prompt on a model made them. The examples and the page data are synthetic. The tests check the examples against the current kit contracts.
+Each sample output is a written example. Codex with the model gpt-6.2-sol wrote the outputs together with the prompts and the tests on 8 December 2026. No run of a system prompt on a model made them. Thus they show the form of a good answer, and not what a model gives for the prompt. The examples and the page data are synthetic. The tests check the examples against the current kit contracts.
 
 The tests compare the sample sentences with product facts and binding text. A model can express the same facts in other words.
 

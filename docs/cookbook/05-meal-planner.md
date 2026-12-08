@@ -181,6 +181,8 @@ A row in a table. Cells follow the column order. The optional status is text fro
 
 ## Sample questions
 
+The answers in this chapter are written examples. No run of the prompt on a model made them. See [Sample outputs](README.md#sample-outputs).
+
 ### What is a serving?
 
 Use Fill. The note defines one term.
