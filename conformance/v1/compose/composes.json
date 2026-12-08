@@ -843,6 +843,11 @@
       "ai_content": false,
       "parts": [
         {
+          "name": "caption",
+          "description": "Visible label, when the page bound values for the layout.",
+          "guardrail": true
+        },
+        {
           "name": "copy",
           "description": "Button that copies text.",
           "guardrail": true
@@ -861,6 +866,11 @@
           "name": "layout",
           "description": "Grid that arranges its children.",
           "guardrail": false
+        },
+        {
+          "name": "model-mark",
+          "description": "Caption that marks the label as model text.",
+          "guardrail": true
         },
         {
           "name": "next",
@@ -915,6 +925,10 @@
         "default"
       ],
       "tokens": [
+        "color.border",
+        "color.text-muted",
+        "radius.2",
+        "type.caption",
         "space.1",
         "space.2",
         "space.4",
@@ -941,6 +955,11 @@
       "ai_content": false,
       "parts": [
         {
+          "name": "caption",
+          "description": "Visible label, when the page bound values for the layout.",
+          "guardrail": true
+        },
+        {
           "name": "copy",
           "description": "Button that copies text.",
           "guardrail": true
@@ -959,6 +978,11 @@
           "name": "layout",
           "description": "Stack that arranges its children.",
           "guardrail": false
+        },
+        {
+          "name": "model-mark",
+          "description": "Caption that marks the label as model text.",
+          "guardrail": true
         },
         {
           "name": "next",
@@ -1012,6 +1036,10 @@
         "default"
       ],
       "tokens": [
+        "color.border",
+        "color.text-muted",
+        "radius.2",
+        "type.caption",
         "space.1",
         "space.2",
         "space.4"
