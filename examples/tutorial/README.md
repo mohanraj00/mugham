@@ -41,6 +41,7 @@ Save this page as `loan-desk.html`. Open it in Chrome or Edge 127, Firefox 138, 
       <div id="checkpoint-result" role="status"></div>
     </section>
   </main>
+<!-- Write your JavaScript in the script below. -->
 <script type="module">
 import 'tutorial-checkpoint';
 </script>
@@ -55,6 +56,8 @@ When you use the online starter, the browser sends a request to a third-party CD
 ## Check your work
 
 Work through the steps in order on the same file. Save your changes and reload your copy. Select the **Check step** button with the current step number. The page shows Pass or Fail for each check. Read the sentence beside a failure, change your copy and run the check again. Use the full solution at the end of the step to compare your code. If you use the online page, keep its asset links in the head.
+
+If the **Check step** button shows no result, open the console of the browser. The message `Failed to parse import map` tells you that code is inside the import map in the head. Move that code to the module script near the bottom of the file.
 
 ## Steps
 
