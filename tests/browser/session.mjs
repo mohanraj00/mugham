@@ -18,6 +18,7 @@ import { coverSteps, evaluate, newPage, open, pageRules, serve, sleep, stallWatc
 
 const PAGE = 'examples/apps/session-change.html';
 const VIEWS = { window: null, phone: 375 };
+const GROUP_RECORD = 'mugham-grouped-session';
 
 // Helpers in the page. all() finds nodes through the open shadow roots.
 const HELPERS = `window.ss = {
@@ -56,6 +57,89 @@ const HELPERS = `window.ss = {
   },
 };
 true`;
+
+// Mount two bound views on the example page. The fixture delays the notification from the other tab so that a
+// press must compare with the shared record before the page calls change.
+const GROUPED = `(async () => {
+  const { bindSession, bindSource, createKit, fill } = await import('/src/kit.js');
+  const key = ${JSON.stringify(GROUP_RECORD)};
+  const desk = document.createElement('section');
+  document.body.append(desk);
+  localStorage.setItem(key, 'old');
+  const { session } = bindSession(desk, { value: 'old', read: () => localStorage.getItem(key) });
+  const columns = [{ name: 'id', type: 'text' }, { name: 'title', type: 'text' },
+    { name: 'state', type: 'enum', values: ['open', 'late'] }];
+  bindSource(desk, 'grouped', { columns, key: 'id', fetch: async () => {
+    const mark = session.value === 'old' ? 'Old' : 'New';
+    return [{ id: 'first', title: mark + ' shelf', state: 'open' },
+      { id: mark + ' key', title: mark + ' shelf', state: 'open' },
+      { id: 'third', title: mark + ' detail', state: 'late' }];
+  } });
+  const { mount } = createKit({ actor: { type: 'agent', id: 'desk-helper' } });
+  const source = { source: 'grouped', columns: ['title'], view: { group: { column: 'state' }, expand: { key: 'first' } } };
+  const nodes = [mount('table', { label: 'Loan table', columns: ['Title'], source }, { parent: desk }),
+    mount('data-grid', { label: 'Loan grid', columns: [fill('data-grid-column', { key: 'title', label: 'Title', type: 'text' })], source }, { parent: desk })];
+  const root = (node) => node.shadowRoot;
+  const part = (node, name) => root(node).querySelector('[part="' + name + '"]');
+  const choose = (select, value) => { select.value = value; select.dispatchEvent(new Event('change')); };
+  const details = (node) => [...root(node).querySelectorAll('.row-details')].map((line) => line.textContent);
+  const third = (node) => root(node).querySelector('[aria-label="Details for third"]');
+  const change = (value) => {
+    if (value) { localStorage.setItem(key, value); session.change(value); }
+    else { localStorage.removeItem(key); session.end(); }
+  };
+  let kept = [];
+  window.gs = {
+    ready: () => nodes.every((node) => Boolean(third(node))),
+    prepare(index) {
+      const result = nodes.map((node) => {
+        const select = part(node, 'group');
+        choose(select, 'title');
+        const toggle = part(node, 'group-toggle');
+        toggle.focus();
+        toggle.click();
+        const closed = part(node, 'group-toggle');
+        const group = closed.getAttribute('aria-label') === 'Old shelf (2 rows)'
+          && closed.getAttribute('aria-expanded') === 'false' && ss.deep() === closed;
+        third(node).focus();
+        third(node).click();
+        return group && ss.deep() === third(node) && details(node).join() === 'TitleOld detail';
+      });
+      third(nodes[index]).focus();
+      kept = nodes.map((node) => [part(node, 'group-toggle'), third(node), part(node, 'group')]);
+      return result.every(Boolean) && ss.deep() === third(nodes[index]);
+    },
+    change,
+    press(selects) {
+      nodes.forEach((node, index) => {
+        if (selects) {
+          const select = part(node, 'group');
+          select.focus();
+          choose(select, 'id');
+        } else if (index) third(node).click();
+        else part(node, 'group-toggle').click();
+      });
+    },
+    snapshot() {
+      return nodes.map((node) => ({
+        text: ss.text(root(node)),
+        names: ss.all('[aria-label]', root(node)).map((item) => item.getAttribute('aria-label')),
+        options: ss.all('option', root(node)).map((option) => [option.value, option.textContent]),
+        group: part(node, 'group')?.value ?? null,
+        closed: root(node).querySelectorAll('[part="group-toggle"][aria-expanded="false"]').length,
+        details: details(node),
+        focus: root(node).activeElement?.outerHTML ?? null,
+      }));
+    },
+    stale() {
+      if (kept.flat().some((control) => control.isConnected)) return false;
+      for (const [toggle, button, select] of kept) { toggle.click(); button.click(); choose(select, 'id'); }
+      return true;
+    },
+    remove() { desk.remove(); localStorage.removeItem(key); delete window.gs; },
+  };
+  return true;
+})()`;
 
 // Three sessions in one page: a source with bound rows, a source above the session and a region with a nearer session
 // than the root of its surface.
@@ -208,12 +292,16 @@ async function main() {
     chrome = started.chrome;
     const { session } = started;
     const { sessionId } = await newPage(session);
+    const other = await newPage(session);
+    await session.send('Page.enable', {}, other.sessionId);
+    await open(session, other.sessionId, `http://127.0.0.1:${server.address().port}/tests/browser/grouped-source.html`, problems);
     session.listeners.push((message) => {
       if (message.sessionId !== sessionId) return;
       if (message.method === 'Runtime.exceptionThrown') problems.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
       if (message.method === 'Log.entryAdded' && message.params.entry.level === 'error') problems.push(message.params.entry.text);
     });
     for (const method of ['Page.enable', 'Runtime.enable', 'Log.enable']) await session.send(method, {}, sessionId);
+    await session.send('Page.bringToFront', {}, sessionId);
     await session.send('Emulation.setFocusEmulationEnabled', { enabled: true }, sessionId);
     const run = (expression) => evaluate(session, sessionId, expression);
     const until = async (expression) => {
@@ -343,6 +431,31 @@ async function main() {
       step(view, 'default content, typed text, an open cell and a frame show and send no text of the old person, also after a move, and the table opens again',
         JSON.stringify(places) === JSON.stringify({ shown: true, cover: 0, typed: [true, true, true],
           after: { now: false, later: false, sent: false, rows: true }, out: false, again: true, frame: false, held: [true, true], moved: [false, false] }), places);
+
+      for (const [index, way] of ['change', 'sign-out', 'another tab'].entries()) {
+        watch.beat(`${view}: grouped rows after ${way}`);
+        await run(GROUPED);
+        const ready = await until('gs.ready()');
+        const prepared = ready && await run(`gs.prepare(${index % 2})`);
+        if (way === 'another tab') {
+          await evaluate(session, other.sessionId, `localStorage.setItem(${JSON.stringify(GROUP_RECORD)}, 'new'); true`);
+        }
+        const clear = way === 'another tab' ? `gs.press(${Boolean(width)})` : `gs.change(${way === 'sign-out' ? 'null' : "'new'"})`;
+        const gone = await run(`(() => { ${clear}; return gs.snapshot(); })()`);
+        const old = (item) => /Old (shelf|detail|key)/.test(JSON.stringify(item));
+        step(view, `grouped table and grid clear row text, names, options and focus at ${way}`, prepared
+          && gone.every((item) => !old(item) && item.group === null && item.options.length === 0
+            && item.details.length === 0 && item.focus === null), gone);
+        if (way !== 'change') await run("gs.change('new'); true");
+        const opened = await until('gs.ready()');
+        const stale = await run('gs.stale()');
+        const next = await run('gs.snapshot()');
+        step(view, `grouped table and grid start from the fill after ${way}`, opened && stale
+          && next.every((item) => !old(item) && item.group === 'state' && item.closed === 0
+            && item.names.includes('open (2 rows)') && item.names.includes('late (1 row)')
+            && item.details.join() === 'TitleNew shelf' && item.focus === null), next);
+        await run('gs.remove(); true');
+      }
     }
     await session.send('Emulation.clearDeviceMetricsOverride', {}, sessionId);
     report.steps.push(...await coverSteps(session, sessionId));

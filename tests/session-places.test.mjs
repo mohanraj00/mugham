@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
+import { EXPRESSIONS, MARKUP, viewFields } from './source-literals.mjs';
 
 // A small model of the page: a tree with shadow roots, connect callbacks and events that bubble. The browser check
 // tests/browser/session.mjs covers the real frames, the real focus events and the rich text editor.
@@ -15,6 +16,13 @@ let frames = [];
 let sent = [];
 let focused = null;
 const elements = new Map();
+// The table collections reflect the current children, also when a caller keeps the collection.
+const collection = (get) => new Proxy({
+  get length() { return get().length; },
+  item(index) { return get()[index] ?? null; },
+  namedItem(name) { return name ? get().find((node) => ['id', 'name'].some((key) => node.getAttribute(key) === name)) ?? null : null; },
+  *[Symbol.iterator]() { for (let index = 0; index < this.length; index += 1) yield this[index]; },
+}, { get: (target, key) => typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key) ? get()[key] : Reflect.get(target, key) });
 class Page extends EventTarget {
   childNodes = [];
   attributes = new Map();
@@ -26,6 +34,16 @@ class Page extends EventTarget {
   get nodeType() { return this.tag === '#text' ? 3 : 1; }
   get localName() { return this.tag; }
   get children() { return this.childNodes.filter((node) => node.nodeType === 1); }
+  #rows;
+  #cells;
+  get rows() {
+    if (['thead', 'tbody', 'tfoot'].includes(this.tag)) {
+      return this.#rows ??= collection(() => this.children.filter((node) => node.tag === 'tr'));
+    }
+  }
+  get cells() {
+    if (this.tag === 'tr') return this.#cells ??= collection(() => this.children.filter((node) => ['td', 'th'].includes(node.tag)));
+  }
   get firstChild() { return this.childNodes[0] ?? null; }
   get firstElementChild() { return this.children[0] ?? null; }
   get nextSibling() { return this.parentNode.childNodes[this.parentNode.childNodes.indexOf(this) + 1] ?? null; }
@@ -48,6 +66,12 @@ class Page extends EventTarget {
     return node;
   }
   append(...nodes) { for (const node of nodes) this.insertBefore(node, null); }
+  prepend(...nodes) {
+    const items = nodes.map((node) => node instanceof Page ? node : document.createTextNode(String(node)));
+    for (const node of new Set(items)) node.remove();
+    const first = this.firstChild;
+    for (const node of [...new Set(items.reverse())].reverse()) this.insertBefore(node, first);
+  }
   before(...nodes) { for (const node of nodes) this.parentNode.insertBefore(node, this); }
   after(node) { this.parentNode.insertBefore(node, this.nextSibling); }
   addEventListener(type, call, options) {
@@ -87,12 +111,20 @@ class Page extends EventTarget {
     const part = /^\[part="(.+)"\]$/.exec(selector);
     return part ? this.getAttribute('part') === part[1] : this.tag === selector;
   }
-  querySelectorAll(selector) { return this.children.flatMap((node) => [...(node.matches(selector) ? [node] : []), ...node.querySelectorAll(selector)]); }
+  querySelectorAll(selector) {
+    const [ancestor, ...rest] = selector.split(' ');
+    const matches = this.children.flatMap((node) => [...(node.matches(ancestor) ? [node] : []), ...node.querySelectorAll(ancestor)]);
+    if (!rest.length) return matches;
+    return [...new Set(matches.flatMap((node) => node.querySelectorAll(rest.join(' '))))];
+  }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   closest(selector) { for (let at = this; at; at = at.parentNode) if (at.matches(selector)) return at; return null; }
-  getRootNode() { return body; }
-  focus() { focused = this; }
-  get activeElement() { return focused && this.contains(focused) ? focused : null; }
+  getRootNode() { return this.parentNode ? this.parentNode.getRootNode() : this; }
+  focus() { if (this.isConnected) focused = this; }
+  get activeElement() {
+    for (let at = focused; at; at = at.getRootNode().host) if (this.contains(at)) return at;
+    return null;
+  }
   select() {}
   get textContent() { return this.tag === '#text' ? this.words : this.childNodes.map((node) => node.textContent).join(''); }
   set textContent(value) { if (this.tag === '#text') this.words = value; else this.replaceChildren(value); }
@@ -139,6 +171,7 @@ const { bindFollowUp, bindSession, bindSource, createKit, fill, onAction, queueA
 const { deliverReceipt } = await import('../src/actions/action.js');
 const { memoryStore, openQueue } = await import('../src/offline/queue.js');
 const { pressFollowUp } = await import('../src/render/follow-up-view.js');
+const { groupSelect, sourceViewRows } = await import('../src/render/group-view.js');
 define();
 
 const ANA = 'ana@north#1';
@@ -404,8 +437,8 @@ const PLACES = {
     const source = { ...SOURCES.table.source, view: { sort: { column: 'title', order: 'descending' }, page: { size: 1, index: 0 } } };
     const node = kit.mount('table', { ...SOURCES.table, source }, { parent: desk });
     await settle();
-    const header = find(node, (each) => each.tag === 'th');
-    return () => click(find(header, (each) => each.tag === 'button'));
+    const sort = node.shadowRoot.querySelector('thead th button');
+    return () => click(sort);
   },
   'rows-page': async ({ desk }) => {
     loans(desk);
@@ -2351,6 +2384,398 @@ test('a failed fetch shows no error if a read filled the table again', async () 
   }
 });
 
+const GROUPED = ['table', 'data-grid'];
+const groupedData = (name, view = { group: { column: 'title' }, expand: { key: 'loan-start' } }) => ({
+  ...SOURCES[name], source: { ...SOURCES[name].source, view },
+});
+const groupedColumns = (mark) => COLUMNS.map((column) => column.name === 'state'
+  ? { ...column, values: [...column.values, `${mark} option`] } : column);
+const groupedRows = (mark) => [
+  { ...ROWS[0], id: 'loan-start', title: `${mark} first` },
+  { ...ROWS[0], id: `${mark} key`, title: `${mark} second` },
+  { ...ROWS[1], id: 'loan-keep', title: `${mark} detail` },
+];
+const parts = (root, name) => deep(root).filter((node) => node.getAttribute?.('part') === name);
+const pickGroup = (select, value) => {
+  select.value = value;
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+};
+const detailButton = (node, key) => parts(node, 'expand').find((button) => button.getAttribute('aria-label') === `Details for ${key}`);
+const details = (node) => deep(node).filter((each) => each.classList?.contains('row-details')).map((each) => each.textContent);
+const words = (node) => `${shown(node)} ${deep(node).flatMap((each) => [...each.attributes.values()]).join(' ')}`;
+const noEarlierRows = (node) => assert.doesNotMatch(words(node), /Old (first|second|detail|key)|open \(2 rows\)|late \(1 row\)/);
+
+for (const name of GROUPED) {
+  test(`${name}: a saved key and closed group value only show text of matching rows`, async () => {
+    const columns = ['id', 'title', 'shelf'].map((name) => ({ name, type: 'text' }));
+    for (const text of [...EXPRESSIONS, MARKUP]) {
+      const data = groupedData(name, { group: { column: 'shelf', collapsed: [text] }, expand: { key: text } });
+      for (const match of [false, true]) {
+        const desk = plain();
+        try {
+          const rows = [{ id: match ? text : 'L-1', title: match ? text : 'River maps', shelf: 'First shelf' },
+            { id: 'L-2', title: 'Seed guide', shelf: match ? text : 'Second shelf' }];
+          assert.deepEqual(bindSource(desk, 'loans', { columns, key: 'id', rows }).errors, []);
+          const node = kit.mount(name, data, { parent: desk });
+          await ticks();
+          const root = node.shadowRoot;
+          assert.equal(node.dataset.state, 'default', text);
+          assert.equal(root.querySelector('mark'), null);
+          assert.equal(root.querySelector('script'), null);
+          const attrs = deep(root).flatMap((each) => [...each.attributes]).filter(([, value]) => value.includes(text));
+          const groups = parts(root, 'group-toggle');
+          assert.equal(groups.length, 2);
+          assert.ok(!root.querySelectorAll('option').some((option) => option.textContent.includes(text) || option.value?.includes(text)));
+          if (!match) {
+            assert.equal(parts(root, 'expand').length, 2);
+            assert.ok(parts(root, 'expand').every((button) => button.getAttribute('aria-expanded') === 'false'));
+            assert.ok(groups.every((button) => button.getAttribute('aria-expanded') === 'true'));
+            assert.deepEqual(details(root), []);
+            assert.equal(root.textContent.includes(text), false, text);
+            assert.deepEqual(attrs, []);
+          } else {
+            const group = `${text} (1 row)`;
+            const closed = groups.find((button) => button.getAttribute('aria-expanded') === 'false');
+            assert.equal(closed?.textContent, `▸${group}`);
+            assert.equal(closed.getAttribute('aria-label'), group);
+            assert.equal(closed.closest('tr').getAttribute('aria-label'), group);
+            assert.equal(parts(root, 'expand').length, 1);
+            assert.equal(detailButton(root, text).getAttribute('aria-expanded'), 'true');
+            assert.match(detailButton(root, text).getAttribute('aria-controls'), /^row-details-\d+$/);
+            assert.ok(root.querySelectorAll('td').some((cell) => cell.textContent === text));
+            assert.equal(root.querySelector('.row-details dd')?.textContent, text);
+            assert.deepEqual(attrs, [['aria-label', `Details for ${text}`], ['aria-label', group], ['aria-label', group]]);
+
+            const matchingGroup = () => parts(root, 'group-toggle').find((button) => button.getAttribute('aria-label') === group);
+            click(detailButton(root, text));
+            assert.deepEqual(details(root), []);
+            click(detailButton(root, text));
+            assert.equal(root.querySelector('.row-details dd')?.textContent, text);
+            click(matchingGroup());
+            assert.equal(parts(root, 'expand').length, 2);
+            click(matchingGroup());
+            assert.equal(parts(root, 'expand').length, 1);
+          }
+          if (!match) for (const source of viewFields(text)) {
+            node.fill = kit.outer(name, { ...data, source });
+            assert.equal(node.dataset.state, 'refused', text);
+            assert.match(root.textContent, /looks like an expression, a formula or a function name/);
+          }
+        } finally { desk.remove(); }
+      }
+    }
+  });
+}
+
+const startView = (node) => {
+  assert.equal(part(node, 'group').value, 'title');
+  assert.equal(parts(node, 'group-toggle').length, 3);
+  assert.ok(parts(node, 'group-toggle').every((button) => button.getAttribute('aria-expanded') === 'true'));
+  assert.deepEqual(details(node), ['TitleNew first']);
+  assert.equal(detailButton(node, 'loan-keep').getAttribute('aria-expanded'), 'false');
+  assert.equal(node.shadowRoot.activeElement, null);
+  noEarlierRows(node);
+};
+
+function chooseView(node) {
+  pickGroup(part(node, 'group'), 'state');
+  const close = part(node, 'group-toggle');
+  assert.equal(close.getAttribute('aria-label'), 'open (2 rows)');
+  close.focus();
+  click(close);
+  assert.equal(node.shadowRoot.activeElement, part(node, 'group-toggle'));
+  assert.equal(part(node, 'group-toggle').getAttribute('aria-expanded'), 'false');
+  const open = detailButton(node, 'loan-keep');
+  open.focus();
+  click(open);
+  assert.deepEqual(details(node), ['TitleOld detail']);
+  assert.equal(node.shadowRoot.activeElement, detailButton(node, 'loan-keep'));
+}
+
+const CHANGES = {
+  change: ({ session, record }) => { record.value = BEN; session.change(BEN); },
+  'sign-out': ({ session, record }) => { record.value = null; session.end(); },
+  move: ({ node, next }) => next.append(node),
+  'outer change': ({ outer }) => outer.change(BEN),
+};
+const READS = {
+  'another value': () => BEN,
+  'a failed read': () => { throw new Error('no record'); },
+  change: CHANGES.change,
+  'sign-out': CHANGES['sign-out'],
+  'outer change': CHANGES['outer change'],
+  refill: (at) => { at.record.newRows = true; at.node.fill = kit.outer(at.name, at.data); },
+};
+const VIEW_CONTROLS = {
+  'group toggle': { part: 'group-toggle', press: click },
+  Details: { part: 'expand', press: click },
+  'Group by': { part: 'group', press: (select) => pickGroup(select, 'id') },
+};
+
+async function groupedSession(name, { fixed = false, bound = true, followUp = false } = {}) {
+  const top = new Page('div');
+  const desk = new Page('div');
+  const next = new Page('div');
+  body.append(top);
+  top.append(desk, next);
+  const record = { value: ANA, read: null, calls: 0, newRows: false };
+  const { session: outer } = fixed ? bindSession(top, { value: ANA }) : {};
+  const { session } = bound ? bindSession(desk, { value: ANA, read: () => {
+    record.calls += 1;
+    const read = record.read;
+    record.read = null;
+    return read?.() ?? record.value;
+  } }) : {};
+  bindSession(next, { value: BEN });
+  const fixedRows = (root, mark) => assert.deepEqual(bindSource(root, 'loans', {
+    columns: groupedColumns(mark), key: 'id', rows: groupedRows(mark),
+  }).errors, []);
+  const later = gate();
+  if (fixed) fixedRows(top, 'Old');
+  else assert.deepEqual(bindSource(desk, 'loans', { columns: groupedColumns('Shared'), key: 'id', fetch: async () => {
+    if (session?.value !== BEN && !record.newRows) return groupedRows('Old');
+    await later.wait;
+    return groupedRows('New');
+  } }).errors, []);
+  fixedRows(next, 'New');
+  if (followUp) bindFollowUp(desk, 'ask', { label: 'Ask', template: 'Tell me about {title}.' });
+  const data = { ...groupedData(name), ...(followUp ? { follow_up: { followUp: 'ask', label: 'Ask' } } : {}) };
+  const node = kit.mount(name, data, { parent: desk });
+  await ticks();
+  assert.ok(words(node).includes('Old key'));
+  return { name, data, top, desk, next, outer, session, record, node, later, fixedRows };
+}
+
+for (const name of GROUPED) {
+  for (const [way, change] of Object.entries(CHANGES)) {
+    test(`${name}: ${way} clears the grouped view and its controls`, async () => {
+      const at = await groupedSession(name, { fixed: way === 'outer change' });
+      const { top, node, later, session, record, fixedRows } = at;
+      try {
+        chooseView(node);
+        const kept = Object.values(VIEW_CONTROLS).map(({ part: name, press }) => [part(node, name), press]);
+        change(at);
+        noEarlierRows(node);
+        assert.deepEqual(details(node), []);
+        assert.equal(node.shadowRoot.activeElement, null);
+        assert.equal(part(node, 'group'), undefined);
+        assert.equal(deep(node).filter((each) => each.tag === 'option').length, 0);
+        if (way === 'sign-out') { record.value = BEN; session.change(BEN); }
+        if (way === 'outer change') {
+          fixedRows(top, 'New');
+          node.fill = kit.outer(name, at.data);
+        }
+        later.open();
+        await ticks();
+        const calls = record.calls;
+        for (const [control, press] of kept) {
+          assert.equal(control.isConnected, false);
+          press(control);
+        }
+        const held = new Page('div');
+        held.hidden = true;
+        top.append(held);
+        for (const [control, press] of kept) {
+          held.append(control);
+          press(control);
+        }
+        assert.equal(record.calls, calls);
+        startView(node);
+        assert.doesNotMatch(words(node), /Old option/);
+      } finally { later.open(); top.remove(); }
+    });
+  }
+
+  for (const [control, { part: partName, press }] of Object.entries(VIEW_CONTROLS)) {
+    for (const [way, read] of Object.entries(READS)) {
+      test(`${name}: ${control} clears old rows when read gives ${way}`, async () => {
+        const at = await groupedSession(name, { fixed: way === 'outer change' });
+        const { top, node, record, later } = at;
+        try {
+          chooseView(node);
+          const calls = record.calls;
+          record.read = () => read(at);
+          if (way === 'another value' || way === 'a failed read') {
+            record.read = () => { record.read = () => read(at); return read(at); };
+          }
+          const report = globalThis.reportError;
+          const errors = [];
+          globalThis.reportError = (error) => errors.push(error);
+          try { press(part(node, partName)); } finally { globalThis.reportError = report; }
+          assert.deepEqual(errors, []);
+          assert.ok(record.calls > calls);
+          noEarlierRows(node);
+          assert.deepEqual(details(node), []);
+          assert.equal(node.shadowRoot.activeElement, null);
+          assert.equal(part(node, 'group'), undefined);
+          later.open();
+          await ticks();
+          noEarlierRows(node);
+          if (way === 'change' || way === 'refill') startView(node);
+        } finally { later.open(); top.remove(); }
+      });
+    }
+  }
+
+  for (const bound of [false, true]) {
+    test(`${name}: grouping and details work ${bound ? 'when read agrees' : 'with no session'}`, async () => {
+      const { top, node, record } = await groupedSession(name, { bound });
+      try {
+        const calls = record.calls;
+        chooseView(node);
+        if (bound) assert.ok(record.calls >= calls + 3);
+        click(detailButton(node, 'loan-keep'));
+        assert.deepEqual(details(node), []);
+        click(part(node, 'group-toggle'));
+        assert.equal(part(node, 'group-toggle').getAttribute('aria-expanded'), 'true');
+        pickGroup(part(node, 'group'), '');
+        assert.equal(parts(node, 'group-toggle').length, 0);
+        assert.equal(parts(node, 'expand').length, 3);
+      } finally { top.remove(); }
+    });
+  }
+
+  test(`${name}: a Group by change event during the clear does not read or paint the old view`, async () => {
+    const at = await groupedSession(name, { fixed: true });
+    const { top, node, record, later } = at;
+    try {
+      chooseView(node);
+      const select = part(node, 'group');
+      select.focus();
+      select.value = 'id';
+      const calls = record.calls;
+      let atBlur = calls;
+      select.addEventListener('blur', () => { atBlur = record.calls; });
+      CHANGES['outer change'](at);
+      assert.equal(atBlur, calls);
+      noEarlierRows(node);
+    } finally { later.open(); top.remove(); }
+  });
+
+  test(`${name}: follow-up of an open row uses its values and stops after the session changes`, async () => {
+    const at = await groupedSession(name, { followUp: true });
+    const { top, node, desk, record, later } = at;
+    try {
+      chooseView(node);
+      const button = part(node, 'follow-up');
+      const titles = [];
+      desk.addEventListener('mu-follow-up', ({ detail }) => titles.push(detail.row.title));
+      assert.equal(pressFollowUp(button, { isTrusted: true }), true);
+      record.read = () => BEN;
+      assert.equal(pressFollowUp(button, { isTrusted: true }), false);
+      CHANGES.change(at);
+      assert.equal(pressFollowUp(button, { isTrusted: true }), false);
+      assert.deepEqual(titles, ['Old detail']);
+    } finally { later.open(); top.remove(); }
+  });
+}
+
+test('a second view press inside read does not change the open row', async () => {
+  const { top, node, record } = await groupedSession('table');
+  try {
+    chooseView(node);
+    const calls = record.calls;
+    record.read = () => { click(detailButton(node, 'loan-keep')); };
+    click(part(node, 'group-toggle'));
+    assert.equal(record.calls, calls + 1);
+    assert.deepEqual(details(node), ['TitleOld detail']);
+  } finally { top.remove(); }
+});
+
+test('a grouped view compares read again before it paints the result', async () => {
+  const desk = plain();
+  let reads = Infinity;
+  bindSession(desk, { value: ANA, read: () => --reads > 0 ? ANA : BEN });
+  bindSource(desk, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => {
+    // The fetch and the open each check their result before the compare at the paint.
+    reads = 4;
+    return groupedRows('Old');
+  } });
+  try {
+    const node = kit.mount('table', groupedData('table'), { parent: desk });
+    await ticks();
+    assert.equal(reads, 0);
+    assert.equal(parts(node, 'group-toggle').length, 0);
+    noEarlierRows(node);
+  } finally { desk.remove(); }
+});
+
+test('a grid discards an unsent edit before it shows grouped source rows', async () => {
+  const at = await groupedSession('data-grid');
+  const { top, desk, node, data, later } = at;
+  try {
+    const draft = grid(desk);
+    draft.patience = 600000;
+    key(cell(draft), 'Enter');
+    type(control(draft), 'First edit');
+    key(control(draft), 'Enter');
+    key(cell(draft), 'Enter');
+    type(control(draft), 'Unsent edit');
+    key(control(draft), 'Enter');
+    assert.ok(shown(draft).includes('Unsent edit'));
+    sent = [];
+    CHANGES.change(at);
+    assert.doesNotMatch(words(draft), /First edit|Unsent edit/);
+    draft.action = null;
+    draft.fill = kit.outer('data-grid', data);
+    later.open();
+    await ticks();
+    for (const grid of [node, draft]) {
+      startView(grid);
+      assert.doesNotMatch(words(grid), /First edit|Unsent edit/);
+    }
+    assert.ok(!sent.some((event) => event.startsWith('mu-action ')));
+  } finally { later.open(); leave(top); }
+});
+
+test('restore of cleared rows gives no focus to a row control or to the new Group by control', () => {
+  const bar = new Page('div');
+  const rows = new Page('tbody');
+  const top = new Page('div');
+  top.append(bar, rows);
+  body.append(top);
+  try {
+    const source = { bar, view: { group: { column: 'title' } } };
+    const result = { groups: [{ value: 'Old first', count: 1, collapsed: false, rows: [] }] };
+    bar.append(groupSelect());
+    rows.append(...sourceViewRows(source, result, { width: 1 }).lines);
+    part(rows, 'group-toggle').focus();
+    const old = sourceViewRows(source, { groups: [] }, { width: 1 });
+    const kept = sourceViewRows(source, result, { width: 1 });
+    bar.replaceChildren(groupSelect());
+    rows.replaceChildren();
+    old.restore();
+    assert.equal(focused, null);
+    rows.append(...kept.lines);
+    kept.restore();
+    assert.equal(focused, null);
+  } finally { top.remove(); }
+});
+
+test('a surface can show grouped source rows and a bound value before and after a change', async () => {
+  const at = await groupedSession('table');
+  const { top, desk, later } = at;
+  try {
+    const { box, region } = regionIn(desk);
+    const make = (value, subject) => surface(box, { actor: AGENT, values: due(value, subject),
+      regions: [{ name: 'answer', allow: ['table', 'data-grid', 'card'], max: 3, bound: { 'fact.value': ['amount-due'] } }] });
+    const item = { ...DUE_ITEM, items: [...GROUPED.map((name) => fill(name, groupedData(name))), ...DUE_ITEM.items] };
+    const old = make('80.00', 'Old fee');
+    assert.deepEqual(old.arrange(item, { session: ANA }), []);
+    await ticks();
+    assert.match(words(region), /Old fee/);
+    for (const name of GROUPED) chooseView(region.querySelector(`mu-${name}`));
+    CHANGES.change(at);
+    assert.doesNotMatch(words(region), /Old fee|Old detail/);
+    assert.deepEqual(old.arrange(item, { session: BEN }), OLD_VALUES);
+    assert.deepEqual(make('15.00', 'New fee').arrange(item, { session: BEN }), []);
+    later.open();
+    await ticks();
+    assert.match(words(region), /New fee/);
+    for (const name of GROUPED) startView(region.querySelector(`mu-${name}`));
+  } finally { later.open(); top.remove(); }
+});
+
 // Random orders of the same few calls, with a fixed seed. The expected result comes from docs/contracts/session.md, and
 // the model reads no state of the kit. Each content and each action has the name of the period of its session: the time
 // from a bind, a change or an end to the next one. Content from a time with no session belongs to the first session that
@@ -2367,6 +2792,7 @@ test('a failed fetch shows no error if a read filled the table again', async () 
 // Content that the kit must show is also checked, so a kit that shows nothing does not pass.
 const SEED = Number(process.env.MUGHAM_SEED ?? 314);
 const SEQUENCES = Number(process.env.MUGHAM_SEQUENCES ?? 1500);
+const OFFSET = Number(process.env.MUGHAM_OFFSET ?? 0);
 const STEPS = 20;
 const random = (seed) => () => {
   seed = (seed + 0x6D2B79F5) | 0;
@@ -2380,6 +2806,7 @@ const named = (node) => [...shown(node).matchAll(/\bof-(\w+)/g)].map((match) => 
 async function sequence(seed, seen) {
   const next = random(seed);
   const pick = (list) => list[Math.floor(next() * list.length)];
+  const viewRandom = random(seed + 1);
   const steps = [];
   const faults = [];
   const gates = [];
@@ -2443,19 +2870,25 @@ async function sequence(seed, seen) {
   const WAITING = ['No receipt came back.', 'The action was not sent.', 'Waiting for a connection.'];
 
   for (const place of places) {
-    bindSource(place, 'loans', { columns: COLUMNS, key: 'id', fetch: async () => {
-      const now = above(place)[0];
-      if (now && now.value === null) faults.push(`a fetch at ${place.name} after a sign-out`);
-      if (now?.stale) faults.push(`a fetch at ${place.name} with a stale record`);
-      const title = `Row of-${label(owners.rows, period(place))}`;
-      if (next() < 0.5) { const { wait, open: give } = gate(); gates.push(give); await wait; }
-      return [{ ...ROWS[0], title }];
-    } });
+    for (const [source, owner] of [['loans', 'rows'], ['grid_loans', 'grid']]) {
+      bindSource(place, source, { columns: COLUMNS, key: 'id', fetch: async () => {
+        const now = above(place)[0];
+        if (now && now.value === null) faults.push(`a fetch at ${place.name} after a sign-out`);
+        if (now?.stale) faults.push(`a fetch at ${place.name} with a stale record`);
+        const mark = label(owners[owner], period(place));
+        if ((owner === 'rows' ? next() : viewRandom()) < 0.5) { const { wait, open: give } = gate(); gates.push(give); await wait; }
+        return ROWS.map((row, index) => ({ ...row, title: `Row ${index} of-${mark}` }));
+      } });
+    }
   }
   owners.talk = thread(first);
   owners.field = kit.mount('field', note.data, { parent: second });
-  owners.rows = kit.mount('table', SOURCES.table);
+  const view = { group: { column: 'state' } };
+  owners.rows = kit.mount('table', groupedData('table', view));
   pick(places).append(owners.rows);
+  const gridData = groupedData('data-grid', view);
+  owners.grid = kit.mount('data-grid', { ...gridData, source: { ...gridData.source, source: 'grid_loans' } });
+  places[0].append(owners.grid);
   const FIXED = { ...SOURCES.table, source: { source: 'fixed', columns: ['title'] } };
   owners.fixed = kit.mount('table', FIXED, { parent: free });
   const kept = kit.mount('table', FIXED, { parent: nook });
@@ -2730,6 +3163,25 @@ async function sequence(seed, seen) {
       if (wrong) faults.push(`${name} shows content of ${wrong}, and the session is ${all[0]?.period ?? 'none'}`);
     }
   };
+  const viewStep = () => {
+    const [node, name] = viewRandom() < 0.5 ? [owners.rows, 'table'] : [owners.grid, 'data-grid'];
+    const select = part(node, 'group');
+    if (!select?.isConnected) return;
+    const toggle = (partName, open) => parts(node, partName).find((item) => item.getAttribute('aria-expanded') === String(open));
+    const calls = [
+      ['group', select, () => pickGroup(select, select.value === 'title' ? 'state' : 'title')],
+      ['remove group', select.value && select, () => pickGroup(select, '')],
+      ['close group', toggle('group-toggle', true), click], ['open group', toggle('group-toggle', false), click],
+      ['open row', toggle('expand', false), click], ['close row', toggle('expand', true), click],
+    ];
+    const possible = calls.filter(([, control]) => control);
+    const [action, control, press] = possible[Math.floor(viewRandom() * possible.length)];
+    const stale = governs(node)?.stale;
+    press(control);
+    steps.push(`${name} ${action}`);
+    seen[`${name} ${action}`] += 1;
+    if (stale && part(node, 'group')) faults.push(`${name} shows rows after ${action} with a stale record`);
+  };
   // These calls make or move content, so they come more often.
   const names = acts ? ['act', 'press', 'exit', 'exit', 'exit', 'record', 'record', 'record', 'withdraw', 'withdraw', 'withdraw', 'withdraw', 'network', 'network', 'arrange', 'change']
     : nests ? ['fixed', 'fixed', 'outer', 'outer', 'change', 'bind', 'record']
@@ -2744,6 +3196,7 @@ async function sequence(seed, seen) {
     steps.push(`${name} ${words}`.trim());
     check();
     if (next() < 0.5) { await tick(); steps.push('frames'); check(); }
+    if (viewRandom() < 0.75) { viewStep(); check(); }
   }
   if (!faults.length) {
     for (const node of [first, second, ...Object.values(owners)]) if (!node.parentNode) homes.get(node).append(node);
@@ -2766,12 +3219,15 @@ async function sequence(seed, seen) {
 
 test(`${SEQUENCES} random sequences from the seed ${SEED} show and send nothing of an old session`, async () => {
   const seen = { messages: 0, items: 0, values: 0, calls: 0, sends: 0, turns: 0, withdrawn: 0, outer: 0, cancel: 0, retry: 0, main: 0 };
+  for (const name of GROUPED) for (const action of ['group', 'remove group', 'close group', 'open group', 'open row', 'close row']) {
+    seen[`${name} ${action}`] = 0;
+  }
   const found = [];
   // Each change reads each owner that is not collected, so collect the pages of the earlier sequences.
   setFlagsFromString('--expose-gc');
   const collect = runInNewContext('gc');
   for (let index = 0; index < SEQUENCES; index += 1) {
-    const seed = SEED * 100000 + index;
+    const seed = SEED * 100000 + OFFSET + index;
     const fault = await sequence(seed, seen).catch((error) => `seed ${seed}: ${error}`);
     if (fault) found.push(fault);
     // A weak reference holds its node until the end of the task that read it.

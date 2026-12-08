@@ -24,6 +24,8 @@ const SRC = [
   'render/rich-text-value.js', 'render/rich-text.js', 'render/rules.js', 'render/validate.js', 'styles/page.css', 'thread/index.js', 'tokens/tokens.css',
   'render/source.js',
   'render/source-view.js',
+  'render/group.js',
+  'render/group-view.js',
   'actions/follow-up.js',
   'render/follow-up-view.js',
   'session.js',

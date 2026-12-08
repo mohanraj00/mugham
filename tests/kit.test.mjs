@@ -6,6 +6,7 @@ import { memoryStore, openQueue } from '../src/offline/queue.js';
 import { CATALOG } from '../src/render/catalog.js';
 import { rangeEditProblem, stepGrid } from '../src/render/range.js';
 import { BRAND, register } from '../src/render/registry.js';
+import { bindSource, checkView, openView } from '../src/render/source.js';
 import { schemaErrors } from '../src/render/validate.js';
 
 const ACTOR = { type: 'agent', id: 'loan-helper', name: 'Loan helper' };
@@ -376,6 +377,86 @@ for (const [name, contract] of Object.entries(CATALOG)) {
     }
   });
 }
+
+const LOAN_SPEC = {
+  key: 'id',
+  columns: [{ name: 'id', type: 'text' }, { name: 'title', type: 'text' }, { name: 'state', type: 'text' }],
+  rows: [{ id: 'L-1', title: 'River maps', state: 'open' }, { id: 'L-2', title: 'Clay pots', state: 'late' }],
+};
+const SOURCE_OPERATIONS = CATALOG.table.data.source.operations;
+const loanView = (view) => ({ source: 'loans', columns: ['title'], view });
+
+function sourceRoot(spec = LOAN_SPEC) {
+  const root = {};
+  assert.deepEqual(bindSource(root, 'loans', spec).errors, []);
+  return root;
+}
+
+function checkLoanSchemas(view, valid) {
+  for (const component of ['table', 'data-grid']) {
+    const columns = component === 'table' ? ['Title']
+      : [fill('data-grid-column', { key: 'title', label: 'Title', type: 'text' })];
+    const data = { label: 'Loans', columns, source: loanView(view) };
+    const value = fill(component, data, { slots: { authorship: ACTOR } });
+    assert.equal(instanceErrors(value, toolSchema(component)).length === 0, valid, component + ' tool schema');
+    assert.equal(instanceErrors(data, describe(component)).length === 0, valid, component + ' data schema');
+    assert.equal(validateFill(value).length === 0, valid, component + ' fill');
+  }
+}
+
+test('the source schemas keep the start view with no collapse list valid', async () => {
+  const root = sourceRoot();
+  const start = { group: { column: 'state' }, expand: { key: 'L-1' } };
+  const empty = { ...start, group: { ...start.group, collapsed: [] } };
+  checkLoanSchemas(start, true);
+  checkLoanSchemas(empty, true);
+  const earlier = await openView(root, loanView(start), SOURCE_OPERATIONS);
+  const explicit = await openView(root, loanView(empty), SOURCE_OPERATIONS);
+  assert.deepEqual(earlier.result(), explicit.result());
+  assert.deepEqual(earlier.result().keys, ['L-1', 'L-2']);
+  assert.deepEqual(earlier.result().expanded, { title: 'River maps' });
+});
+
+test('a collapsed value with no group is ignored and stays in the view', async () => {
+  const root = sourceRoot();
+  const collapsed = { column: 'state', collapsed: ['late', 'absent'] };
+  const start = { group: collapsed };
+  checkLoanSchemas(start, true);
+  const opened = await openView(root, loanView(start), SOURCE_OPERATIONS);
+  assert.deepEqual(opened.result().groups.map(({ value, collapsed }) => [value, collapsed]), [['open', false], ['late', true]]);
+  assert.deepEqual(opened.change({ ...start, filter: { column: 'state', equals: 'open' } }), []);
+  assert.deepEqual(opened.result().groups.map(({ value }) => value), ['open']);
+  assert.deepEqual(opened.value().view.group, collapsed);
+  assert.deepEqual(opened.change(start), []);
+  assert.deepEqual(opened.result().groups.map(({ value, collapsed }) => [value, collapsed]), [['open', false], ['late', true]]);
+});
+
+test('the source schemas limit both the count and size of collapsed values', () => {
+  const root = sourceRoot();
+  const longest = 'a'.repeat(10000);
+  const group = (collapsed) => ({ group: { column: 'state', collapsed } });
+  checkLoanSchemas(group([longest, null]), true);
+  checkLoanSchemas(group([longest + 'a']), false);
+  checkLoanSchemas(group(Array.from({ length: 10001 }, (_, index) => String(index))), false);
+  assert.deepEqual(checkView(root, loanView(group([longest, null])), SOURCE_OPERATIONS), []);
+  assert.notDeepEqual(checkView(root, loanView(group([longest + 'a'])), SOURCE_OPERATIONS), []);
+});
+
+test('the source schemas and engine accept the longest bound text key', async () => {
+  const key = 'L'.repeat(10000);
+  const earlierKey = 'L'.repeat(200);
+  const rows = [{ ...LOAN_SPEC.rows[0], id: key }, { ...LOAN_SPEC.rows[1], id: earlierKey }];
+  const root = sourceRoot({ ...LOAN_SPEC, rows });
+  for (const [index, validKey] of [key, earlierKey].entries()) {
+    checkLoanSchemas({ expand: { key: validKey } }, true);
+    const opened = await openView(root, loanView({ expand: { key: validKey } }), SOURCE_OPERATIONS);
+    assert.deepEqual(opened.result().expanded, { title: rows[index].title });
+  }
+  const tooLong = key + 'L';
+  checkLoanSchemas({ expand: { key: tooLong } }, false);
+  assert.notDeepEqual(checkView(root, loanView({ expand: { key: tooLong } }), SOURCE_OPERATIONS), []);
+  assert.notDeepEqual(bindSource({}, 'loans', { ...LOAN_SPEC, rows: [{ ...LOAN_SPEC.rows[0], id: tooLong }] }).errors, []);
+});
 
 test('schema exports refuse unknown field types', (t) => {
   const field = CATALOG.button.data.label;

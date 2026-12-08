@@ -1,9 +1,10 @@
 // A table of text. The application or the service gives each row status. Instead of rows, a fill can name a
-// source that the page bound in code. Then a person can sort, filter and page the rows (mohanraj00/mugham#278).
+// source that the page bound in code. Then a person can sort, filter, group, page and open the rows (mohanraj00/mugham#278).
 import { MuElement } from '../primitives/base.js';
 import { EDGE, controlIcon, el, sheet } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { SourceView, cellText } from '../render/source-view.js';
+import { GROUP_VIEW_CSS, groupSelect, sourceViewRows } from '../render/group-view.js';
 import { checkFollowUp, followUpButton, refText } from '../render/follow-up-view.js';
 
 const FOLLOW_UP_SOURCE = 'data.follow_up: a table gives a follow-up only with a source that has a key column';
@@ -59,7 +60,7 @@ export class MuTable extends MuElement {
       thead button:hover:not(:focus-visible) { outline: 1px solid Highlight; outline-offset: -1px; }
       .sort-mark { opacity: 1; }
     }
-  `)];
+  `), GROUP_VIEW_CSS];
 
   #source = new SourceView(this, CONTRACTS.table?.data.source?.operations ?? [], {
     show: (result) => this.#showSource(result),
@@ -67,6 +68,7 @@ export class MuTable extends MuElement {
     wait: () => this.#waitSource(),
     label: (name) => this.#label(name),
     check: (declared) => this.#sourceErrors(declared),
+    groupSelect: (...options) => groupSelect(...options),
   });
   #paint = null;
   // The key column of the source and the template slots of the follow-up, after the source check.
@@ -153,7 +155,7 @@ export class MuTable extends MuElement {
 
   #showSource(result) {
     if (!this.#paint || !this.fill) return;
-    this.dataset.state = result.page.total ? 'default' : 'empty';
+    this.dataset.state = result.page.total || result.groups?.length ? 'default' : 'empty';
     this.#paint(result);
   }
 
@@ -230,6 +232,7 @@ export class MuTable extends MuElement {
       return el('th', { scope: 'col' }, button);
     });
     const followUp = data.follow_up;
+    const detailsHeader = el('th', { scope: 'col' }, 'Row details');
     const component = refText(data.label);
     // A view row has the shown columns. The key of the row comes from the keys of the view.
     const cells = (row, rowKey) => {
@@ -252,8 +255,18 @@ export class MuTable extends MuElement {
         else header.removeAttribute('aria-sort');
         header.querySelector('.sort-mark').replaceChildren(controlIcon(!order ? 'sort-none' : order === 'ascending' ? 'sort-up' : 'sort-down'));
       });
-      body.replaceChildren(...result.rows.map((row, index) => el('tr', {}, ...cells(row, result.keys[index]))));
-      empty.hidden = result.page.total > 0;
+      const canExpand = this.#source.canExpand;
+      if (canExpand) headers[0].before(detailsHeader);
+      else detailsHeader.remove();
+      const rendered = sourceViewRows(this.#source, result, {
+        columns: names.map((name, index) => ({ name, label: data.columns[index] })),
+        width: names.length + Number(Boolean(followUp)) + Number(canExpand),
+        row: (values, key) => el('tr', {}, ...cells(values, key)),
+        expandCell: canExpand ? (line, cell) => line.prepend(cell) : null,
+      });
+      body.replaceChildren(...rendered.lines);
+      rendered.restore();
+      empty.hidden = result.page.total > 0 || Boolean(result.groups?.length);
       announcement.textContent = sort ? `Sorted by ${this.#label(sort.column)}: ${sort.order}.` : '';
     };
     const author = this.fill.slots.authorship;

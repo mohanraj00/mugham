@@ -127,7 +127,9 @@ The bound values of a surface do not change. For a new value, the page calls `su
 
 A component declares a closed list of view operations on a bound source: `sort`, `filter`, `group`, `expand` and `page` (mohanraj00/mugham#278). A `tabs` fill names its start tab in the field `selected`, and the person then selects a tab with no model call. A tree can set the start state of each declared operation. A person can then change the state with the controls of the component.
 
-`table`, `data-grid`, `chart` and `card-grid` declare `sort`, `filter` and `page`. No component declares `group` or `expand` yet. [The adaptive screens guide](../guides/adaptive.md#bind-a-data-source) gives the fill field `source` and the controls. A view operation only narrows or orders the rows that the page resolved. It never reads rows that the page did not resolve. The page checks the access of the person when it resolves a source.
+`table`, `data-grid`, `chart` and `card-grid` declare `sort`, `filter` and `page`. `table` and `data-grid` also declare `group` and `expand`. Only a source with a key column permits `expand`. [The adaptive screens guide](../guides/adaptive.md#bind-a-data-source) gives the fill field `source` and the controls. A view operation only narrows or orders the rows that the page resolved. It never reads rows that the page did not resolve. The page checks the access of the person when it resolves a source.
+
+The fill check refuses text that looks like an expression, a formula or a function name in source names, column names, filter values, sort settings and operation names. The view compares the literal row key in `expand.key` and the literal values in `group.collapsed` only with the resolved rows.
 
 ## Actions and follow-ups
 

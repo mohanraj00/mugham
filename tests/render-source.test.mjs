@@ -5,8 +5,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { getEventListeners } from 'node:events';
+import { EXPRESSIONS, MARKUP, viewFields } from './source-literals.mjs';
+import { validateFill } from '../src/kit.js';
+import { CATALOG } from '../src/render/catalog.js';
 import {
-  applyView, bindSource, checkView, looksLikeCode, openView, resolveSource, rowErrors,
+  applyView, bindSource, checkView, looksLikeCode, openView, resolveSource, rowErrors, sourceShapeDiagnostics,
 } from '../src/render/source.js';
 
 const LOAN_COLUMNS = [
@@ -553,25 +556,40 @@ test('the code check of a long text is linear in the length of the text', () => 
   assert.ok(looksLikeCode(`${'a'.repeat(65536)}(`));
 });
 
-test('a fill with an expression, a formula or a function name in any field is refused', () => {
+test('a fill refuses expression text in names, filters and sort settings, and accepts it as a row key or a closed group value', async () => {
   const root = page();
-  const code = ['=SUM(A1:A9)', '+1+1', '@cmd', 'Math.max', 'row => row.due', '${title}', '{{ title }}',
-    'fetch(url)', 'eval', 'a && b', 'due >= today', 'function () {}', 'new Date (0)', 'javascript:go', '<script>'];
-  for (const text of code) {
+  const source = { source: 'loans', columns: ['title'] };
+  for (const text of [...EXPRESSIONS, MARKUP]) {
     assert.ok(looksLikeCode(text), text);
-    const fields = [
-      { source: text, columns: ['title'] },
-      { source: 'loans', columns: ['title', text] },
-      { source: 'loans', columns: ['title'], view: { filter: { column: 'status', equals: text } } },
-      { source: 'loans', columns: ['title'], view: { sort: { column: text, order: 'ascending' } } },
-      { source: 'loans', columns: ['title'], view: { expand: { key: text } } },
-      { source: 'loans', columns: ['title'], view: { [text]: {} } },
-    ];
-    for (const value of fields) {
+    for (const value of viewFields(text)) {
       const errors = checkView(root, value, ALL);
       assert.equal(errors.length, 1, `${text}: ${errors}`);
       assert.match(errors[0], /looks like an expression, a formula or a function name/);
+      const issues = sourceShapeDiagnostics(value, ALL, 'data.source');
+      assert.deepEqual(issues.map(({ code }) => code), ['invalid-data']);
     }
+    // A row key and a closed group value are literal data. They only select rows or groups with the same value.
+    const expand = { expand: { key: text } };
+    const group = { group: { column: 'title', collapsed: [text] } };
+    for (const view of [expand, group]) {
+      const value = { ...source, view };
+      assert.deepEqual(sourceShapeDiagnostics(value, ALL, 'data.source'), []);
+      const result = applied(root, LOANS, value, ALL);
+      assert.equal(result.expanded, null);
+      assert.equal(result.rows.length, LOANS.length);
+      assert.ok(result.groups === null || result.groups.every(({ collapsed }) => !collapsed));
+    }
+
+    const rows = [{ ...LOANS[0], id: text }, { ...LOANS[1], title: text }];
+    const value = { ...source, view: { ...expand, ...group } };
+    const matching = page(rows);
+    const opened = await openView(matching, value, ALL);
+    assert.deepEqual(opened.result().keys, [text]);
+    assert.deepEqual(opened.result().expanded, { title: LOANS[0].title });
+    assert.deepEqual(opened.result().groups.map(({ value, collapsed }) => [value, collapsed]), [[LOANS[0].title, false], [text, true]]);
+    const saved = JSON.parse(JSON.stringify(opened.value()));
+    assert.deepEqual(saved, value);
+    assert.deepEqual((await openView(matching, saved, ALL)).result(), opened.result());
   }
   for (const text of ['overdue', 'Smith (Jr)', 'new arrivals', 'return desk', 'Q&A', 'A-1', '2026-12-01']) {
     assert.equal(looksLikeCode(text), false, text);
@@ -637,31 +655,106 @@ test('the filter operators narrow the rows', () => {
   assert.deepEqual(ids([{ column: 'status', equals: 'open' }, { column: 'due', 'at-least': '2026-12-01' }]), ['L-1']);
 });
 
-test('a page, a group and an expanded row come only from the narrowed rows', () => {
-  const root = page();
-  const value = {
-    source: 'loans',
-    columns: ['title', 'status'],
-    view: { sort: { column: 'id', order: 'ascending' }, page: { size: 2, index: 1 }, group: { column: 'status' } },
-  };
-  const result = applied(root, LOANS, value, ALL);
-  assert.deepEqual(result.page, { index: 1, size: 2, count: 3, total: 5 });
-  assert.deepEqual(result.rows, [{ title: 'Night birds', status: 'open' }, { title: 'Clay pots', status: 'overdue' }]);
-  assert.deepEqual(result.groups, [
-    { value: 'open', rows: [{ title: 'Night birds', status: 'open' }] },
-    { value: 'overdue', rows: [{ title: 'Clay pots', status: 'overdue' }] },
-  ]);
-  const late = applied(root, LOANS, { ...value, view: { ...value.view, page: { size: 2, index: 40 } } }, ALL);
-  assert.equal(late.page.index, 2);
-  assert.deepEqual(late.keys, ['L-5']);
-  const expand = (filter) => applied(root, LOANS, { source: 'loans', columns: ['title'], view: { filter, expand: { key: 'L-4' } } }, ALL)
-    .expanded;
-  assert.deepEqual(expand({ column: 'status', equals: 'overdue' }), LOANS[3]);
-  assert.equal(expand({ column: 'status', equals: 'open' }), null);
-  const plain = {};
-  bindSource(plain, 'loans', { columns: LOAN_COLUMNS, rows: LOANS });
-  assert.deepEqual(checkView(plain, { source: 'loans', columns: ['title'], view: { expand: { key: 'L-4' } } }, ALL),
-    ['value.view.expand: the source loans declares no key column, so a row cannot expand']);
+const viewCases = JSON.parse(readFileSync(new URL('../conformance/v1/view/operations.json', import.meta.url), 'utf8'));
+const viewValue = (view) => ({ source: 'loans', columns: ['title', 'status'], view });
+
+for (const component of ['table', 'data-grid']) {
+  const operations = CATALOG[component].data.source.operations;
+  test(`${component} accepts the grouped start view and gives one code for each shape refusal`, () => {
+    assert.equal(CATALOG[component].version, '1.2.0');
+    assert.deepEqual(new Set(operations), new Set(ALL));
+    const columns = component === 'table' ? ['Title', 'Status'] : ['title', 'status'].map((key) => ({
+      component: 'data-grid-column', version: '1.0.0', data: { key, label: key, type: 'text' },
+    }));
+    assert.deepEqual(validateFill({ component, version: '1.2.0', data: {
+      label: 'Loans', columns, source: viewValue(viewCases.cases[0].view),
+    }, slots: { authorship: { type: 'agent', id: 'reader' } } }), []);
+    for (const { name, view, code, path } of viewCases.refusals) {
+      const issues = sourceShapeDiagnostics(viewValue(view), operations, 'data.source');
+      assert.deepEqual(issues.map((issue) => [issue.code, issue.path]), [[code, path]], name);
+    }
+  });
+}
+
+test('a chart and a card grid still refuse group and expand', () => {
+  for (const component of ['chart', 'card-grid']) {
+    const operations = CATALOG[component].data.source.operations;
+    const { group, expand } = viewCases.cases[0].view;
+    const issues = sourceShapeDiagnostics(viewValue({ group, expand }), operations, 'data.source');
+    assert.deepEqual(issues.map(({ code, path }) => [code, path]), [
+      ['not-allowed-value', 'data.source.view.group'], ['not-allowed-value', 'data.source.view.expand'],
+    ]);
+  }
+});
+
+for (const { name, view, groups, keys, page: expectedPage, expanded } of viewCases.cases) {
+  test(name, () => {
+    const root = {};
+    assert.deepEqual(bindSource(root, 'loans', viewCases.source).errors, []);
+    const result = applied(root, viewCases.source.rows, viewValue(view), ALL);
+    assert.deepEqual(result.groups.map((group) =>
+      [group.value, group.count, group.collapsed, group.rows.map((row) => row.title)]), groups);
+    assert.deepEqual(result.keys, keys);
+    assert.deepEqual(result.page, expectedPage);
+    assert.deepEqual(result.expanded, expanded);
+  });
+}
+
+for (const { name, keyless, view, error } of viewCases.boundRefusals) {
+  test(name, () => {
+    const root = {};
+    const { key, ...spec } = viewCases.source;
+    assert.deepEqual(bindSource(root, 'loans', keyless ? spec : viewCases.source).errors, []);
+    assert.deepEqual(checkView(root, viewValue(view), ALL), [error]);
+  });
+}
+
+test('collapse and expansion are replayable state, and hiding a row keeps its key', async () => {
+  const root = {};
+  const { columns, key, rows } = viewCases.source;
+  let fetches = 0;
+  bindSource(root, 'loans', { columns, key, fetch: async () => { fetches += 1; return rows; } });
+  const state = { group: { column: 'status', collapsed: ['late'] }, expand: { key: 'L-1' }, page: { size: 1, index: 0 } };
+  const opened = await openView(root, viewValue(state), ALL);
+  assert.equal(opened.result().expanded?.title, 'River maps');
+  assert.deepEqual(opened.change({ ...state, page: { size: 1, index: 99 } }), []);
+  assert.equal(opened.value().view.page.index, 3);
+  assert.equal(opened.result().expanded, null);
+  assert.deepEqual(opened.change({ ...state, filter: { column: 'status', equals: 'late' } }), []);
+  assert.deepEqual(opened.result().groups.map(({ value, collapsed }) => [value, collapsed]), [['late', true]]);
+  assert.equal(opened.result().expanded, null);
+  assert.equal(opened.value().view.expand.key, 'L-1');
+  assert.deepEqual(opened.change(state), []);
+  assert.equal(opened.result().expanded?.title, 'River maps');
+  assert.equal(fetches, 1);
+  const replayed = await openView(root, JSON.parse(JSON.stringify(opened.value())), ALL);
+  assert.deepEqual(replayed.result(), opened.result());
+  const extra = [{ ...rows[0], extra: 'Undeclared' }];
+  assert.match(applyError(root, extra, viewValue(state), ALL), /the source has no column "extra"/);
+});
+
+test('group values and row keys are literal data, including long text', async () => {
+  const literal = '<script>' + 'a'.repeat(501);
+  const root = {};
+  const rows = [{ ...viewCases.source.rows[0], id: literal, status: literal }];
+  bindSource(root, 'loans', { ...viewCases.source, rows });
+  const state = { group: { column: 'status' }, expand: { key: literal } };
+  const opened = await openView(root, viewValue(state), ALL);
+  assert.equal(opened.result().groups[0].value, literal);
+  assert.equal(opened.result().expanded?.title, 'River maps');
+  assert.deepEqual(opened.change({ ...state, group: { column: 'status', collapsed: [literal] } }), []);
+  assert.equal(opened.result().groups[0].collapsed, true);
+  assert.equal(opened.result().expanded, null);
+});
+
+test('collapse state can hold more groups than the ordinary view item limit', () => {
+  const rows = Array.from({ length: 501 }, (_, index) => ({ ...viewCases.source.rows[0], id: `L-${index}` }));
+  const root = {};
+  bindSource(root, 'loans', { ...viewCases.source, rows });
+  const result = applied(root, rows, viewValue({ group: { column: 'id', collapsed: rows.map(({ id }) => id) } }), ALL);
+  assert.equal(result.rows.length, 0);
+  assert.equal(result.groups.length, 501);
+  assert.equal(result.page.total, 0);
 });
 
 test('a view result never adds a row or a column to the resolved rows', () => {

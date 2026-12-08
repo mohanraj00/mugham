@@ -7,6 +7,7 @@ import { BOUND_CONTEXT, boundDiagnostics, contextOf, resolveBindings, valuesOf }
 import { correctionText, errorTexts } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
+import { SOURCE_LIMITS } from './render/source.js';
 import { discardResult, onSessionChange, sessionAccepts, sessionGiven, sessionOfEvent, sessionSame, sessionShows, sessionStays, sessionToken } from './session.js';
 
 function contractOf(name) {
@@ -409,8 +410,19 @@ const VIEW_SCHEMAS = (() => {
   return {
     sort: objectSchema({ column: SOURCE_NAME, order: { type: 'string', enum: ['ascending', 'descending'] } }),
     filter: { oneOf: [filter, { type: 'array', minItems: 1, maxItems: 8, items: filter }] },
-    group: objectSchema({ column: SOURCE_NAME }),
-    expand: objectSchema({ key: VIEW_VALUE }),
+    group: objectSchema({
+      column: SOURCE_NAME,
+      collapsed: {
+        description: 'A valid value with no matching group has no effect and stays in the view.',
+        type: 'array', maxItems: SOURCE_LIMITS.rows, uniqueItems: true,
+        items: { oneOf: [
+          { type: 'string', maxLength: SOURCE_LIMITS.text }, { type: 'number' }, { type: 'boolean' }, { const: null },
+        ] },
+      },
+    }, ['column']),
+    expand: objectSchema({
+      key: { oneOf: [{ type: 'string', maxLength: SOURCE_LIMITS.text }, { type: 'number' }, { type: 'boolean' }] },
+    }),
     page: objectSchema({ size: { type: 'integer', minimum: 1, maximum: 100 }, index: { type: 'integer', minimum: 0, maximum: 10000 } }),
   };
 })();

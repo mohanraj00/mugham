@@ -13,8 +13,8 @@ import { bindSource, checkView } from '../src/render/source.js';
 const GUIDES = ['adaptive.md', 'design.md'];
 const BLOCK = /^```(\w*)\n([\s\S]*?)^```$/gm;
 // The view operations that the table declares in adaptive.md, "Bind a data source".
-const OPERATIONS = ['sort', 'filter', 'page'];
-const OPERATIONS_TEXT = 'the table declares the operations `sort`, `filter` and `page`';
+const OPERATIONS = ['sort', 'filter', 'group', 'page', 'expand'];
+const OPERATIONS_TEXT = 'the table declares the operations `sort`, `filter`, `group`, `page` and `expand`';
 
 function text(name) {
   return readFileSync(new URL(`../docs/guides/${name}`, import.meta.url), 'utf8');
