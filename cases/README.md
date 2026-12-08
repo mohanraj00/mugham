@@ -87,7 +87,7 @@ Each case is one JSON file. The name of the file is the name of the case and `.j
 | `prompt` | The question of the person, 1 to 2000 characters. |
 | `policy` | The surface policy. |
 | `bindings` | The bindings of the page. An empty object for a case with no binding. |
-| `checks` | The list of the checks. One check at least. |
+| `checks` | The list of the checks. One check at least. A Compose case needs the check `kit-compose`. |
 | `example` | Optional. An answer that passes each check. The tests use it. The runner never sends it to the command. |
 
 ### The policy

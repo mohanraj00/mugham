@@ -104,6 +104,21 @@ class CaseFilesTest(unittest.TestCase):
         del case['policy']['regions']
         self.assertIn('policy: the level arrange needs the key regions', run_cases.case_errors(case, case['name']))
 
+    def test_a_compose_case_needs_the_kit_check(self):
+        case = load()['compose-sort-view']
+        self.assertEqual(run_cases.case_errors(case, case['name']), [])
+        wanted = ['checks: the level compose needs the check kit-compose']
+        case['checks'] = [check for check in case['checks'] if check['check'] != 'kit-compose']
+        self.assertEqual(run_cases.case_errors(case, case['name']), wanted)
+        case['checks'] = [{'check': 'format'}]
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / 'compose-sort-view.json').write_text(json.dumps(case), encoding='utf-8')
+            with self.assertRaisesRegex(run_cases.Stop, wanted[0]):
+                run_cases.load_cases(folder)
+        # The kit check is enough. The other levels do not need it.
+        case['checks'] = [{'check': 'kit-compose'}]
+        self.assertEqual(run_cases.case_errors(case, case['name']), [])
+
     def test_a_bad_case_folder_stops_the_run(self):
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / 'bad.json').write_text('{"case": 1, "case": 2}', encoding='utf-8')

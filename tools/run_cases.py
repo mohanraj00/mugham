@@ -252,6 +252,9 @@ def case_errors(case, stem):
             errors.append('checks.%d: the check %s does not apply to the level %s' % (index, kind, level))
         elif not CHECKS[kind][1](check):
             errors.append('checks.%d: the keys of the check %s are not valid' % (index, kind))
+    # Only the kit checks the data of each node of a tree, so a Compose case without this check could pass a bad tree.
+    if level == 'compose' and {'check': 'kit-compose'} not in checks:
+        errors.append('checks: the level compose needs the check kit-compose')
     return errors
 
 
