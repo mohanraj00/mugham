@@ -2,7 +2,8 @@
 // The page binds the source in code. The fill names the source, the shown columns and the start view. The
 // component finds the source above it on the page, and a person changes the view with the controls here. A change
 // never calls the model and never fetches again.
-import { el } from './dom.js';
+import { t } from '../locale.js';
+import { el, setText } from './dom.js';
 import { inReplay, keepStart } from '../replay/mark.js';
 import { SourceError, checkView, openView, sourceColumns, sourceRoot } from './source.js';
 import { discardResult, onSessionChange, sessionCurrent, sessionShows, sessionToken, showRows } from '../session.js';
@@ -13,10 +14,11 @@ const ALL = '';
 
 // The text of a cell of a source. A null cell is empty.
 export const cellText = (value) => (value === null || value === undefined ? ''
-  : typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value));
+  : typeof value === 'boolean' ? (value ? t('common.yes') : t('common.no')) : String(value));
 
-// Cut a text to max characters, with an ellipsis, so that it fits the text field of a nested fill.
-export const cut = (value, max) => ([...value].length > max ? [...value].slice(0, max - 1).join('') + '\u2026' : value);
+// Cut a text to max characters, with an ellipsis, so that it fits the text field of a nested fill. The result is a plain
+// string, because a fill has no kit text.
+export const cut = (value, max) => ([...value].length > max ? [...value].slice(0, max - 1).join('') + '\u2026' : String(value));
 
 // el() sets no value attribute, so the value is a property of the option.
 function option(value, label) {
@@ -164,7 +166,7 @@ export class SourceView {
     if (!this.#shows()) return;
     const run = this.#run;
     const session = sessionToken(this.#host);
-    this.#status.textContent = 'Loading the rows.';
+    setText(this.#status, t('table.loading'));
     this.#opening = true;
     this.#columns = columns;
     this.#wait();
@@ -248,7 +250,7 @@ export class SourceView {
     this.#reset();
     this.#view = null;
     this.#columns = null;
-    this.#status.textContent = 'Loading the rows.';
+    setText(this.#status, t('table.loading'));
     this.#wait();
   }
 
@@ -266,7 +268,8 @@ export class SourceView {
     const { index, count, total } = result.page;
     const first = total ? index * result.page.size + 1 : 0;
     const last = Math.min(total, (index + 1) * result.page.size);
-    this.#status.textContent = total ? `Rows ${first} to ${last} of ${total}. Page ${index + 1} of ${count}.` : result.groups?.length ? 'No rows are open.' : 'No rows agree with the view.';
+    if (total) setText(this.#status, t('table.rows', { first, last, total, page: index + 1, pages: count }));
+    else setText(this.#status, result.groups?.length ? t('table.none_open') : t('table.none_match'));
     this.#update(result);
     this.#show(result);
   }
@@ -295,9 +298,9 @@ export class SourceView {
     this.#group = null;
     this.#newControls = this.#wantsNewControls();
     if (this.#sortSelect && this.#operations.includes('sort')) {
-      const options = this.#value.columns.flatMap((name) => ['ascending', 'descending'].map((order) =>
-        option(JSON.stringify([name, order]), `${this.#label(name)}, ${order}`)));
-      this.#sorter = el('select', { part: 'sort' }, option(ALL, 'No sort'), ...options);
+      const options = this.#value.columns.flatMap((name) => [['ascending', 'table.ascending'], ['descending', 'table.descending']].map(([order, key]) =>
+        option(JSON.stringify([name, order]), t(key, { column: this.#label(name) }))));
+      this.#sorter = el('select', { part: 'sort' }, option(ALL, t('table.no_sort')), ...options);
       this.#sorter.addEventListener('change', () => {
         if (!this.#view) return;
         const { sort, ...rest } = this.view;
@@ -307,12 +310,12 @@ export class SourceView {
           this.change({ ...rest, sort: { column, order } });
         }
       });
-      this.#bar.append(el('label', { class: 'view-control' }, 'Sort: ', this.#sorter));
+      this.#bar.append(el('label', { class: 'view-control' }, t('table.sort'), ' ', this.#sorter));
     }
     if (this.#operations.includes('filter')) {
       for (const column of this.#columns.columns.filter((each) => each.type === 'enum')) {
         const select = el('select', { part: 'filter' },
-          option(ALL, 'All'), ...column.values.map((value) => option(value, value)));
+          option(ALL, t('table.all')), ...column.values.map((value) => option(value, value)));
         // A replay has only the rows of the start page, so a person cannot change its filters.
         select.disabled = inReplay(this.#host);
         select.addEventListener('change', () => this.#filter(column.name, select.value));
@@ -322,7 +325,7 @@ export class SourceView {
     }
     if (this.#newControls) {
       const options = this.#columns.columns.map(({ name }) => option(name, this.#label(name)));
-      const select = this.#groupSelect(option(ALL, 'No group'), ...options);
+      const select = this.#groupSelect(option(ALL, t('table.no_group')), ...options);
       select.disabled = inReplay(this.#host);
       select.addEventListener('change', () => {
         if (!this.#view || this.#group !== select) return;
@@ -332,7 +335,7 @@ export class SourceView {
         this.change(select.value === ALL ? rest : { ...rest, group: { column: select.value } });
       });
       this.#group = select;
-      this.#bar.append(el('label', { class: 'view-control' }, 'Group by ', select));
+      this.#bar.append(el('label', { class: 'view-control' }, t('table.group_by'), ' ', select));
     }
     if (this.#operations.includes('page')) {
       const move = (step) => {
@@ -342,8 +345,8 @@ export class SourceView {
         if (index + step < 0 || index + step >= count) return;
         this.change({ ...view, page: { ...view.page, index: index + step } });
       };
-      this.#previous = el('button', { type: 'button', part: 'page-previous' }, 'Previous page');
-      this.#next = el('button', { type: 'button', part: 'page-next' }, 'Next page');
+      this.#previous = el('button', { type: 'button', part: 'page-previous' }, t('nav.previous_name'));
+      this.#next = el('button', { type: 'button', part: 'page-next' }, t('nav.next_name'));
       this.#previous.addEventListener('click', () => move(-1));
       this.#next.addEventListener('click', () => move(1));
       this.#bar.append(this.#previous, this.#next);

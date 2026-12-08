@@ -1,13 +1,13 @@
 // Read a bounded DOM tree as rich text. Never return or move a node from the source.
+import { t } from '../locale.js';
 import { parseLinkURL } from '../render/validate.js';
-import { RICH_TEXT_EDIT_LIMIT, RICH_TEXT_MAX_BLOCKS, richHeadingLevel, richNode, richTextLinkSchemes,
+import { RICH_TEXT_MAX_BLOCKS, richHeadingLevel, richNode, richTextLinkSchemes,
   richTextValueErrors } from '../render/rich-text.js';
 
 const HTML = 'http://www.w3.org/1999/xhtml';
 const MAX_SOURCE = 262144;
 const MAX_NODES = 12000;
 const MAX_DEPTH = 32;
-const TOO_LARGE = 'The edit is too large. Use less text or formatting.';
 export const INLINE_MARKS = Object.freeze({ emphasis: 'em', strong: 'strong', code: 'code' });
 const MARK = new Map([['em', 'emphasis'], ['i', 'emphasis'], ['strong', 'strong'], ['b', 'strong'], ['code', 'code']]);
 const BLOCK = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'pre']);
@@ -121,12 +121,12 @@ function blocksOf(nodes, schemes, imported) {
 }
 
 function checked(value) {
-  return richTextValueErrors(value).length ? { problem: RICH_TEXT_EDIT_LIMIT } : { value };
+  return richTextValueErrors(value).length ? { problem: t('rich_text.limit') } : { value };
 }
 
 export function readRichTree(root, { imported = false, editorLink, ignoreText } = {}) {
   const tree = childrenOf(root, editorLink, ignoreText);
-  return tree === null ? { problem: TOO_LARGE } : checked(richValue(blocksOf(tree, richTextLinkSchemes(), imported)));
+  return tree === null ? { problem: t('rich_text.too_large') } : checked(richValue(blocksOf(tree, richTextLinkSchemes(), imported)));
 }
 
 function parseHTML(source) {
@@ -135,7 +135,7 @@ function parseHTML(source) {
 
 export function readRichTransfer(transfer, parse = parseHTML) {
   const source = transfer?.getData('text/html') ?? '';
-  if (source.length > MAX_SOURCE) return { problem: TOO_LARGE };
+  if (source.length > MAX_SOURCE) return { problem: t('rich_text.too_large') };
   if (source) {
     let root;
     try {
@@ -149,8 +149,8 @@ export function readRichTransfer(transfer, parse = parseHTML) {
     }
   }
   const plain = transfer?.getData('text/plain') ?? '';
-  if (plain.length > MAX_SOURCE) return { problem: TOO_LARGE };
+  if (plain.length > MAX_SOURCE) return { problem: t('rich_text.too_large') };
   const lines = plain ? plain.split(/\r\n?|\n/, RICH_TEXT_MAX_BLOCKS + 1) : [];
-  if (lines.length > RICH_TEXT_MAX_BLOCKS) return { problem: TOO_LARGE };
+  if (lines.length > RICH_TEXT_MAX_BLOCKS) return { problem: t('rich_text.too_large') };
   return checked(richValue(lines.map((line) => richParagraph(line ? [richSpan(line)] : []))));
 }

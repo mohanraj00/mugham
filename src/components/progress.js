@@ -1,3 +1,4 @@
+import { t } from '../locale.js';
 import { MuElement } from '../primitives/base.js';
 import { el, sheet } from '../render/dom.js';
 
@@ -48,7 +49,7 @@ export class MuProgress extends MuElement {
       bar.setAttribute('value', String(value));
     }
     const caption = el('div', { class: 'caption' }, el('span', { id: 'label', part: 'label' }, label),
-      el('span', { part: 'value' }, unknown ? 'Unknown' : `${value} of ${maximum}`));
+      el('span', { part: 'value' }, unknown ? t('progress.unknown') : t('progress.value', { value, maximum })));
     return [caption, bar];
   }
 }

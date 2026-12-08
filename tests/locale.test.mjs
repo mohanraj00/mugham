@@ -24,7 +24,7 @@ test('with no locale, each text is the plain English text', async () => {
   assert.equal(t('action.done'), 'Done');
   assert.equal(t('action.retry_name', { name: 'Renew' }), 'Retry Renew');
   assert.equal(t('action.status', { state: t('action.pending'), message: ['Wait', '.'] }), 'Pending: Wait.');
-  assert.deepEqual([1, 2].map((count) => t('upload.files', { count })), ['1 file', '2 files']);
+  assert.deepEqual([1, 2].map((count) => t('upload.to_upload', { count })), ['1 file to upload.', '2 files to upload.']);
   assert.equal(kitMessage('No receipt came back.'), 'No receipt came back.');
   assert.equal(typeof t('action.done'), 'string');
 });
@@ -57,12 +57,12 @@ test('a right-to-left text has its direction, and it isolates each value', async
 
 test('a plural text uses the categories of the locale', async () => {
   const { setLocale, t } = await load();
-  setLocale('pl', { texts: { 'upload.files': { one: '{count} plik', few: '{count} pliki', many: '{count} plików', other: '{count} pliku' } } });
-  assert.deepEqual([1, 2, 5].map((count) => String(t('upload.files', { count }))), ['1 plik', '2 pliki', '5 plików']);
+  setLocale('pl', { texts: { 'upload.to_upload': { one: '{count} plik', few: '{count} pliki', many: '{count} plików', other: '{count} pliku' } } });
+  assert.deepEqual([1, 2, 5].map((count) => String(t('upload.to_upload', { count }))), ['1 plik', '2 pliki', '5 plików']);
   // With no data for the locale, Intl uses the rules of the device. Thus the kit shows the form other.
   const unknown = await load();
-  unknown.setLocale('qaa', { texts: { 'upload.files': { one: 'a {count}', other: 'b {count}' } } });
-  assert.deepEqual([1, 2].map((count) => String(unknown.t('upload.files', { count }))), ['b 1', 'b 2']);
+  unknown.setLocale('qaa', { texts: { 'upload.to_upload': { one: 'a {count}', other: 'b {count}' } } });
+  assert.deepEqual([1, 2].map((count) => String(unknown.t('upload.to_upload', { count }))), ['b 1', 'b 2']);
 });
 
 test('the kit refuses a text that is not plain, and accepts the valid pair', async () => {
@@ -91,15 +91,15 @@ test('a translation has the placeholders of the English text', async () => {
   assert.match(await refusal({ 'action.service': 'Dienst.' }), /texts\.action\.service: .*\{service\}/);
   for (const value of ['Fertig {name}', 'Fertig {', 'Fertig }', 'Fertig {Name}']) assert.notEqual(await refusal({ 'action.done': value }), null, value);
   // A plural form can leave out the count: "a file".
-  assert.equal(await refusal({ 'upload.files': { one: 'eine Datei', other: '{count} Dateien' } }), null);
-  assert.match(await refusal({ 'upload.files': { one: 'eine Datei', other: 'Dateien' } }), /texts\.upload\.files\.other: .*\{count\}/);
+  assert.equal(await refusal({ 'upload.to_upload': { one: 'eine Datei', other: '{count} Dateien' } }), null);
+  assert.match(await refusal({ 'upload.to_upload': { one: 'eine Datei', other: 'Dateien' } }), /texts\.upload\.to_upload\.other: .*\{count\}/);
 });
 
 test('a plural text is an object with other and the categories of the locale', async () => {
-  assert.match(await refusal({ 'upload.files': '{count} Dateien' }), /texts\.upload\.files: must be an object/);
-  assert.match(await refusal({ 'upload.files': { one: '{count} Datei' } }), /texts\.upload\.files\.other: /);
-  assert.match(await refusal({ 'upload.files': { few: '{count} Datei', other: '{count} Dateien' } }), /texts\.upload\.files\.few: /);
-  assert.equal(await refusal({ 'upload.files': { other: '{count} ファイル' } }, 'ja'), null);
+  assert.match(await refusal({ 'upload.to_upload': '{count} Dateien' }), /texts\.upload\.to_upload: must be an object/);
+  assert.match(await refusal({ 'upload.to_upload': { one: '{count} Datei' } }), /texts\.upload\.to_upload\.other: /);
+  assert.match(await refusal({ 'upload.to_upload': { few: '{count} Datei', other: '{count} Dateien' } }), /texts\.upload\.to_upload\.few: /);
+  assert.equal(await refusal({ 'upload.to_upload': { other: '{count} ファイル' } }, 'ja'), null);
 });
 
 test('the labels of one state set are all different, also with the English texts', async () => {
@@ -111,6 +111,41 @@ test('the labels of one state set are all different, also with the English texts
   }
   // Two texts that are not states of one thing can be equal.
   assert.equal(await refusal({ 'action.cancel': 'Fertig', 'action.done': 'Fertig' }), null);
+});
+
+// The labels that one component shows in the same place for different states.
+const STATES = ['action: pending done not_done', 'actor: human agent system', 'author: human agent system', 'approval: approved pending rejected',
+  'approval: awaiting confirm_approve confirm_reject approved rejected unavailable action.pending action.not_done', 'approval: approve reject',
+  'diff: added removed changed unchanged', 'diff: count_added count_removed count_changed count_unchanged', 'diff: before after', 'replay: full partial',
+  'queue: action.pending action.not_done unreadable', 'queue: action.retry action.cancel dismiss', 'grid: changed action.pending action.not_done',
+  'upload: action.pending uploading action.done action.not_done', 'source: ready stale empty error', 'check: pending passed failed unknown',
+  'service: up refused unreachable', 'run: pending running done failed', 'run: pending in_progress done failed skipped', 'nav: done current later',
+  'form: judgment correction override', 'field: on off', 'common: yes no', 'table: ascending descending', 'copy: copied not_copied',
+  'upload: to_upload uploading_files no_receipt done_files not_done_files', 'queue: count_pending count_not_done count_unreadable',
+  'table: sorted_ascending sorted_descending'].map((line) => {
+  const [group, names] = line.split(': ');
+  return names.split(' ').map((name) => (name.includes('.') ? name : `${group}.${name}`));
+});
+
+test('the kit refuses an equal label for each pair of each state set', async () => {
+  const { kitTexts } = await load();
+  const english = kitTexts();
+  for (const keys of STATES) {
+    for (const [index, key] of keys.entries()) {
+      for (const other of keys.slice(index + 1)) {
+        assert.match(await refusal({ [key]: english[other] }, 'en'), /must be different/, `${key} and ${other}`);
+      }
+    }
+  }
+});
+
+test('each plural form of a state is different from each form of another state, with any number', async () => {
+  const at = (pending, done) => refusal({ 'queue.count_pending': pending, 'queue.count_not_done': done }, 'de');
+  assert.equal(await at({ one: 'eine offen', other: '{count} offen' }, { one: 'eine nicht erledigt', other: '{count} nicht erledigt' }), null);
+  for (const form of [{ one: '{count} offen', other: '{count} nicht erledigt' }, { one: '1 offen', other: '{count} nicht erledigt' },
+    { one: '{count} nicht erledigt', other: '{count} Offen' }]) {
+    assert.match(await at({ other: '{count} offen' }, form), /texts\.queue\.count_not_done: must be different from queue\.count_pending/, JSON.stringify(form));
+  }
 });
 
 test('one error refuses the full call, and the message names each key', async () => {
@@ -154,8 +189,8 @@ test('kitTexts gives a frozen copy of the English table', async () => {
   const { kitTexts } = await load();
   const texts = kitTexts();
   assert.equal(texts['refusal.reason'], 'This content did not show because it did not match the rules of the application.');
-  assert.deepEqual(texts['upload.files'], { one: '{count} file', other: '{count} files' });
-  assert.ok(Object.isFrozen(texts) && Object.isFrozen(texts['upload.files']));
+  assert.deepEqual(texts['upload.to_upload'], { one: '{count} file to upload.', other: '{count} files to upload.' });
+  assert.ok(Object.isFrozen(texts) && Object.isFrozen(texts['upload.to_upload']));
 });
 
 test('each English text obeys the rules of a translation', async () => {
@@ -168,4 +203,32 @@ test('a kit sentence in a message shows its translation, and each other message 
   setLocale('de', { texts: { 'action.no_receipt': 'Es kam keine Quittung.', 'action.done': 'Erledigt' } });
   assert.equal(String(kitMessage('No receipt came back.')), 'Es kam keine Quittung.');
   for (const message of ['no receipt came back.', 'No receipt came back. ', 'The tray is full.', '', 'Done']) assert.equal(kitMessage(message), message);
+});
+
+test('each kind of field translates only its own sentences', async () => {
+  const { kitMessage, setLocale } = await load();
+  const sentences = {
+    action: [['queue.rejected', 'The service rejected the action.'], ['queue.too_old', 'The action waited too long. The device did not send it.']],
+    entry: [['queue.saved_unreadable', 'A saved action that this version cannot read']],
+    source: [['source.failed', 'The source failed.'], ['source.too_old', 'The data is older than the limit.']],
+    run: [['run.ended'], ['run.stopped']],
+    refusal: [['refusal.actor', 'Actor check failed.'], ['refusal.part_type', 'The kit does not know this part type, so it does not show the part.']],
+  };
+  const { kitTexts } = await load();
+  const all = Object.entries(sentences).flatMap(([kind, list]) => list.map(([key, text = kitTexts()[key]]) => ({ kind, key, text })));
+  setLocale('de', { texts: Object.fromEntries(all.map(({ key }) => [key, `Satz ${key.replace('.', ' ')}`])) });
+  for (const { kind, key, text } of all) {
+    for (const other of Object.keys(sentences)) {
+      assert.equal(String(kitMessage(text, other)), other === kind ? `Satz ${key.replace('.', ' ')}` : text, `${key} as ${other}`);
+    }
+  }
+});
+
+test('the sentence of a full queue keeps its number', async () => {
+  const { kitMessage, setLocale } = await load();
+  setLocale('de', { texts: { 'queue.full': { other: 'Das Gerät hat {count} offene Aktionen.' } } });
+  assert.equal(String(kitMessage('The device holds 100 pending actions. Wait until the device sends them.')), 'Das Gerät hat 100 offene Aktionen.');
+  for (const message of ['The device holds many pending actions. Wait until the device sends them.', 'The device holds 100 pending actions.']) {
+    assert.equal(kitMessage(message), message);
+  }
 });

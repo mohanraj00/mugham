@@ -2,18 +2,19 @@
 // A field shows the reason of a value that its contract does not accept as text. A typed field asks for the
 // edit type after a change (catalog/README.md, "Typed edits").
 import { MuElement } from './base.js';
-import { el, sheet } from '../render/dom.js';
+import { t } from '../locale.js';
+import { el, setText, sheet } from '../render/dom.js';
 import { CATALOG } from '../render/catalog.js';
 import { isDate } from '../render/validate.js';
 import { PERSON } from '../session.js';
 
 let fieldCount = 0;
 
-// The edit types of a typed field, with their meaning.
+// The edit types of a typed field, with the keys of their label and their meaning.
 const TYPES = [
-  ['judgment', 'Judgment', 'The old value was not wrong. I chose a different value.'],
-  ['correction', 'Correction', 'The old value was wrong.'],
-  ['override', 'Override', 'I replace a value from a rule, a service or an agent.'],
+  ['judgment', 'form.judgment', 'form.judgment_help'],
+  ['correction', 'form.correction', 'form.correction_help'],
+  ['override', 'form.override', 'form.override_help'],
 ];
 
 // A decimal number with an optional exponent, as String() writes a number.
@@ -139,6 +140,12 @@ export class FieldElement extends MuElement {
 
   // The reason why the contract does not accept the value, as text. Else null.
   get problem() {
+    const problem = this.problemText();
+    return problem === null ? null : String(problem);
+  }
+
+  // The same reason, as the field shows it.
+  problemText() {
     if (!this.fill || !this.#targets.length || this.fill.data.disabled) return null;
     const input = this.read();
     return input === '' && !this.#targets[0].required ? null : this.reason(input, this.fill.data);
@@ -258,8 +265,8 @@ export class FieldElement extends MuElement {
 
   // A description names a hidden element too, so the reason and its description exist only while they apply.
   #check() {
-    const reason = this.#shown ? this.problem : null;
-    this.#problem.replaceChildren(reason ?? '');
+    const reason = this.#shown ? this.problemText() : null;
+    setText(this.#problem, reason ?? '');
     const ids = [...this.#described, ...(reason ? [this.#problem.id] : [])].join(' ');
     const invalid = Boolean(reason) || Boolean(this.fill?.data.error);
     for (const target of this.#describedTargets()) {
@@ -277,7 +284,7 @@ export class FieldElement extends MuElement {
 
   #mark(invalid) {
     this.#group.setAttribute('aria-invalid', invalid ? 'true' : 'false');
-    this.#reason.replaceChildren(invalid ? 'Choose an edit type.' : '');
+    setText(this.#reason, invalid ? t('form.choose_type') : '');
     if (invalid) this.#group.setAttribute('aria-describedby', this.#reason.id);
     else this.#group.removeAttribute('aria-describedby');
   }
@@ -303,10 +310,10 @@ export class FieldElement extends MuElement {
         this.#mark(false);
         this.dispatchEvent(new CustomEvent('mu-edit', { bubbles: true, composed: true, detail: { field: 'type', value } }));
       });
-      return el('div', { class: 'option' }, radio, el('label', { for: radio.id }, label),
-        el('span', { id: `${id}-${value}-meaning`, class: 'hint' }, meaning));
+      return el('div', { class: 'option' }, radio, el('label', { for: radio.id }, t(label)),
+        el('span', { id: `${id}-${value}-meaning`, class: 'hint' }, t(meaning)));
     });
-    const group = el('fieldset', { part: 'edit-type' }, el('legend', {}, 'Edit type'), ...radios, reason);
+    const group = el('fieldset', { part: 'edit-type' }, el('legend', {}, t('form.edit_type')), ...radios, reason);
     group.hidden = true;
     this.#reason = reason;
     return group;
@@ -358,11 +365,10 @@ export class MuLongTextField extends FieldElement {
   }
 }
 
-// The words of a range, for example "from 1 to 12" or "of 1 or more".
-function range(low, high, words) {
-  if (low !== undefined && high !== undefined) return `from ${low} to ${high}`;
-  if (low !== undefined) return `${words[0]} ${low}`;
-  return `${words[1]} ${high}`;
+// The text of a range with two limits, with only the low one or with only the high one.
+function range(low, high, [between, min, max]) {
+  if (low !== undefined && high !== undefined) return t(between, { low, high });
+  return low !== undefined ? t(min, { low }) : t(max, { high });
 }
 
 export class MuNumberField extends FieldElement {
@@ -391,10 +397,10 @@ export class MuNumberField extends FieldElement {
 
   reason(text, data) {
     const number = this.parse(text);
-    if (number === undefined) return 'Give a number, for example 12 or 12.5.';
+    if (number === undefined) return t('field.number');
     const { minimum: low, maximum: high } = data;
     if ((low !== undefined && number < low) || (high !== undefined && number > high)) {
-      return `Give a number ${range(low, high, ['of at least', 'of at most'])}.`;
+      return range(low, high, ['field.number_between', 'field.number_min', 'field.number_max']);
     }
     return null;
   }
@@ -434,10 +440,10 @@ export class MuDateField extends FieldElement {
   }
 
   reason(text, data) {
-    if (!isDate(text)) return 'Give a date that exists, as YYYY-MM-DD, for example 2026-12-01.';
+    if (!isDate(text)) return t('field.date');
     const { earliest: low, latest: high } = data;
     if ((low !== undefined && text < low) || (high !== undefined && text > high)) {
-      return `Give a date ${range(low, high, ['on or after', 'on or before'])}.`;
+      return range(low, high, ['field.date_between', 'field.date_min', 'field.date_max']);
     }
     return null;
   }
@@ -505,11 +511,12 @@ export class MuToggleField extends FieldElement {
     input.checked = data.value ?? false;
     this.#input = input;
     // The input gives the checked state to a screen reader. The state text is for sighted readers.
-    const state = isSwitch ? el('span', { part: 'state', 'aria-hidden': 'true' }, input.checked ? 'On' : 'Off') : null;
+    const words = () => (input.checked ? t('field.on') : t('field.off'));
+    const state = isSwitch ? el('span', { part: 'state', 'aria-hidden': 'true' }, words()) : null;
     const control = isSwitch ? el('span', { class: 'switch' }, input, el('span', { class: 'thumb', 'aria-hidden': 'true' })) : input;
     const label = el('label', { for: id, class: 'toggle', part: 'target' }, control, el('span', { part: 'label' }, data.label), state);
     input.addEventListener('change', () => {
-      if (state) state.textContent = input.checked ? 'On' : 'Off';
+      if (state) setText(state, words());
       this.changedValue();
     });
     return { node: label, targets: [input], labelled: true };

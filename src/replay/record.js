@@ -5,6 +5,7 @@ import SCHEMA from './record-v1.schema.json' with { type: 'json' };
 import { BOUND_CONTEXT, bindingErrors, boundDiagnostics, contextOf, isBindValue } from '../render/bind.js';
 import { producerErrors } from '../envelope/envelope.js';
 import { errorTexts } from '../render/diagnostics.js';
+import { t } from '../locale.js';
 import { STORED_GROUPS, groupValue } from '../render/group.js';
 import { BRAND, CONTRACTS, registeredTag } from '../render/registry.js';
 import { VIEW_OPERATIONS, bindSource, checkView, matches, sourceShapeErrors } from '../render/source.js';
@@ -206,32 +207,35 @@ export function validateReplay(value) {
   return readReplay(value).errors;
 }
 
+// A list of texts with no text two times. Two equal texts of a locale are two objects.
+export const distinct = (texts) => [...new Map(texts.map((text) => [String(text), text])).values()];
+
 // The reason to show a fill as text, or null.
 function asTextReason(record, at, fill) {
   const parts = nested(fill);
   const old = parts.find(({ component, version }) => !available(component, record.contracts[component]) || !available(component, version));
-  if (old) return `The component ${old.component} ${record.contracts[old.component]} is not available.`;
+  if (old) return t('replay.no_component', { component: old.component, version: record.contracts[old.component] });
   const known = valuesAt(record, at)?.values ?? {};
-  if (bindNames(fill).some((name) => !own(known, name))) return 'The record does not contain each bound value.';
-  return parts.some(({ component }) => component === 'image') ? 'The record does not contain the image file.' : null;
+  if (bindNames(fill).some((name) => !own(known, name))) return t('replay.no_value');
+  return parts.some(({ component }) => component === 'image') ? t('replay.no_image') : null;
 }
 
 // What a replay of a valid record misses: { reasons, asText }. asText has the path of each fill that shows as text.
 // theme is the name of the theme that the page shows now. components has the names of the registered components that the page
 // permits in a replay. Each other one shows as text, because its element is page code.
 export function missingParts(record, { theme = 'default', components = [] } = {}) {
-  const reasons = new Set();
+  const reasons = [];
   const asText = new Set();
-  const other = theme === record.theme ? null : `The theme ${record.theme} is not available.`;
+  const other = theme === record.theme ? null : t('replay.no_theme', { theme: record.theme });
   for (const { at, fill } of fillsOf(record)) {
     const code = nested(fill).find(({ component }) => registeredTag(component) && !components.includes(component));
-    const reason = asTextReason(record, at, fill) ?? (code ? `The page does not permit the component ${code.component} in a replay.` : other);
+    const reason = asTextReason(record, at, fill) ?? (code ? t('replay.not_permitted', { component: code.component }) : other);
     if (!reason) continue;
-    reasons.add(reason);
+    reasons.push(reason);
     asText.add(at);
   }
-  if (other) reasons.add(other);
-  return { reasons: [...reasons], asText };
+  if (other) reasons.push(other);
+  return { reasons: distinct(reasons), asText };
 }
 
 const isElement = (value) => value?.constructor?.[BRAND] === true;

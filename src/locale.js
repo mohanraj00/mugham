@@ -6,12 +6,52 @@ import ENGLISH from './locale/texts.json' with { type: 'json' };
 const MAX_TEXT = 300;
 const OPTIONS = new Set(['texts']);
 const PLURALS = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
-// The labels of the states of one thing. A person must see a different label for each state.
-const STATE_SETS = [['action.pending', 'action.done', 'action.not_done'], ['copy.copied', 'copy.not_copied']];
-// The sentences that the kit writes into the message of an action. A message of a service goes into the same field.
-const MESSAGES = new Map(['action.waiting', 'action.no_receipt', 'action.canceled', 'action.canceled_unknown', 'action.unconfirmed',
-  'action.not_sent', 'action.saved_before_edit'].map((key) => [ENGLISH[key], key]));
+// The labels that a component shows in the same place for different states. A person must see a different label for each state.
+const STATE_SETS = [
+  ['action.pending', 'action.done', 'action.not_done'],
+  ['actor.human', 'actor.agent', 'actor.system'],
+  ['author.human', 'author.agent', 'author.system'],
+  ['approval.approved', 'approval.pending', 'approval.rejected'],
+  ['approval.awaiting', 'approval.confirm_approve', 'approval.confirm_reject', 'approval.approved', 'approval.rejected',
+    'approval.unavailable', 'action.pending', 'action.not_done'],
+  ['approval.approve', 'approval.reject'],
+  ['diff.added', 'diff.removed', 'diff.changed', 'diff.unchanged'],
+  ['diff.count_added', 'diff.count_removed', 'diff.count_changed', 'diff.count_unchanged'],
+  ['diff.before', 'diff.after'],
+  ['replay.full', 'replay.partial'],
+  ['action.pending', 'action.not_done', 'queue.unreadable'],
+  ['action.retry', 'action.cancel', 'queue.dismiss'],
+  ['grid.changed', 'action.pending', 'action.not_done'],
+  ['action.pending', 'upload.uploading', 'action.done', 'action.not_done'],
+  ['source.ready', 'source.stale', 'source.empty', 'source.error'],
+  ['check.pending', 'check.passed', 'check.failed', 'check.unknown'],
+  ['service.up', 'service.refused', 'service.unreachable'],
+  ['run.pending', 'run.running', 'run.done', 'run.failed'],
+  ['run.pending', 'run.in_progress', 'run.done', 'run.failed', 'run.skipped'],
+  ['nav.done', 'nav.current', 'nav.later'],
+  ['form.judgment', 'form.correction', 'form.override'],
+  ['field.on', 'field.off'],
+  ['common.yes', 'common.no'],
+  ['table.ascending', 'table.descending'],
+  ['upload.to_upload', 'upload.uploading_files', 'upload.no_receipt', 'upload.done_files', 'upload.not_done_files'],
+  ['queue.count_pending', 'queue.count_not_done', 'queue.count_unreadable'],
+  ['table.sorted_ascending', 'table.sorted_descending'],
+  ['copy.copied', 'copy.not_copied'],
+];
+// The sentences that the kit stores or sends in English, for each kind of field. A text of a service can go into the same
+// field. action is the message of an action, entry the label of an entry of the offline queue, source the reason of a source,
+// run the detail of a run step, and refusal an error or a fallback text of the message reader.
+const MESSAGES = {
+  action: ['action.waiting', 'action.no_receipt', 'action.canceled', 'action.canceled_unknown', 'action.unconfirmed', 'action.not_sent',
+    'action.saved_before_edit', 'queue.rejected', 'queue.full', 'queue.not_kept', 'queue.closed', 'queue.earlier', 'queue.not_removed',
+    'queue.too_old', 'queue.too_old_tried', 'queue.too_large'],
+  entry: ['queue.saved_unreadable'],
+  source: ['source.bad_request', 'source.no_answer', 'source.failed', 'source.bad_result', 'source.too_old'],
+  run: ['run.ended', 'run.stopped'],
+  refusal: ['refusal.part_type', 'refusal.actor'],
+};
 
+const COUNT = /\d+/;
 const PLACEHOLDER = /\{([a-z_]+)\}/g;
 const MARKUP = /<[a-z/!?]/iu;
 // Control characters, line separators, parts of a character, and the marks that change the direction of a text.
@@ -58,6 +98,13 @@ function piecesOf(text, values) {
 // The text of a key. values gives the value of each placeholder: a text, a number, a kit text or a list of them.
 // A plural text uses the value count. The result is a plain string with no locale, and a KitText with a locale.
 export function t(key, values = {}) {
+  const { pieces, lang, dir } = textPieces(key, values);
+  if (!lang) return pieces.map((piece) => piece.text ?? piece.value.join('')).join('');
+  return new KitText(pieces, lang, dir, current.dir === 'rtl');
+}
+
+// The pieces of the text of a key, with its language and its direction. With no locale, lang is null.
+export function textPieces(key, values = {}) {
   if (!own(ENGLISH, key)) throw new Error(`locale: unknown key ${key}`);
   shown = true;
   const translated = current?.texts.get(key);
@@ -65,15 +112,17 @@ export function t(key, values = {}) {
   const plural = translated ? current.plural : ENGLISH_PLURAL;
   const text = typeof entry === 'string' ? entry : entry[plural?.select(values.count)] ?? entry.other;
   const pieces = piecesOf(text, values);
-  if (!current) return pieces.map((piece) => piece.text ?? piece.value.join('')).join('');
-  const isolated = current.dir === 'rtl';
-  return translated ? new KitText(pieces, current.tag, current.dir, isolated) : new KitText(pieces, 'en', 'ltr', isolated);
+  if (!current) return { pieces, lang: null, dir: null };
+  return translated ? { pieces, lang: current.tag, dir: current.dir } : { pieces, lang: 'en', dir: 'ltr' };
 }
 
-// The message of an action, as a person sees it. If the message is a sentence of the kit, the result is its translation.
-// Each other message is a text of the service and stays as it is. Use it only for a field that the kit writes.
-export function kitMessage(message) {
-  return current && MESSAGES.has(message) ? t(MESSAGES.get(message)) : message;
+// The message of a field, as a person sees it. kind is a kind of MESSAGES. If the message is a sentence of the kit, the result
+// is its translation. Each other message is a text of the service and stays as it is. Use it only for a field that the kit writes.
+export function kitMessage(message, kind = 'action') {
+  if (!current) return message;
+  const count = COUNT.exec(message)?.[0];
+  const key = MESSAGES[kind].find((name) => message === (typeof ENGLISH[name] === 'string' ? ENGLISH[name] : ENGLISH[name].other.replace('{count}', count)));
+  return key ? t(key, { count: Number(count) }) : message;
 }
 
 function textError(text, english, optional = false) {
@@ -111,14 +160,18 @@ function entryErrors(key, value, categories) {
 // Upper case also makes the two lowercase forms of one letter equal.
 const seen = (text) => text.normalize('NFKC').replace(IGNORED, '').replace(/\s+/gu, ' ').trim().toUpperCase();
 
+// Each plural form is a label. Its number is not a difference, because two states can have the same number.
+const labelsOf = (entry) => (typeof entry === 'string' ? [seen(entry)]
+  : Object.values(entry).map((text) => seen(text.replace('{count}', '').replace(/\p{N}/gu, ''))));
+
 function stateErrors(texts) {
-  return STATE_SETS.flatMap((keys) => {
-    const labels = keys.map((key) => seen(texts.get(key) ?? ENGLISH[key]));
+  return [...new Set(STATE_SETS.flatMap((keys) => {
+    const labels = keys.map((key) => labelsOf(texts.get(key) ?? ENGLISH[key]));
     return keys.flatMap((key, index) => {
-      const first = labels.indexOf(labels[index]);
+      const first = labels.findIndex((other) => other.some((label) => labels[index].includes(label)));
       return first < index ? [`texts.${key}: must be different from ${keys[first]}`] : [];
     });
-  });
+  }))];
 }
 
 function tagOf(tag) {

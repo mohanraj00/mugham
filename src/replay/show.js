@@ -3,17 +3,17 @@
 // the page is never called. No action is bound, and only the controls in VIEW_CONTROLS are active.
 import { CARD_MESSAGE_ACTOR } from '../components/index.js';
 import { BOUND_CONTEXT, isBindValue } from '../render/bind.js';
-import { BASE, EDGE, el, sheet } from '../render/dom.js';
+import { t } from '../locale.js';
+import { BASE, EDGE, authorLine, authorType, between, el, sheet } from '../render/dom.js';
 import { BRAND, registeredTag } from '../render/registry.js';
 import { bindSource } from '../render/source.js';
 import { discardResult, onSessionChange, sessionAccepts, sessionOf, sessionStays, sessionToken, watchConnect } from '../session.js';
 import { markReplay } from './mark.js';
-import { isFill, missingParts, readReplay, replayFill, sourceSpec, storedContext, valuesAt } from './record.js';
+import { distinct, isFill, missingParts, readReplay, replayFill, sourceSpec, storedContext, valuesAt } from './record.js';
 
 // The host of a replay. It is an element with a connect callback, so the kit sees a move of a replay that has only text.
 const TAG = 'mu-replay';
 
-const NOTICE = 'The replay did not show because the record did not match the rules of the replay.';
 const CONTROLS = 'button, input, select, textarea, a[href], summary, [contenteditable]:not([contenteditable="false"])';
 // The controls that change only the view of the stored values, for each component. ANY is for each kit component.
 const SOURCE_CONTROLS = '[part="sort"], [part="page-previous"], [part="page-next"]';
@@ -58,7 +58,7 @@ const CSS = sheet(`
   }
 `);
 
-const who = ({ type, id, name }) => `${type} ${id}${name ? ` (${name})` : ''}`;
+const who = ({ type, id, name }) => [authorType(type), ` ${id}${name ? ` (${name})` : ''}`];
 const plain = (value) => (value === null ? '' : String(value));
 
 // An element with many children. A call with each child as an argument can be too large for the browser.
@@ -89,9 +89,9 @@ function fillText(fill, entry = null, values = {}) {
   const { source, ...data } = fill.data;
   const author = fill.slots?.authorship;
   return el('div', { class: 'values' }, el('p', { class: 'muted' }, `${fill.component} ${fill.version}`),
-    valueText(entry ? data : fill.data, values), entry ? rowsText(entry, `Stored rows of ${entry.name}`) : null,
-    fill.slots?.citation ? el('p', { class: 'muted' }, `Source: ${fill.slots.citation.source}, ${fill.slots.citation.locator}`) : null,
-    author ? el('p', { class: 'muted' }, `Author: ${who(author)}`) : null);
+    valueText(entry ? data : fill.data, values), entry ? rowsText(entry, t('replay.rows_label', { source: entry.name })) : null,
+    fill.slots?.citation ? el('p', { class: 'muted' }, t('source.name_locator', fill.slots.citation)) : null,
+    author ? el('p', { class: 'muted' }, authorLine(author)) : null);
 }
 
 // True if control only changes the view. The shadow root of control belongs to a kit component, or to the replay.
@@ -150,14 +150,16 @@ function deactivate(root) {
 
 // The versions of the record, for a person who checks it.
 function details({ kit, theme, contracts, sources, producer }) {
-  const items = [`Kit release ${kit}`, `Theme ${theme}`, ...new Set(sources.map(({ name, version }) => `Source ${name}, version ${version}`)),
-    ...Object.entries(contracts).map(([name, version]) => `Component ${name} ${version}`)];
+  const items = [t('replay.kit', { version: kit }), t('replay.theme', { theme }),
+    ...distinct(sources.map(({ name, version }) => t('replay.source', { source: name, version }))),
+    ...Object.entries(contracts).map(([component, version]) => t('replay.component', { component, version }))];
   if (producer) {
     const { label, model, content, lock, fallback, reason } = producer;
-    items.push('Producer: ' + [label, model && `${model.name} ${model.version}`, content, lock && `lock ${lock}`,
-      fallback && `fallback${reason ? `: ${reason}` : ''}`].filter(Boolean).join(', '));
+    const parts = [label, model && `${model.name} ${model.version}`, content, lock && t('thread.lock', { lock }),
+      fallback && (reason ? t('replay.fallback_reason', { reason }) : t('replay.fallback'))].filter(Boolean);
+    items.push(t('thread.producer', { items: between(parts, t('common.separator')) }));
   }
-  return el('details', { class: 'record' }, el('summary', {}, 'Record details'), el('ul', {}, ...items.map((item) => el('li', {}, item))));
+  return el('details', { class: 'record' }, el('summary', {}, t('replay.details')), el('ul', {}, ...items.map((item) => el('li', {}, item))));
 }
 
 // Show a record read-only at the end of parent. theme is the name of the theme that the page shows now. With a
@@ -181,7 +183,7 @@ export function showReplay(parent, value, { theme = 'default', session, componen
   if (!sessionAccepts(parent, session)) return late();
   const { errors, record } = readReplay(value);
   if (!customElements.get(TAG)) customElements.define(TAG, watchConnect(class extends HTMLElement {}));
-  const host = el(TAG, { role: 'group', 'aria-label': 'Replay' });
+  const host = el(TAG, { role: 'group', 'aria-label': t('replay.label') });
   const root = host.attachShadow({ mode: 'open' });
   root.adoptedStyleSheets = [BASE, CSS];
   markReplay(host);
@@ -197,22 +199,22 @@ export function showReplay(parent, value, { theme = 'default', session, componen
     host.dataset.state = 'late';
     remove();
   }, () => root.replaceChildren());
-  const reasons = new Set();
+  let reasons = [];
   const label = el('div', { class: 'label' });
   const setLabel = () => {
     if (host.dataset.state === 'late') return;
-    const partial = reasons.size > 0;
+    const partial = reasons.length > 0;
     host.dataset.state = partial ? 'partial' : 'full';
-    label.replaceChildren(el('p', {}, el('strong', {}, partial ? 'Partial replay.' : 'Replay.'),
-      ` This is the stored screen of ${record.captured.slice(0, 10)}, ${record.captured.slice(11, 16)} UTC. It is read-only.`),
-    ...(partial ? [el('ul', {}, ...[...reasons].map((reason) => el('li', {}, reason)))] : []));
+    label.replaceChildren(el('p', {}, el('strong', {}, partial ? t('replay.partial') : t('replay.full')), ' ',
+      t('replay.captured', { time: `${record.captured.slice(0, 10)}, ${record.captured.slice(11, 16)} UTC` })),
+    ...(partial ? [el('ul', {}, ...reasons.map((reason) => el('li', {}, reason)))] : []));
   };
   if (errors.length) {
     host.dataset.state = 'refused';
-    root.append(el('p', { class: 'replay', role: 'status' }, NOTICE));
+    root.append(el('p', { class: 'replay', role: 'status' }, t('replay.refused')));
   } else {
     const missing = missingParts(record, { theme, components: permitted });
-    missing.reasons.forEach((reason) => reasons.add(reason));
+    reasons = missing.reasons;
     const entries = new Map(record.sources.map((entry) => [entry.at, entry]));
     const shown = [];
     const place = (at, fill) => {
@@ -222,7 +224,7 @@ export function showReplay(parent, value, { theme = 'default', session, componen
       if (missing.asText.has(at)) box.append(fillText(fill, entry, bound?.values));
       else shown.push({ box, entry, fill, bound });
       if (entry && entry.total > entry.rows.length) {
-        box.append(el('p', { class: 'muted' }, `The record has ${entry.rows.length} of ${entry.total} rows.`));
+        box.append(el('p', { class: 'muted' }, t('replay.rows', { stored: entry.rows.length, count: entry.total })));
       }
       return box;
     };
@@ -231,7 +233,7 @@ export function showReplay(parent, value, { theme = 'default', session, componen
     const body = {
       fill: () => [place('content.fill', content.fill)],
       arrange: () => [region(content.region, ...content.items.map((fill, index) => place(`content.items[${index}]`, fill)))],
-      message: () => [region('Message', el('p', { class: 'muted' }, `From ${who(content.actor)}`),
+      message: () => [region(t('replay.message'), el('p', { class: 'muted' }, t('replay.from', { who: who(content.actor) })),
         ...content.parts.map((part, index) => (part.type === 'component' ? place(`content.parts[${index}].fill`, part.fill)
           : el('p', { class: part.type }, part.text))))],
     }[content.kind]();
@@ -240,7 +242,7 @@ export function showReplay(parent, value, { theme = 'default', session, componen
       details(record)));
     // Each element is below the marked host before it gets its fill, so it sends no event and reads no page binding.
     for (const { box, entry, fill, bound } of shown) mountStored(box, entry, fill, bound, content.actor, (reason) => {
-      reasons.add(reason);
+      reasons = distinct([...reasons, reason]);
       setLabel();
     });
     setLabel();
@@ -260,7 +262,7 @@ function mountStored(box, entry, fill, bound, messageActor, fail) {
   const asText = () => {
     box.querySelector(':scope > [data-replay]')?.remove();
     box.prepend(fillText(fill, entry, bound?.values));
-    fail(`The component ${fill.component} cannot show the stored values.`);
+    fail(t('replay.cannot_show', { component: fill.component }));
   };
   const tag = registeredTag(fill.component) ?? `mu-${fill.component}`;
   if (customElements.get(tag)?.component !== fill.component) {

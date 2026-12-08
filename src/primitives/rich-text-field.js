@@ -1,7 +1,8 @@
+import { t } from '../locale.js';
 import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, FLOATING_TOOLTIP_CSS, compactControls, el, formatIcon, icon,
-  sheet, text } from '../render/dom.js';
+  setText, sheet, text } from '../render/dom.js';
 import { parseLinkURL } from '../render/validate.js';
-import { RICH_TEXT_EDIT_LIMIT, richNode, richTextEditProblem, richTextLinkSchemes, richTextValueErrors, sameRichTextValue,
+import { richNode, richTextEditProblem, richTextLinkSchemes, richTextValueErrors, sameRichTextValue,
   watchRichTextLinkSchemes } from '../render/rich-text.js';
 import { PERSON } from '../session.js';
 import { FieldElement } from './fields.js';
@@ -9,11 +10,12 @@ import { INLINE_MARKS, readRichTransfer, readRichTree, richSpan, richValue } fro
 import { applyBlock, applyMark, caretAt, editLines, lineText, pasteLines, replaceRuns, richLines, samePoint,
   selectedLines, selectedRuns, splitLine, valueFromLines } from './rich-text-field-edit.js';
 
+// Each format with the key of its label, its shortcut and its glyph.
 const FORMATS = [
-  ['paragraph', 'Paragraph', null, 'P'], ['heading-1', 'Heading 1', null, 'H1'],
-  ['heading-2', 'Heading 2', null, 'H2'], ['heading-3', 'Heading 3', null, 'H3'],
-  ['bullets', 'Bulleted list'], ['numbers', 'Numbered list'], ['quote', 'Quote'], ['code-block', 'Code block'],
-  ['strong', 'Strong', 'B'], ['emphasis', 'Emphasis', 'I'], ['code', 'Inline code', 'E'], ['link', 'Link', 'K'],
+  ['paragraph', 'rich_text.paragraph', null, 'P'], ['heading-1', 'rich_text.heading_one', null, 'H1'],
+  ['heading-2', 'rich_text.heading_two', null, 'H2'], ['heading-3', 'rich_text.heading_three', null, 'H3'],
+  ['bullets', 'rich_text.bullets'], ['numbers', 'rich_text.numbers'], ['quote', 'rich_text.quote'], ['code-block', 'rich_text.code_block'],
+  ['strong', 'rich_text.strong', 'B'], ['emphasis', 'rich_text.emphasis', 'I'], ['code', 'rich_text.code', 'E'], ['link', 'rich_text.link', 'K'],
 ];
 const SHORTCUTS = new Map(FORMATS.filter(([, , key]) => key).map(([format, , key]) => [key.toLowerCase(), format]));
 const NATIVE_FORMAT = new Map([['formatBold', 'strong'], ['formatItalic', 'emphasis'],
@@ -122,9 +124,9 @@ export class MuRichTextField extends FieldElement {
     return Boolean(this.fill) && !sameRichTextValue(this.#model, this.initial);
   }
 
-  get problem() {
+  problemText() {
     if (this.#editable && this.fill.data.required && !richLines(this.#model).some((row) => lineText(row).trim())) {
-      return 'Enter text.';
+      return t('rich_text.enter_text');
     }
     return null;
   }
@@ -214,7 +216,7 @@ export class MuRichTextField extends FieldElement {
     let hovered;
     let focused;
     const showTooltip = (label) => {
-      tooltip.textContent = label ?? '';
+      setText(tooltip, label ?? '');
       tooltip.hidden = !label;
     };
     const dismissTooltip = () => {
@@ -223,10 +225,11 @@ export class MuRichTextField extends FieldElement {
       focused = undefined;
       showTooltip();
     };
-    this.#buttons = FORMATS.map(([format, label, key, glyph], index) => {
+    this.#buttons = FORMATS.map(([format, words, key, glyph], index) => {
+      const label = t(words);
       const description = key ? id + '-shortcut-' + format : null;
       const name = glyph && format !== 'paragraph' ? `${glyph} ${label}` : label;
-      if (description) help.push(el('span', { id: description, class: 'description' }, 'Control or Command + ' + key));
+      if (description) help.push(el('span', { id: description, class: 'description' }, t('rich_text.shortcut', { key })));
       const button = el('button', { part: 'format', type: 'button', tabindex: index === 0 ? 0 : -1,
         'aria-label': name, 'aria-pressed': 'false', 'aria-describedby': description }, glyph ?? formatIcon(format));
       if (key) button.setAttribute('aria-keyshortcuts', 'Control+' + key + ' Meta+' + key);
@@ -256,7 +259,7 @@ export class MuRichTextField extends FieldElement {
       });
       return button;
     });
-    const toolbar = el('div', { part: 'toolbar', class: 'toolbar', role: 'toolbar', 'aria-label': 'Text formats' },
+    const toolbar = el('div', { part: 'toolbar', class: 'toolbar', role: 'toolbar', 'aria-label': t('rich_text.formats') },
       ...this.#buttons, el('div', { class: 'tooltip-space' }, tooltip), ...help);
     this.#dismissHoverTooltip = (event) => {
       if (!event.composedPath().includes(toolbar)) dismissTooltip();
@@ -292,17 +295,17 @@ export class MuRichTextField extends FieldElement {
   }
 
   #linkEditor(id) {
-    const label = el('label', { class: 'link-label', for: id + '-address' }, 'Link address');
+    const label = el('label', { class: 'link-label', for: id + '-address' }, t('rich_text.link_address'));
     this.#address = el('input', { id: id + '-address', type: 'text', autocomplete: 'off', 'aria-describedby': id + '-link-status' });
     label.append(this.#address);
-    const apply = el('button', { type: 'button', part: 'link-apply', 'aria-label': 'Apply link' });
-    const cancel = el('button', { type: 'button', part: 'link-cancel', 'aria-label': 'Cancel' });
+    const apply = el('button', { type: 'button', part: 'link-apply', 'aria-label': t('rich_text.link_apply') });
+    const cancel = el('button', { type: 'button', part: 'link-cancel', 'aria-label': t('action.cancel') });
     const feedback = el('span', { id: id + '-link-status', class: 'error', role: 'status' });
     apply.addEventListener('click', () => {
       const address = this.#address.value.trim();
       const url = parseLinkURL(address, richTextLinkSchemes());
       if (!url) {
-        feedback.textContent = 'Enter a link address that this page permits.';
+        setText(feedback, t('rich_text.link_refused'));
         this.#address.setAttribute('aria-invalid', 'true');
         this.#address.focus();
         return;
@@ -313,7 +316,7 @@ export class MuRichTextField extends FieldElement {
       const selection = replaceRuns(lines, this.#selection, [richNode('rich-link', { text: selected ? label : address, url: address })]);
       if (this.#commit(valueFromLines(lines, this.#model), selection)) this.#closeLink();
       else {
-        feedback.textContent = RICH_TEXT_EDIT_LIMIT;
+        setText(feedback, t('rich_text.limit'));
         this.#address.setAttribute('aria-invalid', 'true');
         this.#address.focus();
       }
@@ -323,12 +326,12 @@ export class MuRichTextField extends FieldElement {
       feedback.textContent = '';
       this.#address.removeAttribute('aria-invalid');
     });
-    this.#linkPanel = el('div', { part: 'link-editor', class: 'link-editor', role: 'group', 'aria-label': 'Link address controls' },
+    this.#linkPanel = el('div', { part: 'link-editor', class: 'link-editor', role: 'group', 'aria-label': t('rich_text.link_controls') },
       label, apply, cancel, feedback);
     const tooltip = el('span', { part: 'link-tooltip', 'aria-hidden': 'true' });
     this.#linkControls = compactControls(this, this.#linkPanel, tooltip, [
-      { button: apply, label: 'Apply link', graphic: icon('check') },
-      { button: cancel, label: 'Cancel', graphic: icon('cross') },
+      { button: apply, label: t('rich_text.link_apply'), graphic: icon('check') },
+      { button: cancel, label: t('action.cancel'), graphic: icon('cross') },
     ]);
     this.#linkPanel.hidden = true;
     this.#linkPanel.addEventListener('keydown', (event) => {
@@ -489,7 +492,7 @@ export class MuRichTextField extends FieldElement {
   #commit(value, selection, notify = true) {
     const problem = richTextEditProblem(value);
     if (problem) {
-      this.#status.textContent = problem;
+      setText(this.#status, t(problem.key, problem.heading ? { heading: t(problem.heading) } : {}));
       return false;
     }
     const changed = !sameRichTextValue(this.#model, value);
@@ -516,7 +519,7 @@ export class MuRichTextField extends FieldElement {
     const pressed = this.#buttons[FORMATS.findIndex(([name]) => name === format)].getAttribute('aria-pressed') === 'true';
     if (format === 'link') {
       if (start.line !== end.line || lines[start.line].kind === 'code-block') {
-        this.#status.textContent = 'Select text in one paragraph, heading or list item to add a link.';
+        setText(this.#status, t('rich_text.link_select'));
       } else if (pressed) {
         let range = selection;
         if (collapsed) {
@@ -611,7 +614,7 @@ export class MuRichTextField extends FieldElement {
     if (!result.value) {
       this.#editor.replaceChildren(...this.#renderValue(this.#model));
       this.#restoreSelection();
-      this.#status.textContent = result.problem ?? '';
+      setText(this.#status, result.problem ?? '');
       return;
     }
     const value = result.value;
@@ -638,7 +641,7 @@ export class MuRichTextField extends FieldElement {
     if (!this.#editable) return;
     const result = readRichTransfer(transfer);
     if (result.problem) {
-      this.#status.textContent = result.problem;
+      setText(this.#status, result.problem);
       return;
     }
     const incoming = richLines(result.value);

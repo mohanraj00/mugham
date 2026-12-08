@@ -1,3 +1,4 @@
+import { t } from '../locale.js';
 import { el, sheet } from '../render/dom.js';
 import { dateRangeProblem, isLocalDateTime, timeProblem } from '../render/validate.js';
 import { FieldElement } from './fields.js';
@@ -61,7 +62,8 @@ export class MuDateRangeField extends FieldElement {
   }
 
   reason(value, data) {
-    return dateRangeProblem(value, data)?.message ?? null;
+    const problem = dateRangeProblem(value, data);
+    return problem ? t(problem.key) : null;
   }
 
   problemTarget() {
@@ -76,8 +78,8 @@ export class MuDateRangeField extends FieldElement {
     this.#inputs = [start, end];
     const label = el('span', { id: id + '-label', part: 'label' }, data.label);
     const group = el('div', { class: 'box dates', role: 'group', 'aria-labelledby': label.id, part: 'group' },
-      el('label', { for: start.id, part: 'date-label' }, 'Start date'), start,
-      el('label', { for: end.id, part: 'date-label' }, 'End date'), end);
+      el('label', { for: start.id, part: 'date-label' }, t('field.start_date')), start,
+      el('label', { for: end.id, part: 'date-label' }, t('field.end_date')), end);
     return { node: el('div', { class: 'box' }, label, group), targets: this.#inputs, labelled: true };
   }
 }
@@ -89,11 +91,11 @@ export class MuTimeField extends NativeDateTimeField {
   reason(value, data) {
     const problem = timeProblem(value, data);
     if (problem === 'the time is outside the range') {
-      if (data.earliest && value < data.earliest) return 'Give a time at or after ' + data.earliest + '.';
-      return 'Give a time at or before ' + data.latest + '.';
+      if (data.earliest && value < data.earliest) return t('field.time_min', { low: data.earliest });
+      return t('field.time_max', { high: data.latest });
     }
-    if (problem === 'the time is off a step') return `Use steps of ${data.step} minutes from ${data.earliest ?? '00:00'}.`;
-    return problem ? 'Give a time that exists, as HH:MM.' : null;
+    if (problem === 'the time is off a step') return t('field.time_step', { count: data.step, start: data.earliest ?? '00:00' });
+    return problem ? t('field.time') : null;
   }
 }
 
@@ -103,11 +105,11 @@ export class MuDateTimeField extends NativeDateTimeField {
 
   control(data, id) {
     const { node: input, targets } = super.control(data, id);
-    const zone = el('span', { id: id + '-zone', class: 'hint', part: 'time-zone' }, 'Time zone ' + data.time_zone);
+    const zone = el('span', { id: id + '-zone', class: 'hint', part: 'time-zone' }, t('field.time_zone', { zone: data.time_zone }));
     return { node: el('div', { class: 'with-zone' }, input, zone), targets, descriptionIds: [zone.id] };
   }
 
   reason(value) {
-    return isLocalDateTime(value) ? null : 'Give a date and time that exist.';
+    return isLocalDateTime(value) ? null : t('field.date_time');
   }
 }

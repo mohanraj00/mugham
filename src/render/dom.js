@@ -1,6 +1,6 @@
 // The only way the kit makes DOM nodes. Data goes into text nodes and into a short list of attributes.
 // No function here parses a string as markup. tests/test_sinks.py refuses markup sinks in src/.
-import { KitText, t } from '../locale.js';
+import { KitText, t, textPieces } from '../locale.js';
 
 const ATTRIBUTES = new Set(['id', 'class', 'part', 'role', 'type', 'for', 'name', 'autocomplete', 'tabindex',
   'aria-label', 'aria-describedby', 'aria-invalid', 'aria-live', 'aria-disabled', 'data-state', 'data-icon', 'scope', 'aria-sort', 'aria-hidden',
@@ -16,10 +16,19 @@ export function text(value) {
 export function nodeOf(child) {
   if (child instanceof Node) return child;
   if (!(child instanceof KitText)) return text(child);
-  const { pieces, lang, dir } = child;
+  return localeNode(child);
+}
+
+function localeNode({ pieces, lang, dir }) {
   if (pieces.length === 1 && pieces[0].text !== undefined) return el('span', { lang, dir }, pieces[0].text);
   return el('span', { dir }, ...pieces.flatMap((piece) => (piece.text !== undefined ? [el('span', { lang }, piece.text)]
     : piece.value.map((value) => (value instanceof KitText ? nodeOf(value) : el('bdi', {}, value))))));
+}
+
+// The children for a kit text with a value that is a node, for example a name with its own style.
+export function textNodes(key, values) {
+  const shown = textPieces(key, values);
+  return shown.lang ? [localeNode(shown)] : shown.pieces.flatMap(({ text: words, value }) => words ?? value);
 }
 
 // Replace the content of a node with a list of texts. Plain texts give one text node.
@@ -27,6 +36,10 @@ export function setText(node, ...parts) {
   if (parts.some((part) => part instanceof KitText)) node.replaceChildren(...parts.filter((part) => part !== '').map(nodeOf));
   else node.textContent = parts.join('');
 }
+
+// True if a node already shows these texts. The plain text of a locale can have marks that isolate a value, and the node has none.
+const MARKS = /[\u2068\u2069]/g;
+export const showsText = (node, ...parts) => node.textContent.replace(MARKS, '') === parts.join('').replace(MARKS, '');
 
 export function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -40,6 +53,21 @@ export function el(tag, attributes = {}, ...children) {
     node.append(nodeOf(child));
   }
   return node;
+}
+
+// A label inside a sentence is in lowercase in the plain English page. A translation and its English fallback keep their letters.
+export const inText = (label) => (typeof label === 'string' ? label.toLowerCase() : label);
+
+// A list of texts with a separator between them, for el() and setText().
+export const between = (texts, separator) => texts.flatMap((item, index) => (index ? [separator, item] : [item]));
+
+const AUTHOR_TYPES = Object.freeze({ human: 'author.human', agent: 'author.agent', system: 'author.system' });
+export const authorType = (type) => (Object.hasOwn(AUTHOR_TYPES, type) ? t(AUTHOR_TYPES[type]) : type);
+
+// The author line of a fill, from the authorship slot.
+export function authorLine({ type, id, name }) {
+  const values = { type: authorType(type), id };
+  return name ? t('author.line_name', { ...values, name }) : t('author.line', values);
 }
 
 export function sheet(css) {

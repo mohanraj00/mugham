@@ -8,7 +8,7 @@ Show the texts of the kit in the language of the person. The page gives the tran
 
 ## API call
 
-`setLocale(locale, { texts })` from `src/kit.js` sets the language of the kit texts and their translations. Call it before `define`, with all the translations. A second call before the first kit text replaces the full table. `kitTexts()` gives the English table, for a translation tool. The two functions are experimental, and the key names are stable.
+`setLocale(locale, { texts })` from `src/kit.js` sets the language of the kit texts and their translations. Call it before `define` and `createRunSteps`, with all the translations. A second call before the first kit text replaces the full table. `kitTexts()` gives the English table, for a translation tool. The two functions are experimental, and the key names are stable.
 
 ## Example
 
@@ -23,7 +23,7 @@ setLocale('de-DE', {
     'action.service': 'Dienst: {service}.',
     'bound.model_text': 'Modelltext',
     'refusal.reason': 'Dieser Inhalt entspricht nicht den Regeln der Anwendung.',
-    'upload.files': { one: '{count} Datei', other: '{count} Dateien' },
+    'upload.to_upload': { one: '{count} Datei zum Hochladen.', other: '{count} Dateien zum Hochladen.' },
   },
 });
 define();

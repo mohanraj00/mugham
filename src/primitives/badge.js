@@ -1,3 +1,4 @@
+import { t } from '../locale.js';
 import { el, sheet } from '../render/dom.js';
 
 function badgeLabelCss(includeInfo) {
@@ -27,9 +28,9 @@ export function badgeLabel(words, tone, attributes) {
 }
 
 export const APPROVAL_STATES = Object.freeze({
-  approved: { words: 'Approved', tone: 'success' },
-  pending: { words: 'Pending approval', tone: 'warning' },
-  rejected: { words: 'Rejected', tone: 'danger' },
+  approved: { key: 'approval.approved', tone: 'success' },
+  pending: { key: 'approval.pending', tone: 'warning' },
+  rejected: { key: 'approval.rejected', tone: 'danger' },
 });
 
 export const APPROVAL_MARK_CSS = sheet(`${badgeLabelCss(false)}
@@ -42,10 +43,12 @@ export const APPROVAL_MARK_CSS = sheet(`${badgeLabelCss(false)}
 // A named group keeps the state and its details together without a live announcement.
 export function approvalMark({ state, by, at }, words) {
   if (!Object.hasOwn(APPROVAL_STATES, state)) return null;
-  const { words: label, tone } = APPROVAL_STATES[state];
-  words ??= label;
-  const details = (by ? ' by ' + by : '') + (at ? ' at ' + at : '');
-  return el('span', { part: 'approval-mark', role: 'group', 'aria-label': 'Approval: ' + [words].flat().join('') },
+  const { key, tone } = APPROVAL_STATES[state];
+  words ??= t(key);
+  let details = null;
+  if (by) details = at ? t('approval.by_at', { name: by, time: at }) : t('approval.by', { name: by });
+  else if (at) details = t('approval.at', { time: at });
+  return el('span', { part: 'approval-mark', role: 'group', 'aria-label': t('approval.mark', { state: words }) },
     badgeLabel(words, tone),
-    details ? el('span', {}, details) : null);
+    details ? el('span', {}, ' ', details) : null);
 }

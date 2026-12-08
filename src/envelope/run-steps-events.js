@@ -1,3 +1,5 @@
+import TEXTS from '../locale/texts.json' with { type: 'json' };
+import { t } from '../locale.js';
 import { CONTRACTS } from '../render/registry.js';
 import { FILL_ACTIVITY, FILL_FORMAT, MAX_ID, MAX_NAME, actorCopy, actorErrors, cut, isId } from './envelope.js';
 
@@ -15,11 +17,11 @@ function hasOptionalId(event, key) {
   return !Object.hasOwn(event, key) || isId(event[key]);
 }
 
-export function createRunSteps({ actor, label = 'Run steps', toolText = false } = {}) {
+export function createRunSteps({ actor, label, toolText = false } = {}) {
   const errors = actorErrors(actor, 'actor');
   if (errors.length) throw new TypeError(errors.join('. '));
   const bound = actorCopy(actor);
-  const title = nameOf(label, labelField.max_length) || 'Run steps';
+  const title = nameOf(label, labelField.max_length) || String(t('run.steps'));
   let run = null;
   let longIds = 0;
 
@@ -60,11 +62,11 @@ export function createRunSteps({ actor, label = 'Run steps', toolText = false } 
   const handlers = {
     RUN_FINISHED(event) {
       if (event.runId === run.runId && event.threadId === run.threadId) {
-        endRun('The run ended before this step finished.');
+        endRun(TEXTS['run.ended']);
       }
     },
     RUN_ERROR() {
-      endRun('The run stopped with an error.');
+      endRun(TEXTS['run.stopped']);
     },
     STEP_STARTED(event) {
       const key = nameOf(event.stepName, MAX_ID);
@@ -136,8 +138,10 @@ export function createRunSteps({ actor, label = 'Run steps', toolText = false } 
       const rows = visible();
       if (total === current.total && rows.every((row, index) => row === before[index])) return [];
       const omitted = current.total - rows.length;
-      const suffix = omitted ? ` (${omitted} earlier ${omitted === 1 ? 'step' : 'steps'} not shown)` : '';
-      const data = { label: cut(title, labelField.max_length - suffix.length) + suffix,
+      // The label is data of the fill, so it is a plain string in the locale of the page.
+      const max = labelField.max_length;
+      const labelOf = (words) => (omitted ? String(t('run.earlier', { label: words, count: omitted })) : words);
+      const data = { label: cut(labelOf(cut(title, Math.max(0, max - labelOf('').length))), max),
         steps: rows.map((row) => ({ ...row })) };
       return [{ type: 'ACTIVITY_SNAPSHOT', activityType: FILL_ACTIVITY, messageId: current.messageId, replace: true,
         metadata: { mugham: { actor: actorCopy(bound) } },

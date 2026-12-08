@@ -5,10 +5,10 @@ import { createReader } from '../envelope/envelope.js';
 import { deliverReceipt } from '../actions/action.js';
 import { followUpBinding, followUpMessage, validateFollowUp } from '../actions/follow-up.js';
 import { CARD_MESSAGE_ACTOR, define as defineComponents } from '../components/index.js';
-import { BASE, EDGE, LIFT, el, refusalDetails, sheet } from '../render/dom.js';
+import { BASE, EDGE, LIFT, between, el, refusalDetails, setText, sheet, showsText } from '../render/dom.js';
 import { registeredTag } from '../render/registry.js';
 import { PART_NODES } from '../replay/mark.js';
-import { t } from '../locale.js';
+import { kitMessage, t } from '../locale.js';
 import { discardResult, followUpToken, onSessionChange, sessionAccepts, sessionCurrent, sessionSame, sessionShows, sessionStays, sessionToken, watchConnect } from '../session.js';
 import { ReadMore, READ_MORE_CSS, READ_MORE_LABELS, clampErrors } from '../primitives/read-more.js';
 
@@ -28,10 +28,10 @@ const TAGS = Object.freeze(Object.assign(Object.create(null), {
 }));
 // The components with an action. The application gives the binding of each one.
 const ACTIONS = new Set(['action-button', 'editable-form', 'form-card', 'data-grid', 'upload']);
-const TYPES = Object.freeze({ human: 'Person', agent: 'Agent', system: 'System' });
+// The key of each actor type.
+const TYPES = Object.freeze({ human: 'actor.human', agent: 'actor.agent', system: 'actor.system' });
 // The envelope reader accepts only a message with a valid actor, so the element accepts this actor.
 const actorOf = ({ actor }) => ({ type: actor.type, id: actor.id, ...(actor.name === undefined ? {} : { name: actor.name }) });
-const SOURCE_FAILED = 'The source of events failed.';
 // The live region gives a short text of each message, so one long message cannot remove a later notice.
 const MAX_SUMMARY = 120;
 const MAX_UPDATES = 4;
@@ -75,7 +75,10 @@ const refusalOf = (component, errors) => el('div', { class: 'refusal' },
   el('span', { part: 'reason' }, t('refusal.reason')), ' ', el('span', { part: 'next' }, t('refusal.next')),
   refusalDetails(component, errors));
 const nameOf = (actor) => actor.name ?? actor.id;
-const who = (actor) => `${nameOf(actor)}, ${TYPES[actor.type]}`;
+const who = (actor) => t('thread.who', { name: nameOf(actor), type: t(TYPES[actor.type]) });
+// The sender of a notice of the thread.
+const threadName = () => t('thread.who', { name: t('thread.thread'), type: t(TYPES.system) });
+const errorText = (message, code) => (code ? t('thread.error_code', { message, code }) : t('thread.error', { message }));
 
 const cut = (text, max) => (text.length > max ? text.slice(0, max - 3) + '...' : text);
 
@@ -90,22 +93,24 @@ function stable(value) {
 const discardKind = (event) => (typeof event?.type === 'string' && event.type.endsWith('_SNAPSHOT') ? 'snapshot' : 'stream');
 
 // A short text of a message for the live region. A refusal has its own announcement.
-function summary(message) {
+function saidText(message) {
+  const name = who(message.actor);
   const text = message.parts.filter((part) => part.type === 'text').map((part) => part.text).join(' ').trim();
-  if (text) return cut(text, MAX_SUMMARY);
-  const component = message.parts.find((part) => part.type === 'component');
-  return component ? `the component ${component.fill.component}` : 'a message';
+  if (text) return t('thread.said', { who: name, summary: cut(text, MAX_SUMMARY) });
+  const part = message.parts.find(({ type }) => type === 'component');
+  return part ? t('thread.said_component', { who: name, component: part.fill.component }) : t('thread.said_message', { who: name });
 }
 
 // The text of the producer record of a message (decision 0013), or null. Each value stays text.
 function producerText(producer) {
   if (!producer) return null;
-  const fallback = producer.reason === undefined ? ' (fallback)' : ` (fallback: ${producer.reason})`;
-  const items = [producer.label + (producer.fallback === true ? fallback : '')];
+  const { label, reason } = producer;
+  const fallback = () => (reason === undefined ? t('thread.fallback', { label }) : t('thread.fallback_reason', { label, reason }));
+  const items = [producer.fallback === true ? fallback() : label];
   if (producer.model) items.push(`${producer.model.name} ${producer.model.version}`);
   if (producer.content !== undefined) items.push(producer.content);
-  if (producer.lock !== undefined) items.push(`lock ${producer.lock}`);
-  return 'Producer: ' + items.join(', ');
+  if (producer.lock !== undefined) items.push(t('thread.lock', { lock: producer.lock }));
+  return t('thread.producer', { items: between(items, t('common.separator')) });
 }
 
 function header(name, type) {
@@ -162,9 +167,9 @@ export class MuThread extends HTMLElement {
   // The number of the session changes that the thread saw. A read of an earlier number stops (#314).
   #generation = 0;
   #state = 'idle';
-  #list = el('ol', { 'aria-label': 'Thread', part: 'list' });
+  #list = el('ol', { 'aria-label': t('thread.thread'), part: 'list' });
   #stream = el('p', { class: 'stream', part: 'stream' });
-  #source = el('p', { class: 'source', part: 'source' }, SOURCE_FAILED);
+  #source = el('p', { class: 'source', part: 'source' }, t('thread.source_failed'));
   #live = el('div', { class: 'live', role: 'status', 'aria-live': 'polite' });
 
   constructor() {
@@ -323,7 +328,7 @@ export class MuThread extends HTMLElement {
       if (generation !== this.#generation) return;
       this.#source.hidden = false;
       this.#set('failed');
-      this.#said.notices.push(SOURCE_FAILED);
+      this.#said.notices.push(t('thread.source_failed'));
       this.#schedule();
     }
   }
@@ -342,18 +347,17 @@ export class MuThread extends HTMLElement {
     for (const run of runs) {
       if (run.state !== 'error' || this.#notices.has(run.runId)) continue;
       if (messages.some((message) => message.runId === run.runId && message.parts?.some((part) => part.type === 'status'))) continue;
-      const words = 'Error: ' + run.error.message + (run.error.code ? ` (${run.error.code})` : '');
+      const words = errorText(run.error.message, run.error.code);
       const node = el('li', { class: 'notice system', 'data-state': 'error' },
-        el('article', { 'aria-label': 'Notice from Thread, System' }, header('Thread', TYPES.system), el('p', { class: 'error' }, words)));
+        el('article', { 'aria-label': t('thread.notice', { who: threadName() }) }, header(t('thread.thread'), t(TYPES.system)), el('p', { class: 'error' }, words)));
       this.#notices.set(run.runId, node);
       this.#list.append(node);
-      said.notices.push('Thread, System: ' + cut(words, MAX_SUMMARY));
+      said.notices.push(t('thread.said', { who: threadName(), summary: cut(words, MAX_SUMMARY) }));
     }
     this.#stream.hidden = errors.length === 0;
     if (errors.length) {
-      const count = errors.length === 1 ? '1 event that is' : `${errors.length} events that are`;
-      const words = `The thread ignored ${count} not valid.`;
-      this.#stream.replaceChildren(`${words} The first error: ${errors[0]}`);
+      const words = t('thread.ignored', { count: errors.length });
+      setText(this.#stream, words, ' ', t('thread.first_error', { error: errors[0] }));
       // The live region tells the count only when it changes.
       if (errors.length !== this.#errors) said.notices.push(words);
       this.#errors = errors.length;
@@ -363,10 +367,10 @@ export class MuThread extends HTMLElement {
     // update cannot remove a refusal or an error.
     const { updates, notices } = said;
     const words = notices.slice(0, MAX_NOTICES);
-    if (notices.length > MAX_NOTICES) words.push(`${notices.length - MAX_NOTICES} more refusals or errors.`);
-    if (updates.length > MAX_UPDATES) words.push(`${updates.length - MAX_UPDATES} earlier messages.`);
+    if (notices.length > MAX_NOTICES) words.push(t('thread.more_notices', { count: notices.length - MAX_NOTICES }));
+    if (updates.length > MAX_UPDATES) words.push(t('thread.earlier', { count: updates.length - MAX_UPDATES }));
     words.push(...updates.slice(-MAX_UPDATES));
-    if (words.length) this.#live.replaceChildren(words.join(' '));
+    if (words.length) setText(this.#live, ...between(words, ' ').flat());
   }
 
   // Adds or changes the item of one message. A part that did not change keeps its node, so a pending
@@ -385,9 +389,9 @@ export class MuThread extends HTMLElement {
       }
       else this.#list.append(entry.node);
       this.#items.set(message.messageId, entry);
-      if (refused) said.notices.push('Refused message.');
-      else if (message.state === 'final') said.updates.push(`${who(message.actor)}: ${summary(message)}`);
-      else said.updates.push(`${who(message.actor)} started a message.`);
+      if (refused) said.notices.push([t('refusal.message'), '.']);
+      else if (message.state === 'final') said.updates.push(saidText(message));
+      else said.updates.push(t('thread.started', { who: who(message.actor) }));
       if (!refused) this.#parts(entry, message, said);
       return;
     }
@@ -395,14 +399,14 @@ export class MuThread extends HTMLElement {
     old.json = json;
     old.node.dataset.state = message.state;
     if (message.state === 'partial' && !old.partial) {
-      old.partial = el('p', { class: 'state', part: 'state' }, 'Partial');
+      old.partial = el('p', { class: 'state', part: 'state' }, t('thread.partial'));
       old.header.after(old.partial);
     }
     if (message.state !== 'partial' && old.partial) {
       old.partial.remove();
       old.partial = null;
     }
-    if (old.state === 'partial' && message.state === 'final') said.updates.push(`${who(message.actor)}: ${summary(message)}`);
+    if (old.state === 'partial' && message.state === 'final') said.updates.push(saidText(message));
     old.state = message.state;
     // The producer record stays with the parts that show. While a pending action or an open confirm step holds
     // a part, the line keeps the record of that part. The new record shows with the new parts.
@@ -410,10 +414,10 @@ export class MuThread extends HTMLElement {
   }
 
   #messageItem(message) {
-    const head = header(nameOf(message.actor), TYPES[message.actor.type]);
-    const partial = message.state === 'partial' ? el('p', { class: 'state', part: 'state' }, 'Partial') : null;
+    const head = header(nameOf(message.actor), t(TYPES[message.actor.type]));
+    const partial = message.state === 'partial' ? el('p', { class: 'state', part: 'state' }, t('thread.partial')) : null;
     const parts = el('div', { class: 'parts' });
-    const article = el('article', { 'aria-label': 'Message from ' + who(message.actor) }, head, partial, parts);
+    const article = el('article', { 'aria-label': t('thread.message_from', { who: who(message.actor) }) }, head, partial, parts);
     const node = el('li', { class: 'message ' + message.actor.type, 'data-state': message.state }, article);
     // nodes holds the node of each part. keys holds the stable text of the part that the node shows.
     const entry = { node, article, header: head, partial, parts, producer: null, nodes: [], keys: [], completed: new Map(),
@@ -429,7 +433,7 @@ export class MuThread extends HTMLElement {
       entry.producer?.remove();
       entry.producer = null;
     } else if (entry.producer) {
-      if (entry.producer.textContent !== words) entry.producer.replaceChildren(words);
+      if (!showsText(entry.producer, words)) setText(entry.producer, words);
     } else {
       entry.producer = el('p', { class: 'producer', part: 'producer' }, words);
       entry.article.append(entry.producer);
@@ -438,8 +442,8 @@ export class MuThread extends HTMLElement {
 
   #refusedItem(message) {
     const node = el('li', { class: 'message refused', 'data-state': 'refused' },
-      el('article', { 'aria-label': 'Refused message' }, el('p', { class: 'refused-title' }, 'Refused message'),
-        el('p', { class: 'refusal' }, el('span', { part: 'reason' }, message.errors[0]), ' ', el('span', { part: 'next' }, t('refusal.next')))));
+      el('article', { 'aria-label': t('refusal.message') }, el('p', { class: 'refused-title' }, t('refusal.message')),
+        el('p', { class: 'refusal' }, el('span', { part: 'reason' }, kitMessage(message.errors[0], 'refusal')), ' ', el('span', { part: 'next' }, t('refusal.next')))));
     return { node, refused: true };
   }
 
@@ -493,10 +497,10 @@ export class MuThread extends HTMLElement {
       if (refused) {
         // Keep the completed button off the page while a refusal shows in its place.
         if (node !== old && old?.localName === 'mu-action-button' && old.action.state === 'done') entry.completed.set(index, old);
-        said.notices.push(`The thread refused a part of the message from ${who(message.actor)}.`);
+        said.notices.push(t('refusal.part', { who: who(message.actor) }));
       } else entry.completed.delete(index);
       if (part.type === 'status' && index >= entry.keys.length) {
-        said.notices.push(`Error in the message from ${who(message.actor)}: ${cut(part.text, MAX_SUMMARY)}`);
+        said.notices.push(t('thread.message_error', { who: who(message.actor), error: cut(part.text, MAX_SUMMARY) }));
       }
       entry.nodes[index] = node;
       entry.keys[index] = key;
@@ -567,10 +571,10 @@ export class MuThread extends HTMLElement {
 
   #part(part, message, component, binding) {
     if (part.type === 'text') return this.#textPart(el('p', { class: 'text' }, part.text));
-    if (part.type === 'status') return el('p', { class: 'status error' }, 'Error: ' + part.text + (part.code ? ` (${part.code})` : ''));
+    if (part.type === 'status') return el('p', { class: 'status error' }, errorText(part.text, part.code));
     if (part.type === 'refusal') return refusalOf(component, part.errors);
     if (part.type === 'component') return this.#component(part.fill, message, binding);
-    return el('p', { class: 'fallback' }, part.text);
+    return el('p', { class: 'fallback' }, kitMessage(part.text, 'refusal'));
   }
 
   #textPart(text) {
@@ -652,13 +656,13 @@ export class MuThread extends HTMLElement {
     // The actor is always the person. Each template part is a text node. Each value part is a text node in a
     // marked element with a name that says that the value comes from the row, not from the person. No part is markup.
     const body = message.parts.map((part) => (part.kind === 'value'
-      ? el('span', { class: 'value', role: 'group', 'aria-label': `Value from the row: ${part.slot}` }, part.text)
+      ? el('span', { class: 'value', role: 'group', 'aria-label': t('thread.row_value', { slot: part.slot }) }, part.text)
       : part.text));
-    const article = el('article', { 'aria-label': 'Follow-up from Person' },
-      header('Follow-up', TYPES.human), el('p', { class: 'text' }, ...body));
+    const article = el('article', { 'aria-label': t('thread.follow_up_from', { who: t(TYPES.human) }) },
+      header(t('thread.follow_up'), t(TYPES.human)), el('p', { class: 'text' }, ...body));
     this.#list.append(el('li', { class: 'message human follow-up', 'data-state': 'final' }, article));
-    const said = message.parts.map((part) => (part.kind === 'value' ? `[value from the row: ${part.text}]` : part.text)).join('');
-    this.#said.updates.push(`Follow-up, ${TYPES.human}: ${cut(said, MAX_SUMMARY)}`);
+    const said = message.parts.map((part) => (part.kind === 'value' ? t('thread.row_value_said', { value: part.text }) : part.text)).join('');
+    this.#said.updates.push(t('thread.follow_up_said', { who: t(TYPES.human), text: cut(said, MAX_SUMMARY) }));
     this.#schedule();
     this.dispatchEvent(new CustomEvent('mu-follow-up-message', { bubbles: true, composed: true,
       detail: { message, ref: message.ref, template: message.template, values: message.values, parts: message.parts } }));
@@ -684,10 +688,10 @@ export class MuThread extends HTMLElement {
       }
       if (this.#followUps >= MAX_FOLLOW_UPS) return;
       this.#followUps += 1;
-      const words = 'The thread refused the follow-up: ' + String(error?.message ?? error);
+      const words = t('thread.follow_up_refused', { reason: String(error?.message ?? error) });
       this.#list.append(el('li', { class: 'notice system', 'data-state': 'error' },
-        el('article', { 'aria-label': 'Notice from Thread, System' }, header('Thread', TYPES.system), el('p', { class: 'error' }, words))));
-      this.#said.notices.push('Thread, System: ' + cut(words, MAX_SUMMARY));
+        el('article', { 'aria-label': t('thread.notice', { who: threadName() }) }, header(t('thread.thread'), t(TYPES.system)), el('p', { class: 'error' }, words))));
+      this.#said.notices.push(t('thread.said', { who: threadName(), summary: cut(words, MAX_SUMMARY) }));
       this.#schedule();
     }
   }

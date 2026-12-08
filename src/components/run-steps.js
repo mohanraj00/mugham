@@ -1,9 +1,15 @@
+import { kitMessage, t } from '../locale.js';
 import { MuElement } from '../primitives/base.js';
-import { el, setDisclosure, sheet } from '../render/dom.js';
+import { authorType, between, el, inText, setDisclosure, setText, sheet, showsText } from '../render/dom.js';
 
 const STATE_TEXT = Object.freeze({
-  pending: 'Pending', running: 'Running', in_progress: 'In progress', done: 'Done', failed: 'Failed', skipped: 'Skipped',
+  pending: 'run.pending', running: 'run.running', in_progress: 'run.in_progress', done: 'run.done', failed: 'run.failed', skipped: 'run.skipped',
 });
+
+// Write a text only if it changes, so that a screen reader does not say it again.
+const show = (node, text) => {
+  if (!showsText(node, text)) setText(node, text);
+};
 
 const WORK_LIST_CSS = sheet(`
   :host { display: block; min-inline-size: 0; color: var(--mu-color-text); font: var(--mu-type-body); }
@@ -39,30 +45,30 @@ class MuWorkList extends MuElement {
     };
     const { byline, list, announcement } = this.#view;
     const { type, id, name } = this.actor;
-    const author = 'Author: ' + (name ? `${name} (${type}, ${id})` : `${type}, ${id}`);
-    if (byline.textContent !== author) byline.textContent = author;
+    const author = { type: authorType(type), id };
+    show(byline, name ? t('author.full', { ...author, name }) : t('author.short', author));
     if (list.getAttribute('aria-label') !== label) list.setAttribute('aria-label', label);
     this.renderItems(list, items);
 
     const changes = [];
     for (const { id, name, state } of items) {
       if (this.#states.has(id) && this.#states.get(id) !== state) {
-        changes.push(`${name}: ${STATE_TEXT[state].toLowerCase()}`);
+        changes.push(t('run.change', { name, state: inText(t(STATE_TEXT[state])) }));
       }
     }
     this.#states = new Map(items.map(({ id, state }) => [id, state]));
     // Keep the live region in the DOM. Write each fill's changes together.
-    if (changes.length) announcement.textContent = changes.join('. ');
+    if (changes.length) setText(announcement, ...between(changes, '. '));
     return firstFill ? [byline, list, announcement] : null;
   }
 }
 
 function toolDetails({ tool_name, tool_arguments, tool_result }) {
   return el('dl', {},
-    el('dt', {}, 'Tool'), el('dd', { part: 'tool' }, tool_name),
-    tool_arguments === undefined ? null : el('dt', {}, 'Arguments'),
+    el('dt', {}, t('run.tool')), el('dd', { part: 'tool' }, tool_name),
+    tool_arguments === undefined ? null : el('dt', {}, t('run.arguments')),
     tool_arguments === undefined ? null : el('dd', {}, el('pre', { part: 'arguments' }, tool_arguments)),
-    tool_result === undefined ? null : el('dt', {}, 'Result'),
+    tool_result === undefined ? null : el('dt', {}, t('run.result')),
     tool_result === undefined ? null : el('dd', {}, el('pre', { part: 'result' }, tool_result)));
 }
 
@@ -131,12 +137,11 @@ export class MuRunSteps extends MuWorkList {
       const hasDetails = step.detail !== undefined || step.tool_name !== undefined;
       const old = this.#rows.get(step.id);
       const entry = old && Boolean(old.button) === hasDetails ? old : this.#makeRow(hasDetails);
-      if (entry.title.textContent !== step.name) entry.title.textContent = step.name;
-      const state = STATE_TEXT[step.state];
-      if (entry.state.textContent !== state) entry.state.textContent = state;
+      show(entry.title, step.name);
+      show(entry.state, t(STATE_TEXT[step.state]));
       if (entry.panel && ['detail', 'tool_name', 'tool_arguments', 'tool_result'].some((key) => entry.step?.[key] !== step[key])) {
         entry.panel.replaceChildren(
-          ...(step.detail === undefined ? [] : [el('p', { part: 'detail' }, step.detail)]),
+          ...(step.detail === undefined ? [] : [el('p', { part: 'detail' }, kitMessage(step.detail, 'run'))]),
           ...(step.tool_name === undefined ? [] : [toolDetails(step)]));
       }
       entry.step = step;
@@ -168,6 +173,6 @@ export class MuPlan extends MuWorkList {
 
   renderItems(list, tasks) {
     list.replaceChildren(...tasks.map(({ name, state }) => el('li', { part: 'task' },
-      el('div', { class: 'row' }, el('span', { part: 'name' }, name), el('span', { part: 'state' }, STATE_TEXT[state])))));
+      el('div', { class: 'row' }, el('span', { part: 'name' }, name), el('span', { part: 'state' }, t(STATE_TEXT[state]))))));
   }
 }

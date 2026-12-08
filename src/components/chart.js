@@ -1,7 +1,8 @@
 // SVG charts use fixed shapes and numeric coordinates. Each label stays text. Instead of series, a fill can name a
 // source that the page bound in code. Then a person can sort, filter and page the categories (mohanraj00/mugham#278).
 import { MuElement } from '../primitives/base.js';
-import { EDGE, el, sheet, text } from '../render/dom.js';
+import { t } from '../locale.js';
+import { EDGE, authorLine, el, setText, sheet, text } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { PLACE_ERRORS } from '../render/source.js';
 import { SourceView, cellText, cut } from '../render/source-view.js';
@@ -168,7 +169,7 @@ export class MuChart extends MuElement {
 
   #renderSource(data) {
     this.#host = el('div', { class: 'source-chart' });
-    this.#empty = el('p', { part: 'empty' }, 'No rows. Change the filter, or try again later.');
+    this.#empty = el('p', { part: 'empty' }, t('table.none_filter'));
     this.#empty.hidden = true;
     return [this.#source.bar, this.#host, this.#empty, this.#source.status];
   }
@@ -207,7 +208,7 @@ export class MuChart extends MuElement {
       this.#host.replaceChildren();
       return;
     }
-    const shown = { ...data, categories: result.rows.map((row) => cut(cellText(row[first]) || 'No value', 80)), series };
+    const shown = { ...data, categories: result.rows.map((row) => cut(cellText(row[first]) || t('common.no_value'), 80)), series };
     this.#host.replaceChildren(...this.#plot(shown));
   }
 
@@ -319,19 +320,18 @@ export class MuChart extends MuElement {
         data: { cells: [category, ...series.map((item) => `${item.values[index]} ${data.units}`)] } })),
     } };
     table.hidden = true;
-    const toggle = el('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'chart-table' }, 'Show data table');
+    const toggle = el('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'chart-table' }, t('chart.show'));
     toggle.addEventListener('click', () => {
       table.hidden = !table.hidden;
       toggle.setAttribute('aria-expanded', String(!table.hidden));
-      toggle.textContent = table.hidden ? 'Show data table' : 'Hide data table';
+      setText(toggle, table.hidden ? t('chart.show') : t('chart.hide'));
     });
-    const author = this.fill.slots.authorship;
     return [el('figure', { role: 'group', 'aria-labelledby': 'chart-title', part: 'chart' },
       el('h3', { id: 'chart-title' }, data.title),
       el('p', {}, `${data.y_label} (${data.units})`),
       el('ul', {}, ...series.map((item, index) => el('li', {}, `${index + 1}. ${item.label}`))),
-      el('p', { class: 'muted' }, 'Use arrow keys to move between points. Each value starts with its series number.'),
+      el('p', { class: 'muted' }, t('chart.help')),
       el('div', { class: 'plot' }, plot), el('p', {}, data.x_label), valueText, toggle, table,
-      el('p', { class: 'muted', part: 'authorship' }, `Author: ${author.type} ${author.id}${author.name ? ` (${author.name})` : ''}`))];
+      el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship)))];
   }
 }

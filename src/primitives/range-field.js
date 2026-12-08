@@ -1,5 +1,6 @@
 // A native slider and number box for each value. The range field contract sets the step and the limits.
 import { FieldElement } from './fields.js';
+import { t } from '../locale.js';
 import { el, sheet } from '../render/dom.js';
 import { copyPair, rangeEditProblem, sameValue, stepGrid } from '../render/range.js';
 
@@ -40,7 +41,7 @@ export class MuRangeField extends FieldElement {
     return value !== null && !sameValue(value, this.initial);
   }
 
-  get problem() {
+  problemText() {
     if (!this.fill || this.fill.data.disabled) return null;
     return this.#rows.find((row) => row.problem)?.problem ?? null;
   }
@@ -55,15 +56,14 @@ export class MuRangeField extends FieldElement {
     const pair = Array.isArray(data.value);
     const labelId = id + '-label';
     const label = el('label', { id: labelId, for: id, part: 'label' }, data.label);
-    this.#rows = (pair ? ['Minimum', 'Maximum'] : ['']).map((name, index) => {
+    this.#rows = (pair ? [['field.minimum', 'field.minimum_name'], ['field.maximum', 'field.maximum_name']] : [[null, 'field.number_name']]).map(([name, numberName], index) => {
       const handleId = id + '-handle-' + index;
       const slider = el('input', { id: index === 0 ? id : null, type: 'range', part: 'slider',
         'aria-labelledby': pair ? labelId + ' ' + handleId : null });
-      const numberName = [data.label, name, 'number'].filter(Boolean).join(' ');
-      const number = el('input', { type: 'number', part: 'number', 'aria-label': numberName });
+      const number = el('input', { type: 'number', part: 'number', 'aria-label': t(numberName, { label: data.label }) });
       slider.step = number.step = String(data.step);
       const row = { slider, number, index, problem: null };
-      const handle = name ? el('span', { id: handleId, part: 'handle-label' }, name) : null;
+      const handle = name ? el('span', { id: handleId, part: 'handle-label' }, t(name)) : null;
       row.node = el('div', {}, handle, el('div', { class: 'controls', part: 'controls' }, slider, number));
       slider.addEventListener('keydown', (event) => this.#key(event, row));
       slider.addEventListener('input', () => {

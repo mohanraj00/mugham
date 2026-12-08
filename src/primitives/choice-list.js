@@ -1,4 +1,5 @@
-import { el, sheet } from '../render/dom.js';
+import { t } from '../locale.js';
+import { el, setText, sheet } from '../render/dom.js';
 
 export const CHOICE_LIST_CSS = sheet(`
   .choice-list, [part="popup"] { display: grid; gap: var(--mu-space-1); min-inline-size: 0; }
@@ -138,7 +139,7 @@ export class ChoiceList {
     this.#matches = this.#options.filter(({ folded }) => folded.includes(query));
     this.#list.replaceChildren(...this.#matches.map(({ node }) => node));
     this.#list.scrollTop = 0;
-    this.#status.textContent = this.#matches.length ? '' : 'No match';
+    setText(this.#status, this.#matches.length ? '' : t('field.no_match'));
     this.#setActive(Math.min(index, this.#matches.length - 1));
   }
 

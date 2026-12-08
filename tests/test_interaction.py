@@ -11,8 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = sorted((ROOT / 'src').rglob('*.js'))
 DOC = (ROOT / 'src' / 'components' / 'interaction.md').read_text(encoding='utf-8')
 DOM = (ROOT / 'src' / 'render' / 'dom.js').read_text(encoding='utf-8')
-EMPTY = re.compile(r"part: 'empty' \}, '([^']+)'\)")
-CONSTANT = re.compile(r"^const (DIFF_EMPTY(?:_PART)?) = '([^']+)';$", re.M)
+EMPTY = re.compile(r"part: 'empty' \}, t\('([^']+)'\)\)")
 
 
 def text(path):
@@ -52,11 +51,8 @@ class InteractionTest(unittest.TestCase):
                     self.assertIn(value.strip(), ['2px solid var(--mu-color-focus)', '1px solid Highlight'], path.name)
 
     def test_the_doc_gives_each_empty_text_of_the_source(self):
-        texts = []
-        for path in SOURCES:
-            source = text(path)
-            texts += EMPTY.findall(source)
-            texts += [value for _, value in CONSTANT.findall(source)]
+        table = json.loads(text(ROOT / 'src/locale/texts.json'))
+        texts = [table[key] for path in SOURCES for key in EMPTY.findall(text(path))]
         self.assertGreaterEqual(len(set(texts)), 7)
         for value in texts:
             with self.subTest(text=value):
