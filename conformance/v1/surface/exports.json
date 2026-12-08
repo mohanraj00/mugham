@@ -8,6 +8,7 @@
    "bindFollowUp",
    "bindSession",
    "bindSource",
+   "brief",
    "captureReplay",
    "checkFill",
    "correction",

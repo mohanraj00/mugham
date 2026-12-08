@@ -3,9 +3,10 @@ import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type
 import { deliverReceipt, refuseAction } from './actions/action.js';
 import { BRAND, CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/validate.js';
-import { BOUND_CONTEXT, boundDiagnostics, contextOf, resolveBindings, valuesOf } from './render/bind.js';
+import { BOUND_CONTEXT, boundDiagnostics, contextOf, fieldBinding, resolveBindings, valuesOf } from './render/bind.js';
 import { correctionText, diagnostic, errorTexts } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
+import { briefText } from './render/brief.js';
 import { LAYOUT_PARTS, areaErrors, composeDiagnostics, fillsIn } from './render/compose.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
 import { PLACE_ERRORS, SOURCE_LIMITS, sourceAt } from './render/source.js';
@@ -642,6 +643,7 @@ function fieldSchema(field, reference) {
       return names ? { title, oneOf: names.map(reference) } : { title, ...reference(field.name) };
     }
     case 'source': return sourceSchema(title, field.operations);
+    case 'binding': return { title, ...objectSchema({ bind: { enum: [...field.names] } }) };
     case 'follow_up': return { title, ...objectSchema({
       followUp: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' },
       label: { type: 'string', minLength: 1, maxLength: 80 },
@@ -655,15 +657,41 @@ function fieldSchema(field, reference) {
 // schema refuses both. The tool schema and the data schema of describe use this function.
 function dataSchema(data, reference, exactlyOne = []) {
   const fields = Object.entries(data);
-  const schema = objectSchema(Object.fromEntries(fields.map(([key, field]) => [key, fieldSchema(field, reference)])),
+  const schema = objectSchema(Object.fromEntries(fields.filter(([, field]) => field.type !== 'absent').map(([key, field]) => [key, fieldSchema(field, reference)])),
     fields.filter(([, field]) => field.required).map(([key]) => key));
   if (!exactlyOne.length) return schema;
   const choices = exactlyOne.reduce((all, group) => all.flatMap((keys) => group.map((key) => [...keys, key])), [[]]);
   return { ...schema, oneOf: choices.map((keys) => ({ required: keys })) };
 }
 
-function fillSchema(contract, reference, outer) {
-  const properties = { component: { const: contract.name }, version: { const: contract.version }, data: dataSchema(contract.data, reference, contract.exactly_one) };
+// The most forms of one contract. Each field with two forms doubles the number.
+const MAX_FORMS = 64;
+
+// The schema of the data of a contract. With a context { values, bound } of the page, a field that takes a binding has
+// one or two forms, and each form is a full object schema. The forms exclude each other: model text, a binding with no
+// label next to it, or no field. If a required field has no binding to take, no data passes.
+function contractSchema({ name, data, exactly_one }, reference, context) {
+  let forms = [data];
+  for (const [key, field] of context ? Object.entries(data) : []) {
+    const binding = fieldBinding(context, name, key, field);
+    if (!binding) continue;
+    const { only, names } = binding;
+    const { label, required } = field;
+    const changes = [];
+    if (!only) changes.push((form) => form);
+    if (names.length) {
+      changes.push(({ [field.bind.label]: _, ...form }) => ({ ...form, [key]: { type: 'binding', label, required: true, names } }));
+    }
+    if (only && !(required && names.length)) changes.push((form) => ({ ...form, [key]: { type: 'absent', required } }));
+    forms = forms.flatMap((form) => changes.map((change) => change(form)));
+    if (forms.length > MAX_FORMS) throw new TypeError(`${name}: the schema has more than ${MAX_FORMS} forms. Use fewer fields that take a bound value`);
+  }
+  const schemas = forms.map((form) => dataSchema(form, reference, exactly_one));
+  return schemas.length > 1 ? { oneOf: schemas } : schemas[0];
+}
+
+function fillSchema(contract, reference, outer, context) {
+  const properties = { component: { const: contract.name }, version: { const: contract.version }, data: contractSchema(contract, reference, context) };
   const required = Object.keys(properties);
   if (outer) {
     const slots = Object.entries(contract.slots ?? {});
@@ -675,28 +703,33 @@ function fillSchema(contract, reference, outer) {
   return objectSchema(properties, required);
 }
 
-function exportSchema(name, outer) {
+function exportSchema(name, outer, { values, bound } = {}) {
   const contract = contractOf(name);
+  const context = contextOf(values, bound, CONTRACTS, outer ? 'toolSchema' : 'describe');
   const definitions = new Map();
   const reference = (target) => {
     if (!definitions.has(target)) {
       // A component that accepts fields can refer to a registered field that contains it.
       definitions.set(target, null);
-      definitions.set(target, fillSchema(contractOf(target), reference, false));
+      definitions.set(target, fillSchema(contractOf(target), reference, false, context));
     }
     return { $ref: `#/$defs/${target}` };
   };
-  const schema = outer ? fillSchema(contract, reference, true) : dataSchema(contract.data, reference, contract.exactly_one);
+  const schema = outer ? fillSchema(contract, reference, true, context) : contractSchema(contract, reference, context);
   return { $schema: FILL_SCHEMA.$schema, description: contract.description, ...schema,
     ...(definitions.size ? { $defs: Object.fromEntries(definitions) } : {}) };
 }
 
-export function describe(name) {
-  return exportSchema(name, false);
+export function describe(name, options) {
+  return exportSchema(name, false, options);
 }
 
-export function toolSchema(name) {
-  return exportSchema(name, true);
+export function toolSchema(name, options) {
+  return exportSchema(name, true, options);
+}
+
+export function brief(names, options) {
+  return briefText(names, options, contractOf, VIEW_SCHEMAS);
 }
 
 export { createRunSteps } from './envelope/run-steps-events.js';

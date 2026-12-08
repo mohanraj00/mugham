@@ -10,6 +10,8 @@ Let a model select the layout of an area of the page for each question, inside b
 
 `surface(root, { compose, fixed, sources, values, actions, actor })` from `src/kit.js`. Each area of `compose` is `{ name, allow, children, max_depth, max_nodes, width, bound }`. Its element below `root` has the attribute `data-mu-region` with the name. Each fixed region has the attribute `data-mu-fixed` with its name. `surface.compose(value)` checks the tree `{ compose, root }` and gives a list of errors `{ path, code, message }`. With no error, the area shows the tree. `validateCompose(value, declaration)` gives the same errors with no page.
 
+`brief` and `toolSchema` describe a full fill of one component, not a tree. A node has the same two differences as [an arrange item](brief-a-model.md#an-arrange-item), and a layout part also has the key `children`. Give the names of the area, its sources, its columns and its actions in your instructions.
+
 ## Example
 
 <!-- source: examples/screens/composed-answer.js -->

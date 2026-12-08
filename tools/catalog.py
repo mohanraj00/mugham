@@ -354,6 +354,7 @@ def contract_errors(contract, filename=None, catalog=None, invalid=()):
         if field['items']['type'] != 'text':
             errors.append('data.%s.columns_of: the items of the field %s must be text' % (key, key))
     # A field that takes a value that the page bound (catalog/schema/README.md, "Model text and bound values").
+    labelled = {}
     for path, field in fields_of(contract):
         if field.get('model_text') is False and 'bind' not in field:
             errors.append(path + '.model_text: a field with model_text false must declare bind')
@@ -366,6 +367,14 @@ def contract_errors(contract, filename=None, catalog=None, invalid=()):
         sibling = contract['data'].get(name)
         if 'data.' + name == path or sibling is None or sibling['type'] != 'text' or 'bind' in sibling:
             errors.append('%s.bind.label: the contract has no other text field %s with no bind' % (path, name))
+            continue
+        # A binding gives the text of its label field. Thus the field cannot be a choice of the fill or have two bindings.
+        if any(name in group for group in contract.get('exactly_one', [])):
+            errors.append('%s.bind.label: the field %s must not be in exactly_one' % (path, name))
+        if name in labelled:
+            errors.append('%s.bind.label: the field %s uses the label field %s' % (path, labelled[name], name))
+        else:
+            labelled[name] = path[len('data.'):]
     for index, group in enumerate(contract.get('exactly_one', [])):
         for item, name in enumerate(group):
             if name not in contract['data']:

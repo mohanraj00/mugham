@@ -21,6 +21,7 @@ Each page gives the purpose, the API call, a minimal example, the result and the
 |---|---|
 | [Show a component](operations/show-a-component.md) | `define`, `mount` |
 | [Check a fill](operations/check-a-fill.md) | `fill`, `createKit`, `validateFill`, `describe`, `toolSchema` |
+| [Brief a model](operations/brief-a-model.md) | `brief`, `toolSchema` |
 | [Arrange a region](operations/arrange-a-region.md) | `surface`, `validateArrange` |
 | [Compose an area](operations/compose-an-area.md) | `surface`, `validateCompose` |
 | [Send an action](operations/send-an-action.md) | `action`, `onAction`, `serviceHandler` |

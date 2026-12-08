@@ -2,9 +2,10 @@
 // and bound values"). A fill names a binding as { "bind": "<name>" }. The kit shows the full binding as one unit: the
 // value, the label, the unit, the subject and the citation. A fill cannot set one of them.
 // The functions never change their arguments.
+import CONTRACT_SCHEMA from '../../catalog/schema/contract.schema.json' with { type: 'json' };
 import { citationErrors } from './locator.js';
 import { diagnostic, textHint } from './diagnostics.js';
-import { BOUND_ONLY, MAX_DEPTH, append, fillDiagnostics, targets } from './validate.js';
+import { BOUND_ONLY, MAX_DEPTH, append, fillDiagnostics, schemaErrors, targets } from './validate.js';
 
 // The visible caption before model text, in a surface or a mount with bound values. The locale work replaces it.
 export const MODEL_TEXT_LABEL = 'Model text';
@@ -20,6 +21,8 @@ export const MAX_MEANINGS = 20;
 const BINDING_NAME = /^[a-z][a-z0-9]*([_-][a-z0-9]+)*$/;
 const MEANING = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const MAX_NAME = 40;
+// The rule of a text field with the format name.
+const NAME_FORMAT = CONTRACT_SCHEMA.$defs.field_name;
 const KEYS = new Set(['value', 'label', 'unit', 'subject', 'citation', 'meaning']);
 // The limits of the text keys of a binding: [necessary, maximum number of characters].
 const TEXTS = { value: [true, 200], label: [true, 80], unit: [false, 16], subject: [false, 80] };
@@ -127,6 +130,19 @@ export function boundOf(bound, catalog, label) {
 // The meanings that a field accepts: the list of the region or the mount, else the list of the contract, else null.
 const meaningsOf = (bound, name, key, field) => (own(bound, `${name}.${key}`) ? bound[`${name}.${key}`] : field.bind?.meanings ?? null);
 
+// The names of the bindings of the page that have one of the meanings.
+const namesOf = (values, meanings) => Object.keys(values).filter((name) => meanings?.includes(values[name].meaning));
+
+// If a fill gives only a binding in this field, and no model text.
+const isBoundOnly = (bound, name, key, field) => field.model_text === false || own(bound, `${name}.${key}`);
+
+// What a field of a component takes from the bindings of the page: { only, names }, or null if the field takes no
+// binding. With only, the field refuses model text. The fill check, the schemas and the brief use the same rule.
+export function fieldBinding({ values, bound }, name, key, field) {
+  if (!field.bind) return null;
+  return { only: isBoundOnly(bound, name, key, field), names: namesOf(values, meaningsOf(bound, name, key, field)) };
+}
+
 // Each value must fit each field that accepts its meaning. Else a fill that names the binding could never pass, and a
 // model could not correct it.
 function fitErrors({ values, bound }, catalog) {
@@ -139,9 +155,11 @@ function fitErrors({ values, bound }, catalog) {
       for (const [id, binding] of Object.entries(values)) {
         if (!meanings.includes(binding.meaning)) continue;
         for (const [part, target] of pairs) {
-          const { min_length, max_length } = contract.data[target];
+          const { min_length, max_length, format } = contract.data[target];
           if (limitProblem(binding[part], contract.data[target])) {
             errors.push(`values.${id}.${part}: must fit ${name}.${target}. ${textHint(min_length, max_length)}`);
+          } else if (format === 'name' && schemaErrors(binding[part], NAME_FORMAT).length) {
+            errors.push(`values.${id}.${part}: must fit ${name}.${target}. Give lowercase words with _ between them, at most ${NAME_FORMAT.maxLength} characters.`);
           }
         }
       }
@@ -167,7 +185,7 @@ export function contextOf(values, bound, catalog, label, boundLabel = `${label}:
 // The correction text of a field that needs a different binding. It gives the names of the bindings of the page that
 // the field accepts, and never a value.
 function bindingHint(values, meanings) {
-  const names = Object.keys(values).filter((name) => meanings?.includes(values[name].meaning));
+  const names = namesOf(values, meanings);
   return names.length ? `Give { "bind": "<name>" } with the name ${either(names)}.` : 'No bound value fits this field. Do not use the field.';
 }
 
@@ -214,7 +232,7 @@ export function resolveBindings(fill, catalog, { values = {}, bound = {} } = {},
       const value = data[key];
       const meanings = meaningsOf(bound, item.component, key, field);
       if (!isBindValue(value)) {
-        if (typeof value === 'string' && (field.model_text === false || own(bound, `${item.component}.${key}`))) {
+        if (typeof value === 'string' && isBoundOnly(bound, item.component, key, field)) {
           add(fieldPath, 'model-text-not-allowed', BOUND_ONLY, { hint: bindingHint(values, meanings) });
         }
         continue;
