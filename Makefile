@@ -12,13 +12,13 @@ check:
 	$(PYTHON) -B tools/tokens.py
 	$(NODE) --test 'tests/**/*.test.mjs'
 	$(NODE) tests/browser/book.mjs
-	$(NODE) tests/browser/tutorial.mjs
 	$(NODE) tools/browser_check.mjs
 	$(NODE) tests/browser/approval.mjs
 	$(NODE) tests/browser/apps.mjs
 	$(NODE) tests/browser/cited-answer.mjs
 	$(NODE) tests/browser/quickstart.mjs
 	$(NODE) tests/browser/one-file.mjs
+	$(NODE) tests/browser/tutorial.mjs
 	$(NODE) tests/browser/token-alias.mjs
 	$(NODE) tests/browser/phone-queue.mjs
 	$(NODE) tests/browser/media-modes.mjs
