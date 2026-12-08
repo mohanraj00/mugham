@@ -1,0 +1,6 @@
+{
+  "component": "card",
+  "version": "1.1.0",
+  "data": { "title": "Tide tables", "date": "2026-05-06", "date_label": "Due" },
+  "slots": { "authorship": { "type": "agent", "id": "loan-helper", "name": "Loan helper" } }
+}

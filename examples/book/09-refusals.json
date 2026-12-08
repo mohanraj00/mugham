@@ -1,0 +1,12 @@
+{
+  "withTool": {
+    "component": "action-button",
+    "version": "1.0.0",
+    "data": { "label": "Renew", "tool": "loan.renew" }
+  },
+  "withOtherLabel": {
+    "component": "action-button",
+    "version": "1.0.0",
+    "data": { "label": "View return date" }
+  }
+}

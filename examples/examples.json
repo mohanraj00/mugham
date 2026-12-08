@@ -129,6 +129,37 @@
           "text": "Compare each catalog component in the three presets and in light and dark modes."
         }
       ]
+    },
+    {
+      "id": "book",
+      "title": "Book",
+      "examples": [
+        {"name": "The page keeps control", "path": "book/01-loan-desk.html", "components": ["card"], "text": "Show a fixed answer card below a loan question."},
+        {"name": "The catalog and its contracts", "path": "book/02-loan-desk.html", "components": ["card"], "text": "Give the return date its own field and label."},
+        {"name": "Fills and refusals", "path": "book/03-loan-desk.html", "components": ["card"], "text": "Read a refusal and correct a fill for the loan card."},
+        {"name": "Actors and envelopes", "path": "book/04-loan-desk.html", "components": ["card"], "text": "Show who gave the answer and read the parts of the message."},
+        {"name": "A thread for the loan desk", "path": "book/05-loan-desk.html", "components": ["thread", "card"], "text": "Read a question from a person and show the helper answer in the thread."},
+        {"name": "Partial and final messages", "path": "book/06-loan-desk.html", "components": ["thread", "card"], "text": "Read a partial answer and finish it with a later event."},
+        {"name": "Provenance and citations", "path": "book/07-loan-desk.html", "components": ["thread", "card"], "text": "Open the local record that supports the loan answer."},
+        {"name": "The producer record", "path": "book/08-loan-desk.html", "components": ["thread", "card"], "text": "Show which producer supplied the text and the card."},
+        {"name": "A button with a binding", "path": "book/09-loan-desk.html", "components": ["card", "action-button"], "text": "Renew a loan with the tool and arguments from page code."},
+        {"name": "The renewal and the retry", "path": "book/10-loan-desk.html", "components": ["card", "action-button"], "text": "Lose the service reply and retry without a second renewal."},
+        {"name": "A confirm step", "path": "book/11-loan-desk.html", "components": ["card", "action-button"], "text": "Read what the renewal will change before you send it."},
+        {"name": "A form with typed edits", "path": "book/12-loan-desk.html", "components": ["card", "action-button", "editable-form", "field"], "text": "Edit the loan note and record the reason for the change."},
+        {"name": "A source for the loan table", "path": "book/13-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table"], "text": "Show a checked count beside a register with adjustable views."},
+        {"name": "A follow up from a row", "path": "book/14-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread"], "text": "Ask about one loan and keep the row value apart from the question."},
+        {"name": "An offline source", "path": "book/15-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread", "source-status"], "text": "Use a fixed clock to see when a saved record becomes stale."},
+        {"name": "Fill Arrange and Compose", "path": "book/16-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread", "source-status"], "text": "Replace a fixed card with a checked list of answer cards."},
+        {"name": "A policy for the answer area", "path": "book/17-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread", "source-status", "stack"], "text": "Show an accepted tree and see what stays when the kit refuses a tree."},
+        {"name": "Cases for model answers", "path": "book/18-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread", "source-status", "stack"], "text": "Compare the checked scores of two fixed answers."},
+        {"name": "Tokens and scales", "path": "book/19-loan-desk.html", "components": ["card", "action-button", "editable-form", "field"], "text": "Use the same spacing token in the card and on the page."},
+        {"name": "Themes and density", "path": "book/20-loan-desk.html", "components": ["card", "action-button", "editable-form", "field"], "text": "Change the look and the space of the loan desk."},
+        {"name": "Access in different modes", "path": "book/21-loan-desk.html", "components": ["card", "action-button", "editable-form", "field"], "text": "Skip to the loan actions and check the controls in different display modes."},
+        {"name": "The offline queue", "path": "book/22-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread", "source-status", "stack", "action-queue"], "text": "Put a renewal in the queue and decide when the fixture can connect."},
+        {"name": "The trust boundary", "path": "book/23-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread", "source-status", "stack", "action-queue"], "text": "Switch readers and see which earlier results the kit discards."},
+        {"name": "Check the actor", "path": "book/24-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread", "source-status", "stack", "action-queue"], "text": "Require the page actor check and see a refusal when the hook is missing."},
+        {"name": "Versions upgrades and checks", "path": "book/25-loan-desk.html", "components": ["card", "action-button", "editable-form", "field", "table", "thread", "source-status", "stack", "action-queue"], "text": "Try three fill versions on the same saved loan card."}
+      ]
     }
   ]
 }

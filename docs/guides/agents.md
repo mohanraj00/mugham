@@ -4,6 +4,8 @@ Release: v1.2.1
 
 This guide is for a coding agent that builds a UI with the kit. Obey each rule. Read the file of the task before you write code. Verify the page with the checklist.
 
+If you or the developer are new to the kit, start with the [book](../book/README.md). Use the [operation pages](README.md#operations) as the reference for each API call.
+
 ## Rules
 
 1. Fill only a declared component. Each component has a contract in `catalog/`, or a contract that the application registers with `register`. The kit refuses each other component.
