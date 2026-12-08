@@ -4,6 +4,8 @@
 // try has a new request id. A pending action with no receipt has an exit: a retry or a cancel. It never shows done.
 // docs/contracts/offline-queue.md gives the rules.
 import actionButton from '../../catalog/action-button.json' with { type: 'json' };
+import TEXTS from '../locale/texts.json' with { type: 'json' };
+import { KitText, kitMessage, t } from '../locale.js';
 import { copyArgs, copyValue, isEditType, isTextList, receiptOf, typedEditsError } from '../offline/queue.js';
 import { isOrderedPair, sameValue } from '../render/range.js';
 import { RICH_TEXT_SCHEMES, richTextValueErrors, sameRichTextValue } from '../render/rich-text.js';
@@ -28,10 +30,8 @@ const MAX_CONFIRM_LABEL = 40;
 // An actor id has 128 characters at most.
 const MAX_ACTOR_ID = 128;
 // The detail of a pending action: a try is in flight, the action waits for a connection, or a try got no receipt.
-const WAITS = Object.freeze({ sent: '', queued: 'Waiting for a connection.', stalled: 'No receipt came back.' });
-const CANCELED = 'Canceled. The request did not leave this device.';
-const CANCELED_UNKNOWN = 'Canceled. No receipt came back, so it is possible that the service did the action.';
-const UNCONFIRMED = 'The request did not leave this device. Confirm the action and try again.';
+// The state keeps the English sentences of the kit, and outcome shows them in the locale.
+const WAITS = Object.freeze({ sent: '', queued: TEXTS['action.waiting'], stalled: TEXTS['action.no_receipt'] });
 
 // Returns true if the text has more than max characters. The loop stops at max + 1, so a very long text
 // does not make a copy of all its characters.
@@ -47,17 +47,26 @@ function longer(text, max) {
 // The words of a receipt: the message, then the service name and the reason code. A receipt with no service and
 // no code shows only its message. Each value stays text.
 export function outcomeText(message, service = '', code = '') {
-  const details = [service && `Service: ${service}.`, code && `Code: ${code}.`].filter(Boolean);
-  if (!details.length) return message;
-  const lead = !message || /[.!?]$/u.test(message) ? message : message + '.';
-  return [lead, ...details].filter(Boolean).join(' ');
+  return outcomeParts(message, service, code).join('');
+}
+
+// The same words as a list of texts, so that the element can show each kit text with its language.
+export function outcomeParts(message, service = '', code = '') {
+  const details = [service && t('action.service', { service }), code && t('action.code', { code })].filter(Boolean);
+  const shown = message ? kitMessage(message) : '';
+  if (!details.length) return shown ? [shown] : [];
+  // The message ends with a mark before the details. A translation keeps its language, so its period is a separate text.
+  const translated = shown instanceof KitText;
+  const stop = shown && !(translated ? /\p{P}$/u : /[.!?]$/u).test(shown) ? '.' : '';
+  const lead = translated ? [shown, stop] : [shown + stop];
+  return [...lead, ...details.flatMap((detail, index) => (shown || index ? [' ', detail] : [detail]))].filter(Boolean);
 }
 
 // The arguments of each action that a person tried again. All tries of an action have the same arguments object.
 const repeats = new WeakSet();
 // The request did not go out. After an earlier try, the outcome is unknown, so the action keeps its key and stays pending.
 export function refuseAction(element, { id, arguments: args }) {
-  return repeats.has(args) ? element.noReceipt?.(id) : element.receipt?.({ id, ok: false, message: 'The action was not sent.' });
+  return repeats.has(args) ? element.noReceipt?.(id) : element.receipt?.({ id, ok: false, message: TEXTS['action.not_sent'] });
 }
 
 // A failed call or an invalid or refused result leaves the outcome unknown.
@@ -275,7 +284,11 @@ export class ActionState {
 
   // The message with the service name and the reason code of the receipt, as the element shows it.
   get outcome() {
-    return outcomeText(this.#message, this.#service, this.#code);
+    return this.outcomeParts.join('');
+  }
+
+  get outcomeParts() {
+    return outcomeParts(this.#message, this.#service, this.#code);
   }
 
   // The confirm step of the binding, as { message, label }. Without a binding or a confirm step, the value is null.
@@ -388,7 +401,7 @@ export class ActionState {
     if (!this.#binding || this.#state === 'pending' || this.#state === 'done') return null;
     if (this.#binding.confirm && confirmed !== true) {
       this.#state = 'error';
-      this.#message = UNCONFIRMED;
+      this.#message = TEXTS['action.unconfirmed'];
       this.#reference = '';
       this.#service = '';
       this.#code = '';
@@ -456,7 +469,7 @@ export class ActionState {
     const sent = this.#tries > 0;
     this.#clear();
     this.#state = 'default';
-    this.#message = sent ? CANCELED_UNKNOWN : CANCELED;
+    this.#message = sent ? TEXTS['action.canceled_unknown'] : TEXTS['action.canceled'];
     this.#reference = '';
     this.#service = '';
     this.#code = '';

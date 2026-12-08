@@ -19,8 +19,9 @@ function badgeLabelCss(includeInfo) {
 
 export const BADGE_LABEL_CSS = sheet(badgeLabelCss(true));
 
+// words is a text or a list of texts.
 export function badgeLabel(words, tone, attributes) {
-  const label = el('span', { ...attributes, class: tone }, words);
+  const label = el('span', { ...attributes, class: tone }, ...[words].flat());
   label.dataset.badge = '';
   return label;
 }
@@ -44,7 +45,7 @@ export function approvalMark({ state, by, at }, words) {
   const { words: label, tone } = APPROVAL_STATES[state];
   words ??= label;
   const details = (by ? ' by ' + by : '') + (at ? ' at ' + at : '');
-  return el('span', { part: 'approval-mark', role: 'group', 'aria-label': 'Approval: ' + words },
+  return el('span', { part: 'approval-mark', role: 'group', 'aria-label': 'Approval: ' + [words].flat().join('') },
     badgeLabel(words, tone),
     details ? el('span', {}, details) : null);
 }

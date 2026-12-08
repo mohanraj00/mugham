@@ -1,4 +1,5 @@
 import { copyControl, el, sheet } from '../render/dom.js';
+import { t } from '../locale.js';
 
 export const REFERENCE_CSS = sheet(`
   .reference-row {
@@ -29,15 +30,16 @@ export const ACTION_RESULT_CSS = sheet(`
   }
 `);
 
-// Keep the copy control while the reference stays the same.
+// The reference that each row shows. The copy control stays while the reference stays the same.
+const shown = new WeakMap();
 export function showReference(row, reference, nameControl) {
-  const words = reference ? 'Reference: ' + reference : '';
-  if ((row.firstElementChild?.textContent ?? '') === words) return;
-  if (!words) {
+  if ((shown.get(row) ?? '') === reference) return;
+  shown.set(row, reference);
+  if (!reference) {
     row.replaceChildren();
     return;
   }
-  const copy = copyControl(reference, 'reference');
-  nameControl?.(copy.firstElementChild, 'Copy reference');
-  row.replaceChildren(el('span', { part: 'reference' }, words), copy);
+  const copy = copyControl(reference, t('copy.reference'));
+  nameControl?.(copy.firstElementChild, t('copy.reference'));
+  row.replaceChildren(el('span', { part: 'reference' }, t('copy.reference_value', { reference })), copy);
 }
