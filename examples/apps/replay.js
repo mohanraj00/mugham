@@ -1,4 +1,4 @@
-// A replay of an answer (mohanraj00/mugham#317). The page keeps a record of an answer with a table of the source
+// A replay of an answer (mohanraj00/mugham#317) and of a composed answer (mohanraj00/mugham#330). The page keeps a record of an answer with a table of the source
 // payments, version v7, and an action. Then the source gets version v9 with more rows. The replay shows the rows of
 // v7, with no fetch and no active action. The page owns the store of the records. The loan and the rows are synthetic.
 import { define } from '../../src/components/index.js';
@@ -20,6 +20,7 @@ const stored = loan.querySelector('#stored');
 const status = loan.querySelector('#status');
 const calls = { fetch: 0, action: 0, 'follow-up': 0 };
 let version = 'v7';
+let inTabs = false;
 let record = null;
 
 function count(kind) {
@@ -49,19 +50,27 @@ onAction(loan, async (tool, args, id, request) => {
 
 // A new surface removes the bindings of the old one, so each version of the answer has its own elements.
 const region = loan.querySelector('[data-mu-region="answer"]');
+const page = { actions: { 'pay-now': { tool: 'loans.pay', label: 'Pay now', arguments: { loan: 'L-20' } } }, actor: AGENT };
+const view = { sort: { column: 'paid', order: 'ascending' } };
+const card = fill('card', { title: 'Loan L-20', summary: 'The payments of the loan, from the first to the last.' });
+const table = fill('table', { label: 'Payments', columns: ['Date', 'Amount', 'State'],
+  source: { source: 'payments', columns: ['paid', 'amount', 'state'], view: { ...view, page: { size: 10, index: 0 } } },
+  follow_up: { followUp: 'explain-payment', label: 'Explain' } });
+const chart = fill('chart', { title: 'Payments by date', type: 'bar', units: 'EUR', x_label: 'Date', y_label: 'Amount', labels: ['Amount'],
+  source: { source: 'payments', columns: ['paid', 'amount'], view } });
+const pay = { ...fill('action-button', { label: 'Pay now' }), action: 'pay-now' };
+
+const arranged = () => surface(loan, { ...page, regions: [{ name: 'answer', allow: ['card', 'table', 'action-button'], max: 3 }] })
+  .arrange({ arrange: 'answer', items: [card, table, pay] });
+const composed = () => surface(loan, { ...page, sources: { payments: ['paid', 'amount', 'state'] },
+  compose: [{ name: 'answer', allow: ['stack', 'tabs', 'card', 'table', 'chart', 'action-button'],
+    children: { stack: ['card', 'tabs', 'action-button'], tabs: ['table', 'chart'] }, max_depth: 3, max_nodes: 8 }] })
+  .compose({ compose: 'answer', root: { ...fill('stack', { label: 'Loan L-20' }), children: [card,
+    { ...fill('tabs', { label: 'Views', tabs: [{ name: 'rows', label: 'Rows' }, { name: 'chart', label: 'Chart' }] }), children: [table, chart] }, pay] } })
+  .map(({ message }) => message);
 function answer() {
   region.replaceChildren();
-  const errors = surface(loan, {
-    regions: [{ name: 'answer', allow: ['card', 'table', 'action-button'], max: 3 }],
-    actions: { 'pay-now': { tool: 'loans.pay', label: 'Pay now', arguments: { loan: 'L-20' } } },
-    actor: AGENT,
-  }).arrange({ arrange: 'answer', items: [
-    fill('card', { title: 'Loan L-20', summary: 'The payments of the loan, from the first to the last.' }),
-    fill('table', { label: 'Payments', columns: ['Date', 'Amount', 'State'],
-      source: { source: 'payments', columns: ['paid', 'amount', 'state'], view: { sort: { column: 'paid', order: 'ascending' }, page: { size: 10, index: 0 } } },
-      follow_up: { followUp: 'explain-payment', label: 'Explain' } }),
-    { ...fill('action-button', { label: 'Pay now' }), action: 'pay-now' },
-  ] });
+  const errors = inTabs ? composed() : arranged();
   if (errors.length) throw new Error(errors.join('; '));
 }
 
@@ -74,6 +83,11 @@ function replay(value) {
     refused: 'The record is damaged.' }[shown.state];
 }
 
+loan.querySelector('#tabs').addEventListener('click', () => {
+  inTabs = true;
+  answer();
+  status.textContent = 'The answer shows in tabs.';
+});
 loan.querySelector('#keep').addEventListener('click', () => {
   const result = captureReplay(region, { versions: { payments: version }, theme: 'default',
     producer: { label: 'loan-helper', content: 'loan-answer 4' } });
@@ -92,11 +106,11 @@ loan.querySelector('#update').addEventListener('click', () => {
   status.textContent = 'The source payments has version v9.';
 });
 loan.querySelector('#show').addEventListener('click', () => replay(JSON.parse(record)));
-// This record names a table version that the kit does not have.
+// This record names a version of the table, or of the tabs, that the kit does not have.
 loan.querySelector('#old').addEventListener('click', () => {
   const value = JSON.parse(record);
-  value.contracts.table = '9.0.0';
-  value.content.items[1].version = '9.0.0';
+  const part = value.content.kind === 'compose' ? value.content.root.children[1] : value.content.items[1];
+  value.contracts[part.component] = part.version = '9.0.0';
   replay(value);
 });
 loan.querySelector('#damaged').addEventListener('click', () => replay({ ...JSON.parse(record), sources: [] }));

@@ -59,6 +59,9 @@
         },
         {
           "$ref": "#/$defs/messageContent"
+        },
+        {
+          "$ref": "#/$defs/composeContent"
         }
       ]
     },
@@ -122,57 +125,113 @@
           "maxProperties": 40
         },
         "slots": {
+          "$ref": "#/$defs/slots"
+        }
+      }
+    },
+    "slots": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "authorship": {
           "type": "object",
+          "required": [
+            "type",
+            "id"
+          ],
           "additionalProperties": false,
           "properties": {
-            "authorship": {
-              "type": "object",
-              "required": [
-                "type",
-                "id"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "type": {
-                  "enum": [
-                    "human",
-                    "agent",
-                    "system"
-                  ]
-                },
-                "id": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 128
-                },
-                "name": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 80
-                }
-              }
+            "type": {
+              "enum": [
+                "human",
+                "agent",
+                "system"
+              ]
             },
-            "citation": {
-              "type": "object",
-              "required": [
-                "source",
-                "locator"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "source": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 120
-                },
-                "locator": {
-                  "type": "string",
-                  "maxLength": 2000,
-                  "pattern": "^https://[^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff/?#@]+([/?#][^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]*)?$"
-                }
-              }
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
             }
           }
+        },
+        "citation": {
+          "type": "object",
+          "required": [
+            "source",
+            "locator"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "locator": {
+              "type": "string",
+              "maxLength": 2000,
+              "pattern": "^https://[^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff/?#@]+([/?#][^\\x00-\\x20\\x7f-\\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]*)?$"
+            }
+          }
+        }
+      }
+    },
+    "node": {
+      "description": "A node of a compose tree: an outer fill, and the children of a layout part. The kit permits 6 levels and 60 nodes.",
+      "type": "object",
+      "required": [
+        "component",
+        "version",
+        "data"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "$ref": "#/$defs/name"
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        },
+        "data": {
+          "type": "object",
+          "maxProperties": 40
+        },
+        "slots": {
+          "$ref": "#/$defs/slots"
+        },
+        "children": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        }
+      }
+    },
+    "composeContent": {
+      "type": "object",
+      "required": [
+        "kind",
+        "area",
+        "root"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "compose"
+        },
+        "area": {
+          "$ref": "#/$defs/name"
+        },
+        "root": {
+          "$ref": "#/$defs/node"
         }
       }
     },
