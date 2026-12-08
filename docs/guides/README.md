@@ -5,6 +5,7 @@ Release: v1.2.1
 Each guide states facts that the code proves. The code of each guide is in [examples/guides/](../../examples/guides/). `tools/browser_check.mjs` runs each guide page and checks the expected results. `tests/test_guides.py` checks that each code block is part of a checked file. `tests/adaptive-guide.test.mjs` checks each code block of the adaptive screens guide and the design guide.
 
 - [Contracts](contracts.md): what a contract declares, how the kit checks and refuses a fill, the slots, the action binding and an application contract.
+- [Include the kit in a page](one-file.md): the CDN include, its limits and the inline kit.
 - [Assemble a page](assemble.md): the tokens, `define`, a stack and a grid of cards, an action with a receipt, a thread with an event source, and an image origin policy.
 - [Adaptive screens](adaptive.md): how a model shows an answer as a screen of kit components inside the bounds of the page: the levels of control, a surface policy, the answers that the kit accepts, the refusal texts, a data source with its view operations, and a follow-up action.
 - [Theme the kit](theme.md): each token, the light and dark themes, forced colors, reduced motion, a second theme, and what a page must not change.

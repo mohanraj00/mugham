@@ -54,6 +54,39 @@
   "src/offline/source.js": [
    "read",
    "statusFill"
+  ],
+  "src/mugham.js": [
+   "authorErrors",
+   "bindSource",
+   "checkFill",
+   "correction",
+   "createKit",
+   "createReader",
+   "createRunSteps",
+   "defineComponents",
+   "defineThread",
+   "describe",
+   "fill",
+   "fillErrors",
+   "indexedDbStore",
+   "memoryStore",
+   "mount",
+   "onAction",
+   "openQueue",
+   "queueActions",
+   "queueFill",
+   "readEnvelope",
+   "readOfflineSource",
+   "readStream",
+   "receiptFromResponse",
+   "register",
+   "serviceHandler",
+   "statusFill",
+   "surface",
+   "toolSchema",
+   "validateArrange",
+   "validateComposition",
+   "validateFill"
   ]
  }
 }

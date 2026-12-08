@@ -3,6 +3,7 @@
 Each code block of a guide is an exact part of a file that a check runs. tests/browser/guides.mjs, which
 tools/browser_check.mjs runs, opens each page of examples/guides/ and checks the results that the guides give.
 """
+import json
 from pathlib import Path
 import re
 import sys
@@ -20,6 +21,7 @@ NAMES = ['contracts.md', 'assemble.md', 'theme.md', 'agents.md']
 # error texts, and the sample test checks each one. These guides are not in NAMES, because the NAMES checks need a
 # block source in examples/guides/ or catalog/, and the blocks of these guides name the sample test.
 NEW_GUIDES = ['adaptive.md', 'design.md']
+ONE_FILE_GUIDE = 'one-file.md'
 SAMPLE_TEST = 'tests/adaptive-guide.test.mjs'
 BLOCK =re.compile(r'(?:^<!-- source: (?P<source>\S+) -->\n)?^```(?P<lang>\w*)\n(?P<code>.*?)^```$', re.M | re.S)
 # A source of a guide block is a file that a check runs or reads.
@@ -40,8 +42,27 @@ def declarations(text):
 
 
 class GuidesTest(unittest.TestCase):
-    def test_the_four_guides_exist(self):
-        self.assertEqual(sorted(path.name for path in GUIDES.glob('*.md')), sorted(NAMES + NEW_GUIDES + ['README.md']))
+    def test_the_guides_exist(self):
+        self.assertEqual(sorted(path.name for path in GUIDES.glob('*.md')),
+                         sorted(NAMES + NEW_GUIDES + [ONE_FILE_GUIDE, 'README.md']))
+
+    def test_the_readme_and_one_file_guide_show_the_same_include(self):
+        pattern = r'<!-- one-file:start -->\n(.*?)<!-- one-file:end -->'
+        readme = re.findall(pattern, (ROOT / 'README.md').read_text(encoding='utf-8'), re.S)
+        guide = re.findall(pattern, (GUIDES / ONE_FILE_GUIDE).read_text(encoding='utf-8'), re.S)
+        self.assertEqual(len(readme), 1)
+        self.assertEqual(readme, guide)
+        # A page in this block loads only files from its own origin, or pinned files with an integrity value.
+        urls = re.findall(r'https://[^\s"\'`<>]+', guide[0])
+        if urls:
+            releases = [re.match(r'https://cdn\.jsdelivr\.net/gh/mohanraj00/mugham@v(\d+\.\d+\.\d+)/dist/', url) for url in urls]
+            self.assertTrue(all(releases), urls)
+            self.assertEqual(len({match[1] for match in releases}), 1)
+            checked = json.loads(re.search(r'<script type="importmap">\n(.*?)</script>', guide[0], re.S)[1])
+            self.assertEqual(set(checked['imports'].values()), set(checked['integrity']))
+            for link in re.findall(r'<link\b[^>]*>', guide[0]):
+                self.assertRegex(link, r'integrity="sha256-[A-Za-z0-9+/]{43}="')
+            self.assertIsNone(re.search(r"from '(?!mugham')", guide[0]))
 
     def test_each_code_block_of_a_new_guide_names_the_sample_test(self):
         # The sample test reads each block of the guide and checks it, so it is the checked file of each block.
@@ -131,7 +152,7 @@ class GuidesTest(unittest.TestCase):
         self.assertIn('\n## Docs\n', readme)
         self.assertLess(readme.index('\n## Docs\n'), readme.index('\n## The thread\n'))
         source = (ROOT / 'src' / 'README.md').read_text(encoding='utf-8')
-        for name in NAMES + NEW_GUIDES:
+        for name in NAMES + NEW_GUIDES + [ONE_FILE_GUIDE]:
             with self.subTest(guide=name):
                 self.assertIn('(docs/guides/%s)' % name, readme)
                 self.assertIn('(../docs/guides/%s)' % name, source)
