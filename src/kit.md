@@ -76,20 +76,34 @@ const queue = await openQueue({ principal: memberId, send: (request, { signal, p
 const stop = queueActions(document.body, queue);
 ```
 
-## `describe(name)`
+## `describe(name, { values, bound } = {})`
 
 Get a JSON Schema (Draft 2020-12) for the component's `data`. The schema has the resolved fields, types, limits and allowed values. A component field refers to the schema of a nested fill.
+
+With `values` and `bound`, the options of `validateFill`, each field that takes a bound value gets its declaration. The field accepts `{ "bind": "<name>" }` with the binding names of the page that fit. Where the field permits only a binding, the schema refuses text. If a field can have two forms, the data schema is a `oneOf` of object schemas. The schema refuses a label next to a binding, because the kit shows the label of the binding. A contract with more than 64 forms causes a `TypeError`. With no options, the schema has no binding. The two options are experimental.
 
 ```js
 const cardDataSchema = describe('card');
 ```
 
-## `toolSchema(name)`
+## `toolSchema(name, { values, bound } = {})`
 
 Get a JSON Schema (Draft 2020-12) for the full fill. The schema includes the component name, version, data and declared slots. You can give this schema to a tool that builds fills. Enable date format checks in your JSON Schema validator. Use `validateFill` for all the catalog checks. The element also checks its bound actor and its own rules.
 
 ```js
 const cardFillSchema = toolSchema('card');
+```
+
+The options are the options of `describe`. They also apply to each nested fill.
+
+## `brief(names, { labels, values, bound } = {})`
+
+Get a short text for the instructions of a model. The text has the version, the description, the fields, the slots and the limits of each component in `names`. A component that a field needs comes after them with the mark `(part)`. If a field accepts several components and `names` has one or more of them, the text gives only those. The same input always gives the same text.
+
+`labels` gives the visible label of each action: `{ "<component>": "<label>" }`, or a list of labels. `values` and `bound` are the options of `validateFill`. The text gives the name, the label and the meaning of each binding that a field accepts. It never has a tool name, a row or a bound value. An unknown name causes the same `TypeError` as in `describe`. The helper is experimental. [Brief a model](../docs/guides/operations/brief-a-model.md) shows it together with `toolSchema`.
+
+```js
+const instructions = brief(['card', 'action-button'], { labels: { 'action-button': 'Renew loan' } });
 ```
 
 ## `surface(root, { regions, actions, actor, values })`
