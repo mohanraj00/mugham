@@ -5,6 +5,8 @@ import ENGLISH from './locale/texts.json' with { type: 'json' };
 import { checkFormat, formatter } from './format.js';
 
 const MAX_TEXT = 300;
+// The maximum length of the locale in src/replay/record-v1.schema.json.
+const MAX_TAG = 255;
 // A text that goes into a field of a fill has the limit of the field in the contract: the label of an action button, and the
 // shortest field that can show the value of a source, which is a category of a chart.
 const LIMITS = { 'approval.approve': 40, 'approval.reject': 40, 'common.no': 80, 'common.no_value': 80, 'common.yes': 80 };
@@ -256,9 +258,10 @@ function zoneOf(timeZone) {
 
 function tagOf(tag) {
   try {
-    if (typeof tag === 'string') return new Intl.Locale(tag).toString();
+    const name = typeof tag === 'string' ? new Intl.Locale(tag).toString() : null;
+    if (name !== null && name.length <= MAX_TAG) return name;
   } catch { /* The error below is the same for each tag that is not valid. */ }
-  throw new TypeError('setLocale: the locale must be a language tag, for example de-DE');
+  throw new TypeError(`setLocale: the locale must be a language tag of ${MAX_TAG} characters or less, for example de-DE`);
 }
 
 // Set the locale of the kit, before the first component shows. texts gives the translations { <key>: text }. A key with no

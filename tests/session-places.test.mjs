@@ -2832,6 +2832,36 @@ const TARGETS = {
   },
 };
 const take = ({ node, options }) => captureReplay(node, { ...VERSIONS, ...options });
+// A kit element makes the fill of an element in its shadow root, with the shown texts. Only the outer element has the raw values.
+test('a capture refuses an element in the shadow root of a kit element, and it names the outer element', () => {
+  const desk = plain();
+  const inside = (node, tag) => {
+    const find = (at) => (at.tag === tag ? at : [...(at.childNodes ?? [])].map(find).find(Boolean));
+    return find(node.shadowRoot);
+  };
+  const chart = kit.mount('chart', { title: 'Fees', type: 'bar', units: 'EUR', x_label: 'Month', y_label: 'Fee', categories: ['April'],
+    series: [fill('chart-series', { label: 'Beds', values: [12] })] }, { parent: desk });
+  const grid = kit.mount('card-grid', { label: 'Trays', cards: [fill('card', { title: 'Tray A1' })] }, { parent: desk });
+  const card = kit.mount('card', { title: 'Tray A2' }, { parent: desk });
+  for (const [outer, tag] of [[chart, 'mu-table'], [grid, 'mu-card']]) {
+    const node = inside(outer, tag);
+    const error = `is in the shadow root of ${outer.tag}. Use that element as the target`;
+    assert.deepEqual(captureReplay(node).errors, [`content.fill: ${error}`]);
+    assert.deepEqual(captureReplay(card, { fixed: [{ name: 'help', elements: [node] }] }).errors, [`fixed[0].fills[0]: ${error}`]);
+    assert.deepEqual(captureReplay(outer).errors, []);
+  }
+  // The shadow root of page code: a plain element, and the element of a registered component.
+  const own = document.createElement('section');
+  desk.append(own);
+  const code = kit.mount('tray-calls', { label: 'Tray B2', seedlings: 18 }, { parent: desk });
+  for (const host of [own, code]) {
+    const root = host.shadowRoot ?? (host.shadowRoot = Object.assign(new Page('#root'), { host }));
+    const node = kit.mount('card', { title: 'Tray A3' }, { parent: root });
+    assert.deepEqual(captureReplay(node).errors, [], host.tag);
+  }
+  desk.remove();
+});
+
 const ENDS = {
   change: ({ record, session }) => { record.value = BEN; session.change(BEN); },
   'sign-out': ({ record, session }) => { record.value = null; session.end(); },

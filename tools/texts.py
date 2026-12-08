@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TABLE = ROOT / 'src' / 'locale' / 'texts.json'
 LIST = ROOT / 'docs' / 'contracts' / 'texts.md'
 KEY = re.compile(r'[a-z]+(_[a-z]+)*\.[a-z]+(_[a-z]+)*')
-CALL = re.compile(r"\bt\(('[^']+')\)")
+CALL = re.compile(r"\bt\(('[^']+')[,)]")
 # A comment, or a string or template literal. A template literal can have a nested literal in an expression. The check
 # then reads each part between two quotes, which is sufficient to find a text.
 TOKEN = re.compile(r"//[^\n]*|/\*.*?\*/|'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`((?:[^`\\]|\\.)*)`", re.S)
@@ -106,12 +106,16 @@ def source_errors(name, source, count=0, stored=()):
     return ['%s:%d: the text %r has no key. Add it to src/locale/texts.json' % (name, line, text) for line, text in found]
 
 
+def no_comments(source):
+    return TOKEN.sub(lambda match: '' if match[0].startswith(('//', '/*')) else match[0], source)
+
+
 def table_errors(table, sources):
     errors = ['texts.json: the key %s must be <group>.<name> in lowercase words' % key for key in table if not KEY.fullmatch(key)]
     if list(table) != sorted(table):
         errors.append('texts.json: the keys must be in order')
     # src/locale.js names keys in its rules, which is not a use. Only a call of t() is a use there.
-    used = ''.join(''.join(CALL.findall(source)) if name == 'src/locale.js' else source for name, source in sources.items())
+    used = ''.join(''.join(CALL.findall(no_comments(source))) if name == 'src/locale.js' else source for name, source in sources.items())
     stored = {stored_texts(table, name).get(VALUE.sub('#', text)) for name in STORED if name in sources for _, text, _ in literals(sources[name])}
     for key in table:
         if ("'%s'" % key in used or key in stored) == (key in RETIRED):

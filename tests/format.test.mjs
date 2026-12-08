@@ -72,6 +72,13 @@ test('a date and time shows in the time zone of the page, with the name of the z
   assert.equal(plain(utc.formatValue(...at)), '01.12.2026, 23:30:00 UTC');
 });
 
+test('a date and time with a part of a second shows its raw text, because the form of the locale has no such part', async () => {
+  const { formatValue } = await inLocale('de-DE', { timeZone: 'Europe/Berlin' });
+  const at = (value) => plain(formatValue(value, { format: 'date-time' }));
+  for (const value of ['2026-12-01T23:30:00.9999Z', '2026-12-01T23:30:00.9990Z', '2026-12-01T23:30:00.001+02:00']) assert.equal(at(value), value);
+  for (const value of ['2026-12-01T23:30:00.0Z', '2026-12-01T23:30:00.000Z']) assert.equal(at(value), '02.12.2026, 00:30:00 MEZ', value);
+});
+
 test('a date has no time zone, so a zone before UTC or after UTC does not change the day', async () => {
   for (const timeZone of ['Pacific/Honolulu', 'Pacific/Auckland', 'UTC']) {
     const { formatValue } = await inLocale('de-DE', { timeZone });
@@ -129,6 +136,19 @@ test('formatValue reads the keys of a contract field, and it refuses an unknown 
       { format: 'currency', currency: 'EURO' }, { format: 'number', currency: 'EUR' }, { currency: 'EUR' }, null, 'number', []]) {
       for (const value of [5, null, 'x']) assert.throws(() => formatValue(value, options), TypeError, JSON.stringify(options));
     }
+  }
+});
+
+test('formatValue refuses a format that the type of the field does not have', async () => {
+  for (const tag of [null, 'de-DE']) {
+    const { formatValue } = await inLocale(tag);
+    for (const options of [{ type: 'text', format: 'percent' }, { type: 'text', format: 'currency', currency: 'EUR' }, { type: 'date', format: 'date-time' },
+      { type: 'number', format: 'date' }, { type: 'number', format: 'name' }, { type: 'boolean', format: 'number' }, { type: 'enum', format: 'date' }, { type: 'constructor', format: 'number' }]) {
+      assert.throws(() => formatValue(0.07, options), (error) => error instanceof TypeError && /formatValue: format: /.test(error.message), JSON.stringify(options));
+    }
+    assert.equal(plain(formatValue(2, { type: 'integer', format: 'percent' })), tag ? '200 %' : '2');
+    assert.equal(formatValue('2026-12-01', { type: 'date', format: 'date' }), tag ? '01.12.2026' : '2026-12-01');
+    assert.equal(formatValue(true, { type: 'boolean' }), 'Yes');
   }
 });
 

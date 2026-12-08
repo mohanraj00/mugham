@@ -905,14 +905,15 @@ test('a fill cannot set a format', () => {
 });
 
 test('a format does not change a row of a view: sort, filter, group and page use the raw values', () => {
-  for (const view of [{ sort: { column: 'fee', order: 'descending' } }, { filter: { column: 'fee', equals: 1.5 } }, { filter: { column: 'due', equals: '2026-12-10' } },
-    { group: { column: 'fee' } }, { sort: { column: 'due', order: 'ascending' }, page: { size: 2, index: 1 } }]) {
+  for (const [view, ids] of [[{ sort: { column: 'fee', order: 'descending' } }, ['L-4', 'L-2', 'L-1', 'L-3', 'L-5']], [{ filter: { column: 'fee', equals: 1.5 } }, ['L-2']],
+    [{ filter: { column: 'due', equals: '2026-12-10' } }, ['L-1']], [{ group: { column: 'fee' } }, ['L-1', 'L-3', 'L-5', 'L-2', 'L-4']],
+    [{ sort: { column: 'due', order: 'ascending' }, page: { size: 2, index: 1 } }, ['L-5', 'L-1']]]) {
     const results = [LOAN_COLUMNS, FORMATTED].map((columns) => {
       const root = {};
       bindSource(root, 'loans', { columns, key: 'id', rows: LOANS });
       return applied(root, LOANS, { source: 'loans', columns: ['title', 'due', 'fee'], view }, ALL);
     });
-    assert.ok(results[0].rows.length > 0, JSON.stringify(view));
+    assert.deepEqual(results[1].rows.map(({ title }) => LOANS.find((loan) => loan.title === title).id), ids, JSON.stringify(view));
     assert.deepEqual(results[1], results[0], JSON.stringify(view));
   }
 });

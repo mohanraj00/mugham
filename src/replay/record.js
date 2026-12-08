@@ -272,16 +272,16 @@ export function validateReplay(value) {
 // A list of texts with no text two times. Two keys can have the same words in a locale, and they are two texts.
 export const distinct = (texts) => [...new Map(texts.map((text) => [`${text.key ?? ''} ${text}`, text])).values()];
 
-// The reason to show a fill as text, or null.
+// The reason to show a fill as text: the arguments of t(), or null. The check of a record shows no text, so it does not call t().
 function asTextReason(record, at, fill) {
   // A layout part takes no bound value and no fill in its data, so the fill check must refuse them.
   const layout = LAYOUT_PARTS.includes(fill.component);
   const parts = layout ? [fill] : nested(fill);
   const old = parts.find(({ component, version }) => !available(component, record.contracts[component]) || !available(component, version));
-  if (old) return t('replay.no_component', { component: old.component, version: record.contracts[old.component] });
+  if (old) return ['replay.no_component', { component: old.component, version: record.contracts[old.component] }];
   const known = valuesAt(record, at)?.values ?? {};
-  if (!layout && bindNames(fill).some((name) => !own(known, name))) return t('replay.no_value');
-  return parts.some(({ component }) => component === 'image') ? t('replay.no_image') : null;
+  if (!layout && bindNames(fill).some((name) => !own(known, name))) return ['replay.no_value'];
+  return parts.some(({ component }) => component === 'image') ? ['replay.no_image'] : null;
 }
 
 // What a replay of a valid record misses: { reasons, asText }. asText has the path of each fill that shows as text.
@@ -295,7 +295,8 @@ export function missingParts(record, { theme = 'default', components = [] } = {}
   const below = (at) => [...asText].some((path) => at.startsWith(`${path}.children[`));
   for (const { at, fill } of fillsOf(record)) {
     const code = nested(fill).find(({ component }) => registeredTag(component) && !components.includes(component));
-    const reason = asTextReason(record, at, fill) ?? (code ? t('replay.not_permitted', { component: code.component }) : other);
+    const problem = asTextReason(record, at, fill);
+    const reason = problem ? t(...problem) : (code ? t('replay.not_permitted', { component: code.component }) : other);
     if (reason) reasons.push(reason);
     if (reason || below(at)) asText.add(at);
   }
@@ -305,12 +306,24 @@ export function missingParts(record, { theme = 'default', components = [] } = {}
 
 const isElement = (value) => value?.constructor?.[BRAND] === true;
 
+// The outer kit element that has the element in its shadow root, or null. The element of a registered component is page code.
+function outerElement(element) {
+  let outer = null;
+  for (let { host } = element.getRootNode(); host; { host } = host.getRootNode()) {
+    if (isElement(host) && !registeredTag(host.constructor.component)) outer = host;
+  }
+  return outer;
+}
+
 // The content of a target, the kit element of each fill path and the function that reads an element. A problem throws a text.
 function contentOf(target, messageId) {
   const elements = new Map();
   const take = (element, at, layout = false) => {
     if (!isElement(element) || !element.fill) throw new TypeError(`${at}: the element shows no valid fill`);
     if (inReplay(element)) throw new TypeError(`${at}: is in a replay`);
+    // The outer element made this fill from its own fill, with the texts that show. Only the outer fill has the raw values.
+    const outer = outerElement(element);
+    if (outer) throw new TypeError(`${at}: is in the shadow root of ${outer.localName}. Use that element as the target`);
     // The page owns the child elements. They are not in the fill, so a record cannot show them again.
     if (!layout && element.childElementCount) throw new TypeError(`${at}: the element has child elements, and a record has only fills`);
     elements.set(at, element);

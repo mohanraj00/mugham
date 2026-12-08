@@ -12,11 +12,12 @@ const CURRENCY = /^[A-Z]{3}$/;
 // Intl accepts 20 decimals in each browser that the kit supports.
 const MAX_DECIMALS = 20;
 const DATE = /^[1-9]\d{3}-\d{2}-\d{2}$/;
-const DATE_TIME = /^([1-9]\d{3}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/;
+// The shown form has no part of a second, so only a part with zeros has a form.
+const DATE_TIME = /^([1-9]\d{3}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.0+)?)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/;
 
 // The words of a format for a model. Without them, a model can give 7 for 7 %, and the page shows 700 %.
-export function formatWords({ format, currency }) {
-  if (format === 'percent') return 'a ratio, 0.07 is 7 %';
+export function formatWords({ type, format, currency }) {
+  if (format === 'percent') return type === 'integer' ? 'a ratio, 1 is 100 %' : 'a ratio, 0.07 is 7 %';
   if (format === 'currency') return `an amount in ${currency}`;
   return format === 'date-time' ? 'a date and time as YYYY-MM-DDTHH:MM:SSZ, or with an offset such as +02:00 and no Z' : null;
 }
@@ -25,13 +26,22 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 
 // The problem of { format, currency }, or null. The key names the wrong part.
 export function formatProblem({ format, currency }, formats = KNOWN) {
-  if (format !== undefined && ![...formats].includes(format)) return { key: 'format', detail: `must be one of ${[...formats].join(', ')}` };
+  if (format !== undefined && ![...formats].includes(format)) {
+    return { key: 'format', detail: [...formats].length ? `must be one of ${[...formats].join(', ')}` : 'the type has no format' };
+  }
   if (format === 'currency') return typeof currency === 'string' && CURRENCY.test(currency) ? null : { key: 'currency', detail: 'must be a currency code of 3 capital letters' };
   return currency === undefined ? null : { key: 'currency', detail: 'only the format currency has a currency code' };
 }
 
+// The formats of a field of a contract. With no type, each format is permitted.
+function formatsOf(type) {
+  if (type === undefined) return KNOWN;
+  const own = type === 'integer' ? 'number' : type;
+  return [...(Object.hasOwn(FORMATS, own) ? FORMATS[own] : []), ...(type === 'text' ? ['name'] : [])];
+}
+
 export function checkFormat(options) {
-  const problem = isObject(options) ? formatProblem(options) : { key: 'options', detail: 'must be an object' };
+  const problem = isObject(options) ? formatProblem(options, formatsOf(options.type)) : { key: 'options', detail: 'must be an object' };
   if (problem) throw new TypeError(`formatValue: ${problem.key}: ${problem.detail}`);
 }
 

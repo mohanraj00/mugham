@@ -203,13 +203,13 @@ const CONTROL_ICONS = Object.freeze({
 });
 const SVG = 'http://www.w3.org/2000/svg';
 
-// An icon is decoration. The control that holds it keeps the accessible name.
 // The key of an event in the reading order of node: with the direction right to left, the left key goes forward.
 export function readingKey({ key }, node) {
   if (!['ArrowLeft', 'ArrowRight'].includes(key) || !node.matches(':dir(rtl)')) return key;
   return key === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
 }
 
+// An icon is decoration. The control that holds it keeps the accessible name.
 export function icon(name) {
   if (!Object.hasOwn(ICONS, name)) throw new Error('icon not known: ' + name);
   const { node, path } = svgIcon();

@@ -116,6 +116,10 @@ The check does not throw. It refuses a record if one of these conditions is true
 - A fill, a source reference or a group does not agree with its rules.
 - `locale` is not a language tag, or the `format` or the `currency` of a column does not agree with the rules of a source.
 
+### The element in a kit element
+
+A kit element can make other kit elements in its shadow root. For example, a chart makes its data table, and a card grid makes its cards. The fill of such an element has the texts that show, not the raw values. Thus the function refuses it as a target and in `fixed`, and the error names the outer element. Use the outer element as the target. A kit element in the shadow root of page code is permitted, also in the element of a registered component.
+
 ### The session of a record
 
 A record has only content of the present session. If a session is above the target or above an element of the record, these rules apply:
@@ -179,6 +183,8 @@ The kit never shows a value that is not in the record. A version is available if
 ### The locale
 
 The rows have the raw values. A replay shows the kit texts, the numbers and the dates in the locale and the time zone that the page has now, also if `locale` in the record is different. A different locale does not change `state`. "Record details" shows the stored `locale`.
+
+On a page with no locale, a full replay shows a raw number with no currency code, the same as a live page with no locale.
 
 A fill that shows as text shows each raw value. A number in a column with the format `currency` then has its currency code after it, for example `1234.5 EUR`.
 

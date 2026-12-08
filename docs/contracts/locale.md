@@ -21,7 +21,7 @@ These texts have no key, and the kit never translates them:
 3. To use a different locale, load the page again. After the kit showed a text from the list, a call causes a `TypeError`.
 4. If the page does not call `setLocale`, each text is in English, and the kit adds no element and no attribute for the language.
 
-The locale must be a valid language tag, for example `de-DE`. The kit does not read the language of the browser or of the page.
+The locale must be a valid language tag of 255 characters or less, for example `de-DE`. A replay record has the same limit. The kit does not read the language of the browser or of the page.
 
 ## The table
 
@@ -114,7 +114,7 @@ The page gives a format in these places:
 - A column of a source: `{ name: 'fee', type: 'number', format: 'currency', currency: 'EUR' }`.
 - A field of a registered contract, with the same two keys. The element of the component shows the value with `formatValue(data.fee, CONTRACT.data.fee)`. The brief and the tool schema tell the model the meaning of the format, for example that `0.07` is 7 %.
 
-`currency` is a code of 3 capital letters. It is necessary with the format `currency`, and each other format refuses it.
+`currency` is a code of 3 capital letters. It is necessary with the format `currency`, and each other format refuses it. If `formatValue` gets a `type`, it refuses a format that the type does not have.
 
 These rules apply to each format:
 
@@ -128,23 +128,24 @@ The kit shows the raw text in these conditions:
 - The page has no locale, or the browser has no data for the locale.
 - The text of the number has an exponent, for example `1e-7`, or more than 20 decimals.
 - The year is before 1000, the date does not exist, or a date and time has no offset.
+- A date and time has a part of a second that is not zero, for example `23:30:00.5`.
 
 ### Values that stay raw
 
 A format changes only the text that a person sees. These values never have a format:
 
 - the values that sort, filter, group and page use, and the keys of rows;
-- the arguments of an action, the request of a cell, the row of a follow-up and the replay record;
+- the arguments of an action, the request of a cell, the row of a follow-up and the source rows of a replay record;
 - the value of an input and of a form line, and the limits in the error of an input;
 - a bound value, the cells of a table with no source, and the value of a `fact`, because the page or the model gives them as text.
 
 A replay record keeps the `format` and the `currency` of each column next to the raw values ([replay](replay.md#the-locale)).
 
-To show a bound value in the form of the locale, call `formatValue` after `setLocale`, and give the result as the `value` of the binding.
+To show a bound value in the form of the locale, call `formatValue` after `setLocale`, and give the result as the `value` of the binding. That value is a text for a person. A replay record keeps the value that the page gave to the binding, so it then has this text and not the raw number.
 
-In a chart, a value with the format `percent` or `currency` shows with no `units`. Each other value keeps `units`, also a value that shows its raw text. The ends of the axis have a format only if each series has the same one.
+With a locale, a chart value with the format `percent` or `currency` shows with no `units`, because the column gives its meaning. If such an amount shows its raw text, the currency code of the column comes after it, for example `1e-7 EUR`. Each other value keeps `units`. The title of the axis has no `units` if each series has one of these two formats. The ends of the axis have a format only if each series has the same one.
 
-Do not compare or store the result of `formatValue`. It can have invisible direction marks, and it can change with the version of the browser.
+Use the result of `formatValue` only as a text for a person. Do not compare it, and do not store it as the data of your application. It can have invisible direction marks, and it can change with the version of the browser.
 
 ## Right to left
 

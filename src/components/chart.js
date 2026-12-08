@@ -1,7 +1,7 @@
 // SVG charts use fixed shapes and numeric coordinates. Each label stays text. Instead of series, a fill can name a
 // source that the page bound in code. Then a person can sort, filter and page the categories (mohanraj00/mugham#278).
 import { MuElement } from '../primitives/base.js';
-import { t, valueText } from '../locale.js';
+import { localeTag, t, valueText } from '../locale.js';
 import { EDGE, authorLine, el, setText, sheet, text } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { PLACE_ERRORS } from '../render/source.js';
@@ -219,13 +219,19 @@ export class MuChart extends MuElement {
   #plot(data, columns = []) {
     const series = data.series.map((item) => item.data);
     const forms = series.map((_, index) => ({ type: 'number', format: columns[index]?.format, currency: columns[index]?.currency }));
-    const shown = series.map((item, index) => item.values.map((value) => valueText(value, forms[index])));
-    // A percent and an amount have their own sign, so the units do not come after them. A raw value keeps the units.
-    const withUnits = (at, index) => (typeof shown[at][index] !== 'string' && ['percent', 'currency'].includes(forms[at].format)
-      ? plotText(shown[at][index]) : `${plotText(shown[at][index])} ${data.units}`);
+    const local = localeTag() !== null;
+    // With a locale, a percent and an amount have the sign of their column, so the units of the fill do not come after them.
+    // The raw text of an amount has the currency code in the place of the sign.
+    const signed = ({ format }) => local && ['percent', 'currency'].includes(format);
+    const textOf = (value, form) => {
+      const words = valueText(value, form);
+      return typeof words === 'string' && signed(form) && form.currency ? `${words} ${form.currency}` : words;
+    };
+    const shown = series.map((item, index) => item.values.map((value) => textOf(value, forms[index])));
+    const withUnits = (at, index) => (signed(forms[at]) ? plotText(shown[at][index]) : `${plotText(shown[at][index])} ${data.units}`);
     const stacked = data.type === 'stacked_bar';
     // A text with a format can be longer than the raw value. Then the columns and the left side are wider.
-    const space = (texts) => Math.max(0, ...texts.filter((each) => typeof each !== 'string').map((each) => String(each).length)) * 8;
+    const space = (texts) => (local ? Math.max(0, ...texts.map((each) => String(each).length)) * 8 : 0);
     const longest = space(shown.flat());
     const step = Math.max(140, series.length * 62, longest ? (longest + 32) * (data.type === 'bar' ? series.length : 1) / 0.8 : 0);
     const top = 40;
@@ -248,7 +254,7 @@ export class MuChart extends MuElement {
     const span = high - low || 1;
     // The ends of the axis have a format only if each series has the same one.
     const same = forms.every((each) => each.format === forms[0].format && each.currency === forms[0].currency);
-    const axisText = (value) => valueText(value, same ? forms[0] : { type: 'number' });
+    const axisText = (value) => textOf(value, same ? forms[0] : { type: 'number' });
     const axisEnds = [axisText(low), axisText(high === low ? 1 : high)];
     const axisX = Math.max(45, space(axisEnds) / 2 + 5);
     const left = axisX + 55;
@@ -345,7 +351,7 @@ export class MuChart extends MuElement {
     });
     return [el('figure', { role: 'group', 'aria-labelledby': 'chart-title', part: 'chart' },
       el('h3', { id: 'chart-title' }, data.title),
-      el('p', {}, `${data.y_label} (${data.units})`),
+      el('p', {}, forms.every(signed) ? data.y_label : `${data.y_label} (${data.units})`),
       el('ul', {}, ...series.map((item, index) => el('li', {}, `${index + 1}. ${item.label}`))),
       el('p', { class: 'muted' }, t('chart.help')),
       el('div', { class: 'plot' }, plot), el('p', {}, data.x_label), pointText, toggle, table,

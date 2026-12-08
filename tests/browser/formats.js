@@ -108,13 +108,14 @@ async function chartChecks() {
   const titles = (node) => all(node, '[part="point"] title').map(shown);
   const cells = (node) => [...node.shadowRoot.querySelector('mu-table').shadowRoot.querySelectorAll('tbody td')].map(shown);
   const fee = await chart('Fees', ['Fee'], ['fee']);
-  same('the text of a point has the amount with no units, and a raw value keeps the units', titles(fee), [`Fee, Moss 12: ${FEE}`, 'Fee, Fern: 1e-7 per tray']);
-  same('the data table of the chart has the same texts', cells(fee), ['Moss 12', FEE, 'Fern', '1e-7 per tray']);
+  same('the text of a point has the amount with no units, and a raw amount has its currency code', titles(fee), [`Fee, Moss 12: ${FEE}`, 'Fee, Fern: 1e-7 EUR']);
+  same('the data table of the chart has the same texts', cells(fee), ['Moss 12', FEE, 'Fern', '1e-7 EUR']);
   const both = await chart('Two values', ['Fee', 'Count'], ['fee', 'count']);
   same('a number with no format keeps the units', titles(both).filter((text) => text.startsWith('Count')), ['Count, Moss 12: ١٢٣٤٫٥ per tray', 'Count, Fern: ٣ per tray']);
   const ends = (node) => [...node.shadowRoot.querySelector('svg').children].filter((item) => item.localName === 'text').slice(0, 2).map(shown);
   same('the ends of the axis have a format only if each series has the same one', [ends(fee), ends(both)], [['٠٫٠٠ €', FEE], ['٠', '١٢٣٤٫٥']]);
-  check('the axis title keeps the units', fee.shadowRoot.textContent.includes('per tray'), fee.shadowRoot.textContent);
+  const axis = (node) => shown(node.shadowRoot.querySelector('#chart-title + p'));
+  same('the axis title has the units only if a series shows them', [axis(fee), axis(both)], ['Value', 'Value (per tray)']);
 }
 
 // A person approves the arguments of an action. Its texts have the raw values, also on a page with formatted columns.
@@ -186,6 +187,11 @@ async function replayChecks() {
   same('the record has the locale and the format of each column', [record?.locale, record?.sources[0].columns.find(({ name }) => name === 'fee')],
     ['ar-EG', { name: 'fee', type: 'number', format: 'currency', currency: 'EUR' }]);
   same('the record has the raw values', NAMES.map((name) => record?.sources[0].rows[0][name]), ['Moss 12', 1234.5, 0.07, '2026-12-01', 1234.5]);
+  // The elements that a chart and a card grid make have the shown texts in their fill.
+  for (const [outer, inner] of [['mu-chart', 'mu-table'], ['mu-card-grid', 'mu-card']]) {
+    same(`a capture refuses the ${inner} of a ${outer}`, captureReplay(stage.querySelector(outer).shadowRoot.querySelector(inner)).errors,
+      [`content.fill: is in the shadow root of ${outer}. Use that element as the target`]);
+  }
   const show = async (value, options) => {
     const replay = showReplay(stage, value, options);
     const { shadowRoot } = stage.lastElementChild;
