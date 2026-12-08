@@ -3,6 +3,7 @@
 Each code block of a guide is an exact part of a file that a check runs. tests/browser/guides.mjs, which
 tools/browser_check.mjs runs, opens each page of examples/guides/ and checks the results that the guides give.
 """
+import json
 from pathlib import Path
 import re
 import sys
@@ -51,9 +52,17 @@ class GuidesTest(unittest.TestCase):
         guide = re.findall(pattern, (GUIDES / ONE_FILE_GUIDE).read_text(encoding='utf-8'), re.S)
         self.assertEqual(len(readme), 1)
         self.assertEqual(readme, guide)
-        urls = re.findall(r'https://cdn\.jsdelivr\.net/gh/mohanraj00/mugham@v(\d+\.\d+\.\d+)/', guide[0])
-        self.assertTrue(urls)
-        self.assertEqual(len(set(urls)), 1)
+        # A page in this block loads only files from its own origin, or pinned files with an integrity value.
+        urls = re.findall(r'https://[^\s"\'`<>]+', guide[0])
+        if urls:
+            releases = [re.match(r'https://cdn\.jsdelivr\.net/gh/mohanraj00/mugham@v(\d+\.\d+\.\d+)/dist/', url) for url in urls]
+            self.assertTrue(all(releases), urls)
+            self.assertEqual(len({match[1] for match in releases}), 1)
+            checked = json.loads(re.search(r'<script type="importmap">\n(.*?)</script>', guide[0], re.S)[1])
+            self.assertEqual(set(checked['imports'].values()), set(checked['integrity']))
+            for link in re.findall(r'<link\b[^>]*>', guide[0]):
+                self.assertRegex(link, r'integrity="sha256-[A-Za-z0-9+/]{43}="')
+            self.assertIsNone(re.search(r"from '(?!mugham')", guide[0]))
 
     def test_each_code_block_of_a_new_guide_names_the_sample_test(self):
         # The sample test reads each block of the guide and checks it, so it is the checked file of each block.

@@ -1,9 +1,11 @@
 # Include mugham in a page
 
 <!-- one-file:start -->
-This page loads the separate modules of release 1.2.1 from the CDN. It has no import map and no integrity check. The preparation of release 1.3.0 replaces it with the one-file include.
+Release 1.2.1 has no one-file kit. Until release 1.3.0, use the separate modules from the origin of your page. The preparation of release 1.3.0 replaces these steps with the checked one-file include.
 
-Save this page as `loan.html`. Open it in a browser.
+1. Clone the repository. In its root, run `python3 tools/serve.py`.
+2. Save this page as `examples/loan.html`.
+3. Open `http://localhost:8000/examples/loan.html`. If the server prints a different port, use that port.
 
 ```html
 <!doctype html>
@@ -11,12 +13,12 @@ Save this page as `loan.html`. Open it in a browser.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Library loan</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.2.1/src/tokens/tokens.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.2.1/src/styles/page.css">
+<link rel="stylesheet" href="/src/tokens/tokens.css">
+<link rel="stylesheet" href="/src/styles/page.css">
 <main></main>
 <script type="module">
-import { define } from 'https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.2.1/src/components/index.js';
-import { mount, onAction } from 'https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.2.1/src/kit.js';
+import { define } from '/src/components/index.js';
+import { mount, onAction } from '/src/kit.js';
 define();
 const card = mount('card', { title: 'Field guide to moss' }, {
   actor: { type: 'agent', id: 'loan-helper' }, parent: document.querySelector('main')
@@ -28,6 +30,8 @@ mount('action-button', { label: 'Renew' }, {
 </script>
 </html>
 ```
+
+Remove `examples/loan.html` before you run `make check`, because the check lists each example page.
 
 <!-- one-file:end -->
 
