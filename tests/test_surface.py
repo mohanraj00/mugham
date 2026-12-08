@@ -216,6 +216,18 @@ class OtherRuleTest(unittest.TestCase):
         snapshot['functions']['src/offline/queue.js'].remove('queueFill')
         self.assertEqual(surface.export_errors(snapshot), ['exports.json: the export describe of src/kit.js is new. ' + surface.ADD])
 
+    def test_an_experimental_export_is_not_stable(self):
+        # docs/COMPATIBILITY.md names these exports of src/kit.js as experimental or as not stable.
+        snapshot = surface.read('exports.json')
+        names = ['bindFollowUp', 'bindSession', 'brief', 'captureReplay', 'formatValue', 'kitTexts', 'setLocale',
+                 'validateCompose', 'validateFollowUp', 'validateReplay']
+        self.assertEqual(snapshot['experimental'], {'src/kit.js': names})
+        self.assertFalse(set(names) & set(snapshot['functions']['src/kit.js']))
+        snapshot['experimental']['src/kit.js'] += ['removedTrial', 'describe']
+        self.assertEqual(surface.export_errors(snapshot),
+                         ['exports.json: src/kit.js does not export the experimental name removedTrial. Remove it from the snapshot.',
+                          'exports.json: the export describe of src/kit.js is stable and experimental. Keep one.'])
+
     def test_the_exports_of_a_module_include_each_export_form(self):
         self.assertLessEqual({'fill', 'createRunSteps', 'serviceHandler', 'receiptFromResponse'},
                              set(surface.exports_of('src/kit.js')))

@@ -35,7 +35,7 @@ conformance/
       parts.json       each element, each declared part with its guardrail value, and the exported parts
       tokens.json      the token names and the values of the page attributes
       refusal.json     the refusal sentence, the next step, the disclosure label and the event name
-      exports.json     the stable exports of the kit modules that the docs name
+      exports.json     the stable exports of the kit modules that the docs name, and the experimental exports of src/kit.js
       error-codes.json the stable codes for fill, contract and Arrange errors
       texts.json       the key, the placeholders and the plural type of each kit text
 ```

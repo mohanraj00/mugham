@@ -1,37 +1,41 @@
 {
- "note": "The stable exports of the kit modules that the docs name. complete lists the modules for which a new export also needs an update of this file. tools/surface.py compares this file with the source.",
+ "note": "The stable exports of the kit modules that the docs name. complete lists the modules for which a new export also needs an update of this file. tools/surface.py compares this file with the source. experimental lists the exports that a minor release can change or remove.",
  "complete": [
   "src/kit.js"
  ],
- "functions": {
+ "experimental": {
   "src/kit.js": [
    "bindFollowUp",
    "bindSession",
-   "bindSource",
    "brief",
    "captureReplay",
+   "formatValue",
+   "kitTexts",
+   "setLocale",
+   "validateCompose",
+   "validateFollowUp",
+   "validateReplay"
+  ]
+ },
+ "functions": {
+  "src/kit.js": [
+   "bindSource",
    "checkFill",
    "correction",
    "createKit",
    "createRunSteps",
    "describe",
    "fill",
-   "formatValue",
-   "kitTexts",
    "mount",
    "onAction",
    "queueActions",
    "receiptFromResponse",
    "serviceHandler",
-   "setLocale",
    "surface",
    "toolSchema",
    "validateArrange",
-   "validateCompose",
    "validateComposition",
-   "validateFill",
-   "validateFollowUp",
-   "validateReplay"
+   "validateFill"
   ],
   "src/envelope/envelope.js": [
    "readEnvelope",

@@ -273,6 +273,11 @@ for line in sys.stdin:
                         self.assertEqual((code, report['passed']), (2, False))
                         self.assertIn('stopped with the code 1', report['error'])
                 module.unlink()
+                with self.subTest(name=name, source='a broken link'):
+                    module.symlink_to('gone.js')
+                    code, report = call('--kit', str(kit), '--since', '1.1.0', '--kind', 'fill')
+                    self.assertEqual((code, report['passed']), (2, False))
+                module.unlink()
 
     def test_the_command_line(self):
         # The runner splits the command with shlex, so the test quotes a path that has a space.

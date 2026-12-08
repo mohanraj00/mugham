@@ -4,7 +4,8 @@
 docs/COMPATIBILITY.md gives the rules. A stable item that disappears, gets a new name or gets a new guardrail value
 needs a major release, so the check fails. A new item is an addition, which a minor release can make. The check
 then asks for an update of the snapshot. Run this tool with --write to add the new items. The tool never removes
-an item from a snapshot.
+an item from a snapshot. It adds a new export as stable. If the compatibility statement says that an export is
+experimental, move its name by hand to the key experimental of exports.json. A minor release can remove that name.
 """
 import argparse
 import json
@@ -163,10 +164,14 @@ def export_errors(snapshot):
         if not (ROOT / path).is_file():
             errors.append('exports.json: the module %s is not in the kit. %s' % (path, MAJOR))
             continue
-        found = exports_of(path)
+        found, trial = exports_of(path), snapshot['experimental'].get(path, [])
         errors += ['exports.json: %s does not export %s. %s' % (path, name, MAJOR) for name in names if name not in found]
+        errors += ['exports.json: %s does not export the experimental name %s. Remove it from the snapshot.' % (path, name)
+                   for name in trial if name not in found]
+        errors += ['exports.json: the export %s of %s is stable and experimental. Keep one.' % (name, path) for name in trial if name in names]
         if path in snapshot['complete']:
-            errors += ['exports.json: the export %s of %s is new. %s' % (name, path, ADD) for name in found if name not in names]
+            errors += ['exports.json: the export %s of %s is new. %s' % (name, path, ADD) for name in found
+                       if name not in names and name not in trial]
     return errors
 
 
@@ -205,7 +210,8 @@ def write():
     (SURFACE / 'tokens.json').write_text(dump(names), encoding='utf-8')
     exports = read('exports.json')
     for path in exports['complete']:
-        exports['functions'][path] = sorted(set(exports['functions'][path]) | set(exports_of(path)))
+        new = set(exports_of(path)) - set(exports['experimental'].get(path, []))
+        exports['functions'][path] = sorted(set(exports['functions'][path]) | new)
     (SURFACE / 'exports.json').write_text(dump(exports), encoding='utf-8')
     (SURFACE / 'error-codes.json').write_text(dump({'codes': sorted(current_error_codes())}), encoding='utf-8')
     (SURFACE / 'texts.json').write_text(dump({'keys': current_text_keys()}), encoding='utf-8')
