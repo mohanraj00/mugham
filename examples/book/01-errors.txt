@@ -1,0 +1,5 @@
+This content did not show because it did not match the rules of the application. Ask for this content again. If the refusal shows again, tell the owner of the application.
+
+card: data.title: must be a string
+
+mount: no defined element for card

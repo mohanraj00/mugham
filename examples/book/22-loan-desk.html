@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>Loan desk</title>
+  <link rel="stylesheet" href="../../src/tokens/tokens.css">
+  <link rel="stylesheet" href="../../src/styles/page.css">
+  <link rel="stylesheet" href="../../src/styles/theme-slate.css">
+  <link rel="stylesheet" href="19-loan-desk.css">
+  <script type="module" src="22-loan-desk.js"></script>
+  <script type="module" src="../frame.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Loan desk</h1>
+    <a href="#renewal-heading">Skip to loan actions</a>
+    <section class="loan-group" aria-labelledby="appearance-heading">
+      <h2 id="appearance-heading">Appearance</h2>
+      <div>
+        <label for="color-mode">Color mode</label>
+        <select id="color-mode">
+          <option value="">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+      <div>
+        <label for="density">Density</label>
+        <select id="density">
+          <option value="comfortable">Comfortable</option>
+          <option value="compact">Compact</option>
+        </select>
+      </div>
+    </section>
+    <section id="answer" aria-labelledby="question">
+      <h2 id="question">When must I return Tide tables?</h2>
+      <article class="loan-group" id="message" aria-labelledby="speaker" hidden>
+        <h3 id="speaker"></h3>
+        <p id="message-text"></p>
+        <mu-card id="loan-card"></mu-card>
+      </article>
+      <p id="message-status" role="status"></p>
+      <section class="loan-group" aria-labelledby="renewal-heading">
+        <h3 id="renewal-heading" tabindex="-1">Loan actions</h3>
+        <div id="renewal"></div>
+        <ol id="renewal-events" aria-label="Renewal events"></ol>
+      </section>
+      <section class="loan-group" aria-labelledby="note-heading">
+        <h3 id="note-heading">Edit the loan note</h3>
+        <div id="note-editor"></div>
+        <p><small id="fixture-note"></small></p>
+        <pre id="edit-record" aria-label="Edits received by the fixture"></pre>
+      </section>
+    </section>
+    <section aria-labelledby="loans-heading">
+      <h2 id="loans-heading">Loan data</h2>
+      <div id="loan-data"></div>
+      <p id="loan-count-source" role="status"></p>
+    </section>
+    <section aria-labelledby="follow-up-heading">
+      <h2 id="follow-up-heading">Ask about a loan</h2>
+      <mu-thread id="row-thread" label="Loan follow-ups"></mu-thread>
+      <pre id="sent-parts" aria-label="Parts sent to the fixture"></pre>
+    </section>
+    <section aria-labelledby="saved-heading">
+      <h2 id="saved-heading">Saved loan record</h2>
+      <button type="button" id="check-later">Read one hour later</button>
+      <mu-source-status id="saved-status"></mu-source-status>
+      <p id="saved-loan"></p>
+    </section>
+    <section id="adaptive-screen" aria-labelledby="adaptive-heading">
+      <h2 id="adaptive-heading">Adaptive answer</h2>
+      <button type="button" id="show-answer">Show valid tree</button>
+      <button type="button" id="try-refused">Try refused tree</button>
+      <pre id="adaptive-result" role="status"></pre>
+      <div id="adaptive-area" data-mu-region="loan-answer">
+        <p id="answer-fallback">Use the loan register while there is no adaptive answer.</p>
+      </div>
+      <p id="adaptive-source" data-mu-fixed="source-note">Source: Loan register fixture.</p>
+    </section>
+    <section aria-labelledby="score-heading">
+      <h2 id="score-heading">Scores for the fixed answers</h2>
+      <ul id="case-results"></ul>
+    </section>
+    <section class="loan-group" id="production-root" aria-labelledby="queue-heading">
+      <h2 id="queue-heading">Renew River maps offline</h2>
+      <p id="connection-state" role="status">Offline fixture</p>
+      <button id="go-online" type="button">Connect fixture</button>
+      <button id="age-queue" type="button">Advance the clock one hour</button>
+      <div id="queued-renewal"></div>
+      <mu-action-queue id="pending-actions"></mu-action-queue>
+    </section>
+  </main>
+</body>
+</html>

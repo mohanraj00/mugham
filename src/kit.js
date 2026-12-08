@@ -9,6 +9,7 @@ import { arrangeErrors, declarationErrors, operationOf, stable } from './render/
 import { briefText } from './render/brief.js';
 import { LAYOUT_PARTS, areaErrors, composeDiagnostics, fillsIn } from './render/compose.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
+import { keepTree } from './replay/mark.js';
 import { PLACE_ERRORS, SOURCE_LIMITS, sourceAt } from './render/source.js';
 import { discardResult, onSessionChange, sessionAccepts, sessionGiven, sessionOfEvent, sessionSame, sessionShows, sessionStays, sessionToken } from './session.js';
 
@@ -573,6 +574,7 @@ export function surface(root, declaration) {
         if (children && !placeNodes(element, children.map((child) => child.element), stays)) return late();
       }
       trees.set(place, { owner, nodes: new Map(entries.map(({ path, key, element }) => [path, { key, element }])) });
+      keepTree(place, entries[0]);
       return placeNodes(place, [entries[0].element], stays) && stays() ? [] : late();
     },
   });

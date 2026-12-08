@@ -6,6 +6,7 @@
 // - A person can change only the order and the page of the stored rows.
 // - A contract version that is not available gives the stored values as text, with the partial replay label.
 // - A record that does not pass the check shows only a notice.
+// - A composed answer shows again with its start tab, and a person can change the tab (mohanraj00/mugham#330).
 // - A replay of an old session does not show, and a session change removes a replay.
 // - Each control of the page and of the replay stays in the viewport with the control size on hover and on focus.
 // If no step comes in 20 minutes, the check stops and fails with a clear message.
@@ -411,7 +412,7 @@ async function main() {
       }
       await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 }, sessionId);
       const badHover = hovered.filter((item) => !item.hovered || !inPlace(item));
-      step(view, 'on hover, each control stays in the viewport with the control size', hovered.length === 9 && badHover.length === 0,
+      step(view, 'on hover, each control stays in the viewport with the control size', hovered.length === 10 && badHover.length === 0,
         badHover.length ? badHover : hovered.map((item) => item.name));
       await run(`(() => { document.activeElement?.blur(); window.scrollTo(0, 0); document.body.tabIndex = -1; document.body.focus();
         document.body.removeAttribute('tabindex'); return true; })()`);
@@ -452,6 +453,51 @@ async function main() {
       const damaged = await until(`rp.host()?.dataset.state === 'refused' && ({ text: rp.text(rp.host().shadowRoot), elements: rp.inside('*').length })`);
       step(view, 'a damaged record shows only a notice', damaged && damaged.elements === 1
         && damaged.text === 'The replay did not show because the record did not match the rules of the replay.', damaged);
+
+      watch.beat(`${view}: a composed answer`);
+      await open(session, sessionId, `http://127.0.0.1:${server.address().port}/${PAGE}`, problems);
+      await run(HELPERS);
+      await press('Show the answer in tabs');
+      await until(`rp.live().length >= 3 && document.querySelector('[data-mu-region="answer"] mu-chart')?.dataset.state === 'default'`);
+      // The person selects the second tab before the page keeps the record.
+      await click(`document.querySelector('[data-mu-region="answer"] mu-tabs').shadowRoot.querySelectorAll('[part="tab"]')[1]`);
+      const liveTab = await run(`document.querySelector('[data-mu-region="answer"] mu-tabs').selected`);
+      await press('Keep the record');
+      await press('Load the new payments');
+      await until(`rp.rows(document.querySelector('[data-mu-region="answer"] mu-table').shadowRoot).length === 5`);
+      const composedCalls = await run('rp.calls()');
+      await run(`(rp.sent = [], ['mu-tabs-change', 'mu-action', 'mu-follow-up'].forEach((type) => window.addEventListener(type, () => rp.sent.push(type), true)), true)`);
+      await press('Show the replay');
+      const TABS = `rp.inside('mu-tabs')[0]`;
+      const TAB = (index) => `${TABS}.shadowRoot.querySelectorAll('[part="tab"]')[${index}]`;
+      const tabState = `({ state: rp.host().dataset.state, selected: ${TABS}.selected, rows: rp.rows(rp.inside('mu-table')[0].shadowRoot),
+        table: rp.inside('mu-table')[0].checkVisibility(), chart: rp.inside('mu-chart')[0].checkVisibility(), chartState: rp.inside('mu-chart')[0].dataset.state })`;
+      const start = await until(`rp.host() && rp.rows(rp.inside('mu-table')[0].shadowRoot).length === 3 && ${tabState}`);
+      step(view, 'a composed answer shows with its start tab and the rows of v7', liveTab === 'chart' && start && start.state === 'full'
+        && start.selected === 'rows' && start.table && !start.chart && JSON.stringify(start.rows) === JSON.stringify(V7), [liveTab, start]);
+      const tabHover = [await hover(TAB(0)), await hover(TAB(1))];
+      await click(TAB(1));
+      const second = await run(tabState);
+      const tabFocus = await run(`rp.measure(${TAB(1)})`);
+      await key('ArrowLeft', 'ArrowLeft', 37);
+      const back = await run(tabState);
+      const keyFocus = await run(`rp.measure(${TAB(0)})`);
+      step(view, 'a click and an arrow key change the tab of the replay', second.selected === 'chart' && second.chart && !second.table
+        && second.chartState === 'default' && back.selected === 'rows' && back.table && !back.chart, [second, back]);
+      step(view, 'each tab of the replay stays in the viewport on hover and on focus, with a focus ring', tabHover.every((item) => item.hovered && inPlace(item))
+        && tabFocus.focused && inPlace(tabFocus) && keyFocus.focused && keyFocus.ring && inPlace(keyFocus), [tabHover, tabFocus, keyFocus]);
+      await click(`rp.inside('mu-action-button')[0]`);
+      await click(`rp.inside('[part="follow-up"]')[0]`);
+      const quiet = await run(`({ calls: rp.calls(), sent: rp.sent, live: document.querySelector('[data-mu-region="answer"] mu-tabs').selected })`);
+      step(view, 'the composed replay calls no fetch, sends no event and does not change the answer of the page', quiet.calls === composedCalls
+        && quiet.sent.length === 0 && quiet.live === 'rows', quiet);
+      report.steps.push(...(await pageRules(session, sessionId, `${PAGE} ${view} composed`)));
+      await press(TEXT);
+      const oldTabs = await until(`rp.host()?.dataset.state === 'partial' && ({ text: rp.text(rp.host().shadowRoot), rows: rp.stored(), tabs: rp.inside('mu-tabs').length })`);
+      const order = oldTabs && ['The component tabs 9.0.0 is not available.', 'tabs 9.0.0', 'Rows', '2026-01-02', 'Chart', 'Payments by date'].map((word) => oldTabs.text.indexOf(word));
+      step(view, 'a missing version of the tabs gives each tab label and the stored rows as text', oldTabs && oldTabs.tabs === 0
+        && order.every((from, index) => from >= 0 && (index === 0 || from > order[index - 1])) && (await run('rp.calls()')) === composedCalls, [order, oldTabs]);
+      report.steps.push(...(await pageRules(session, sessionId, `${PAGE} ${view} composed partial`)));
 
       watch.beat(`${view}: each interactive component`);
       await open(session, sessionId, `http://127.0.0.1:${server.address().port}/${PLAIN}`, problems);

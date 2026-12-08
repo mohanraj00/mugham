@@ -1,0 +1,33 @@
+{
+  "case": 1,
+  "name": "loan-answer",
+  "level": "compose",
+  "prompt": "Which dates are the loans due, and how many loans are open?",
+  "policy": {
+    "areas": [{
+      "name": "loan-answer",
+      "allow": ["stack", "card", "table"],
+      "children": { "stack": ["card", "table"] },
+      "max_depth": 2,
+      "max_nodes": 3,
+      "width": "narrow",
+      "bound": { "fact.value": ["open-count"] }
+    }],
+    "fixed": ["source-note"]
+  },
+  "bindings": {
+    "values": {
+      "open_count": { "label": "Open loans", "meaning": "open-count", "unit": "loans", "subject": "This desk" }
+    },
+    "sources": { "loans": { "columns": ["title", "due"] } }
+  },
+  "checks": [
+    { "check": "kit-compose" },
+    { "check": "format" },
+    { "check": "policy" },
+    { "check": "bindings" },
+    { "check": "rules" },
+    { "check": "values", "require": ["open_count"] },
+    { "check": "sources", "require": { "loans": ["title", "due"] } }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "accepted": { "case_score": 1, "check_score": 1 },
+  "refused": { "case_score": 0, "check_score": 0.5714 }
+}

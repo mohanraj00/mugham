@@ -1,0 +1,6 @@
+{
+  "component": "card",
+  "version": "1.1.0",
+  "data": { "date": "6 May 2026", "date_label": "Due" },
+  "slots": { "authorship": { "type": "agent", "id": "loan-helper", "name": "Loan helper" } }
+}

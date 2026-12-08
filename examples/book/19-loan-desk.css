@@ -1,0 +1,8 @@
+.loan-group:not([hidden]) {
+  display: grid;
+  gap: var(--mu-space-2);
+}
+
+.loan-group > * {
+  margin-block: 0;
+}
