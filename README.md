@@ -68,7 +68,7 @@ Start the example server.
 python3 tools/serve.py
 ```
 
-Open `http://localhost:8000/examples/` in the browser. If port 8000 is in use, the server takes a free port. Then open the URL that it prints. For the guided tour, open `http://localhost:8000/examples/tour/`. Each example has a docs panel with the element name, contract keys, events, actions and a sample fill.
+Open `http://localhost:8000/examples/` in the browser. For the guided tour, open `http://localhost:8000/examples/tour/`. If port 8000 is in use, the server takes a free port and prints its URL. Then use that port in each URL. Each example has a docs panel with the element name, contract keys, events, actions and a sample fill.
 
 The server listens on `127.0.0.1` only. It gives only the files of `src/`, `catalog/` and `examples/`, and the fixture APIs under `/api/`. It starts each API when an example first needs it, and stops each API when it stops. To select the port, use `python3 tools/serve.py --port 8001`. To list each API, its path and its state, use `python3 tools/serve.py --list`. In your application, you can serve `src/` and `catalog/` from the origin of your page.
 

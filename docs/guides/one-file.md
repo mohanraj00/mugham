@@ -48,7 +48,7 @@ The compatibility data lists support for the import map's `integrity` key from C
 
 ## Put the kit inline
 
-From release 1.3.0, copy the content of `mugham.css` into a `<style>` element. Copy the content of `mugham.js` into a `<script type="module">` element after the page content. In the same script element, add your application code after the copied module, inside a block. Start the block with `const { defineComponents, mount, onAction } = mughamKit;`. Then use the card code above, starting at the call to define the components. The browser needs no request for a kit file. If your page has a Content Security Policy, permit the inline script and style with nonces or hashes.
+From release 1.3.0, copy the content of `mugham.css` into a `<style>` element. Copy the content of `mugham.js` into a `<script type="module">` element after the page content. In the same script element, add your application code after the copied module, inside a block. Start the block with `const { defineComponents, mount, onAction } = mughamKit;`. Then call `defineComponents();` and use the card code above, from the line that starts with `const card`. The browser needs no request for a kit file. If your page has a Content Security Policy, permit the inline script and style with nonces or hashes.
 
 ## Prepare a release
 
