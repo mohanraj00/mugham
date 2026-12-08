@@ -1,4 +1,5 @@
 // Shared controls and rows for a table and a read-only grid backed by a source.
+import { t } from '../locale.js';
 import { el, sheet } from './dom.js';
 import { cellText } from './source-view.js';
 
@@ -30,7 +31,7 @@ const controlIds = new WeakMap();
 
 // The Group by select of a component that declares the operation group.
 export function groupSelect(...options) {
-  return el('select', { part: 'group', 'aria-label': 'Group by' }, ...options);
+  return el('select', { part: 'group', 'aria-label': t('table.group_by') }, ...options);
 }
 
 function wideCell(columnCount, child) {
@@ -41,7 +42,7 @@ function wideCell(columnCount, child) {
 
 function groupHeader(source, group, width, control) {
   const { value, count, collapsed } = group;
-  const label = `${value === null ? 'No value' : cellText(value)} (${count} ${count === 1 ? 'row' : 'rows'})`;
+  const label = t('table.group', { value: value === null ? t('common.no_value') : cellText(value), count });
   const expanded = String(!collapsed);
   const button = control(value, { part: 'group-toggle', 'aria-label': label, 'aria-expanded': expanded }, () => {
     const view = source.view;
@@ -85,16 +86,17 @@ export function sourceViewRows(source, result, { columns, width, row, expandCell
     if (expandCell) {
       const open = result.expanded !== null && view.expand?.key === key;
       const id = `row-details-${index}`;
-      const button = control(key, { part: 'expand', 'aria-label': `Details for ${cellText(key) || 'empty key'}`,
+      const name = cellText(key);
+      const button = control(key, { part: 'expand', 'aria-label': name ? t('table.details_name', { key: name }) : t('table.details_empty'),
         'aria-expanded': String(open), 'aria-controls': open ? id : null }, () => {
         const { expand, ...rest } = source.view;
         source.change(open ? rest : { ...rest, expand: { key } });
-      }, 'Details');
+      }, t('table.details'));
       expandCell(line, el('td', {}, button));
       if (open) {
         const fields = columns.filter(({ name }) => name !== source.columns.key);
         const detail = fields.length ? el('dl', { id }, ...fields.flatMap(({ name, label }) =>
-          [el('dt', {}, label), el('dd', {}, cellText(result.expanded[name]) || 'No value')])) : el('p', { id }, 'No other columns.');
+          [el('dt', {}, label), el('dd', {}, cellText(result.expanded[name]) || t('common.no_value'))])) : el('p', { id }, t('table.no_columns'));
         lines.push(el('tr', { class: 'row-details' }, wideCell(width, detail)));
       }
     }

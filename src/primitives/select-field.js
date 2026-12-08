@@ -1,3 +1,4 @@
+import { t } from '../locale.js';
 import { el, sheet } from '../render/dom.js';
 import { ChoiceList, CHOICE_LIST_CSS } from './choice-list.js';
 import { FieldElement } from './fields.js';
@@ -50,10 +51,10 @@ export class MuSelectField extends FieldElement {
   control(data, id) {
     this.#list?.close();
     this.#value = data.value ?? '';
-    const valueText = el('span', { part: 'value' }, this.#value || 'Choose an option');
+    const valueText = el('span', { part: 'value' }, this.#value || t('field.choose'));
     const button = el('button', { id, type: 'button', part: 'control', role: 'combobox' }, valueText);
     const search = data.choices.length > 7 ? el('input', { type: 'text', part: 'search', autocomplete: 'off', role: 'combobox',
-      'aria-label': 'Search ' + data.label, 'aria-autocomplete': 'list' }) : null;
+      'aria-label': t('field.search', { label: data.label }), 'aria-autocomplete': 'list' }) : null;
     this.#list = new ChoiceList(this, data, id, {
       control: button, search, selected: (choice) => choice === this.#value,
       choose: (choice) => {

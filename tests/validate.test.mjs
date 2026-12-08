@@ -15,11 +15,11 @@ for (const item of vectors.cases) {
   });
 }
 
-test('an invalid range date has a message for its input', () => {
+test('an invalid range date has the key of its text and its input', () => {
   assert.deepEqual(dateRangeProblem(['2028-02-30', '2028-03-01'], {}),
-    { index: 0, message: 'Give a start date that exists.' });
+    { index: 0, key: 'field.start_exists' });
   assert.deepEqual(dateRangeProblem(['2028-02-29', '2028-02-30'], {}),
-    { index: 1, message: 'Give an end date that exists.' });
+    { index: 1, key: 'field.end_exists' });
 });
 
 test('an unknown schema keyword is refused', () => {

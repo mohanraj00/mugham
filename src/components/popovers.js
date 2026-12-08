@@ -1,4 +1,5 @@
 // The browser owns the top layer and the dismissal of auto and hint popovers.
+import { t } from '../locale.js';
 import { MuElement } from '../primitives/base.js';
 import { el, positionPopup, sheet } from '../render/dom.js';
 
@@ -345,7 +346,7 @@ export class MuToast extends MuPopover {
   render(data) {
     this.hidePanel();
     const error = data.kind === 'error';
-    this.#region = el('span', { class: 'live', role: error ? 'alert' : 'status', 'aria-label': 'Notification' });
+    this.#region = el('span', { class: 'live', role: error ? 'alert' : 'status', 'aria-label': t('common.notification') });
     const close = data.close_label ? el('button', { type: 'button', part: 'close' }, data.close_label) : null;
     close?.addEventListener('click', () => {
       const origin = this.shadowRoot.activeElement === close ? this.#origin : null;

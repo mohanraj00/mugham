@@ -3,7 +3,7 @@
 // schemes, the first heading level and the approval marks. src/components/rich-text.md gives the rules.
 import { ReadMoreElement, READ_MORE_CSS } from '../primitives/read-more.js';
 import { APPROVAL_MARK_CSS, APPROVAL_STATES, approvalMark } from '../primitives/badge.js';
-import { copyControl, el, sheet, text } from '../render/dom.js';
+import { authorLine, copyControl, el, sheet, text } from '../render/dom.js';
 import { t } from '../locale.js';
 import { richTextLinkSchemes, richTextRules, setRichTextLinkSchemes } from '../render/rich-text.js';
 import { isLocalDateTime, parseLinkURL, schemaErrors } from '../render/validate.js';
@@ -234,11 +234,9 @@ export class MuRichText extends ReadMoreElement {
     this.#refreshing = false;
     this.#marks = [];
     this.#blocks = data.blocks.map((block) => this.#block(block));
-    const author = this.fill.slots.authorship;
-    const name = author.name ? ` (${author.name})` : '';
     const blocks = this.#blocks.length ? this.#blocks
-      : [el('p', { class: 'muted', part: 'empty' }, 'No text. Ask for the text again.')];
-    const authorText = el('p', { class: 'muted', part: 'authorship' }, `Author: ${author.type} ${author.id}${name}`);
+      : [el('p', { class: 'muted', part: 'empty' }, t('rich_text.none'))];
+    const authorText = el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship));
     const content = el('div', { class: 'rich', part: 'rich-text' }, ...blocks);
     this.#showApprovals();
     if (data.clamp === undefined) {
@@ -264,7 +262,7 @@ export class MuRichText extends ReadMoreElement {
       case 'rich-quote':
         return el('blockquote', {}, ...data.paragraphs.map((item) => this.#block(item)));
       default:
-        return el('p', { class: 'refused' }, 'Refused: the kit has no element for this node.');
+        return el('p', { class: 'refused' }, t('refusal.node'));
     }
   }
 
@@ -281,7 +279,7 @@ export class MuRichText extends ReadMoreElement {
     const url = parseLinkURL(data.url, richTextLinkSchemes());
     if (!url) return text(data.text);
     const id = `target-${++this.#targets}`;
-    const target = el('span', { class: 'target', id, part: 'target' }, `Opens ${url.href}`);
+    const target = el('span', { class: 'target', id, part: 'target' }, t('rich_text.opens', { address: url.href }));
     target.hidden = true;
     const button = el('button', { type: 'button', class: 'link', part: 'link', 'aria-describedby': id }, data.text);
     const anchor = el('span', { class: 'anchor' }, button, target);

@@ -1,7 +1,7 @@
 // Helpers for the rich text display, editor and action path.
 import { CATALOG } from './catalog.js';
 
-export { RICH_TEXT_EDIT_LIMIT, RICH_TEXT_MAX_BLOCKS, RICH_TEXT_SCHEMES, richHeadingLevel, richTextEditProblem,
+export { RICH_TEXT_MAX_BLOCKS, RICH_TEXT_SCHEMES, richHeadingLevel, richTextEditProblem,
   richTextLinkSchemes, richTextRules, richTextValueErrors, setRichTextLinkSchemes, watchRichTextLinkSchemes } from './rich-text-value.js';
 
 export function richNode(component, data) {

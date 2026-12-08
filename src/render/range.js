@@ -1,3 +1,4 @@
+import { t } from '../locale.js';
 import { diagnostic, errorTexts } from './diagnostics.js';
 
 // A pair is valid only when both of its entries are finite numbers.
@@ -60,10 +61,10 @@ export function stepGrid({ minimum, maximum, step }) {
 }
 
 export function rangeEditProblem(value, { minimum, maximum, step }, grid, [min, max]) {
-  if (!Number.isFinite(value)) return 'Give a number.';
-  if (value < minimum || value > maximum) return `The number is outside the range ${minimum} to ${maximum}.`;
-  if (!grid.onStep(value)) return `Step size is ${step}. Start at ${minimum}.`;
-  if (value < min || value > max) return 'The low value must be at most the high value.';
+  if (!Number.isFinite(value)) return t('field.range_number');
+  if (value < minimum || value > maximum) return t('field.range_outside', { minimum, maximum });
+  if (!grid.onStep(value)) return t('field.range_step', { step, minimum });
+  if (value < min || value > max) return t('field.range_order');
   return null;
 }
 

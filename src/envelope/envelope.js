@@ -3,6 +3,7 @@
 // The reader never changes its input. Each text stays text: the reader never reads it as Markdown or markup.
 import { fillErrors } from '../render/validate.js';
 import { CONTRACTS } from '../render/registry.js';
+import TEXTS from '../locale/texts.json' with { type: 'json' };
 import CONTRACT_SCHEMA from '../../catalog/schema/contract.schema.json' with { type: 'json' };
 
 export const ENVELOPE_VERSION = 1;
@@ -10,7 +11,7 @@ export const AGUI_VERSION = '1.0';
 // One format number covers a contract and a fill (catalog/schema/README.md). The reader keeps no copy of it.
 export const FILL_FORMAT = CONTRACT_SCHEMA.properties.format.const;
 export const FILL_ACTIVITY = 'mugham.fill';
-export const FALLBACK_TEXT = 'The kit does not know this part type, so it does not show the part.';
+export const FALLBACK_TEXT = TEXTS['refusal.part_type'];
 
 const ACTOR_TYPES = ['human', 'agent', 'system'];
 const ROLES = ['developer', 'system', 'assistant', 'user', 'tool', 'reasoning', 'activity'];
@@ -251,7 +252,7 @@ function actorMatches(message, { actorFor, requireActor } = {}) {
 }
 
 function checkActor(message, header, check) {
-  return actorMatches(message, check) ? message : refused(header, ['Actor check failed.']);
+  return actorMatches(message, check) ? message : refused(header, [TEXTS['refusal.actor']]);
 }
 
 // Read one envelope, for example a message from the history of an application. The result is always an

@@ -23,7 +23,7 @@ setLocale('de-DE', {
     'action.service': 'Dienst: {service}.',
     'bound.model_text': 'Modelltext',
     'refusal.reason': 'Dieser Inhalt entspricht nicht den Regeln der Anwendung.',
-    'upload.files': { one: '{count} Datei', other: '{count} Dateien' },
+    'upload.to_upload': { one: '{count} Datei zum Hochladen.', other: '{count} Dateien zum Hochladen.' },
   },
 });
 define();
@@ -31,10 +31,12 @@ define();
 
 ## Result
 
-Each kit text with a translation shows in the locale. Each other kit text shows in English with `lang="en"`. The texts of a fill and a binding do not change. A message of a service changes only if it is equal to a kit sentence.
+Each kit text with a translation shows in the locale. Each other kit text shows in English with `lang="en"`. The texts of a fill and a binding do not change. A text of a service changes only if it is equal to a kit text.
 
 ## Errors
 
 An invalid tag, an unknown key, a missing placeholder, markup or two equal labels of one state set cause a `TypeError`. Then the kit keeps no part of the table. A call after the kit showed a text also causes a `TypeError`. Load the page again to change the locale.
+
+Select labels for the actor types that do not start or end with each other, for example `Employé` and `Agent IA`. Translate a label and its name together, for example `action.retry` and `action.retry_name`.
 
 [Locale](../../contracts/locale.md) gives each rule. [Kit texts](../../contracts/texts.md) gives each key.

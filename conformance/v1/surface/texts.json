@@ -44,12 +44,6 @@
    "placeholders": [],
    "plural": false
   },
-  "action.pending_name": {
-   "placeholders": [
-    "name"
-   ],
-   "plural": false
-  },
   "action.retry": {
    "placeholders": [],
    "plural": false
@@ -70,6 +64,13 @@
    ],
    "plural": false
   },
+  "action.state_name": {
+   "placeholders": [
+    "name",
+    "state"
+   ],
+   "plural": false
+  },
   "action.status": {
    "placeholders": [
     "message",
@@ -85,7 +86,238 @@
    "placeholders": [],
    "plural": false
   },
+  "actor.agent": {
+   "placeholders": [],
+   "plural": false
+  },
+  "actor.human": {
+   "placeholders": [],
+   "plural": false
+  },
+  "actor.system": {
+   "placeholders": [],
+   "plural": false
+  },
+  "approval.approve": {
+   "placeholders": [],
+   "plural": false
+  },
+  "approval.approved": {
+   "placeholders": [],
+   "plural": false
+  },
+  "approval.at": {
+   "placeholders": [
+    "time"
+   ],
+   "plural": false
+  },
+  "approval.awaiting": {
+   "placeholders": [],
+   "plural": false
+  },
+  "approval.by": {
+   "placeholders": [
+    "name"
+   ],
+   "plural": false
+  },
+  "approval.by_at": {
+   "placeholders": [
+    "name",
+    "time"
+   ],
+   "plural": false
+  },
+  "approval.confirm_approve": {
+   "placeholders": [],
+   "plural": false
+  },
+  "approval.confirm_reject": {
+   "placeholders": [],
+   "plural": false
+  },
+  "approval.mark": {
+   "placeholders": [
+    "state"
+   ],
+   "plural": false
+  },
+  "approval.none": {
+   "placeholders": [],
+   "plural": false
+  },
+  "approval.pending": {
+   "placeholders": [],
+   "plural": false
+  },
+  "approval.reject": {
+   "placeholders": [],
+   "plural": false
+  },
+  "approval.rejected": {
+   "placeholders": [],
+   "plural": false
+  },
+  "approval.unavailable": {
+   "placeholders": [],
+   "plural": false
+  },
+  "author.agent": {
+   "placeholders": [],
+   "plural": false
+  },
+  "author.full": {
+   "placeholders": [
+    "id",
+    "name",
+    "type"
+   ],
+   "plural": false
+  },
+  "author.human": {
+   "placeholders": [],
+   "plural": false
+  },
+  "author.line": {
+   "placeholders": [
+    "id",
+    "type"
+   ],
+   "plural": false
+  },
+  "author.line_name": {
+   "placeholders": [
+    "id",
+    "name",
+    "type"
+   ],
+   "plural": false
+  },
+  "author.same": {
+   "placeholders": [],
+   "plural": false
+  },
+  "author.short": {
+   "placeholders": [
+    "id",
+    "type"
+   ],
+   "plural": false
+  },
+  "author.system": {
+   "placeholders": [],
+   "plural": false
+  },
   "bound.model_text": {
+   "placeholders": [],
+   "plural": false
+  },
+  "card.collapse": {
+   "placeholders": [],
+   "plural": false
+  },
+  "card.collapse_all": {
+   "placeholders": [],
+   "plural": false
+  },
+  "card.collapse_name": {
+   "placeholders": [
+    "title"
+   ],
+   "plural": false
+  },
+  "card.controls": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
+  "card.date": {
+   "placeholders": [
+    "date"
+   ],
+   "plural": false
+  },
+  "card.expand": {
+   "placeholders": [],
+   "plural": false
+  },
+  "card.expand_all": {
+   "placeholders": [],
+   "plural": false
+  },
+  "card.expand_name": {
+   "placeholders": [
+    "title"
+   ],
+   "plural": false
+  },
+  "card.none": {
+   "placeholders": [],
+   "plural": false
+  },
+  "chart.help": {
+   "placeholders": [],
+   "plural": false
+  },
+  "chart.hide": {
+   "placeholders": [],
+   "plural": false
+  },
+  "chart.point": {
+   "placeholders": [
+    "category",
+    "series",
+    "value"
+   ],
+   "plural": false
+  },
+  "chart.show": {
+   "placeholders": [],
+   "plural": false
+  },
+  "check.failed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "check.passed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "check.pending": {
+   "placeholders": [],
+   "plural": false
+  },
+  "check.unknown": {
+   "placeholders": [],
+   "plural": false
+  },
+  "common.no": {
+   "placeholders": [],
+   "plural": false
+  },
+  "common.no_value": {
+   "placeholders": [],
+   "plural": false
+  },
+  "common.notification": {
+   "placeholders": [],
+   "plural": false
+  },
+  "common.read_less": {
+   "placeholders": [],
+   "plural": false
+  },
+  "common.read_more": {
+   "placeholders": [],
+   "plural": false
+  },
+  "common.separator": {
+   "placeholders": [],
+   "plural": false
+  },
+  "common.yes": {
    "placeholders": [],
    "plural": false
   },
@@ -123,7 +355,602 @@
    ],
    "plural": false
   },
+  "diff.added": {
+   "placeholders": [],
+   "plural": false
+  },
+  "diff.after": {
+   "placeholders": [],
+   "plural": false
+  },
+  "diff.before": {
+   "placeholders": [],
+   "plural": false
+  },
+  "diff.changed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "diff.count_added": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "diff.count_changed": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "diff.count_removed": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "diff.count_unchanged": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "diff.no_changes": {
+   "placeholders": [],
+   "plural": false
+  },
+  "diff.none": {
+   "placeholders": [],
+   "plural": false
+  },
+  "diff.none_part": {
+   "placeholders": [],
+   "plural": false
+  },
+  "diff.removed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "diff.total": {
+   "placeholders": [
+    "counts"
+   ],
+   "plural": false
+  },
+  "diff.unchanged": {
+   "placeholders": [],
+   "plural": false
+  },
+  "diff.versions": {
+   "placeholders": [
+    "after",
+    "before"
+   ],
+   "plural": false
+  },
+  "field.choices_max": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "field.choices_min": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "field.choose": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.date": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.date_between": {
+   "placeholders": [
+    "high",
+    "low"
+   ],
+   "plural": false
+  },
+  "field.date_max": {
+   "placeholders": [
+    "high"
+   ],
+   "plural": false
+  },
+  "field.date_min": {
+   "placeholders": [
+    "low"
+   ],
+   "plural": false
+  },
+  "field.date_time": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.end_before_start": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.end_date": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.end_exists": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.end_outside": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.maximum": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.maximum_name": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
+  "field.minimum": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.minimum_name": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
+  "field.no_match": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.number": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.number_between": {
+   "placeholders": [
+    "high",
+    "low"
+   ],
+   "plural": false
+  },
+  "field.number_max": {
+   "placeholders": [
+    "high"
+   ],
+   "plural": false
+  },
+  "field.number_min": {
+   "placeholders": [
+    "low"
+   ],
+   "plural": false
+  },
+  "field.number_name": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
+  "field.off": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.on": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.range_number": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.range_order": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.range_outside": {
+   "placeholders": [
+    "maximum",
+    "minimum"
+   ],
+   "plural": false
+  },
+  "field.range_step": {
+   "placeholders": [
+    "minimum",
+    "step"
+   ],
+   "plural": false
+  },
+  "field.remove": {
+   "placeholders": [
+    "name"
+   ],
+   "plural": false
+  },
+  "field.search": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
+  "field.start_date": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.start_exists": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.start_outside": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.time": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.time_max": {
+   "placeholders": [
+    "high"
+   ],
+   "plural": false
+  },
+  "field.time_min": {
+   "placeholders": [
+    "low"
+   ],
+   "plural": false
+  },
+  "field.time_step": {
+   "placeholders": [
+    "count",
+    "start"
+   ],
+   "plural": true
+  },
+  "field.time_zone": {
+   "placeholders": [
+    "zone"
+   ],
+   "plural": false
+  },
+  "form.bad_initial": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
+  "form.bad_value": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
+  "form.changed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "form.choose_type": {
+   "placeholders": [],
+   "plural": false
+  },
+  "form.correction": {
+   "placeholders": [],
+   "plural": false
+  },
+  "form.correction_help": {
+   "placeholders": [],
+   "plural": false
+  },
+  "form.edit": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
+  "form.edit_changed": {
+   "placeholders": [
+    "label",
+    "state",
+    "value"
+   ],
+   "plural": false
+  },
+  "form.edit_type": {
+   "placeholders": [],
+   "plural": false
+  },
+  "form.edit_value": {
+   "placeholders": [
+    "label",
+    "value"
+   ],
+   "plural": false
+  },
+  "form.judgment": {
+   "placeholders": [],
+   "plural": false
+  },
+  "form.judgment_help": {
+   "placeholders": [],
+   "plural": false
+  },
+  "form.need_field": {
+   "placeholders": [],
+   "plural": false
+  },
+  "form.no_changes": {
+   "placeholders": [],
+   "plural": false
+  },
+  "form.open_editor": {
+   "placeholders": [],
+   "plural": false
+  },
+  "form.override": {
+   "placeholders": [],
+   "plural": false
+  },
+  "form.override_help": {
+   "placeholders": [],
+   "plural": false
+  },
+  "form.read_only": {
+   "placeholders": [],
+   "plural": false
+  },
+  "form.save": {
+   "placeholders": [],
+   "plural": false
+  },
+  "grid.cell": {
+   "placeholders": [],
+   "plural": false
+  },
+  "grid.changed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "grid.choice": {
+   "placeholders": [
+    "choices"
+   ],
+   "plural": false
+  },
+  "grid.choices": {
+   "placeholders": [
+    "choices"
+   ],
+   "plural": false
+  },
+  "grid.not_saved": {
+   "placeholders": [
+    "reason"
+   ],
+   "plural": false
+  },
+  "grid.read_only": {
+   "placeholders": [],
+   "plural": false
+  },
+  "grid.too_long": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "image.close": {
+   "placeholders": [],
+   "plural": false
+  },
+  "image.failed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "image.failed_name": {
+   "placeholders": [
+    "alt"
+   ],
+   "plural": false
+  },
+  "image.full": {
+   "placeholders": [],
+   "plural": false
+  },
+  "image.image": {
+   "placeholders": [],
+   "plural": false
+  },
+  "image.loaded": {
+   "placeholders": [],
+   "plural": false
+  },
+  "image.loading": {
+   "placeholders": [],
+   "plural": false
+  },
+  "image.open": {
+   "placeholders": [],
+   "plural": false
+  },
+  "image.open_name": {
+   "placeholders": [
+    "alt"
+   ],
+   "plural": false
+  },
+  "nav.current": {
+   "placeholders": [],
+   "plural": false
+  },
+  "nav.done": {
+   "placeholders": [],
+   "plural": false
+  },
+  "nav.later": {
+   "placeholders": [],
+   "plural": false
+  },
+  "nav.next": {
+   "placeholders": [],
+   "plural": false
+  },
+  "nav.next_name": {
+   "placeholders": [],
+   "plural": false
+  },
+  "nav.page": {
+   "placeholders": [
+    "page"
+   ],
+   "plural": false
+  },
+  "nav.previous": {
+   "placeholders": [],
+   "plural": false
+  },
+  "nav.previous_name": {
+   "placeholders": [],
+   "plural": false
+  },
+  "nav.step": {
+   "placeholders": [
+    "step",
+    "steps"
+   ],
+   "plural": false
+  },
+  "progress.unknown": {
+   "placeholders": [],
+   "plural": false
+  },
+  "progress.value": {
+   "placeholders": [
+    "maximum",
+    "value"
+   ],
+   "plural": false
+  },
+  "queue.actions": {
+   "placeholders": [],
+   "plural": false
+  },
+  "queue.closed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "queue.count_not_done": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "queue.count_pending": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "queue.count_unreadable": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "queue.dismiss": {
+   "placeholders": [],
+   "plural": false
+  },
+  "queue.dismiss_name": {
+   "placeholders": [
+    "name"
+   ],
+   "plural": false
+  },
+  "queue.earlier": {
+   "placeholders": [],
+   "plural": false
+  },
+  "queue.full": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "queue.none": {
+   "placeholders": [],
+   "plural": false
+  },
+  "queue.not_kept": {
+   "placeholders": [],
+   "plural": false
+  },
+  "queue.not_removed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "queue.queued": {
+   "placeholders": [
+    "time"
+   ],
+   "plural": false
+  },
+  "queue.rejected": {
+   "placeholders": [],
+   "plural": false
+  },
+  "queue.same_key": {
+   "placeholders": [],
+   "plural": false
+  },
+  "queue.saved_unreadable": {
+   "placeholders": [],
+   "plural": false
+  },
+  "queue.summary": {
+   "placeholders": [
+    "counts"
+   ],
+   "plural": false
+  },
+  "queue.too_large": {
+   "placeholders": [],
+   "plural": false
+  },
+  "queue.too_old": {
+   "placeholders": [],
+   "plural": false
+  },
+  "queue.too_old_tried": {
+   "placeholders": [],
+   "plural": false
+  },
+  "queue.unreadable": {
+   "placeholders": [],
+   "plural": false
+  },
+  "refusal.actor": {
+   "placeholders": [],
+   "plural": false
+  },
   "refusal.details": {
+   "placeholders": [],
+   "plural": false
+  },
+  "refusal.message": {
+   "placeholders": [],
+   "plural": false
+  },
+  "refusal.message_said": {
    "placeholders": [],
    "plural": false
   },
@@ -131,11 +958,866 @@
    "placeholders": [],
    "plural": false
   },
+  "refusal.node": {
+   "placeholders": [],
+   "plural": false
+  },
+  "refusal.part": {
+   "placeholders": [
+    "who"
+   ],
+   "plural": false
+  },
+  "refusal.part_type": {
+   "placeholders": [],
+   "plural": false
+  },
   "refusal.reason": {
    "placeholders": [],
    "plural": false
   },
-  "upload.files": {
+  "replay.cannot_show": {
+   "placeholders": [
+    "component"
+   ],
+   "plural": false
+  },
+  "replay.captured": {
+   "placeholders": [
+    "time"
+   ],
+   "plural": false
+  },
+  "replay.component": {
+   "placeholders": [
+    "component",
+    "version"
+   ],
+   "plural": false
+  },
+  "replay.details": {
+   "placeholders": [],
+   "plural": false
+  },
+  "replay.fallback": {
+   "placeholders": [],
+   "plural": false
+  },
+  "replay.fallback_reason": {
+   "placeholders": [
+    "reason"
+   ],
+   "plural": false
+  },
+  "replay.from": {
+   "placeholders": [
+    "who"
+   ],
+   "plural": false
+  },
+  "replay.full": {
+   "placeholders": [],
+   "plural": false
+  },
+  "replay.kit": {
+   "placeholders": [
+    "version"
+   ],
+   "plural": false
+  },
+  "replay.label": {
+   "placeholders": [],
+   "plural": false
+  },
+  "replay.message": {
+   "placeholders": [],
+   "plural": false
+  },
+  "replay.no_component": {
+   "placeholders": [
+    "component",
+    "version"
+   ],
+   "plural": false
+  },
+  "replay.no_image": {
+   "placeholders": [],
+   "plural": false
+  },
+  "replay.no_theme": {
+   "placeholders": [
+    "theme"
+   ],
+   "plural": false
+  },
+  "replay.no_value": {
+   "placeholders": [],
+   "plural": false
+  },
+  "replay.not_permitted": {
+   "placeholders": [
+    "component"
+   ],
+   "plural": false
+  },
+  "replay.partial": {
+   "placeholders": [],
+   "plural": false
+  },
+  "replay.refused": {
+   "placeholders": [],
+   "plural": false
+  },
+  "replay.rows": {
+   "placeholders": [
+    "count",
+    "stored"
+   ],
+   "plural": true
+  },
+  "replay.rows_label": {
+   "placeholders": [
+    "source"
+   ],
+   "plural": false
+  },
+  "replay.source": {
+   "placeholders": [
+    "source",
+    "version"
+   ],
+   "plural": false
+  },
+  "replay.theme": {
+   "placeholders": [
+    "theme"
+   ],
+   "plural": false
+  },
+  "rich_text.bullets": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.code": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.code_block": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.emphasis": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.enter_text": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.formats": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.heading_level": {
+   "placeholders": [
+    "heading"
+   ],
+   "plural": false
+  },
+  "rich_text.heading_one": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.heading_three": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.heading_two": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.limit": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.link": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.link_address": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.link_apply": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.link_controls": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.link_refused": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.link_select": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.none": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.numbers": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.opens": {
+   "placeholders": [
+    "address"
+   ],
+   "plural": false
+  },
+  "rich_text.paragraph": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.quote": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.shortcut": {
+   "placeholders": [
+    "key"
+   ],
+   "plural": false
+  },
+  "rich_text.strong": {
+   "placeholders": [],
+   "plural": false
+  },
+  "rich_text.too_large": {
+   "placeholders": [],
+   "plural": false
+  },
+  "run.arguments": {
+   "placeholders": [],
+   "plural": false
+  },
+  "run.change": {
+   "placeholders": [
+    "name",
+    "state"
+   ],
+   "plural": false
+  },
+  "run.done": {
+   "placeholders": [],
+   "plural": false
+  },
+  "run.earlier": {
+   "placeholders": [
+    "count",
+    "label"
+   ],
+   "plural": true
+  },
+  "run.ended": {
+   "placeholders": [],
+   "plural": false
+  },
+  "run.failed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "run.in_progress": {
+   "placeholders": [],
+   "plural": false
+  },
+  "run.pending": {
+   "placeholders": [],
+   "plural": false
+  },
+  "run.result": {
+   "placeholders": [],
+   "plural": false
+  },
+  "run.running": {
+   "placeholders": [],
+   "plural": false
+  },
+  "run.skipped": {
+   "placeholders": [],
+   "plural": false
+  },
+  "run.steps": {
+   "placeholders": [],
+   "plural": false
+  },
+  "run.stopped": {
+   "placeholders": [],
+   "plural": false
+  },
+  "run.tool": {
+   "placeholders": [],
+   "plural": false
+  },
+  "service.change": {
+   "placeholders": [
+    "service",
+    "state"
+   ],
+   "plural": false
+  },
+  "service.group": {
+   "placeholders": [
+    "group"
+   ],
+   "plural": false
+  },
+  "service.label": {
+   "placeholders": [],
+   "plural": false
+  },
+  "service.none": {
+   "placeholders": [],
+   "plural": false
+  },
+  "service.reason": {
+   "placeholders": [
+    "reason"
+   ],
+   "plural": false
+  },
+  "service.refused": {
+   "placeholders": [],
+   "plural": false
+  },
+  "service.unreachable": {
+   "placeholders": [],
+   "plural": false
+  },
+  "service.up": {
+   "placeholders": [],
+   "plural": false
+  },
+  "service.version": {
+   "placeholders": [
+    "version"
+   ],
+   "plural": false
+  },
+  "source.bad_address": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.bad_request": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.bad_result": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.checked": {
+   "placeholders": [
+    "time"
+   ],
+   "plural": false
+  },
+  "source.citation": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.empty": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.error": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.excerpt": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.failed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.last_checked": {
+   "placeholders": [
+    "time"
+   ],
+   "plural": false
+  },
+  "source.mark_empty": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.mark_outside": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.marked": {
+   "placeholders": [
+    "text"
+   ],
+   "plural": false
+  },
+  "source.name": {
+   "placeholders": [
+    "source"
+   ],
+   "plural": false
+  },
+  "source.name_locator": {
+   "placeholders": [
+    "locator",
+    "source"
+   ],
+   "plural": false
+  },
+  "source.no_address": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.no_answer": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.no_records": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.no_source": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.none": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.open": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.open_name": {
+   "placeholders": [
+    "source"
+   ],
+   "plural": false
+  },
+  "source.ready": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.stale": {
+   "placeholders": [],
+   "plural": false
+  },
+  "source.too_old": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.all": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.ascending": {
+   "placeholders": [
+    "column"
+   ],
+   "plural": false
+  },
+  "table.descending": {
+   "placeholders": [
+    "column"
+   ],
+   "plural": false
+  },
+  "table.details": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.details_empty": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.details_name": {
+   "placeholders": [
+    "key"
+   ],
+   "plural": false
+  },
+  "table.group": {
+   "placeholders": [
+    "count",
+    "value"
+   ],
+   "plural": true
+  },
+  "table.group_by": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.loading": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.no_columns": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.no_group": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.no_sort": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.none": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.none_filter": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.none_match": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.none_open": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.row_details": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.rows": {
+   "placeholders": [
+    "first",
+    "last",
+    "page",
+    "pages",
+    "total"
+   ],
+   "plural": false
+  },
+  "table.sort": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.sorted_ascending": {
+   "placeholders": [
+    "column"
+   ],
+   "plural": false
+  },
+  "table.sorted_descending": {
+   "placeholders": [
+    "column"
+   ],
+   "plural": false
+  },
+  "table.status": {
+   "placeholders": [],
+   "plural": false
+  },
+  "thread.earlier": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "thread.error": {
+   "placeholders": [
+    "message"
+   ],
+   "plural": false
+  },
+  "thread.error_code": {
+   "placeholders": [
+    "code",
+    "message"
+   ],
+   "plural": false
+  },
+  "thread.fallback": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
+  "thread.fallback_reason": {
+   "placeholders": [
+    "label",
+    "reason"
+   ],
+   "plural": false
+  },
+  "thread.first_error": {
+   "placeholders": [
+    "error"
+   ],
+   "plural": false
+  },
+  "thread.follow_up": {
+   "placeholders": [],
+   "plural": false
+  },
+  "thread.follow_up_from": {
+   "placeholders": [
+    "who"
+   ],
+   "plural": false
+  },
+  "thread.follow_up_refused": {
+   "placeholders": [
+    "reason"
+   ],
+   "plural": false
+  },
+  "thread.follow_up_said": {
+   "placeholders": [
+    "text",
+    "who"
+   ],
+   "plural": false
+  },
+  "thread.ignored": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "thread.lock": {
+   "placeholders": [
+    "lock"
+   ],
+   "plural": false
+  },
+  "thread.message_error": {
+   "placeholders": [
+    "error",
+    "who"
+   ],
+   "plural": false
+  },
+  "thread.message_from": {
+   "placeholders": [
+    "who"
+   ],
+   "plural": false
+  },
+  "thread.more_notices": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "thread.notice": {
+   "placeholders": [
+    "who"
+   ],
+   "plural": false
+  },
+  "thread.partial": {
+   "placeholders": [],
+   "plural": false
+  },
+  "thread.producer": {
+   "placeholders": [
+    "items"
+   ],
+   "plural": false
+  },
+  "thread.row_value": {
+   "placeholders": [
+    "slot"
+   ],
+   "plural": false
+  },
+  "thread.row_value_said": {
+   "placeholders": [
+    "value"
+   ],
+   "plural": false
+  },
+  "thread.said": {
+   "placeholders": [
+    "summary",
+    "who"
+   ],
+   "plural": false
+  },
+  "thread.said_component": {
+   "placeholders": [
+    "component",
+    "who"
+   ],
+   "plural": false
+  },
+  "thread.said_message": {
+   "placeholders": [
+    "who"
+   ],
+   "plural": false
+  },
+  "thread.source_failed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "thread.started": {
+   "placeholders": [
+    "who"
+   ],
+   "plural": false
+  },
+  "thread.thread": {
+   "placeholders": [],
+   "plural": false
+  },
+  "thread.who": {
+   "placeholders": [
+    "name",
+    "type"
+   ],
+   "plural": false
+  },
+  "upload.bad_type": {
+   "placeholders": [
+    "types"
+   ],
+   "plural": false
+  },
+  "upload.bytes": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "upload.choose": {
+   "placeholders": [],
+   "plural": false
+  },
+  "upload.done_files": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "upload.drop": {
+   "placeholders": [],
+   "plural": false
+  },
+  "upload.duplicate": {
+   "placeholders": [],
+   "plural": false
+  },
+  "upload.gb": {
+   "placeholders": [
+    "size"
+   ],
+   "plural": false
+  },
+  "upload.kb": {
+   "placeholders": [
+    "size"
+   ],
+   "plural": false
+  },
+  "upload.limit_files": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "upload.limit_size": {
+   "placeholders": [
+    "size"
+   ],
+   "plural": false
+  },
+  "upload.limit_types": {
+   "placeholders": [
+    "types"
+   ],
+   "plural": false
+  },
+  "upload.list": {
+   "placeholders": [],
+   "plural": false
+  },
+  "upload.mb": {
+   "placeholders": [
+    "size"
+   ],
+   "plural": false
+  },
+  "upload.no_receipt": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "upload.not_done_files": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "upload.refused": {
+   "placeholders": [
+    "name",
+    "reason"
+   ],
+   "plural": false
+  },
+  "upload.remove": {
+   "placeholders": [],
+   "plural": false
+  },
+  "upload.remove_name": {
+   "placeholders": [
+    "name"
+   ],
+   "plural": false
+  },
+  "upload.to_upload": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "upload.too_large": {
+   "placeholders": [
+    "size"
+   ],
+   "plural": false
+  },
+  "upload.too_many": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "upload.unavailable": {
+   "placeholders": [],
+   "plural": false
+  },
+  "upload.upload": {
+   "placeholders": [],
+   "plural": false
+  },
+  "upload.uploading": {
+   "placeholders": [],
+   "plural": false
+  },
+  "upload.uploading_files": {
    "placeholders": [
     "count"
    ],

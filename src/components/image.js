@@ -1,6 +1,7 @@
 // The page owns the image origins. A fill supplies data only (catalog/image.json).
 import { MuElement } from '../primitives/base.js';
-import { el, sheet } from '../render/dom.js';
+import { t } from '../locale.js';
+import { authorLine, el, setText, sheet } from '../render/dom.js';
 
 let origins = Object.freeze([]);
 const connected = new Set();
@@ -100,31 +101,29 @@ export class MuImage extends MuElement {
     img.referrerPolicy = 'no-referrer';
     img.decoding = 'async';
     img.hidden = true;
-    const label = 'Open image at full size' + (data.alt ? ': ' + data.alt : '');
+    const label = data.alt ? t('image.open_name', { alt: data.alt }) : t('image.open');
     const open = el('button', { type: 'button', class: 'open', part: 'open', 'aria-label': label }, img);
     open.disabled = true;
-    const notice = el('p', { class: 'notice', role: 'status', 'aria-live': 'polite', part: 'status' }, 'Loading image.');
+    const notice = el('p', { class: 'notice', role: 'status', 'aria-live': 'polite', part: 'status' }, t('image.loading'));
     const box = el('div', { class: 'box', part: 'box' }, spacer, open, notice);
-    const close = el('button', { type: 'button' }, 'Close image');
-    const dialog = el('dialog', { 'aria-label': 'Full-size image', part: 'dialog' }, close);
-    const author = this.fill.slots.authorship;
-    const authorName = author.name ? ` (${author.name})` : '';
-    const figure = el('figure', { role: 'group', 'aria-label': 'Image', part: 'image' }, box,
+    const close = el('button', { type: 'button' }, t('image.close'));
+    const dialog = el('dialog', { 'aria-label': t('image.full'), part: 'dialog' }, close);
+    const figure = el('figure', { role: 'group', 'aria-label': t('image.image'), part: 'image' }, box,
       data.caption ? el('figcaption', { part: 'caption' }, data.caption) : null,
-      el('p', { class: 'author', part: 'authorship' }, `Author: ${author.type} ${author.id}${authorName}`), dialog);
+      el('p', { class: 'author', part: 'authorship' }, authorLine(this.fill.slots.authorship)), dialog);
     const current = () => this.shadowRoot.contains(figure);
     img.addEventListener('load', () => {
       if (!current() || this.dataset.state !== 'loading') return;
       this.dataset.state = 'default';
       img.hidden = false;
       open.disabled = false;
-      notice.textContent = 'Image loaded.';
+      setText(notice, t('image.loaded'));
       notice.hidden = true;
     });
     img.addEventListener('error', () => {
       if (!current() || this.dataset.state !== 'loading') return;
       this.dataset.state = 'error';
-      notice.textContent = 'Image failed to load.' + (data.alt ? ' ' + data.alt : '');
+      setText(notice, data.alt ? t('image.failed_name', { alt: data.alt }) : t('image.failed'));
     });
     open.addEventListener('click', () => {
       if (!current() || this.dataset.state !== 'default' || dialog.open) return;
