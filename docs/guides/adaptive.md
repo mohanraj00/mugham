@@ -205,7 +205,7 @@ The page gives the bound values in the key `values` of the declaration. Each key
 
 A region can give the key `bound`: an object that maps `<component>.<field>` to a list of 1 to 20 meanings, for example `{ "fact.value": ["amount-due"] }`. In that region, the field takes only a binding with one of these meanings. A region with no `bound` works as in release 1.2. The kit keeps a frozen copy of the values and of each `bound` map, so a later change of the page object changes nothing. A binding that is not valid, or a citation that the card provenance refuses, causes a `TypeError`.
 
-The key `bound` needs `values`. Each value and its label must fit each field that accepts its meaning. For example, the label of a value for `fact.value` has 40 characters maximum, because `fact.label` has that limit. A value that does not fit causes a `TypeError`.
+The key `bound` needs `values`. Each value and its label must fit each field that accepts its meaning. For example, the label of a value for `fact.value` has 40 characters maximum, because `fact.label` has that limit. A value for a field with the format `name` must also have that format. A value that does not fit causes a `TypeError`.
 
 This synthetic page binds two values of one loan. The region `balance` accepts only the amount due:
 

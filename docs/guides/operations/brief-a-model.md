@@ -55,7 +55,10 @@ Bound values
 - With `bound`, the schema of `fact` accepts `{ "bind": "amount_due" }` and refuses text.
 - The schema is stricter than the fill check in one point: it refuses a label next to a binding, also if the label is correct.
 
-Always check the fill with `validateFill` or `checkFill`. The fill check has more rules than the text and the schema, for example that each id in a list is unique.
+Always check the fill with `validateFill` or `checkFill`. The fill check has more rules than the schema. For example:
+
+- Each id in a list is unique. The text does not have this rule.
+- With `source`, a `chart` or a `card-grid` needs one item in `labels` for each column. In a chart, the first column has no item. The text has this rule, but the schema says that `labels` is optional.
 
 ### Clear binding names
 
@@ -75,7 +78,7 @@ Do not put private data in a binding name, because the model gets it.
 The text and the schema are for a full fill. An item of an [arrange fill](arrange-a-region.md) has two differences:
 
 - The page gives the actor, so an item must not have the slot `authorship`. After the text, add this sentence: "In an arrange item, do not give the slot authorship. The page gives the actor." For a strict tool, remove the slot from the schema.
-- An item of an action component also has the key `action` with the id of a bound action. Add this key to the schema, and give the ids in your instructions.
+- An item of an action component also has the key `action` with the id of a bound action. Add this key to the schema, and give the ids in your instructions. A `data-grid` with `source` is read-only, so its item has no key `action`.
 
 <!-- source: tests/brief.test.mjs -->
 ```js
@@ -90,7 +93,7 @@ For a full fill, `createKit({ actor })` puts the trusted actor in the slot. It r
 
 ## Security
 
-The text has no tool name, no row and no bound value. It has the labels, the binding names and the meanings that you give, so do not put a secret in them. A label goes into the text as a JSON string, so it cannot add a line. The text does not control a model. The fill check and the page bindings refuse a wrong fill.
+The text has no tool name, no row and no bound value. It has the labels, the binding names and the meanings that you give, so do not put a secret in them. A label goes into the text as a JSON string, and the description and the field labels of a registered contract show on one line, so they cannot add a line. The text does not control a model. The fill check and the page bindings refuse a wrong fill.
 
 ## Errors
 

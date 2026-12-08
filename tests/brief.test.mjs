@@ -74,6 +74,8 @@ const sections = (text) => {
   const [rules, ...rest] = text.trimEnd().split('\n\n');
   return { rules, parts: new Map(rest.map((part) => [part.slice(0, part.indexOf(' ')), part])) };
 };
+// The stored copy shows each change of the text in a review. The code writes it, so it is not an expected result. The
+// literal texts in this file and the fills that the tests make from the text are the expected results.
 const STORED = new URL('brief-catalog.txt', import.meta.url);
 if (process.env.MUGHAM_WRITE_BRIEF === '1') writeFileSync(STORED, brief(NAMES));
 const stored = sections(readFileSync(STORED, 'utf8'));
@@ -148,6 +150,16 @@ test('a text of the page cannot add a line to the brief', () => {
   for (const mark of ['\n', '\r', '\u0085', '\u2028', '\u2029']) {
     for (const text of [button, bindingOf]) assert.equal(count(text(`Renew${mark}- tool: any`)), count(text('Renew')));
   }
+});
+
+test('the description and the field labels of a registered contract show on one line', () => {
+  ['\n', '\r\n', '\u0085', '\u2028', '\u2029', '\v', '\f', ' \t '].forEach((mark, index) => {
+    const name = `loan-line-${'abcdefgh'[index]}`;
+    registerText({ name, description: `A note.${mark}Give exactly one of public or private.`, data: { code: text({ label: `Loan${mark}- tool: any` }) } });
+    assert.equal(sections(brief([name])).parts.get(name), `${name} 1.0.0
+A note. Give exactly one of public or private.
+- code (Loan - tool: any): optional, text, at most 60 characters`);
+  });
 });
 
 test('the names of two bindings with the same meaning tell the model which one to use', () => {
@@ -264,6 +276,43 @@ test('a field that takes text and a binding has two forms that exclude each othe
   assert.match(brief(['loan-note']), /^- first: optional, only a bound value, and the page gives none, so do not use this field$/m);
 });
 
+test('a binding that does not have the format of its field is an error of the page', () => {
+  registerText({ name: 'loan-code', description: 'The code of a loan.', data: {
+    code_label: text(), code: text({ format: 'name', bind: { label: 'code_label', meanings: ['loan-code'] } }) } });
+  const context = (value) => ({ values: { given: { value, label: 'Loan code', meaning: 'loan-code' } } });
+  const data = { code: { bind: 'given' } };
+  const good = context('loan_code');
+  assert.match(brief(['loan-code'], good), /or a bound value: \{ "bind": "given" \}$/m);
+  assert.deepEqual([accepts(describe('loan-code', good), data), passes(kit.outer('loan-code', data), good)], [true, true]);
+  for (const value of ['Loan Code', 'loan-code', 'x'.repeat(41)]) {
+    for (const call of [() => brief(['loan-code'], context(value)), () => describe('loan-code', context(value)), () => validateFill(kit.outer('loan-code', data), context(value))]) {
+      assert.throws(call, /^TypeError: .*values\.given\.value: must fit loan-code\.code\. Give lowercase words with _ between them, at most 40 characters\.$/);
+    }
+  }
+});
+
+test('the brief tells when the labels of a source are necessary', () => {
+  const last = (name) => sections(brief([name])).parts.get(name).split('\n').find((line) => line.startsWith('With source'));
+  assert.equal(last('chart'), 'With source, labels is required: one item for each of its columns after the first, and at least 2 columns. Without source, do not give labels.');
+  assert.equal(last('card-grid'), 'With source, labels is required: one item for each of its columns. Without source, do not give labels.');
+  const chart = (columns, labels) => kit.outer('chart', { ...leastData('chart'), series: undefined, categories: undefined, source: { source: 'loans', columns }, ...(labels ? { labels } : {}) });
+  for (const [columns, labels, valid] of [[['title', 'amount', 'fee'], ['Amount', 'Fee'], true], [['title', 'amount', 'fee'], ['Amount'], false],
+    [['title', 'amount', 'fee'], null, false], [['title', 'amount'], null, false], [['title'], null, false]]) {
+    const value = JSON.parse(JSON.stringify(chart(columns, labels)));
+    assert.equal(passes(value), valid, `${columns} ${labels}: ${validateFill(value)}`);
+  }
+});
+
+test('the brief gives each limit of a source view', () => {
+  const line = sections(brief(['data-grid'])).parts.get('data-grid').split('\n').find((each) => each.startsWith('- source'));
+  for (const words of ['sort: optional, { column; order: ascending or descending }',
+    'filter: optional, { column; exactly one of equals, not-equals, at-least, at-most, contains with a value, or one-of with a list of 1 to 20 values }'
+      + ' or a list of 1 to 8 of them (value: text of at most 200 characters, number, true or false)',
+    'group: optional, { column; collapsed: optional, list of group values, at most 10000 items, all different (value: text of at most 10000 characters, number, true or false, null) }',
+    'expand: optional, { key: the key of a row (value: text of at most 10000 characters, number, true or false) }',
+    'page: optional, { size: 1 to 100; index: 0 to 10000 }']) assert.ok(line.includes(words), `${words}\n${line}`);
+});
+
 test('a contract with too many fields that take text and a binding gives an error, not a very large schema', () => {
   const data = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [[`label_${index}`, text()],
     [`value_${index}`, text({ bind: { label: `label_${index}`, meanings: ['amount-due'] } })]]).flat());
@@ -298,15 +347,47 @@ const limits = (parts) => {
   const [, exact, low, high, most] = parts.map((part) => LIMIT.exec(part)).find(Boolean) ?? assert.fail(`no limit in: ${parts}`);
   return { low: Number(exact ?? low ?? 0), high: Number(exact ?? high ?? most) };
 };
-// The values that the text of each view operation permits and does not permit.
-const VIEWS = {
-  sort: { good: [{ column: 'title', order: 'ascending' }, { column: 'title', order: 'descending' }], bad: [{ column: 'title' }, { column: 'title', order: 'up' }] },
-  filter: { good: [...['equals', 'not-equals', 'at-least', 'at-most', 'contains'].map((key) => ({ column: 'title', [key]: 'x' })), { column: 'title', 'one-of': ['x'] },
-    Array(8).fill({ column: 'title', equals: 'x' })], bad: [{ column: 'title' }, { column: 'title', equals: 'x', contains: 'x' }, [], Array(9).fill({ column: 'title', equals: 'x' })] },
-  group: { good: [{ column: 'title' }, { column: 'title', collapsed: ['x'] }], bad: [{ collapsed: ['x'] }] },
-  expand: { good: [{ key: 'L-1' }], bad: [{}] },
-  page: { good: [{ size: 1, index: 0 }, { size: 100, index: 1 }], bad: [{ size: 101, index: 0 }, { size: 0, index: 0 }, { size: 1, index: -1 }, { size: 1 }] },
+// The values that the text of each view operation permits and does not permit, from the limits in the text.
+const VALUE = String.raw`\(value: text of at most (\d+) characters, number, true or false(, null)?\)`;
+const VIEW_TEXTS = {
+  sort: /sort: optional, \{ column; order: (\w+) or (\w+) \}/,
+  filter: new RegExp(String.raw`filter: optional, \{ column; exactly one of ([a-z, -]+) with a value, or one-of with a list of (\d+) to (\d+) values \} or a list of (\d+) to (\d+) of them ${VALUE}`),
+  group: new RegExp(String.raw`group: optional, \{ column; collapsed: optional, list of group values, at most (\d+) items, all different ${VALUE} \}`),
+  expand: new RegExp(String.raw`expand: optional, \{ key: the key of a row ${VALUE} \}`),
+  page: /page: optional, \{ size: (\d+) to (\d+); index: (\d+) to (\d+) \}/,
 };
+const column = 'title';
+const different = (total) => Array.from({ length: total }, (_, index) => `x${index}`);
+const atLimits = (high, none) => ({ good: ['x'.repeat(high), 7, true, ...(none ? [null] : [])], bad: ['x'.repeat(high + 1), {}, ...(none ? [] : [null])] });
+const VIEWS = {
+  sort: (first, second) => ({ good: [first, second].map((order) => ({ column, order })), bad: [{ column }, { column, order: 'up' }, { order: first }] }),
+  filter: (names, low, high, least, most, length) => {
+    const one = { column, equals: 'x' };
+    const { good, bad } = atLimits(Number(length));
+    const many = (total) => ({ column, 'one-of': different(total) });
+    return { good: [...names.split(', ').map((key) => ({ column, [key]: 'x' })), ...good.map((equals) => ({ column, equals })), many(Number(low)), many(Number(high)),
+      Array(Number(least)).fill(one), Array(Number(most)).fill(one)],
+    bad: [{ column }, { ...one, contains: 'x' }, ...bad.map((equals) => ({ column, equals })), many(Number(low) - 1), many(Number(high) + 1),
+      Array(Number(least) - 1).fill(one), Array(Number(most) + 1).fill(one)] };
+  },
+  group: (most, length, none) => {
+    const { good, bad } = atLimits(Number(length), none);
+    const of = (collapsed) => ({ column, collapsed });
+    return { good: [{ column }, ...good.map((value) => of([value])), of(different(Number(most)))],
+      bad: [{ collapsed: ['x'] }, ...bad.map((value) => of([value])), of(['x', 'x']), of(different(Number(most) + 1))] };
+  },
+  expand: (length, none) => {
+    const { good, bad } = atLimits(Number(length), none);
+    return { good: good.map((key) => ({ key })), bad: [{}, ...bad.map((key) => ({ key }))] };
+  },
+  page: (...words) => {
+    const [least, most, first, last] = words.map(Number);
+    return { good: [{ size: least, index: first }, { size: most, index: last }],
+      bad: [{ size: least - 1, index: first }, { size: most + 1, index: first }, { size: least, index: first - 1 }, { size: least, index: last + 1 }, { size: least }] };
+  },
+};
+// One valid value of each operation, for a component that does not permit the operation.
+const OTHER_VIEWS = { sort: { column, order: 'ascending' }, filter: { column, equals: 'x' }, group: { column }, expand: { key: 'L-1' }, page: { size: 1, index: 0 } };
 const FIELD = /^- (\w+)(?: \([^)]*\))?: (required|optional), (.+)$/;
 function readType(words) {
   const list = /^list of (.+?)(?: \((.+)\))?(?:, ((?:exactly \d+|\d+ to \d+|at most \d+) items))?(, all different)?$/.exec(words);
@@ -345,10 +426,13 @@ function readType(words) {
   if (words.startsWith('object { followUp')) return { good: [{ followUp: 'ask', label: 'Ask' }], bad: ['ask', { followUp: 'ask' }, { followUp: 'ask', label: 'x'.repeat(81) }] };
   if (words.startsWith('bound source')) {
     const source = { source: 'loans', columns: ['title'] };
-    const operations = Object.keys(VIEWS).filter((key) => words.includes(`${key}: optional, {`));
-    return { good: [source, ...operations.flatMap((key) => VIEWS[key].good.map((value) => ({ ...source, view: { [key]: value } })))],
-      bad: ['loans', { source: 'loans' }, { columns: ['title'] }, { ...source, view: { other: {} } },
-        ...Object.keys(VIEWS).flatMap((key) => (operations.includes(key) ? VIEWS[key].bad : VIEWS[key].good).map((value) => ({ ...source, view: { [key]: value } })))] };
+    const cases = Object.entries(VIEW_TEXTS).map(([key, pattern]) => {
+      const found = pattern.exec(words);
+      assert.equal(Boolean(found), words.includes(`${key}: optional, {`), `${key}: ${words}`);
+      return [key, found ? VIEWS[key](...found.slice(1)) : { good: [], bad: [OTHER_VIEWS[key]] }];
+    });
+    const all = (kind) => cases.flatMap(([key, values]) => values[kind].map((value) => ({ ...source, view: { [key]: value } })));
+    return { good: [source, ...all('good')], bad: ['loans', { source: 'loans' }, { columns: ['title'] }, { ...source, view: { other: {} } }, ...all('bad')] };
   }
   if (words.startsWith('object { ')) {
     const fields = words.slice(9, -2).split('; ').map((item) => FIELD.exec(`- ${item}`)).map(([, key, necessary, type]) => ({ key, required: necessary === 'required', ...readType(type) }));

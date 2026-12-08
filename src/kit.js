@@ -547,7 +547,7 @@ export function toolSchema(name, options) {
 }
 
 export function brief(names, options) {
-  return briefText(names, options, contractOf);
+  return briefText(names, options, contractOf, VIEW_SCHEMAS);
 }
 
 export { createRunSteps } from './envelope/run-steps-events.js';
