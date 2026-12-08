@@ -1,7 +1,7 @@
 // The page side of tests/browser/compose.mjs: surface.compose on a blank page. Expected results come from
 // docs/contracts/tree.md, "Compose". Each function gives plain data, and the check compares it. The data is synthetic.
 import { define } from '../../src/components/index.js';
-import { bindSession, bindSource, fill, onAction, surface, validateCompose } from '../../src/kit.js';
+import { bindSession, bindSource, captureReplay, fill, onAction, surface, validateCompose } from '../../src/kit.js';
 
 define();
 
@@ -49,6 +49,18 @@ export function cases({ surface: declared, cases: list }) {
     root.remove();
     return result;
   });
+}
+
+// A replay record has no compose tree (docs/contracts/replay.md, "Make a record").
+export function capture() {
+  const { root, area } = page();
+  const desk = surface(root, declaration());
+  const errors = [desk.compose(tree(stack(card('One'), card('Two'))))];
+  const layout = captureReplay(area);
+  errors.push(desk.compose(tree(card('One'))));
+  const leaf = captureReplay(area);
+  root.remove();
+  return { errors: errors.flat(), layout, leaf: { errors: leaf.errors, content: leaf.record?.content } };
 }
 
 // What a node keeps from tree to tree.

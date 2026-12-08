@@ -55,6 +55,7 @@ On a change or a sign-out, the kit clears each owner of the session, in the same
 3. Each queue that `queueActions` connected closes and removes its listeners. It sends nothing more. Its records stay in the store for their principal. Connect the queue of the new principal with `queueActions` again. See "A queue and its session".
 4. Each region and each compose area of each `surface` shows its default page content again. In this document, a region is also a compose area. The nearest session of the region governs it, also when the root of the surface is above the root of the session. A later `surface` over a region with no arranged item takes the children of that time as the default content.
 5. Each field, form, data grid, upload, action button and approval queue removes what the person gave: typed text, changes that are not sent, an open cell editor, chosen files, an open confirm step, a pending state and a receipt. Then it shows the fill of the page again. The action binding of the page stays. No edit or action event goes out for the removed text.
+6. Each [replay](replay.md) leaves the page. `captureReplay` makes a record only from content of the present session.
 
 A thread removes also the final messages of the old session. They are data of the old person.
 
@@ -79,6 +80,7 @@ The kit or the page can hold an owner that is not on the page, for example the d
 - An owner can have content that came outside each session. If the owner is on the page during a change of another session, it keeps that content, also when the page then moves it below that session. The content is not content of the person of that session.
 - If such an owner is off the page during a change, the kit cannot know the session of its content. Thus each change of a session in the page clears it.
 - What the page gives to an owner before the first bind belongs to the first session that governs the owner on the page. This applies to its content, to the `values` of a surface, to a source with `rows` and to a queue. After a move to another session, it does not show or go out.
+- The fill that the page gives to a kit element also belongs to that first session. If a root above the element has a session while the root is off the page, the fill belongs to that session. After a move to another session, the fill stays visible as page content, but the kit refuses its follow-ups and its captures. The page must fill the element again. The kit refuses the follow-ups of a fill from a place with no session in a session that changed after the fill.
 - An owner that comes back below the same session keeps its content. If the page moves it to a place with another session or with no session, the kit clears it when it connects, as at a change. A source then opens again at the new place, and a queue closes.
 - A region and a queue root are page nodes, so a kit element or a registered component in them starts this compare when it connects. A registered component does not start it if its class has its own `connectedCallback` and a prototype that cannot change. If the page moves such a component, or a region that has only such components, to another session, the text of a person and the items of the region stay until the next change of one of the two sessions. Clear them before the move.
 - If the page itself removes the arranged items of a region and then moves the empty region to another session, no element starts the compare. The region stays empty and does not show its default content until the next change or the next connect of a kit element in it. It shows no content of the old session. If the empty region is then at a place with no session, the next `arrange` with the last session value first clears the region. A surface with no bound `values` then shows the fill, as in each region with no session. A surface with bound `values` gives the error for earlier values, so call `surface` again.
@@ -118,12 +120,15 @@ Each asynchronous result keeps the session of the call that started it. Before t
 | Stream event or snapshot from the page | `thread.push(event, { session })` | An event with a missing or a different `session`. |
 | Source rows | The open of a bound source | The rows of a fetch that settles after the change. |
 | Receipt | The action of a person | The receipt. The element gets no receipt and no state. |
-| Follow-up message | The press on a follow-up in a thread | The message. `thread.followUp` throws a `TypeError` if the session is not current. |
+| Follow-up message | The press on a follow-up in a thread | The message, if the nearest session of the element is not the session of the thread, or if that session changed after the press. `thread.followUp` throws a `TypeError` if the session of the thread is not current. |
 | Follow-up | The fill that showed the row | The press. The kit sends no `mu-follow-up` event. |
+| Replay | `showReplay(parent, record, { session })` | A record with a missing or a different `session`. The call gives the state `late` and shows nothing. |
 | Arrange fill | `surface(...).arrange(value, { session })` | A fill with a missing or a different `session`. The call gives the error `(arrange): the fill does not belong to the current session`. |
 | Compose tree | `surface(...).compose(value, { session })` | A tree with a missing or a different `session`. The call gives an error with the code `late-result`. |
 
 The nearest session of the element that shows the rows governs a source, also when the page bound the source above the root of the session. The nearest session of the region governs an arrange fill and a compose tree.
+
+A `mu-follow-up` event of a page component has no press of the kit. The thread then uses the nearest session of the node that sent the event. If the thread refuses a follow-up for its session, it shows no notice and sends one `follow-up` discard. With no session in the page, the thread takes each follow-up, as in release 1.2.0. `thread.followUp(request)` is a call of the page, so it uses the session of the thread at the call.
 
 ### Bound rows
 
@@ -136,7 +141,7 @@ The first bind of a session does not change the rows that the page bound before 
 
 If the root of the rows is off the page with no known session, each change of a session ends its rows, as for each other owner.
 
-With no session bound, `push`, `arrange` and `compose` need no `session`, and each result shows as in release 1.2.0.
+With no session bound, `push`, `arrange`, `compose` and `showReplay` need no `session`, and each result shows as in release 1.2.0.
 
 ### Bound values of a surface
 
@@ -169,7 +174,7 @@ A browser can show a page again from its back and forward cache, with the conten
 
 ## Events
 
-The kit sends one `mu-session-discard` event for each discarded result. The event goes to the root of the session, or to the root of the start session if the node left the page. It bubbles and it is composed. Its detail is `{ kind }`, and `kind` is `stream`, `snapshot`, `rows`, `receipt`, `follow-up`, `arrange` or `compose`. The event has no data of the result. Content that a change clears before it shows, for example a partial message or an event that waits for the next frame, sends no discard event.
+The kit sends one `mu-session-discard` event for each discarded result. The event goes to the root of the session, or to the root of the start session if the node left the page. It bubbles and it is composed. Its detail is `{ kind }`, and `kind` is `stream`, `snapshot`, `rows`, `receipt`, `follow-up`, `arrange`, `compose` or `replay`. The event has no data of the result. Content that a change clears before it shows, for example a partial message or an event that waits for the next frame, sends no discard event.
 
 ## Compatibility
 

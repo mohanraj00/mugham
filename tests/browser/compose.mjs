@@ -59,6 +59,12 @@ async function main() {
       || !item.fixed || !item.area || item.refused.length);
     step('each conformance case has the same codes with and with no page, and no tree changes the fixed region', cases.length >= 50 && !wrong.length, wrong);
 
+    const capture = await call('capture');
+    step('a replay record is refused for an area with a layout part, and not for an area with one component', !capture.errors.length
+      && capture.layout.record === null && equal(capture.layout.errors, ['content.items[0]: the element has child elements, and a record has only fills'])
+      && !capture.leaf.errors.length && capture.leaf.content?.kind === 'arrange' && capture.leaf.content.region === 'answer'
+      && equal(capture.leaf.content.items.map(({ component }) => component), ['card']), capture);
+
     const kept = await call('identity');
     step('a node keeps its element at the same path, and an action also at a different path', !kept.errors.length && kept.collapsed === 'collapsed'
       && kept.same && kept.done === 'done' && kept.sent === 1 && equal(kept.moved, { layout: true, card: true, action: true }) && kept.path

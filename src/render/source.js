@@ -2,9 +2,9 @@
 // The page binds each source in code. A fill names a source, its shown columns and a view state.
 // The view state can only narrow the rows that the page resolved. It never contains code.
 
-import { discardResult, rowRoots, sessionCurrent, sessionGiven, sessionKeeps, sessionSame, sessionToken } from '../session.js';
+import { discardResult, sessionCurrent, sessionGiven, sessionKeeps, sessionSame, sessionToken, showRows } from '../session.js';
 import { countHint, diagnostic, errorTexts } from './diagnostics.js';
-import { groupRows, pageGroups } from './group.js';
+import { STORED_GROUPS, groupRows, groupValue, pageGroups, storedGroups } from './group.js';
 
 export const COLUMN_TYPES = Object.freeze(['text', 'number', 'date', 'boolean', 'enum']);
 export const VIEW_OPERATIONS = Object.freeze(['sort', 'filter', 'group', 'expand', 'page']);
@@ -409,6 +409,7 @@ function bind(root, name, spec) {
   };
   if (hasRows) {
     source.rows = checkedRows(source, fields.rows);
+    source.groups = spec[STORED_GROUPS] ?? null;
     source.given = sessionGiven(root);
   } else {
     source.fetch = fetch;
@@ -486,7 +487,7 @@ export async function resolveSource(root, name, { signal, host = root } = {}) {
   if (!source) throw new SourceError(`source: no source with the name ${shown(name)} is bound on this root`);
   if (source.rows) {
     if (!keepsRows(source, root, host)) throw new SourceError(`source ${source.name}: the bound rows belong to an earlier session`);
-    if (host) rowRoots.set(host, root);
+    if (host) showRows(host, root);
     return source.rows;
   }
   const session = sessionToken(host);
@@ -838,7 +839,7 @@ export function sourceShapeDiagnostics(value, operations, path) {
   }
 }
 
-function matches(filter, cell) {
+export function matches(filter, cell) {
   if (cell === null) return false;
   if (Object.hasOwn(filter, 'equals')) return cell === filter.equals;
   if (Object.hasOwn(filter, 'not-equals')) return cell !== filter['not-equals'];
@@ -871,13 +872,14 @@ function applyChecked(source, rows, value) {
     const rank = choices ? (cell) => (cell === null ? null : choices.indexOf(cell)) : (cell) => cell;
     result = result.slice().sort((first, second) => compare(rank(first[view.sort.column]), rank(second[view.sort.column]), order));
   }
-  const grouped = view.group ? groupRows(result, view.group) : null;
+  const stored = view.group ? source.groups : null;
+  const grouped = stored ? storedGroups(stored, result, view.group) : view.group ? groupRows(result, view.group) : null;
   const total = grouped ? grouped.reduce((sum, group) => sum + (group.collapsed ? 0 : group.rows.length), 0) : result.length;
   const size = view.page ? view.page.size : Math.max(total, 1);
   const count = Math.max(Math.ceil(total / size), 1);
   const index = Math.min(view.page ? view.page.index : 0, count - 1);
   const page = { index, size, count, total };
-  const groups = grouped && pageGroups(grouped, page);
+  const groups = stored ? grouped : grouped && pageGroups(grouped, page);
   const shownRows = groups ? groups.flatMap((group) => group.rows) : result.slice(index * size, (index + 1) * size);
   const expanded = view.expand ? shownRows.find((row) => row[source.key] === view.expand.key) ?? null : null;
 
@@ -907,6 +909,24 @@ export function applyView(root, rows, value, operations) {
   }
 }
 
+// The first screen shows the columns of the value, the group column in each header, the key if keyed is true, and the
+// equals filter of an enum column in its select. No control shows another filter. The rows are in their order, so a sort by
+// a hidden column is not necessary.
+function startPage(source, rows, { columns, view = {} }, operations, keyed) {
+  const needed = new Set([...columns, ...[view.group?.column, keyed ? source.key : null].filter(Boolean)]);
+  const filters = [view.filter ?? []].flat().filter((each) => operations.includes('filter') && Object.hasOwn(each, 'equals') && source.choices.has(each.column));
+  for (const { column } of filters) needed.add(column);
+  const page = applyChecked(source, rows, { columns: [...needed], view });
+  const { sort, filter, expand, group, ...rest } = view;
+  const closed = new Set(page.groups?.filter((each) => each.collapsed).map((each) => each.value));
+  const collapsed = group?.collapsed?.filter((value) => closed.has(groupValue(value))) ?? [];
+  if (group) rest.group = { column: group.column, ...(collapsed.length ? { collapsed } : {}) };
+  const start = { ...(sort && needed.has(sort.column) ? { sort } : {}), ...(filters.length ? { filter: filters } : {}), ...rest, ...(page.expanded ? { expand } : {}) };
+  return { ...(needed.has(source.key) ? { key: source.key } : {}), columns: source.columns.filter(({ name }) => needed.has(name)), view: start,
+    rows: page.rows, ...(page.groups ? { groups: page.groups.map(({ value, collapsed, count }) => ({ value, collapsed, count })) } : {}),
+    total: page.page.total };
+}
+
 // Resolve the source one time, then apply each view change of the person to those rows.
 // A change never calls the model and never fetches again.
 export async function openView(root, value, operations, { signal, host } = {}) {
@@ -924,6 +944,8 @@ export async function openView(root, value, operations, { signal, host } = {}) {
   return Object.freeze({
     value: () => structuredClone(current),
     result: () => result,
+    // The start page for a replay record (src/replay/record.js): the rows before a change of the person, with only what shows.
+    start: (keyed) => startPage(source, rows, start, declared, keyed),
     // Give a list of error texts. If the list is empty, the new view state is in use.
     change(view) {
       const next = checkedCopy(root, { ...base, view }, declared);

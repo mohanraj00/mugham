@@ -688,3 +688,5 @@ export { bindSource } from './render/source.js';
 export { bindFollowUp, validateFollowUp } from './actions/follow-up.js';
 // The session of a page part, and the discard of the late results of an old session (#314).
 export { bindSession } from './session.js';
+// showReplay needs a browser, so a page imports it from src/replay/show.js (docs/contracts/replay.md).
+export { captureReplay, validateReplay } from './replay/record.js';

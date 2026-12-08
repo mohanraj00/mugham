@@ -692,6 +692,24 @@ Obey these rules in the page:
 
 [Compose an area](operations/compose-an-area.md) gives the operation, and the [tree contract](../contracts/tree.md#compose) gives each check and each code.
 
+## Show a past answer again
+
+The engine is `src/replay/` (mohanraj00/mugham#317). [Replay](../contracts/replay.md) gives the full rules.
+
+A bound source gives new rows each time it opens, so a past answer can show the rows of today. To show the answer as the person saw it first, keep a replay record. Make it after the first page of each source is open:
+
+    const { errors, record } = captureReplay(region, { versions: { payments: 'v7' }, theme: 'default' });
+
+`captureReplay` is an export of `src/kit.js`. The record is JSON data. Keep it in the store of the application. The page knows the version of each source, so it gives the versions. With a session, make the record before the session changes. After a change, the page must fill the element again first.
+
+Later, check the access of the person, read the record from the store, and show it:
+
+    const replay = showReplay(section, record, { theme: 'default', session: value });
+
+`showReplay` is an export of `src/replay/show.js`. The replay shows only the stored rows and never calls the fetch of the page. The section must be on the page. Each action, follow-up, upload and form is not active, and no kit event reaches the page. The state of the replay is `full`, `partial`, `refused` or `late`. If the kit does not have a stored component version, the replay shows the stored values as text, with the label "Partial replay". `replay.remove()` takes the replay off the page.
+
+`examples/apps/replay.html` shows a full replay, a partial replay and a damaged record.
+
 ## A complete example
 
 A synthetic library desk page answers questions about loans. It uses the declaration of "Declare a surface policy".
