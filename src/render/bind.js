@@ -2,9 +2,10 @@
 // and bound values"). A fill names a binding as { "bind": "<name>" }. The kit shows the full binding as one unit: the
 // value, the label, the unit, the subject and the citation. A fill cannot set one of them.
 // The functions never change their arguments.
+import CONTRACT_SCHEMA from '../../catalog/schema/contract.schema.json' with { type: 'json' };
 import { citationErrors } from './locator.js';
 import { diagnostic, textHint } from './diagnostics.js';
-import { BOUND_ONLY, MAX_DEPTH, append, fillDiagnostics, targets } from './validate.js';
+import { BOUND_ONLY, MAX_DEPTH, append, fillDiagnostics, schemaErrors, targets } from './validate.js';
 
 // The context { values, bound } of an element with bound values. The kit sets it before the fill, and a fill cannot
 // set it. The element checks each fill against it, also a later one.
@@ -18,6 +19,8 @@ export const MAX_MEANINGS = 20;
 const BINDING_NAME = /^[a-z][a-z0-9]*([_-][a-z0-9]+)*$/;
 const MEANING = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const MAX_NAME = 40;
+// The rule of a text field with the format name.
+const NAME_FORMAT = CONTRACT_SCHEMA.$defs.field_name;
 const KEYS = new Set(['value', 'label', 'unit', 'subject', 'citation', 'meaning']);
 // The limits of the text keys of a binding: [necessary, maximum number of characters].
 const TEXTS = { value: [true, 200], label: [true, 80], unit: [false, 16], subject: [false, 80] };
@@ -150,9 +153,11 @@ function fitErrors({ values, bound }, catalog) {
       for (const [id, binding] of Object.entries(values)) {
         if (!meanings.includes(binding.meaning)) continue;
         for (const [part, target] of pairs) {
-          const { min_length, max_length } = contract.data[target];
+          const { min_length, max_length, format } = contract.data[target];
           if (limitProblem(binding[part], contract.data[target])) {
             errors.push(`values.${id}.${part}: must fit ${name}.${target}. ${textHint(min_length, max_length)}`);
+          } else if (format === 'name' && schemaErrors(binding[part], NAME_FORMAT).length) {
+            errors.push(`values.${id}.${part}: must fit ${name}.${target}. Give lowercase words with _ between them, at most ${NAME_FORMAT.maxLength} characters.`);
           }
         }
       }

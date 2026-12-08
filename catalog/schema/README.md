@@ -122,7 +122,7 @@ A contract with `ai_content` set to `true` must declare the authorship slot with
 8. In the short form, a list of `states` or `tokens` has the `+` mark on each item or on no item.
 9. Each part name occurs only once in a contract.
 10. A field with `model_text` set to `false` declares `bind`.
-11. Only a top-level `text` field declares `bind`. Its `label` names a different top-level `text` field of the contract, which does not declare `bind`.
+11. Only a top-level `text` field declares `bind`. Its `label` names a different top-level `text` field of the contract, which does not declare `bind`. That label field is not in an `exactly_one` group, and no other `bind` names it.
 
 ## Short form (format 3)
 

@@ -290,6 +290,7 @@ export function contractDiagnostics(contract, catalog) {
     if (field.items.type !== 'text') errors.push(diagnostic(`data.${key}.columns_of`, 'type-mismatch', `the items of the field ${key} must be text`));
   }
   // A field that takes a value that the page bound (catalog/schema/README.md, "Model text and bound values").
+  const labelled = new Map();
   for (const [path, field] of fieldsOf(contract)) {
     if (field.model_text === false && !own(field, 'bind')) {
       errors.push(diagnostic(path + '.model_text', 'conflicting-fields', 'a field with model_text false must declare bind'));
@@ -303,7 +304,14 @@ export function contractDiagnostics(contract, catalog) {
     const sibling = own(contract.data, name) ? contract.data[name] : undefined;
     if (`data.${name}` === path || sibling?.type !== 'text' || own(sibling, 'bind')) {
       errors.push(diagnostic(path + '.bind.label', 'unknown-field', `the contract has no other text field ${name} with no bind`));
+      continue;
     }
+    // A binding gives the text of its label field. Thus the field cannot be a choice of the fill or have two bindings.
+    if (contract.exactly_one?.some((group) => group.includes(name))) {
+      errors.push(diagnostic(path + '.bind.label', 'conflicting-fields', `the field ${name} must not be in exactly_one`));
+    }
+    if (labelled.has(name)) errors.push(diagnostic(path + '.bind.label', 'conflicting-fields', `the field ${labelled.get(name)} uses the label field ${name}`));
+    else labelled.set(name, path.slice('data.'.length));
   }
   (contract.exactly_one ?? []).forEach((group, index) => group.forEach((name, item) => {
     const path = `exactly_one[${index}][${item}]`;

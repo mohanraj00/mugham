@@ -547,7 +547,7 @@ export function toolSchema(name, options) {
 }
 
 export function brief(names, options) {
-  return briefText(names, options, contractOf);
+  return briefText(names, options, contractOf, VIEW_SCHEMAS);
 }
 
 // The locale of the kit and its text table (#316).

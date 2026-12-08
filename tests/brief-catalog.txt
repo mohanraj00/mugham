@@ -50,12 +50,12 @@ A labeled list of cards with optional Expand all and Collapse all controls. The 
 - label: required, text, 1 to 80 characters
 - cards: optional, list of fills of card, at most 100 items
 - collapse_controls: optional, true or false
-- source (Bound source): optional, bound source { source: required, a name that the page gives; columns: required, list of column names, 1 to 64 items, all different; view: optional, object { sort: optional, { column; order: ascending or descending }; filter: optional, { column; one of equals, not-equals, one-of, at-least, at-most, contains } or a list of 1 to 8 of them; page: optional, { size: 1 to 100; index: 0 or more } } }
+- source (Bound source): optional, bound source { source: required, a name that the page gives; columns: required, list of column names, 1 to 64 items, all different; view: optional, object { sort: optional, { column; order: ascending or descending }; filter: optional, { column; exactly one of equals, not-equals, at-least, at-most, contains with a value, or one-of with a list of 1 to 20 values } or a list of 1 to 8 of them (value: text of at most 200 characters, number, true or false); page: optional, { size: 1 to 100; index: 0 to 10000 } } }
 - labels (Source column labels): optional, list of text (1 to 40 characters), at most 7 items
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 - slot citation: optional, object { source: required, text, 1 to 120 characters; locator: required, https address, at most 2000 characters }
 Give exactly one of cards or source.
-Give labels only with source: one item for each of its columns.
+With source, labels is required: one item for each of its columns. Without source, do not give labels.
 
 choice-field 1.0.0
 A labeled group of choices. A person selects one choice. The value must be one of the choices.
@@ -336,7 +336,7 @@ Text columns and rows with optional status. Each row has one cell per column. Ea
 - sort_key (Column index to sort): optional, integer, 0 to 11
 - sort_direction: optional, one of ascending, descending
 - status_values (Allowed row status values): optional, list of text (1 to 80 characters), at most 20 items
-- source (Bound source): optional, bound source { source: required, a name that the page gives; columns: required, list of column names, 1 to 64 items, all different; view: optional, object { sort: optional, { column; order: ascending or descending }; filter: optional, { column; one of equals, not-equals, one-of, at-least, at-most, contains } or a list of 1 to 8 of them; group: optional, { column; collapsed: optional, list of group values }; page: optional, { size: 1 to 100; index: 0 or more }; expand: optional, { key: the key of a row } } }
+- source (Bound source): optional, bound source { source: required, a name that the page gives; columns: required, list of column names, 1 to 64 items, all different; view: optional, object { sort: optional, { column; order: ascending or descending }; filter: optional, { column; exactly one of equals, not-equals, at-least, at-most, contains with a value, or one-of with a list of 1 to 20 values } or a list of 1 to 8 of them (value: text of at most 200 characters, number, true or false); group: optional, { column; collapsed: optional, list of group values, at most 10000 items, all different (value: text of at most 10000 characters, number, true or false, null) }; page: optional, { size: 1 to 100; index: 0 to 10000 }; expand: optional, { key: the key of a row (value: text of at most 10000 characters, number, true or false) } } }
 - follow_up (Follow-up action): optional, object { followUp: required, an id that the page gives; label: required, text, 1 to 80 characters }
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 Give exactly one of rows or source.
@@ -444,11 +444,11 @@ An SVG chart with a table view. Each series has one value per category. Stacks k
 - units (Value units): required, text, 1 to 40 characters
 - x_label (Horizontal axis label): required, text, 1 to 80 characters
 - y_label (Vertical axis label): required, text, 1 to 80 characters
-- source (Bound source): optional, bound source { source: required, a name that the page gives; columns: required, list of column names, 1 to 64 items, all different; view: optional, object { sort: optional, { column; order: ascending or descending }; filter: optional, { column; one of equals, not-equals, one-of, at-least, at-most, contains } or a list of 1 to 8 of them; page: optional, { size: 1 to 100; index: 0 or more } } }
+- source (Bound source): optional, bound source { source: required, a name that the page gives; columns: required, list of column names, 1 to 64 items, all different; view: optional, object { sort: optional, { column; order: ascending or descending }; filter: optional, { column; exactly one of equals, not-equals, at-least, at-most, contains with a value, or one-of with a list of 1 to 20 values } or a list of 1 to 8 of them (value: text of at most 200 characters, number, true or false); page: optional, { size: 1 to 100; index: 0 to 10000 } } }
 - labels (Series labels): optional, list of text (1 to 80 characters), at most 6 items
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 Give exactly one of series or source.
-Give labels only with source: one item for each of its columns, but not for the first one.
+With source, labels is required: one item for each of its columns after the first, and at least 2 columns. Without source, do not give labels.
 
 chart-series 1.0.0
 A named series in a chart. Values follow the category order. The chart checks that the value count equals the category count.
@@ -518,7 +518,7 @@ A grid with typed cells. The status gives the reason for a wait. With no receipt
 - label: required, text, 1 to 120 characters
 - columns: required, list of fills of data-grid-column, at most 30 items
 - rows: optional, list of fills of data-grid-row, at most 200 items
-- source (Bound source): optional, bound source { source: required, a name that the page gives; columns: required, list of column names, 1 to 64 items, all different; view: optional, object { sort: optional, { column; order: ascending or descending }; filter: optional, { column; one of equals, not-equals, one-of, at-least, at-most, contains } or a list of 1 to 8 of them; group: optional, { column; collapsed: optional, list of group values }; page: optional, { size: 1 to 100; index: 0 or more }; expand: optional, { key: the key of a row } } }
+- source (Bound source): optional, bound source { source: required, a name that the page gives; columns: required, list of column names, 1 to 64 items, all different; view: optional, object { sort: optional, { column; order: ascending or descending }; filter: optional, { column; exactly one of equals, not-equals, at-least, at-most, contains with a value, or one-of with a list of 1 to 20 values } or a list of 1 to 8 of them (value: text of at most 200 characters, number, true or false); group: optional, { column; collapsed: optional, list of group values, at most 10000 items, all different (value: text of at most 10000 characters, number, true or false, null) }; page: optional, { size: 1 to 100; index: 0 to 10000 }; expand: optional, { key: the key of a row (value: text of at most 10000 characters, number, true or false) } } }
 - follow_up (Follow-up action): optional, object { followUp: required, an id that the page gives; label: required, text, 1 to 80 characters }
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 Give exactly one of rows or source.
