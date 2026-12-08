@@ -8,7 +8,7 @@ Let a person renew Tide tables and see the result when the service returns a rec
 
 An [action](../../../docs/book/glossary.md#action) calls a [tool](../../../docs/book/glossary.md#tool), a named operation. The page gives the button an [action binding](../../../docs/book/glossary.md#action-binding) with the tool, the label and the [arguments](../../../docs/book/glossary.md#arguments) that identify the loan. The kit shows [Pending](../../../docs/book/glossary.md#pending) while it waits. It shows [Done](../../../docs/book/glossary.md#done) after it accepts a [receipt](../../../docs/book/glossary.md#receipt) that reports success.
 
-The [idempotency key](../../../docs/book/glossary.md#idempotency-key) identifies one renewal across its attempts. If the service renews the loan and its reply gets lost, the service can use the same key on a retry to find the first receipt. This protects the loan from a second renewal for the same request.
+The kit makes an [idempotency key](../../../docs/book/glossary.md#idempotency-key) for each new renewal request and keeps it on a retry. If the service renews the loan and its reply gets lost, it can use the same key to find the first receipt and avoid a second renewal. If a receipt includes `key`, the kit checks that it matches the request key.
 
 Read more in [A button with a binding](../../../docs/book/09-a-button-with-a-binding.md) and [Receipts and retry](../../../docs/book/10-receipts-and-retry.md).
 
@@ -31,7 +31,7 @@ In the module script, replace the import of `defineThread` from `mugham` with th
 import { defineThread, mount, onAction } from 'mugham';
 ```
 
-At the end of the module script, before the closing script tag, mount the action button. `mount` creates the component and gives it a fill made from the label. The page supplies the tool and the loan ID in the separate binding.
+At the end of the module script, before the closing script tag, mount the action button. The fill gives the text to show. The binding gives the tool, the loan ID and the label that the page permits for the tool. The kit checks that the two labels match.
 
 <!-- source: index.html -->
 ```js
@@ -70,7 +70,7 @@ Save and reload. Under **Renew Tide tables**, select **Renew**. The action shows
 
 ## Break it
 
-In the first `mount` call, replace the fill data `{ label: 'Renew' }` with `{ label: 'Renew', tool: 'loan.renew' }`. Keep the binding as it is. Save and reload. The fill contract has no tool field, so the kit refuses the button.
+In the `mount` call, replace the fill data `{ label: 'Renew' }` with `{ label: 'Renew', tool: 'loan.renew' }`. Keep the binding as it is. Save and reload. The fill contract has no tool field, so the kit refuses the button.
 
 ```text
 This content did not show because it did not match the rules of the application.

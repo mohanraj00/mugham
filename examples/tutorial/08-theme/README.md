@@ -19,7 +19,7 @@ At the top of `loan-desk.html`, replace `<html lang="en">` with this line. The [
 <html lang="en" data-mu-mode="light">
 ```
 
-Add this style block immediately before `</head>`. Put it after the starter's stylesheet and import map. The first rule sets two backgrounds for the light page. The second sets the spacing for the suggestions section only. The grid of suggestions and the kit's cards in that section both use the new gap.
+Add this style block immediately before `</head>`. Put it after the starter's stylesheet and import map. The first rule sets two backgrounds for the light page. The surface color sets the card background, and `surface()` in step 7 sets up the region. The second rule sets `--mu-space-2` for the suggestions section only. Its default is `0.5rem`. The grid and the cards in that section both use the new gap.
 
 <!-- source: index.html -->
 ```html

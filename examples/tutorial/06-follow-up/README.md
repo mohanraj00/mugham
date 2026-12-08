@@ -19,7 +19,7 @@ In the module script of `loan-desk.html`, replace the line that imports from `mu
 import { bindFollowUp, bindSource, defineThread, mount, onAction } from 'mugham';
 ```
 
-Add the binding immediately before `mount('table', {`. The table uses it to check the row control. The thread uses the same binding to make the message. The listener passes the request from the register to the thread only when the kit sends the event for a person's press.
+Add the binding immediately before `mount('table', {`. A follow-up binding applies to the element and the content in it. The table uses the register's binding to check the row control. The thread uses its binding to make the message. The kit checks the **Ask** click and sends `mu-follow-up` only for a person's click. A script call to `click()` sends no follow-up. The listener passes the event details to the thread.
 
 <!-- source: index.html -->
 ```js
@@ -40,7 +40,7 @@ Set the checkpoint button's `data-checkpoint` to `6` and its text to **Check ste
 
 ## Expected result
 
-Save and reload. In the register, select **Ask** on the Tide tables row. On a narrow screen, scroll across the table to reach the button. Scroll up to **Loan conversation**. The last message shows **Follow-up** and **Person**, followed by `Explain the loan for Tide tables.`. The thread marks **Tide tables** as the title from the row.
+Save and reload. In the register, select **Ask** on the Tide tables row. On a narrow screen, scroll across the table to reach the button. Scroll up to **Loan conversation**. The thread sets the writer to **Person** for each follow-up and uses **Follow-up** as the heading. It shows `Explain the loan for Tide tables.` and marks **Tide tables** as the title from the row. This page sends no reply.
 
 ## Break it
 

@@ -48,7 +48,7 @@ bindSource(register, 'loans', {
 });
 ```
 
-After the binding, mount the table. The first `columns` list gives the headings, in the same order as the column names in `source.columns`. The view starts with the earliest date and two rows on page 1. The index `0` means the first page. The table supplies the sort and page controls.
+After the binding, mount the table. The first `columns` list gives the headings, in the same order as the column names in `source.columns`. The view starts with the earliest date and two rows on page 1. The index `0` means the first page. The table supplies the sort and page controls. The table needs an author, and `actor: helper` tells the kit to show Loan helper. The action button in step 4 has no author field in its contract.
 
 <!-- source: index.html -->
 ```js

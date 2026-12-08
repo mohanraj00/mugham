@@ -42,7 +42,7 @@ mount('action-button', { label: 'Renew River maps' }, {
 });
 ```
 
-After that code, open the queue. Use the reader's ID as its principal. The memory store belongs to this page, so this fixture does not need a lock across pages. The fixture starts offline and gives the queue its own clock. The send function supplies the River maps receipt when the queue sends a request. `queueActions` connects the new button to this queue.
+After that code, open the queue. Use the reader's ID as its principal. A lock keeps two pages that share a store from sending the same queued request at the same time. This memory store belongs to one page, so it needs no lock. The fixture starts offline and gives the queue its own clock. The send function supplies the River maps receipt. Its `key` field is optional because the queue adds the request key before it returns the receipt. `queueActions` connects the new button to this queue.
 
 <!-- source: index.html -->
 ```js

@@ -6,7 +6,7 @@ Let a person show a list of suggestions that fits the rules of one region.
 
 ## Concept
 
-A [region](../../../docs/book/glossary.md#region) is a named part of the page. At the [Arrange](../../../docs/book/glossary.md#arrange) level, an answer can choose permitted items and their order there. The page sets a [policy](../../../docs/book/glossary.md#policy) for the region. The kit checks the whole list before it changes the region. A refusal keeps the earlier content in place.
+A [region](../../../docs/book/glossary.md#region) is a named part of the page. A level sets what an answer can control on the page. At the [Arrange](../../../docs/book/glossary.md#arrange) level, an answer can choose permitted items and their order in the region. The page sets a [policy](../../../docs/book/glossary.md#policy) for the region. The kit checks the whole list before it changes the region. A refusal keeps the earlier content in place.
 
 Read more in [Fill, Arrange and Compose](../../../docs/book/16-fill-arrange-and-compose.md) and [A policy for the answer area](../../../docs/book/17-a-policy-for-the-answer-area.md).
 
