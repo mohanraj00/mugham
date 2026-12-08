@@ -19,6 +19,7 @@ check:
 	$(NODE) tests/browser/cited-answer.mjs
 	$(NODE) tests/browser/quickstart.mjs
 	$(NODE) tests/browser/one-file.mjs
+	$(NODE) tests/browser/tutorial.mjs
 	$(NODE) tests/browser/token-alias.mjs
 	$(NODE) tests/browser/phone-queue.mjs
 	$(NODE) tests/browser/media-modes.mjs
