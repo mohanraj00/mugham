@@ -1,6 +1,6 @@
 # Adaptive screens
 
-Release: v1.2.1
+Release: v1.3.0
 
 This guide is for an application author. A model can show an answer as a screen of kit components. The page sets the bounds in code, and the kit checks each answer of the model against these bounds before it shows any part of it. The [tree contract](../contracts/tree.md) gives the rules. This guide tells you how to use them together.
 

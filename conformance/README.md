@@ -171,7 +171,7 @@ These rules apply to the command:
 - Add a case to the file of its kind, with a `since` key that names the next release. Add an envelope case in `v1/envelope/generate.py`, then run `python3 -B conformance/v1/envelope/generate.py --write`.
 - Do not change the expected result of an earlier case, apart from a security fix.
 - After each change of a file of the set, write the manifest again: `python3 -B conformance/run.py --write-manifest`. `tests/test_conformance.py` and `tools/build.py` fail if the manifest is not current.
-- The manifest names the release that the set goes out with. To change it, give the release: `python3 -B conformance/run.py --write-manifest 1.2.1`. When you prepare a release, give the manifest the version of that release. The release workflow stops if the manifest names a different release than the tag.
+- The manifest names the release that the set goes out with. To change it, give the release: `python3 -B conformance/run.py --write-manifest 1.3.0`. When you prepare a release, give the manifest the version of that release. The release workflow stops if the manifest names a different release than the tag.
 - A new part, token, export, validation code or text key changes a snapshot in `v1/surface/`. Run `python3 -B tools/surface.py --write`, then write the manifest again.
 - A change of a catalog contract changes `v1/catalog/resolved.json`. Thus it changes this folder, and it is a level 1 change.
 - `make check` runs the set against the kit and against the Python validator. `tools/build.py` writes the conformance archive, and the byte check covers it.

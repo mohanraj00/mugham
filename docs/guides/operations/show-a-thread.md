@@ -1,6 +1,6 @@
 # Show a thread
 
-Release: v1.2.1
+Release: v1.3.0
 
 ## Purpose
 

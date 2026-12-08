@@ -1,6 +1,6 @@
 # Guides
 
-Release: v1.2.1
+Release: v1.3.0
 
 If you are new to the kit, start with the [book](../book/README.md) and build the loan desk one step at a time. Use the [operation pages](#operations) as the API reference.
 
