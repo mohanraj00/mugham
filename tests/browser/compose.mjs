@@ -1,0 +1,154 @@
+#!/usr/bin/env node
+// The browser check of surface.compose and of examples/screens/composed-answer.html (mohanraj00/mugham#315). Expected
+// results come from docs/contracts/tree.md, "Compose". The first part runs the functions of compose-page.js on a blank
+// page. The second part uses the example with real mouse and key events, at 1000 px and at 375 px.
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { evaluate, newPage, open, pageRules, serve, sleep, startChrome } from '../../tools/browser_check.mjs';
+import { waitFor } from './wait.js';
+
+const BLANK = 'tests/browser/arrange.html';
+const PAGE = 'examples/screens/composed-answer.html';
+const CASES = JSON.parse(readFileSync(new URL('../../conformance/v1/compose/composes.json', import.meta.url), 'utf8'));
+const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+
+// The state of a control of the example and the size of the page. find is the text of an expression.
+const control = (find) => `(() => {
+  const node = ${find};
+  if (!node) return null;
+  const box = node.getBoundingClientRect();
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  let hit = document.elementFromPoint(x, y);
+  while (hit?.shadowRoot?.elementFromPoint(x, y) && hit.shadowRoot.elementFromPoint(x, y) !== hit) hit = hit.shadowRoot.elementFromPoint(x, y);
+  return { x, y, hit: hit === node || node.contains(hit), hover: node.matches(':hover'), focus: node.matches(':focus-visible'),
+    outline: getComputedStyle(node).outlineStyle, inside: box.left >= 0 && box.right <= innerWidth && box.height >= 24,
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+})()`;
+const AREA = `document.querySelector('[data-mu-region="answer"]')`;
+const SOURCES = `(() => { const node = document.querySelector('[data-mu-fixed="sources"]');
+  return { text: node.textContent.trim().replace(/\\s+/g, ' '), visible: node.checkVisibility() && node.getBoundingClientRect().height > 0 }; })()`;
+
+async function main() {
+  const steps = [];
+  const problems = [];
+  const step = (name, ok, detail) => steps.push({ step: name, ok: Boolean(ok), detail: ok ? undefined : detail });
+  const profile = mkdtempSync(join(tmpdir(), 'mugham-compose-'));
+  let chrome;
+  let server;
+  try {
+    server = await serve();
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const started = await startChrome(profile);
+    chrome = started.chrome;
+    const { session } = started;
+    const { sessionId } = await newPage(session);
+    session.listeners.push((message) => {
+      if (message.sessionId !== sessionId) return;
+      if (message.method === 'Runtime.exceptionThrown') problems.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
+      if (message.method === 'Log.entryAdded' && message.params.entry.level === 'error') problems.push(message.params.entry.text);
+    });
+    for (const method of ['Page.enable', 'Runtime.enable', 'Log.enable']) await session.send(method, {}, sessionId);
+    await session.send('Emulation.setFocusEmulationEnabled', { enabled: true }, sessionId);
+    const run = (expression) => evaluate(session, sessionId, expression);
+    const call = (name, argument = null) => run(`import('/tests/browser/compose-page.js').then((page) => page.${name}(${JSON.stringify(argument)}))`);
+    await open(session, sessionId, `${base}/${BLANK}`, problems);
+
+    const cases = await call('cases', { surface: CASES.surface, cases: CASES.cases });
+    const wrong = cases.filter((item) => item.first || !equal(item.page, item.expected) || !equal(item.noPage, item.expected)
+      || !item.fixed || !item.area || item.refused.length);
+    step('each conformance case has the same codes with and with no page, and no tree changes the fixed region', cases.length >= 50 && !wrong.length, wrong);
+
+    const kept = await call('identity');
+    step('a node keeps its element at the same path, and an action also at a different path', !kept.errors.length && kept.collapsed === 'collapsed'
+      && kept.same && kept.done === 'done' && kept.sent === 1 && equal(kept.moved, { layout: true, card: true, action: true }) && kept.path
+      && equal(kept.slots, ['one', 'two']) && kept.selected && kept.renamed && kept.order === 'mu-stack', kept);
+
+    const bound = await call('boundValues');
+    step('a bound field keeps its node by name, and a new surface with a new value makes new nodes', !bound.errors.length && bound.kept && bound.fresh
+      && equal(bound.older, ['(compose): a newer surface replaces this surface, so it cannot compose an area']) && bound.value === '75.00', bound);
+    step('a layout label shows as marked model text only in a surface with bound values', bound.caption === 'Model text Answer'
+      && bound.name === 'Answer' && bound.plain, bound);
+
+    const state = await call('pageState');
+    const gone = ['(compose): the fixed region sources is not in its place'];
+    step('a busy action, a moved element and an operation of the page refuse the tree', !state.first.length && state.pending === 'pending'
+      && equal(state.busy, [['(compose)', 'page-state', '(compose): the area has a pending action or an open confirm step, and the tree does not keep it']])
+      && state.busyStays && !state.busyKept.length && state.busyMoved && equal(state.fixedGone, gone) && equal(state.fixedInside, gone)
+      && state.fixedStays && !state.back.length && equal(state.areaMoved, ['(compose): the area answer is not below the root of this surface'])
+      && equal(state.outside, [['root.children[1].action', 'duplicate-value']]) && state.fallback === 'Fallback', state);
+    step('the page elements of a surface that are not valid cause a TypeError', state.noArea === 'TypeError: surface: the area answer must have exactly one element'
+      && state.noFixed === 'TypeError: surface: the fixed region sources must have exactly one element' && state.twoFixed === state.noFixed
+      && state.fixedInArea === 'TypeError: surface: answer holds the fixed region sources'
+      && state.areaInFixed === 'TypeError: surface: the fixed region sources holds answer'
+      && state.areaInArea === 'TypeError: surface: the region answer holds the region other', state);
+
+    const late = await call('sessions');
+    step('a late tree of an old session does not show', equal(late.missing, [['page-state', '(compose): the tree does not belong to the current session']])
+      && !late.own.length && late.shown === 'mu-stack' && late.cleared === 'Fallback' && equal(late.late, ['page-state']) && late.stays === 'Fallback'
+      && !late.next.length && equal(late.ended, ['page-state']) && late.end === 'Fallback' && equal(late.kinds, ['compose', 'compose', 'compose'])
+      && late.fixed === 'SourcesLedger', late);
+
+    const key = async (name, code) => {
+      for (const type of ['rawKeyDown', 'keyUp']) await session.send('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: code }, sessionId);
+    };
+    const ask = async (index) => {
+      await run(`document.querySelectorAll('#questions button')[${index}].click()`);
+      return run(`document.getElementById('result').textContent`);
+    };
+    const usable = async (name, find, width) => {
+      await run(`${find}.scrollIntoView({ block: 'center' })`);
+      const at = await run(control(find));
+      await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y }, sessionId);
+      const hovered = await waitFor(() => run(control(find)), (value) => value.hover);
+      await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 }, sessionId);
+      await run(`${find}.focus({ focusVisible: true })`);
+      const focused = await run(control(find));
+      step(`${name} is usable on hover and on focus at ${width} px`, [at, hovered, focused].every((value) => value.inside && !value.overflow)
+        && hovered.hover && hovered.hit && focused.focus && focused.outline !== 'none', { at, hovered, focused });
+    };
+    for (const width of [1000, 375]) {
+      await session.send('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: false }, sessionId);
+      await open(session, sessionId, `${base}/${PAGE}`, problems);
+      const sources = await run(SOURCES);
+      const refused = await ask(2);
+      step(`a refused tree before the first valid tree leaves the fallback view and the sources at ${width} px`, refused.startsWith('The tree is refused. root.children[0]')
+        && (await run(`${AREA}.textContent.trim()`)).startsWith('Select a question.') && sources.visible && equal(await run(SOURCES), sources), refused);
+
+      step(`the balance shows at ${width} px`, await ask(0) === 'The answer is ready.' && equal(await run(`[...${AREA}.querySelectorAll('*')].map((node) => node.localName)`),
+        ['mu-stack', 'mu-grid', 'mu-card', 'mu-card', 'mu-action-button']), await run(`${AREA}.innerHTML`));
+      await usable('Open source', `${AREA}.querySelector('mu-card').shadowRoot.querySelector('[part="bound"] [part="open"]')`, width);
+      await usable('the action button', `${AREA}.querySelector('mu-action-button').shadowRoot.querySelector('button')`, width);
+      steps.push(...await pageRules(session, sessionId, PAGE));
+
+      const views = await ask(1);
+      const tabs = `${AREA}.querySelector('mu-tabs')`;
+      const rows = await waitFor(() => run(`${tabs}.querySelector('mu-table').shadowRoot.querySelectorAll('tbody tr').length`), (count) => count === 4);
+      step(`the tabs show the table and the chart of one source at ${width} px`, views === 'The answer is ready.' && rows === 4
+        && await run(`${tabs}.querySelector('mu-table').checkVisibility() && !${tabs}.querySelector('mu-chart').checkVisibility()`), { views, rows });
+      await usable('the first tab', `${tabs}.shadowRoot.querySelector('[role="tab"]')`, width);
+      await key('ArrowRight', 39);
+      const moved = await run(`({ selected: ${tabs}.selected, focus: ${tabs}.shadowRoot.activeElement?.textContent,
+        chart: ${tabs}.querySelector('mu-chart').checkVisibility(), table: ${tabs}.querySelector('mu-table').checkVisibility(), state: ${tabs}.querySelector('mu-chart').dataset.state })`);
+      step(`the arrow key selects the next tab at ${width} px`, moved.selected === 'chart' && moved.focus === 'Chart' && moved.chart && !moved.table
+        && moved.state === 'default', moved);
+      const before = await run(`(window.composedTabs = ${tabs}, true)`);
+      const again = await ask(2);
+      step(`a refused tree leaves the last valid tree and the sources at ${width} px`, before && again.startsWith('The tree is refused.')
+        && await run(`composedTabs === ${tabs} && composedTabs.selected === 'chart'`) && equal(await run(SOURCES), sources), again);
+      steps.push(...await pageRules(session, sessionId, PAGE));
+    }
+    for (const problem of problems) step('no page error', false, problem);
+  } catch (error) {
+    steps.push({ step: 'the check ran to the end', ok: false, detail: String(error.stack || error) });
+  } finally {
+    if (chrome) chrome.kill();
+    if (server) server.close();
+    await sleep(200);
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  }
+  const report = { passed: steps.length > 0 && steps.every((item) => item.ok), steps };
+  process.stdout.write(JSON.stringify(report, null, 2) + '\n', () => process.exit(report.passed ? 0 : 1));
+}
+
+main();

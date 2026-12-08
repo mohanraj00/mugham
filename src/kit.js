@@ -4,9 +4,9 @@ import { deliverReceipt, refuseAction } from './actions/action.js';
 import { BRAND, CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/validate.js';
 import { BOUND_CONTEXT, boundDiagnostics, contextOf, resolveBindings, valuesOf } from './render/bind.js';
-import { correctionText, errorTexts } from './render/diagnostics.js';
+import { correctionText, diagnostic, errorTexts } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
-import { areaErrors, composeDiagnostics } from './render/compose.js';
+import { LAYOUT_PARTS, areaErrors, composeDiagnostics } from './render/compose.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
 import { SOURCE_LIMITS } from './render/source.js';
 import { discardResult, onSessionChange, sessionAccepts, sessionGiven, sessionOfEvent, sessionSame, sessionShows, sessionStays, sessionToken } from './session.js';
@@ -199,6 +199,9 @@ const arranged = new WeakMap();
 const newest = new WeakMap();
 // The default content of the page in each region element: the nodes that no arrange fill made.
 const defaults = new WeakMap();
+// The tree that a compose fill made in each area element: { owner, nodes }. nodes maps the path of each node to its
+// { element, key }.
+const trees = new WeakMap();
 const BUSY = new Set(['pending', 'confirm']);
 
 // The reuse key of an arrange item: the item as a stable text, with the version of each fill as its version key.
@@ -226,14 +229,16 @@ const isKitElement = (element) => element.constructor?.[BRAND] === true && eleme
 // Returns true if node, or an element below it at any depth, is busy: an action that is pending or that waits
 // for a confirm step. Only a control that the kit made counts: an element of the kit with a fill, or an element
 // in the shadow root of such an element, for example a decision row of an approval queue. Thus a data-state in
-// page markup does not count. The walk also goes into the open shadow root of each element.
-function hasBusy(node) {
+// page markup does not count. The walk also goes into the open shadow root of each element. It does not go into an
+// element of kept.
+function hasBusy(node, kept = []) {
   if (node.nodeType !== 1) return false;
   const roots = [[node, false]];
   while (roots.length) {
     const [root, inKit] = roots.pop();
     const elements = root === node ? [node, ...node.querySelectorAll('*')] : [...root.querySelectorAll('*')];
     for (const element of elements) {
+      if (kept.some((each) => each.contains(element))) continue;
       const kit = isKitElement(element);
       if ((kit || inKit) && BUSY.has(element.dataset?.state)) return true;
       if (element.shadowRoot) roots.push([element.shadowRoot, kit]);
@@ -251,16 +256,14 @@ function elementOperation(element) {
 }
 
 // The operations of the bound action elements below root that stay on the page after a fill of place: each
-// element outside place, and each element in a node of place that the fill keeps. A kept node with its own
+// element outside place, and each element in kept, the nodes of place that the fill keeps. A kept node with its own
 // binding is the element of its item, so it does not count. The walk does not go into an action element, because
 // its controls belong to its own action.
 function stayingOperations(root, place, kept) {
   const found = new Set();
   const walk = (node) => {
     if (node === place) {
-      for (const child of place.children) {
-        if (kept.includes(child) && elementOperation(child) === null) walk(child);
-      }
+      for (const child of kept) if (elementOperation(child) === null) walk(child);
       return;
     }
     const operation = elementOperation(node);
@@ -276,17 +279,64 @@ function stayingOperations(root, place, kept) {
   return found;
 }
 
+// Put nodes in parent in their order, and remove each other child. A node that is already in its place does not move,
+// so it keeps its open confirm step. Returns false, with no further change, when stays gives false.
+function placeNodes(parent, nodes, stays) {
+  for (const node of [...parent.childNodes]) if (!nodes.includes(node)) node.remove();
+  let next = parent.firstChild;
+  for (const node of nodes) {
+    if (!stays()) return false;
+    if (node === next) next = next.nextSibling;
+    else parent.insertBefore(node, next);
+  }
+  return true;
+}
+
+// The nodes of a checked tree, each parent before its children: { path, item, children, slot, key }. item is the node
+// without its children, and children is null for a leaf. slot is the name of the tab that shows the node.
+function treeEntries(root) {
+  const entries = [];
+  const walk = ({ children, ...item }, path, slot) => {
+    const entry = { path, item, children: null, slot, key: itemKey(item) };
+    entries.push(entry);
+    if (LAYOUT_PARTS.includes(item.component)) {
+      entry.children = children.map((child, index) => walk(child, `${path}.children[${index}]`,
+        item.component === 'tabs' ? item.data.tabs[index].name : ''));
+    }
+    return entry;
+  };
+  walk(root, 'root', '');
+  return entries;
+}
+
+// Find the one element of each fixed region. A tree replaces the content of an area, so no fixed region is in a region
+// or an area, and no region or area is in a fixed region.
+function fixedPlaces(root, names, places) {
+  const all = [...root.querySelectorAll('[data-mu-fixed]')];
+  return new Map(names.map((name) => {
+    const found = all.filter((each) => each.dataset.muFixed === name);
+    if (found.length !== 1) throw new TypeError(`surface: the fixed region ${name} must have exactly one element`);
+    for (const [other, place] of places) {
+      if (place.contains(found[0])) throw new TypeError(`surface: ${other} holds the fixed region ${name}`);
+      if (found[0].contains(place)) throw new TypeError(`surface: the fixed region ${name} holds ${other}`);
+    }
+    return [name, found[0]];
+  }));
+}
+
 // Declare the regions of a surface below root. Each region is the element with the attribute data-mu-region and
 // the name of the region. Its children are the default content of the page. surface.arrange(value) checks an
 // arrange fill. With no error, it puts the items in the region in their order. With an error, the region keeps
 // its earlier content. Returns the list of errors.
+// A compose area is also an element with data-mu-region. surface.compose(value) checks a compose tree and shows it in
+// its area. A fixed region is the element with data-mu-fixed and its name. No tree changes it.
 export function surface(root, declaration) {
   if (typeof root?.querySelectorAll !== 'function') throw new TypeError('surface: root must be an element');
   const bounds = declarationOf(declaration);
   const places = new Map();
-  for (const { name } of bounds.regions) {
+  for (const [kind, { name }] of [...bounds.regions.map((each) => ['region', each]), ...bounds.compose.map((each) => ['area', each])]) {
     const found = [...root.querySelectorAll('[data-mu-region]')].filter((each) => each.dataset.muRegion === name);
-    if (found.length !== 1) throw new TypeError(`surface: the region ${name} must have exactly one element`);
+    if (found.length !== 1) throw new TypeError(`surface: the ${kind} ${name} must have exactly one element`);
     places.set(name, found[0]);
   }
   // A fill of a region removes its earlier content. Thus a region element cannot hold another region element,
@@ -295,6 +345,7 @@ export function surface(root, declaration) {
     const inner = place.querySelector('[data-mu-region]');
     if (inner) throw new TypeError(`surface: the region ${name} holds the region ${String(inner.dataset.muRegion).slice(0, 40)}`);
   }
+  const fixed = fixedPlaces(root, bounds.fixed, places);
   // The identity of this surface. A second surface() over the same root can bind an action id again with a
   // different binding or actor. Thus an arrange fill keeps only the elements that this surface made.
   const owner = {};
@@ -320,8 +371,23 @@ export function surface(root, declaration) {
       return () => place.replaceChildren(...kept);
     }, clear);
   }
+  // The reason why this surface cannot change the place with the name now, or null. kind is region or area.
+  const blocked = (name, kind, work) => {
+    const place = places.get(name);
+    // A model response for an older surface can come late. It cannot use the bindings of that surface.
+    if (newest.get(root) !== owner || newest.get(place) !== owner) {
+      return `a newer surface replaces this surface, so it cannot ${work}`;
+    }
+    if (bounds.values && !sessionSame(place, given.get(name))) {
+      return 'the values of this surface belong to an earlier session, so call surface again';
+    }
+    // Page code can move a region element. A region outside the root of this surface is not a region of it.
+    return !root.contains(place) || place.dataset.muRegion !== name
+      ? `the ${kind} ${name} is not below the root of this surface` : null;
+  };
   return Object.freeze({
     regions: Object.freeze(bounds.regions.map(({ name }) => name)),
+    areas: Object.freeze(bounds.compose.map(({ name }) => name)),
     // With a session bound above the region, give the session value of the call that asked for the fill as
     // options.session. A fill with a missing or a different value is refused, and the regions do not change.
     arrange(value, options) {
@@ -335,17 +401,8 @@ export function surface(root, declaration) {
       const errors = arrangeErrors(value, bounds, CONTRACTS);
       if (errors.length) return errors;
       const place = places.get(value.arrange);
-      // A model response for an older surface can come late. It cannot use the bindings of that surface.
-      if (newest.get(root) !== owner || newest.get(place) !== owner) {
-        return ['(arrange): a newer surface replaces this surface, so it cannot arrange a region'];
-      }
-      if (bounds.values && !sessionSame(place, given.get(value.arrange))) {
-        return ['(arrange): the values of this surface belong to an earlier session, so call surface again'];
-      }
-      // Page code can move a region element. A region outside the root of this surface is not a region of it.
-      if (!root.contains(place) || place.dataset.muRegion !== value.arrange) {
-        return [`(arrange): the region ${value.arrange} is not below the root of this surface`];
-      }
+      const block = blocked(value.arrange, 'region', 'arrange a region');
+      if (block) return [`(arrange): ${block}`];
       // An element that an earlier arrange fill made keeps its node if the new fill has the same item. Thus it
       // keeps the state that a person or the page gave it: the idempotency key of an action, an open confirm
       // step, a receipt, the confirmed values of a data grid or a collapsed card.
@@ -395,17 +452,88 @@ export function surface(root, declaration) {
         return [`(arrange): ${error.message}`];
       }
       if (errors.length) return errors;
-      // Remove the earlier content that the fill does not keep, then put each item in its order. A kept element
-      // that is already in its place does not move, so it keeps its open confirm step.
-      for (const node of [...place.childNodes]) if (!nodes.includes(node)) node.remove();
-      let next = place.firstChild;
-      for (const node of nodes) {
-        if (!sessionStays(place, session)) return late();
-        if (node === next) next = next.nextSibling;
-        else place.insertBefore(node, next);
-      }
       // The code of a page component can change the session during the mount or the connect.
-      return sessionStays(place, session) ? [] : late();
+      const stays = () => sessionStays(place, session);
+      return placeNodes(place, nodes, stays) && stays() ? [] : late();
+    },
+    // Check a compose tree { compose, root } and show it in its area. The kit shows no part of a refused tree. Returns a
+    // list of errors { path, code, message }, as validateCompose does. Give options.session as for arrange.
+    compose(value, options) {
+      const target = places.get(value?.compose) ?? root;
+      // The one place that sets what the area shows after a refused tree: its earlier content.
+      const refused = (errors) => errors;
+      const pageState = (detail) => [diagnostic('(compose)', 'page-state', detail)];
+      const late = () => {
+        discardResult(target, null, 'compose');
+        return pageState('the tree does not belong to the current session');
+      };
+      if (!sessionAccepts(target, options?.session)) return late();
+      const session = sessionToken(target);
+      const errors = composeDiagnostics(value, bounds, CONTRACTS);
+      if (errors.length) return refused(errors);
+      const place = places.get(value.compose);
+      const block = blocked(value.compose, 'area', 'compose an area');
+      if (block) return pageState(block);
+      for (const [name, element] of fixed) {
+        if (!root.contains(element) || element.dataset.muFixed !== name || place.contains(element)) {
+          return pageState(`the fixed region ${name} is not in its place`);
+        }
+      }
+      // A node keeps its element and its state if the earlier tree of this surface has the same node at the same path.
+      // An action keeps its element also at a different path. A new element would have a new idempotency key, so a
+      // person could send a completed action again.
+      const entries = treeEntries(value.root);
+      const earlier = trees.get(place)?.owner === owner ? trees.get(place).nodes : new Map();
+      for (const entry of entries) {
+        const found = earlier.get(entry.path)?.key === entry.key ? earlier.get(entry.path)
+          : entry.item.action !== undefined && [...earlier.values()].find(({ key }) => key === entry.key);
+        if (found && place.contains(found.element)) entry.element = found.element;
+      }
+      const kept = entries.filter(({ element, children }) => element && !children).map(({ element }) => element);
+      if ([...place.childNodes].some((node) => hasBusy(node, kept))) {
+        return pageState('the area has a pending action or an open confirm step, and the tree does not keep it');
+      }
+      const staying = stayingOperations(root, place, kept);
+      for (const { path, item: { action }, element } of entries) {
+        if (action === undefined || element) continue;
+        const { tool, arguments: args } = bounds.actions[action];
+        if (staying.has(operationOf(tool, args))) {
+          errors.push(diagnostic(path + '.action', 'duplicate-value', `an element outside this tree already has the action ${action}`));
+        }
+      }
+      if (errors.length) return refused(errors);
+      // As for arrange, the kit fills each new element in a container that is not on the page.
+      const holder = document.createElement('div');
+      const { bound } = bounds.compose.find(({ name }) => name === value.compose);
+      const context = bounds.values ? Object.freeze({ values: bounds.values, bound }) : null;
+      try {
+        for (const entry of entries) {
+          if (entry.element) continue;
+          const { action, component, version, data, slots } = entry.item;
+          const element = mountFill(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
+            ...(action === undefined ? {} : { action: bounds.actions[action] }) }, context);
+          arranged.set(element, { owner, key: entry.key });
+          entry.element = element;
+          if (element.dataset.state !== 'refused') continue;
+          const shown = context ? resolveBindings({ component, version, data }, CONTRACTS, context).fill.data : data;
+          const own = typeof element.check === 'function' ? element.check(shown) : [];
+          for (const error of own.length ? own : [': the component refused the fill']) {
+            const [field, ...detail] = error.split(': ');
+            errors.push(diagnostic(field ? `${entry.path}.${field}` : entry.path, 'not-allowed-value', detail.join(': ')));
+          }
+        }
+      } catch (error) {
+        return pageState(error.message);
+      }
+      if (errors.length) return refused(errors);
+      // Put the children in each layout part, the inner parts first. Then the root takes the place of the earlier content.
+      const stays = () => sessionStays(place, session);
+      for (const { element, slot } of entries) if (element.slot !== slot) element.slot = slot;
+      for (const { element, children } of entries.toReversed()) {
+        if (children && !placeNodes(element, children.map((child) => child.element), stays)) return late();
+      }
+      trees.set(place, { owner, nodes: new Map(entries.map(({ path, key, element }) => [path, { key, element }])) });
+      return placeNodes(place, [entries[0].element], stays) && stays() ? [] : late();
     },
   });
 }
