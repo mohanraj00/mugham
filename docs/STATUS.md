@@ -1,6 +1,14 @@
 # Status
 
-2026-12-08. Release 1.3.0 is ready for the owner to tag. The v1.3 scope is complete. Release 1.3.0 is a minor release. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 1.2.1 to release 1.3.0, from release 1.2.0 to release 1.2.1, from release 1.1.0 to release 1.2.0, from release 1.0.0 to release 1.1.0 and from release 0.9.0 to release 1.0.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
+2026-12-15. Release 1.4.0 is ready for the owner to tag. The v1.4 scope is complete. Release 1.4.0 is a minor release. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 1.3.0 to release 1.4.0, from release 1.2.1 to release 1.3.0, from release 1.2.0 to release 1.2.1, from release 1.1.0 to release 1.2.0, from release 1.0.0 to release 1.1.0 and from release 0.9.0 to release 1.0.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
+
+## In release 1.4.0
+
+- Typed form fields: `quantity-field` for a money amount, a percent or an amount with a unit, as exact decimal text, and `yes-no-field`. Each can permit the answer "I do not know". "Not answered", "I do not know", "no" and zero stay four different values in the request, the typed edit, the offline queue, the receipt and the replay (#347).
+- Record version `2` of the offline queue, for a record with a typed value (#347).
+- A repeated group of fields, `field-group`, with a stable ID for each item and one typed edit for each addition, change and removal (#348).
+- The parsed view of a quantity field: the field shows the amount as the kit reads it, before the send (#373).
+- 56 conformance cases of the kind `record` with `since` `1.4.0`, and the examples `examples/forms/room.html` and `examples/forms/club.html`.
 
 ## In release 1.3.0
 
@@ -128,7 +136,8 @@ The GitHub milestones hold the issues of each release.
 | v1.2 | A producer record, Arrange of a region inside page bounds, bound data sources, follow-ups from components, design rules and theme packs, composition cases, one example server with a guided tour and guides for adaptive screens and design. Complete, in release 1.2.0 |
 | v1.2.1 | Host options for the cited answer example. Complete, in release 1.2.1 |
 | v1.3 | The one-file kit, error codes, bound values, Compose, a model brief, a session change, a replay record, group and expand, a locale, and the book, the tutorial and the prompt cookbook. Complete, in release 1.3.0 |
+| v1.4 | Form fields for money, percent and units, an answer for an unknown value, a group of fields that repeats and the parsed view of an amount. Complete, in release 1.4.0 |
 
 ## Next
 
-1. The owner tags release 1.3.0.
+1. The owner tags release 1.4.0.

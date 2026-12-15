@@ -1,6 +1,36 @@
 # Upgrade guide
 
-This guide has five parts. The first part is for a consumer that uses release 1.2.1. The second part is for a consumer that uses release 1.2.0. The third part is for a consumer that uses release 1.1.0. The fourth part is for an application, an adapter or a service dashboard that uses release 1.0.0. The fifth part is for a consumer that uses release 0.9.0. Do the parts from your release up. For example, from release 1.1.0, do the third part, then the second part, then the first part. The [compatibility statement](COMPATIBILITY.md) tells which items are stable.
+This guide has six parts. The first part is for a consumer that uses release 1.3.0. The second part is for a consumer that uses release 1.2.1. The third part is for a consumer that uses release 1.2.0. The fourth part is for a consumer that uses release 1.1.0. The fifth part is for an application, an adapter or a service dashboard that uses release 1.0.0. The sixth part is for a consumer that uses release 0.9.0. Do the parts from your release up. For example, from release 1.2.0, do the third part, then the second part, then the first part. The [compatibility statement](COMPATIBILITY.md) tells which items are stable.
+
+## Upgrade from release 1.3.0 to release 1.4.0
+
+Release 1.4.0 is a minor release. It removes no stable item of release 1.3.0, and it changes no stable shape. A page that uses the kit as the docs say needs no change. The steps below tell what to check. Each step says if it is necessary.
+
+### 1. Check the list of files of your service worker
+
+If your service worker has its own list of kit files, add the new files that your modules import: `src/offline/typed-value.js`, `src/primitives/amount.js`, `src/primitives/field-group.js` and `src/primitives/typed-fields.js`. Also change `version` in `mughamOffline.serve`, so that the new worker fills a new cache. If you use the one-file kit or have no such list, change only `version`.
+
+### 2. Do not go back to release 1.3.0 with typed actions in the queue
+
+This step is necessary only if your page uses the offline queue and a typed field or a repeated group. The queue keeps an action with a typed value as a version 2 record. A kit of release 1.3.0 does not read version 2. It shows the record as unreadable and does not send it. Thus give each page of your origin release 1.4.0 at the same time. If you must go back to release 1.3.0, first let the queue send each waiting action.
+
+### 3. Ask for an amount or a yes or no answer (optional)
+
+Add a `quantity-field` or a `yes-no-field` to an editable form. Give the kind, the currency or the unit and the decimals of each amount in the binding key `quantities`. To permit the answer "I do not know", give its text in the binding key `unknown`. Change your service so that it reads the typed values of the [catalog rules](../catalog/README.md#typed-values). An amount is a decimal text, not a number. Keep "not answered", "I do not know", `false` and `"0"` as four different values.
+
+### 4. Ask for a list of items (optional)
+
+Add a `field-group` to an editable form, and declare it in the binding key `groups` with its item label, its limits and its fields. Change your service so that it reads the group value and the edits of each item, with the keys `item`, `member` and `op` ([repeated groups](../catalog/README.md#repeated-groups)). An item keeps its ID when the person changes it or another item.
+
+### 5. Check the look of a quantity field (optional)
+
+A quantity field shows the amount as the kit reads it, below the input, in the part `parsed`. If your theme styles the parts of a field, check this part. The [theme guide](guides/theme.md) lists it.
+
+### 6. Run the conformance set
+
+The manifest names release `1.4.0`. Update the kit and the conformance set together. The new cases have `since` `1.4.0`. To run only the cases of release 1.3.0 and the earlier releases, give `--since 1.3.0`. A kit of release 1.3.0 fails 17 of the new cases, because it does not read version 2. With `--since 1.3.0`, it passes.
+
+For a second validator, add record version 2 to the kind `record`: the typed values in `arguments`, in `old_value` and in `new_value`, and the edits of a repeated group. If your validator does not have it, give `--since 1.3.0`.
 
 ## Upgrade from release 1.2.1 to release 1.3.0
 

@@ -57,6 +57,19 @@ A major release is necessary for these changes:
 
 A security fix can refuse an input that the kit accepted before. It can come in a patch release or a minor release. The changelog lists it under `Security`, with the steps for a consumer.
 
+## Release 1.4.0
+
+Release 1.4.0 is a minor release. It removes no stable item and gives no stable item a new name. It changes no value of `catalog/schema/defaults.json`, no `guardrail` value of an earlier part and no refusal text of a page with no locale. This list gives each change of the release.
+
+- **The typed fields.** The components `quantity-field` and `yes-no-field`, their parts, the binding keys `quantities` and `unknown`, and the typed values of the [catalog rules](../catalog/README.md#typed-values) are stable. Compatible: a minor release can add a component, a declared part and a binding key. A form with no typed field gives the same requests and the same edits as in release 1.3.0. The contract `form-line` has the version `1.1.0`, because a line can hold the two new fields. A line with only the earlier fields shows as before.
+- **The repeated group.** The component `field-group`, its part `group-item`, the binding key `groups`, the group value and the edits of a group, with the keys `item`, `member` and `op`, are stable ([catalog rules](../catalog/README.md#repeated-groups)). Compatible: these items are new, and a form with no group does not change.
+- **The parsed view.** The part `parsed` of `quantity-field` is a new guardrail part. It shows the amount as the kit reads it. Its text comes from `Intl` and can change with the browser version. Do not compare or store it.
+- **The offline queue.** Record version `2` is new. The queue writes it only for a request with a typed value. Each other request gives a version 1 record, as in release 1.3.0. Compatible: a minor release can add a record version. A kit of release 1.3.0 does not read version 2. It shows such a record as unreadable and does not send it. The queue also refuses a field of a repeated group with a name that looks like a credential.
+- **The kit texts.** The release adds keys for the new fields. Compatible: a minor release can add a key. No earlier key, placeholder or plural type changes.
+- **The conformance set.** The manifest names release `1.4.0`. The release adds 56 cases of the kind `record`, each with `since` `1.4.0`. They check the typed values, the edits of a group and record version 2. Compatible: a minor release adds cases, and it does not change the expected result of an earlier case.
+
+The examples `examples/forms/room.html` and `examples/forms/club.html` are new and are not stable items.
+
 ## Release 1.3.0
 
 Release 1.3.0 is a minor release. It removes no stable item and gives no stable item a new name. It changes no value of `catalog/schema/defaults.json`, no `guardrail` value and no refusal text of a page with no locale. This list gives each change of the release. An experimental item is not a stable item. It can change in a minor release, and the changelog lists each change.
@@ -239,6 +252,7 @@ A more specific refusal sentence of one component is provisional.
 - The rule that each try has a new `id` and the same `key`.
 - The receipt `ok`, the optional `id`, `key`, `message` and `reference`, with at least one of `id` or `key`.
 - The typed edits `judgment`, `correction` and `override`.
+- The [typed values](../catalog/README.md#typed-values) and the edits of a [repeated group](../catalog/README.md#repeated-groups).
 - `data-state="pending"` and `data-wait` with the values `sent`, `queued` and `stalled`.
 - The events `mu-action`, `mu-action-cancel`, `mu-receipt`, `mu-edit`, `mu-open`, `mu-queue-step` and `mu-upload`, with their `detail` keys.
 - `element.receipt(...)`, `element.hold(...)`, `element.cancel(key)` and `element.patience`. A change of the default of `patience` needs a minor release and a changelog entry.
@@ -253,7 +267,7 @@ The number value of a revision is provisional. Compare two revisions only for eq
 
 ### The offline queue
 
-- The record version `1` and its required fields.
+- The record versions `1` and `2` and their required fields.
 - The rule that a stored record can hold rich text with the contract version `0.1.0`.
 - The rule for a new record version: the kit also reads each earlier record version of the same major version.
 - The send function `send(request, { signal, principal, queued })` and its results.
