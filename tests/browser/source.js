@@ -436,6 +436,20 @@ async function citeChecks() {
     && shown()[1] === 'Source: Synthetic fee schedule', panel.getAttribute('aria-label'));
   named('Source of Fee, F-02').click();
   check('cite: a second press of the same button closes the citation', panel.hidden, panel.hidden);
+  // A page change removes the row of the open citation from the view. Close source then gives the focus to the table.
+  const paged = mount('table', { label: 'Fees by page', columns: ['Item', 'Fee'], source: { source: 'fees', columns: ['item', 'fee'], view: { page: { size: 10, index: 0 } } } });
+  await wait(() => paged.dataset.state === 'default');
+  const pagedRoot = paged.shadowRoot;
+  const pagedPanel = pagedRoot.querySelector('[part="cite-panel"]');
+  [...pagedRoot.querySelectorAll('[part="cite"]')].find((button) => button.getAttribute('aria-label') === 'Source of Fee, F-01').click();
+  pagedRoot.querySelector('[part="page-next"]').click();
+  await wait(() => rows(paged)[0]?.[0] === 'Fee 11');
+  const stays = !pagedPanel.hidden;
+  pagedPanel.querySelector('[part="cite-close"]').click();
+  const group = pagedRoot.querySelector('div[part="table"]');
+  check('cite: when a view change removes the row of the open citation, Close source gives the focus to the table', stays && pagedPanel.hidden
+    && pagedRoot.activeElement === group && group.getAttribute('role') === 'group', pagedRoot.activeElement?.outerHTML?.slice(0, 80));
+  paged.remove();
 }
 
 try {

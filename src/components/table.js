@@ -259,6 +259,7 @@ export class MuTable extends MuElement {
     const panel = el('div', { part: 'cite-panel', role: 'region', tabindex: '-1', id: 'cite-panel' });
     panel.hidden = true;
     let opened = null;
+    const group = el('div', { class: 'table', role: 'group', 'aria-label': data.label, tabindex: '0', part: 'table' });
     const closeCitation = (focus) => {
       const button = opened?.button;
       opened = null;
@@ -266,7 +267,8 @@ export class MuTable extends MuElement {
       panel.replaceChildren();
       panel.removeAttribute('aria-label');
       button?.setAttribute('aria-expanded', 'false');
-      if (focus && button?.isConnected) button.focus();
+      // A view change can remove the row of the button. Then the focus goes to the table, which stays in the page.
+      if (focus) (button?.isConnected ? button : group).focus();
     };
     const showCitation = (citation, name, place) => {
       opened?.button.setAttribute('aria-expanded', 'false');
@@ -340,10 +342,10 @@ export class MuTable extends MuElement {
       empty.hidden = result.page.total > 0 || Boolean(result.groups?.length);
       setText(announcement, sort ? sorted(this.#label(sort.column), sort.order) : '');
     };
-    return [this.#source.bar, el('div', { class: 'table', role: 'group', 'aria-label': data.label, tabindex: '0', part: 'table' },
-      el('table', {}, el('caption', {}, data.label),
-        el('thead', {}, el('tr', {}, ...headers, followUp ? el('th', { scope: 'col' }, followUp.label) : null)), body),
-      panel, empty, this.#source.status, announcement,
-      el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship)))];
+    group.append(el('table', {}, el('caption', {}, data.label),
+      el('thead', {}, el('tr', {}, ...headers, followUp ? el('th', { scope: 'col' }, followUp.label) : null)), body),
+    panel, empty, this.#source.status, announcement,
+    el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship)));
+    return [this.#source.bar, group];
   }
 }
