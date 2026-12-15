@@ -9,7 +9,7 @@ import { append, references, targets } from './validate.js';
 export const LAYOUT_PARTS = Object.freeze(['stack', 'grid', 'tabs']);
 // The contracts with model content and no element of their own. Another component shows them, so they are not nodes.
 export const PART_CONTRACTS = new Set(['chart-series', 'choice-cell', 'data-grid-column', 'data-grid-row', 'date-cell',
-  'fact', 'form-line', 'form-section', 'number-cell', 'rich-code', 'rich-heading', 'rich-link', 'rich-list',
+  'fact', 'form-line', 'form-section', 'group-item', 'number-cell', 'rich-code', 'rich-heading', 'rich-link', 'rich-list',
   'rich-paragraph', 'rich-quote', 'rich-span', 'table-row', 'text-cell']);
 export const MAX_AREAS = 10;
 export const MAX_FIXED = 10;

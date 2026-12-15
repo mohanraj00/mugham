@@ -1,0 +1,40 @@
+{
+  "name": "field-group",
+  "kind": "primitive",
+  "description": "A labeled group of fields that a person can repeat: up to 20 items with up to 8 fields each. A person adds an item, changes it and removes it. Each item keeps its ID.",
+  "ai_content": false,
+  "field": true,
+  "parts": [
+    {"name": "add", "description": "Button that adds an item.", "guardrail": true},
+    {"name": "copy", "description": "Button that copies text.", "guardrail": true},
+    {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
+    {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
+    {"name": "item", "description": "Group of the fields of one item.", "guardrail": false},
+    {"name": "item-label", "description": "Label of one item, with its position.", "guardrail": true},
+    {"name": "label", "description": "Label of the group.", "guardrail": true},
+    {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
+    {"name": "problem", "description": "Reason that the number of items is invalid.", "guardrail": true},
+    {"name": "reason", "description": "Reason for a refusal or an edit error.", "guardrail": true},
+    {"name": "remove", "description": "Button that removes one item.", "guardrail": true},
+    {"name": "status", "description": "Result of the last addition or removal.", "guardrail": true}
+  ],
+  "data": {
+    "name": {"type": "text", "size": "short"},
+    "label": {"type": "text", "required": true, "min_length": 1, "size": "line"},
+    "item_label": {"type": "text", "required": true, "min_length": 1, "size": "short"},
+    "minimum": {"type": "integer", "required": true, "minimum": 0, "maximum": 20},
+    "maximum": {"type": "integer", "required": true, "minimum": 1, "maximum": 20},
+    "fields": {"type": "list", "required": true, "min_items": 1, "max_items": 8, "items": {"type": "component", "label": "Field of an item", "names": ["field", "long-text-field", "number-field", "date-field", "choice-field", "select-field", "toggle-field", "quantity-field", "yes-no-field"]}},
+    "items": {"type": "list", "editable": true, "max_items": 20, "items": {"type": "component", "label": "Item", "name": "group-item"}},
+    "hint": {"type": "text", "size": "summary"},
+    "error": {"type": "text", "size": "summary"},
+    "typed": {"type": "boolean"}
+  },
+  "states": ["+error"],
+  "tokens": ["color.surface", "color.text", "color.text-muted", "color.border", "color.focus", "color.danger", "space.1", "space.2", "space.3", "radius.1", "type.body", "type.caption", "type.weight-strong", "size.control", "size.field"],
+  "accessibility": {
+    "role": "group",
+    "name": {"field": "label"},
+    "keyboard": ["Tab", "Shift+Tab", "Enter", "Space"]
+  }
+}

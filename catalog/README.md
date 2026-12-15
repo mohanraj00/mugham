@@ -213,6 +213,7 @@ A binding has these keys. Only `tool` is necessary.
 | `typed` | Optional. The editable names that need an edit type. See "Typed edits". |
 | `quantities` | Optional. Maps each name of a `quantity-field` in `editable` to its kind: `{ kind, currency, unit, decimals, minimum, maximum }`. See "Typed values". |
 | `unknown` | Optional. Maps names from `editable` to the text of the answer "I do not know", 1 to 80 characters. See "Typed values". |
+| `groups` | Optional. Maps each name of a `field-group` in `editable` to its item label, its limits and the fields of an item. See "Repeated groups". |
 | `editor` | The person who edits a typed form: `{ type: 'human', id }`. `id` has 1 to 128 characters. It is necessary if `typed` has a name. |
 | `confirm` | Optional. The confirm step: `{ message, label }`. `message` has 1 to 200 characters. `label` has 1 to 40 characters. |
 
@@ -339,9 +340,54 @@ The value holds only the answer. A later version can add a revision token of an 
 
 A data grid cell does not take a typed value in this version.
 
+### Repeated groups
+
+A `field-group` is a group of fields that a person can repeat, for example one item for each member of a reading club. The page does not know the number of items. A person adds an item, changes its fields and removes it. The editable form sends the group as one value. A form card does not take a group in this version, and a group does not take a group.
+
+The fill gives the fields of one item in `fields`, with no value, and the items of the saved answer in `items`. Each item is a `group-item` fill with an `id` and the same fields with their values:
+
+```js
+fill('field-group', { name: 'members', label: 'Club members', item_label: 'Member', minimum: 1, maximum: 6, typed: true,
+  fields: [fill('field', { name: 'name', label: 'Name' }), fill('date-field', { name: 'birth_date', label: 'Birth date' }),
+    fill('yes-no-field', { name: 'active', label: 'Active member', unknown: true })],
+  items: [fill('group-item', { id: 'm1', fields: [fill('field', { name: 'name', label: 'Name', value: 'Ana' }),
+    fill('date-field', { name: 'birth_date', label: 'Birth date', value: '2001-03-04' }),
+    fill('yes-no-field', { name: 'active', label: 'Active member', unknown: true, value: true })] })] });
+```
+
+The page declares each group in the binding key `groups`, because the fill comes from a model:
+
+```js
+form.action = { tool: 'library.save_club', label: 'Save', title: 'Reading club', arguments: { club_id: 'C-7' },
+  editable: { members: 'Club members' }, typed: ['members'], editor: { type: 'human', id: 'person-desk' },
+  groups: { members: { item_label: 'Member', minimum: 1, maximum: 6,
+    fields: { name: 'Name', birth_date: 'Birth date', active: 'Active member' }, unknown: { active: 'I do not know' } } } };
+```
+
+These are the rules:
+
+1. **The page declares the group.** Each entry of `groups` names a `field-group` in `editable`. It gives `item_label` (1 to 40 characters), `minimum` (0 to 20), `maximum` (1 to 20, not less than `minimum`) and `fields`: the name and the label of each field of an item, 1 to 8 fields. It can give `quantities` and `unknown` for the fields of an item, as the binding keys of the same names do for a form ("Typed values"). The form refuses a fill that does not agree: the label, the item label, the limits, the field names and labels, the kinds and "I do not know".
+2. **The fields of an item.** An item can hold a `field`, `long-text-field`, `number-field`, `date-field`, `choice-field`, `select-field`, `toggle-field`, `quantity-field` or `yes-no-field`. An item cannot hold a field whose contract requires a value, for example a `time-field`, because the fields of an item have no value in `fields`. Each field of `fields` has no `value`, no `answer`, no `typed` and no `disabled` key. Each item has the same fields in the same order, with the same data apart from `value` and `answer`.
+3. **A stable ID.** Each item has an ID of 1 to 40 characters: a letter or a digit, then letters, digits, `_`, `.`, `:` or `-`. The form refuses a fill with a repeated ID before it shows the group. The kit gives an added item its ID before its first edit, also offline: `item-` and 32 lowercase hexadecimal digits. An ID never changes, and the kit never gives an ID again, also after a removal. A position, a name or a date is never the ID.
+4. **The limits.** A fill has at most `maximum` items. It can have fewer than `minimum` items, and the person then adds the others. A submit with fewer than `minimum` items sends no action, and the group shows the reason. At `maximum` items, the `Add` button stays in the tab order with `aria-disabled="true"`, and a press shows `A group has at most 6 items.` At `minimum` items, each `Remove` button does the same with `A group needs at least 1 item.` A request has at most 400 edits. A typed group can give `maximum` × (the number of its fields + 1) edits, and each other typed field one edit. The binding is refused when the sum is more than 400.
+5. **The value.** The request sends `{"kind":"group","items":[{"id":"m1","fields":{"name":"Ana","birth_date":"2001-03-14","active":true}}]}`, with the items in the order that the person sees. Each field of an item sends the value of its field, with the same "not answered" and "I do not know" of "Typed values". A reader that does not know a key of the value refuses the value.
+6. **The edits.** If `typed` of the binding names the group, the fill has `typed: true`, and the request has one edit for each change of the group, with the key `op`:
+
+   | `op` | Keys | Rule |
+   |---|---|---|
+   | `add` | `field`, `item`, `op`, `type`, `new_value`, `actor`, `time` | The item is in the list. `new_value` holds the fields of the item in the list. |
+   | `set` | `field`, `item`, `member`, `op`, `type`, `old_value`, `new_value`, `actor`, `time` | The item is in the list, and it was in the fill. `member` names a field of the item. `new_value` is the value of that field in the list, and `old_value` is a different value. |
+   | `remove` | `field`, `item`, `op`, `type`, `old_value`, `actor`, `time` | The item is not in the list. `old_value` holds the fields of the item in the fill. |
+
+   The type of an `add` and of a `remove` is always `judgment`, and the person selects nothing. A changed field of an item of the fill asks for its edit type, as a typed field does. The edits of an added item are a part of its `add`. An item that the person adds and removes before a save gives no edit. Each item has at most one `add` or one `remove`, and each field of an item has at most one `set`. The kit checks that the edits agree with the list. The API checks the old values, because only the API has the saved answer.
+7. **One action.** A save of a group is one action with one result. If the API refuses one item, the full action is refused, and the edits of the person stay.
+8. **The address of a value.** The group name, the item ID and the field name give the address of a value. A later version can use the same address, for example for the field of a refusal or for a result of each item. Each of them goes next to the value, never inside it.
+
+The group shows its label, then each item as a group with the label of the item and its position, for example `Member 2`. The fields of the item follow, then a `Remove` button with the accessible name `Remove Member 2`. An `Add Member` button follows the items. After an addition, the focus goes to the first field of the new item. After a removal, the focus goes to the first field of the next item, or to the `Add` button after the last item. A status text gives the result, for example `Member 3 added.` or `Member 2 removed.`, and the positions of the other items change.
+
 ### Input types
 
-An editable form accepts the fourteen kit field contracts below and each registered contract with `field: true`. Each kit field has the data fields `name`, `label`, `hint`, `error`, `disabled` and `typed`. The [field protocol](../docs/guides/contracts.md#field-protocol) gives the rules for registered fields.
+An editable form accepts the fifteen kit field contracts below and each registered contract with `field: true`. Each kit field has the data fields `name`, `label`, `hint`, `error`, `disabled` and `typed`. A `field-group` has no `disabled` key. The [field protocol](../docs/guides/contracts.md#field-protocol) gives the rules for registered fields.
 
 | Contract | Value | Other data | The request sends |
 |---|---|---|---|
@@ -359,6 +405,7 @@ An editable form accepts the fourteen kit field contracts below and each registe
 | `multi-choice-field` | A list of unique choices in choice order. The default is an empty list. | `choices` has 1 to 500 unique texts. The optional `min_items` and `max_items` limit the number of selections. | A list of texts in choice order. |
 | `quantity-field` | An amount of money, a percent or an amount in a unit, as an exact decimal text. | `kind`, `decimals` and the optional `currency`, `unit`, `minimum`, `maximum`, `required`, `unknown` and `answer`. | A typed value, for example `{"kind":"money","currency":"EUR","amount":"120.50"}`. See "Typed values". |
 | `yes-no-field` | Yes or no. No radio is selected until a person answers. | The optional `required`, `unknown` and `answer`. | `true`, `false`, `{"state":"unanswered"}` or `{"state":"unknown"}`. |
+| `field-group` | Up to 20 items, each with up to 8 fields. | `item_label`, `minimum`, `maximum`, `fields` and `items`, all required apart from `items`. | `{"kind":"group","items":[...]}`. See "Repeated groups". |
 
 Omit the value of a select field to start with no selection. Space, Enter, Up or Down opens the list. A list of more than seven choices has a search box that takes focus when the list opens. Search matches text in any part of a choice and ignores case. The field announces `No match` when the search has no result.
 

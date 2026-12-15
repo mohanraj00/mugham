@@ -1294,6 +1294,29 @@ function typedFieldError(fields, action, where) {
   return extra ? `${where}: the kind of the application for ${extra} needs a quantity field` : '';
 }
 
+// Each repeated group of a form agrees with the declaration of the page (catalog/README.md, "Repeated groups"):
+// the item label, the limits, the fields of an item with their labels, their kinds and "I do not know".
+function groupFieldError(fields, action, where) {
+  const groups = action.groups ?? {};
+  const seen = new Set();
+  for (const { component, data } of fields) {
+    if (component !== 'field-group') continue;
+    const group = Object.hasOwn(groups, data.name) ? groups[data.name] : null;
+    if (!group || data.item_label !== group.item_label || data.minimum !== group.minimum || data.maximum !== group.maximum) {
+      return `${where}: the group ${data.name} is not the group of the application`;
+    }
+    if (data.fields.length !== Object.keys(group.fields).length
+      || data.fields.some(({ data: field }) => !Object.hasOwn(group.fields, field.name) || field.label !== group.fields[field.name])) {
+      return `${where}: the fields of the group ${data.name} are not the fields of the application`;
+    }
+    const kind = typedFieldError(data.fields, group, `${where}: the group ${data.name}`);
+    if (kind) return kind;
+    seen.add(data.name);
+  }
+  const extra = Object.keys(groups).find((name) => !seen.has(name));
+  return extra ? `${where}: the group of the application for ${extra} needs a field group` : '';
+}
+
 // The value of a field from the data of its fill. A typed field gives a typed value (src/primitives/typed-fields.js).
 const fieldValueOf = (component, data) => FIELDS[component]?.[1].fillValue?.(data) ?? data.value ?? '';
 
@@ -1388,6 +1411,7 @@ export class MuEditableForm extends ActionElement {
 
   #snapshot(values) {
     const types = this.#fields.filter(fieldEnabled).map(({ node }) => {
+      if (Array.isArray(node.editState)) return node.editState.map((type) => (isEditType(type) ? type : null));
       const type = node.editType;
       return isEditType(type) ? type : null;
     });
@@ -1441,7 +1465,7 @@ export class MuEditableForm extends ActionElement {
     const typed = this.action.typed;
     const retyped = data.fields.find((item) => Boolean(item.data.typed) !== typed.includes(item.data.name));
     if (retyped) return [`data.fields: the edit type of the field ${retyped.data.name} is not the rule of the application`];
-    const kind = typedFieldError(data.fields, this.action, 'data.fields');
+    const kind = typedFieldError(data.fields, this.action, 'data.fields') || groupFieldError(data.fields, this.action, 'data.fields');
     return kind ? [kind] : [];
   }
 
@@ -1487,6 +1511,15 @@ export class MuEditableForm extends ActionElement {
     for (const { node, data, initial, editedAt } of sent) {
       const value = values[data.name];
       if (!data.typed || sameFieldValue(initial, value)) continue;
+      // A repeated group gives its own edits. A changed field of a saved item needs its edit type.
+      if (typeof node.groupEdits === 'function') {
+        if (node.needType()) {
+          setText(this.#error, t('form.choose_type'));
+          return;
+        }
+        edits.push(...node.groupEdits());
+        continue;
+      }
       if (initial === undefined) {
         this.#showError(t('form.bad_initial', { label: data.label }), node);
         return;
@@ -1513,6 +1546,8 @@ export class MuEditableForm extends ActionElement {
       // The page gives the text of the answer "I do not know".
       const unknown = this.action.unknown;
       if (unknown && Object.hasOwn(unknown, item.data.name)) node.unknownLabel = unknown[item.data.name];
+      const groups = this.action.groups;
+      if (groups && Object.hasOwn(groups, item.data.name)) node.unknownLabels = groups[item.data.name].unknown;
       node.fill = Object.keys(slots).length ? { ...item, slots } : item;
       const field = { node, data: item.data, initial: undefined, editedAt: null };
       if (item.data.typed) {

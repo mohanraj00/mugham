@@ -29,6 +29,7 @@ import { compactControlChecks } from '../tests/browser/compact-controls.js';
 import { NEWSLETTER_PAGE, newsletterExampleChecks } from '../tests/browser/newsletter.js';
 import { RANGE_PAGE, rangeExampleChecks } from '../tests/browser/range-field.js';
 import { ROOM_PAGE, typedFieldChecks } from '../tests/browser/typed-fields.js';
+import { CLUB_PAGE, fieldGroupChecks } from '../tests/browser/field-group.js';
 import { MULTI_CHOICE_PAGE, multiChoiceExampleChecks } from '../tests/browser/multi-choice-field.js';
 import { BOOKING_PAGE, bookingExampleChecks } from '../tests/browser/date-time-fields.js';
 import { COLOR_PAGE, CONTACT_PAGE, colorExampleChecks, contactExampleChecks } from '../tests/browser/registered-fields.js';
@@ -139,6 +140,8 @@ const EXAMPLES = {
   [ROOM_PAGE]: [6, 0, [['form', 'Book a room'], ['textbox', 'Deposit EUR'], ['textbox', 'Share that the club pays %'],
     ['textbox', 'Weight of the boxes kg'], ['checkbox', 'I do not know'], ['group', 'Does the club have insurance?'],
     ['radio', 'Yes'], ['radio', 'No']], 'mu-editable-form[data-state="default"]'],
+  [CLUB_PAGE]: [10, 0, [['form', 'Reading club C-7'], ['group', 'Club members'], ['group', 'Member 1'], ['textbox', 'Name'],
+    ['group', 'Active member?'], ['button', 'Remove Member 1'], ['button', 'Add Member']], 'mu-editable-form[data-state="default"]'],
   [MULTI_CHOICE_PAGE]: [3, 0, [['form', 'Garden bed'], ['group', 'Sun levels'], ['checkbox', 'Full sun'],
     ['combobox', 'Plants'], ['button', 'Remove Mist fern']]],
   [COLOR_PAGE]: [2, 0, [['form', 'Sample label'], ['combobox', 'Label color'], ['button', 'Save label']], 'mu-editable-form'],
@@ -1275,6 +1278,7 @@ async function main() {
     report.examples.push(...await newsletterExampleChecks(session, sessionId, base, MODES, { evaluate, open, pageRules }, problems));
     report.keyboard.push(...await rangeExampleChecks(session, sessionId, base, MODES, { evaluate, open, key }, problems));
     report.keyboard.push(...await typedFieldChecks(session, sessionId, base, MODES, { evaluate, open, key }, problems));
+    report.keyboard.push(...await fieldGroupChecks(session, sessionId, base, MODES, { evaluate, open, key }, problems));
     report.keyboard.push(...await selectExampleChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules }, problems));
     report.keyboard.push(...await multiChoiceExampleChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules }, problems));
     report.keyboard.push(...await bookingExampleChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules }, problems));

@@ -185,6 +185,20 @@
   "grid.too_long": {
     "other": "Give a text of {count} characters at most."
   },
+  "group.add": "Add {item}",
+  "group.added": "{item} added.",
+  "group.at_least": {
+    "one": "A group needs at least {count} item.",
+    "other": "A group needs at least {count} items."
+  },
+  "group.at_most": {
+    "one": "A group has at most {count} item.",
+    "other": "A group has at most {count} items."
+  },
+  "group.item": "{item} {number}",
+  "group.remove": "Remove",
+  "group.remove_item": "Remove {item}",
+  "group.removed": "{item} removed.",
   "image.close": "Close image",
   "image.failed": "Image failed to load.",
   "image.failed_name": "Image failed to load. {alt}",

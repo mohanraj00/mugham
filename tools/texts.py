@@ -39,7 +39,7 @@ NO_KEY = {
     'src/kit.js': (1, 'The description in a tool schema, for a model.'),
     'src/locale.js': (9, 'The codes of the scripts that go from right to left.'),
     'src/narration/check.js': (1, 'A type name of JavaScript.'),
-    'src/offline/queue.js': (10, 'The errors of a request that the page code made.'),
+    'src/offline/queue.js': (11, 'The errors of a request that the page code made.'),
     'src/primitives/rich-text-field.js': (2, 'The values of aria-keyshortcuts.'),
     'src/render/bind.js': (5, 'The hints of a fill check.'),
     'src/render/brief.js': (7, 'The brief of a model.'),

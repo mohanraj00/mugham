@@ -5,7 +5,7 @@
 // Each record belongs to one principal, the signed-in person that the application names. A queue takes and sends
 // only the records of its principal. The application checks the credentials in the send function.
 import { RICH_TEXT_SCHEMES, richTextValueErrors } from '../render/rich-text-value.js';
-import { copyTypedValue, isTypedValue } from './typed-value.js';
+import { copyMembers, copyTypedValue, isMemberMap, isMemberValue, isTypedValue, ITEM_ID } from './typed-value.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 const ID = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -127,7 +127,7 @@ function validArguments(args, typed) {
 // The edit types of a typed field, and the keys of an edit (catalog/README.md, "Typed edits").
 const EDIT_TYPES = Object.freeze(['judgment', 'correction', 'override']);
 const EDIT_KEYS = Object.freeze(['field', 'type', 'old_value', 'new_value', 'actor', 'time']);
-const MAX_EDITS = 400;
+export const MAX_EDITS = 400;
 const MAX_EDITOR_ID = 128;
 
 export function isEditType(value) {
@@ -157,39 +157,125 @@ export function typedEditsError(edits, args, { typed = true } = {}) {
   if (edits.length > MAX_EDITS) return `edits: more than ${MAX_EDITS} items`;
   if (!isPlain(args)) return 'edits: the request has no arguments';
   const seen = new Set();
+  // The items that the edits add, so that a change of an added item is a part of its addition only.
+  const added = new Set(edits.filter((edit) => isPlain(edit) && edit.op === 'add').map((edit) => `${edit.field}\u0000${edit.item}`));
   for (let index = 0; index < edits.length; index += 1) {
     const edit = edits[index];
     const at = `edits[${index}]`;
     if (!isPlain(edit)) return `${at}: must be an object`;
+    if (Object.hasOwn(edit, 'op')) {
+      const error = groupEditError(edit, at, args, typed, seen, added);
+      if (error) return error;
+      continue;
+    }
     const keys = Object.keys(edit);
     if (keys.length !== EDIT_KEYS.length || !EDIT_KEYS.every((key) => Object.hasOwn(edit, key))) {
       return `${at}: must have only the keys ${EDIT_KEYS.join(', ')}`;
     }
     const { field, type, old_value: old, new_value: next, actor, time } = edit;
     if (typeof field !== 'string' || !Object.hasOwn(args, field)) return `${at}.field: must name an argument of the request`;
+    if (isGroupValue(args[field])) return `${at}.op: an edit of a repeated group must name its operation`;
     if (seen.has(field)) return `${at}.field: a field can have one edit only`;
     seen.add(field);
     if (!isEditType(type)) return `${at}.type: must be one of ${EDIT_TYPES.join(', ')}`;
-    // The limit counts characters, not UTF-16 code units, as the binding check of the action path does.
-    if (!isPlain(actor) || Object.keys(actor).length !== 2 || actor.type !== 'human'
-      || !shortText(actor.id, MAX_EDITOR_ID) || actor.id.length < 1) {
-      return `${at}.actor: must be a person: { type: human, id } with an id of 1 to ${MAX_EDITOR_ID} characters`;
-    }
-    if (typeof time !== 'string' || !ISO_TIME.test(time) || !Number.isFinite(Date.parse(time))) {
-      return `${at}.time: must be an ISO 8601 time in UTC`;
-    }
-    if (!isFieldValue(old, typed)) return `${at}.old_value: must be a value that a request can send`;
+    const who = actorTimeError(actor, time, at);
+    if (who) return who;
+    if (!isFieldValue(old, typed) || isGroupValue(old)) return `${at}.old_value: must be a value that a request can send`;
     if (!isFieldValue(next, typed) || !sameData(next, args[field])) return `${at}.new_value: must be the value of the argument`;
     if (sameData(old, next)) return `${at}: the new value must differ from the old value`;
   }
   return '';
 }
 
+// The limit counts characters, not UTF-16 code units, as the binding check of the action path does.
+function actorTimeError(actor, time, at) {
+  if (!isPlain(actor) || Object.keys(actor).length !== 2 || actor.type !== 'human'
+    || !shortText(actor.id, MAX_EDITOR_ID) || actor.id.length < 1) {
+    return `${at}.actor: must be a person: { type: human, id } with an id of 1 to ${MAX_EDITOR_ID} characters`;
+  }
+  if (typeof time !== 'string' || !ISO_TIME.test(time) || !Number.isFinite(Date.parse(time))) {
+    return `${at}.time: must be an ISO 8601 time in UTC`;
+  }
+  return '';
+}
+
+const isGroupValue = (value) => isPlain(value) && value.kind === 'group' && isTypedValue(value);
+
+// The keys of each operation on a repeated group (catalog/README.md, "Repeated groups").
+const GROUP_EDIT_KEYS = Object.freeze({
+  add: Object.freeze(['field', 'item', 'op', 'type', 'new_value', 'actor', 'time']),
+  set: Object.freeze(['field', 'item', 'member', 'op', 'type', 'old_value', 'new_value', 'actor', 'time']),
+  remove: Object.freeze(['field', 'item', 'op', 'type', 'old_value', 'actor', 'time']),
+});
+
+// One edit of a repeated group. It agrees with the list of the request: an added item is in the list, a removed
+// item is not, and the new value of a set is the value in the list. The type of an addition and a removal is judgment.
+function groupEditError(edit, at, args, typed, seen, added) {
+  const keys = Object.hasOwn(GROUP_EDIT_KEYS, edit.op) ? GROUP_EDIT_KEYS[edit.op] : null;
+  if (!keys) return `${at}.op: must be one of ${Object.keys(GROUP_EDIT_KEYS).join(', ')}`;
+  if (Object.keys(edit).length !== keys.length || !keys.every((key) => Object.hasOwn(edit, key))) {
+    return `${at}: must have only the keys ${keys.join(', ')}`;
+  }
+  const { field, item, op, type } = edit;
+  if (!typed || typeof field !== 'string' || !Object.hasOwn(args, field) || !isGroupValue(args[field])) {
+    return `${at}.field: must name a repeated group of the request`;
+  }
+  if (seen.has(field)) return `${at}.field: a field can have one edit only`;
+  if (typeof item !== 'string') return `${at}.item: must name an item`;
+  const listed = args[field].items.find((entry) => entry.id === item);
+  const place = `${field}\u0000${item}`;
+  if (op === 'set' ? !isEditType(type) : type !== 'judgment') {
+    return `${at}.type: must be ${op === 'set' ? `one of ${EDIT_TYPES.join(', ')}` : 'judgment'}`;
+  }
+  const who = actorTimeError(edit.actor, edit.time, at);
+  if (who) return who;
+  if (op === 'set') {
+    if (!listed || added.has(place)) return `${at}.item: must name an item of the list that the edits do not add`;
+    if (seen.has(place)) return `${at}.item: an item can have one addition or one removal only`;
+    const { member } = edit;
+    if (typeof member !== 'string' || !Object.hasOwn(listed.fields, member)) return `${at}.member: must name a field of the item`;
+    const spot = `${place}\u0000${member}`;
+    if (seen.has(spot)) return `${at}.member: a field of an item can have one edit only`;
+    seen.add(spot);
+    if (!isMemberValue(edit.old_value)) return `${at}.old_value: must be a value of a field of an item`;
+    if (!sameData(edit.new_value, listed.fields[member])) return `${at}.new_value: must be the value in the list`;
+    if (sameData(edit.old_value, edit.new_value)) return `${at}: the new value must differ from the old value`;
+    return '';
+  }
+  if (seen.has(place) || [...seen].some((key) => key.startsWith(place + '\u0000'))) {
+    return `${at}.item: an item can have one addition or one removal only`;
+  }
+  seen.add(place);
+  if (op === 'add') {
+    if (!listed) return `${at}.item: an added item must be in the list`;
+    if (!isMemberMap(edit.new_value) || !sameData(edit.new_value, listed.fields)) return `${at}.new_value: must be the fields of the item in the list`;
+    return '';
+  }
+  if (listed) return `${at}.item: a removed item must not be in the list`;
+  if (!ITEM_ID.test(item)) return `${at}.item: must be an item ID`;
+  if (!isMemberMap(edit.old_value)) return `${at}.old_value: must be the fields of the item`;
+  return '';
+}
+
 // A deep copy of the typed edits of a request with these arguments, or null if an edit breaks a rule.
 function editsOf(edits, args, typed) {
   if (typedEditsError(edits, args, { typed })) return null;
-  return edits.map((edit) => ({ field: edit.field, type: edit.type, old_value: copyValue(edit.old_value),
-    new_value: copyValue(edit.new_value), actor: { type: edit.actor.type, id: edit.actor.id }, time: edit.time }));
+  return edits.map(copyEdit);
+}
+
+// A copy of one checked edit, with the keys of its operation in the order of the catalog rules.
+export function copyEdit(edit) {
+  const actor = { type: edit.actor.type, id: edit.actor.id };
+  if (!Object.hasOwn(edit, 'op')) {
+    return { field: edit.field, type: edit.type, old_value: copyValue(edit.old_value), new_value: copyValue(edit.new_value), actor, time: edit.time };
+  }
+  const copy = { field: edit.field, item: edit.item };
+  if (edit.op === 'set') copy.member = edit.member;
+  Object.assign(copy, { op: edit.op, type: edit.type });
+  if (edit.op === 'set') Object.assign(copy, { old_value: copyValue(edit.old_value), new_value: copyValue(edit.new_value) });
+  if (edit.op === 'add') copy.new_value = copyMembers(edit.new_value);
+  if (edit.op === 'remove') copy.old_value = copyMembers(edit.old_value);
+  return Object.assign(copy, { actor, time: edit.time });
 }
 
 // Check and copy a record before the first write and before adoption. A record with no version is a version 1 record.
@@ -209,6 +295,8 @@ function checkedRecord(record) {
   const hasEdits = Object.hasOwn(record, 'edits');
   const edits = hasEdits ? editsOf(record.edits, args, typed) : undefined;
   if (edits === null) return { error: 'The edits are not valid.' };
+  const nested = groupCredential(args, edits);
+  if (nested) return { error: `The queue does not keep the field ${nested.member.slice(0, 40)} of the argument ${nested.field.slice(0, 40)}. Its name looks like a credential.` };
   // The queue writes a version 2 record only for a typed value, so a version 2 record with none is not valid.
   if ((typed && !hasTypedValue(args, edits)) || !isPrincipal(principal)
     || typeof owner !== 'string' || !ID.test(owner) || !isCount(order) || !isCount(tries)
@@ -218,6 +306,28 @@ function checkedRecord(record) {
   const copy = { ...record, arguments: copyArgs(args), ...(hasEdits ? { edits } : {}) };
   if (JSON.stringify(copy).length > MAX_RECORD) return { error: 'The action is too large for the queue.' };
   return { record: copy };
+}
+
+// Returns the first field of a repeated group whose name looks like a credential, in an argument or in an edit, or
+// null. A removed item is only in its edit, so the check reads the edits too.
+function groupCredential(args, edits = []) {
+  const names = (fields) => Object.keys(fields).find((member) => CREDENTIAL.test(member));
+  for (const [field, value] of Object.entries(args)) {
+    if (!isGroupValue(value)) continue;
+    for (const item of value.items) {
+      const member = names(item.fields);
+      if (member !== undefined) return { field, member };
+    }
+  }
+  for (const edit of edits) {
+    if (!Object.hasOwn(edit, 'op')) continue;
+    if (typeof edit.member === 'string' && CREDENTIAL.test(edit.member)) return { field: edit.field, member: edit.member };
+    for (const map of [edit.old_value, edit.new_value]) {
+      const member = isMemberMap(map) ? names(map) : undefined;
+      if (member !== undefined) return { field: edit.field, member };
+    }
+  }
+  return null;
 }
 
 function hasTypedValue(args, edits = []) {

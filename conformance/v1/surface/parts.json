@@ -401,6 +401,20 @@
    "problem": true,
    "reason": true
   },
+  "mu-field-group": {
+   "add": true,
+   "copy": true,
+   "copy-status": true,
+   "details": true,
+   "item": false,
+   "item-label": true,
+   "label": true,
+   "next": true,
+   "problem": true,
+   "reason": true,
+   "remove": true,
+   "status": true
+  },
   "mu-form-card": {
    "accept": true,
    "authorship": true,

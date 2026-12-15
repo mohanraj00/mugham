@@ -794,6 +794,53 @@
    ],
    "plural": true
   },
+  "group.add": {
+   "placeholders": [
+    "item"
+   ],
+   "plural": false
+  },
+  "group.added": {
+   "placeholders": [
+    "item"
+   ],
+   "plural": false
+  },
+  "group.at_least": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "group.at_most": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "group.item": {
+   "placeholders": [
+    "item",
+    "number"
+   ],
+   "plural": false
+  },
+  "group.remove": {
+   "placeholders": [],
+   "plural": false
+  },
+  "group.remove_item": {
+   "placeholders": [
+    "item"
+   ],
+   "plural": false
+  },
+  "group.removed": {
+   "placeholders": [
+    "item"
+   ],
+   "plural": false
+  },
   "image.close": {
    "placeholders": [],
    "plural": false

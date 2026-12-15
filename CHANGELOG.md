@@ -11,6 +11,11 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 - Record version `2` of the offline queue. The queue writes it only for a record with a typed value. Each other record keeps version `1` (#347).
 - The example `examples/forms/room.html`, a library room booking with the two new fields, also with `?locale=de-DE` (#347).
 - 28 cases of the kind `record` with `since` `1.4.0` (#347).
+- The component `field-group` and its part `group-item`: a group of fields that a person can repeat. Each item has a stable ID. A person adds an item, changes a field of an item and removes an item, inside the limits that the page declares (#348).
+- The value of a group, `{ "kind": "group", "items": [{ "id", "fields" }] }`, is a typed value. A typed form gives one edit for each addition, each changed field of a saved item and each removal, with the keys `item`, `member` and `op` (#348).
+- The binding key `groups` of an editable form. The page gives the item label, the limits and the fields of each group, so a fill cannot change them (#348).
+- The example `examples/forms/club.html`, the members of a reading club (#348).
+- 28 cases of the kind `record` for a group value and its edits, with `since` `1.4.0` (#348).
 
 ### Changed
 

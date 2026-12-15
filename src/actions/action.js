@@ -6,11 +6,11 @@
 import actionButton from '../../catalog/action-button.json' with { type: 'json' };
 import TEXTS from '../locale/texts.json' with { type: 'json' };
 import { KitText, kitMessage, t } from '../locale.js';
-import { copyArgs, copyValue, isEditType, isTextList, receiptOf, typedEditsError } from '../offline/queue.js';
+import { copyArgs, copyEdit, copyValue, isEditType, isTextList, MAX_EDITS, receiptOf, typedEditsError } from '../offline/queue.js';
 import { isOrderedPair, sameValue } from '../render/range.js';
 import { RICH_TEXT_SCHEMES, richTextValueErrors, sameRichTextValue } from '../render/rich-text.js';
 import { hasTimeZoneForm } from '../render/validate.js';
-import { compareAmounts, isAmount, isTypedValue, sameTypedData } from '../offline/typed-value.js';
+import { compareAmounts, isAmount, isTypedValue, MAX_GROUP_FIELDS, MAX_GROUP_ITEMS, sameTypedData } from '../offline/typed-value.js';
 import { actionStays, discardResult, sessionCurrent, sessionToken } from '../session.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
@@ -152,6 +152,49 @@ function quantityError(kind) {
   return '';
 }
 
+const GROUP_KEYS = Object.freeze(['item_label', 'minimum', 'maximum', 'fields', 'quantities', 'unknown']);
+const MAX_ITEM_LABEL = 40;
+
+// The first error of the declaration of one repeated group, or ''.
+function groupError(group) {
+  if (!isPlainMap(group) || !Object.keys(group).every((key) => GROUP_KEYS.includes(key))) return `must have only the keys ${GROUP_KEYS.join(', ')}`;
+  if (!text(group.item_label, MAX_ITEM_LABEL)) return `item_label must be a text of 1 to ${MAX_ITEM_LABEL} characters`;
+  if (!Number.isInteger(group.minimum) || group.minimum < 0 || group.minimum > MAX_GROUP_ITEMS) return `minimum must be an integer from 0 to ${MAX_GROUP_ITEMS}`;
+  if (!Number.isInteger(group.maximum) || group.maximum < Math.max(1, group.minimum) || group.maximum > MAX_GROUP_ITEMS) {
+    return `maximum must be an integer from the minimum and 1 to ${MAX_GROUP_ITEMS}`;
+  }
+  const fields = isPlainMap(group.fields) ? Object.entries(group.fields) : [];
+  if (fields.length < 1 || fields.length > MAX_GROUP_FIELDS || !fields.every(([name, label]) => FIELD_NAME.test(name) && text(label, MAX_LABEL))) {
+    return `fields must map 1 to ${MAX_GROUP_FIELDS} field names to their labels`;
+  }
+  const quantities = group.quantities ?? {};
+  if (!isPlainMap(quantities)) return 'quantities must map field names of the group to their kinds';
+  for (const [name, kind] of Object.entries(quantities)) {
+    const error = Object.hasOwn(group.fields, name) ? quantityError(kind) : 'the name is not a field of the group';
+    if (error) return `quantities.${name}: ${error}`;
+  }
+  const unknown = group.unknown ?? {};
+  if (!isPlainMap(unknown) || !Object.entries(unknown).every(([name, label]) => Object.hasOwn(group.fields, name) && text(label, MAX_UNKNOWN))) {
+    return `unknown must map field names of the group to a text of 1 to ${MAX_UNKNOWN} characters`;
+  }
+  return '';
+}
+
+// True if a member value agrees with the binding of its field: the kind of a quantity, and "I do not know" only where
+// the page permits it.
+function memberValue(value, name, quantities, unknown) {
+  if (Object.hasOwn(quantities, name)) return quantityValue(value, quantities[name], Object.hasOwn(unknown, name));
+  return !isTypedValue(value) || (Object.hasOwn(value, 'state') && (value.state === 'unanswered' || Object.hasOwn(unknown, name)));
+}
+
+// True if a group value agrees with its declaration: the limits, the fields of each item and their kinds.
+function groupValue(value, group) {
+  if (!isTypedValue(value) || value.kind !== 'group' || value.items.length < group.minimum || value.items.length > group.maximum) return false;
+  const names = Object.keys(group.fields);
+  return value.items.every(({ fields }) => Object.keys(fields).length === names.length
+    && names.every((name) => Object.hasOwn(fields, name) && memberValue(fields[name], name, group.quantities, group.unknown)));
+}
+
 // True if a value of a request agrees with the kind of its quantity field: the same kind, currency or unit, the
 // declared decimals and the limits. A state is valid too. "I do not know" needs the permission of the page.
 function quantityValue(value, kind, unknown) {
@@ -184,7 +227,7 @@ function isKnownTimeZone(name) {
 const ACTION_KEYS = ['tool', 'arguments', 'label', 'confirm'];
 export const BINDING_KEYS = Object.freeze({
   'action-button': Object.freeze([...ACTION_KEYS, 'description', 'icon', 'display']),
-  'editable-form': Object.freeze([...ACTION_KEYS, 'title', 'icon', 'display', 'editable', 'time_zones', 'typed', 'editor', 'quantities', 'unknown']),
+  'editable-form': Object.freeze([...ACTION_KEYS, 'title', 'icon', 'display', 'editable', 'time_zones', 'typed', 'editor', 'quantities', 'unknown', 'groups']),
   'form-card': Object.freeze([...ACTION_KEYS, 'title', 'editable', 'typed', 'editor', 'quantities', 'unknown']),
   upload: Object.freeze(['tool', 'arguments', 'label', 'accept', 'max_size', 'max_files']),
   'data-grid': Object.freeze(['tool', 'arguments', 'title', 'rows', 'columns']),
@@ -260,6 +303,28 @@ export function bindingErrors(binding) {
   if (!isPlainMap(unknown) || !Object.entries(unknown).every(([name, label]) => names.has(name) && text(label, MAX_UNKNOWN))) {
     errors.push(`unknown must map editable field names to a text of 1 to ${MAX_UNKNOWN} characters`);
   }
+  // The application gives the item label, the limits and the fields of each repeated group (catalog/README.md,
+  // "Repeated groups"), so a fill cannot change them.
+  const groups = binding.groups ?? {};
+  if (!isPlainMap(groups)) errors.push('groups must map editable field names to their groups');
+  else {
+    for (const [name, group] of Object.entries(groups)) {
+      const error = !names.has(name) ? 'the name is not in editable'
+        : Object.hasOwn(quantities, name) || Object.hasOwn(unknown, name) || Object.hasOwn(zones ?? {}, name)
+          ? 'a group has no quantity, no "I do not know" and no time zone' : groupError(group);
+      if (error) {
+        errors.push(`groups.${name}: ${error}`);
+        break;
+      }
+    }
+  }
+  // A typed group gives at most one edit for each field of each item in the list, and one removal for each item of
+  // the fill. The edits of one request have a limit, so a page cannot declare groups that a person can fill past it.
+  if (!errors.length && Array.isArray(typed)) {
+    const most = typed.reduce((sum, name) => sum + (Object.hasOwn(groups, name)
+      ? groups[name].maximum * (Object.keys(groups[name].fields).length + 1) : 1), 0);
+    if (most > MAX_EDITS) errors.push(`groups: the typed fields and groups can give ${most} edits, and a request has at most ${MAX_EDITS}`);
+  }
   const editor = binding.editor;
   const person = editor !== null && typeof editor === 'object' && !Array.isArray(editor)
     && Object.keys(editor).every((key) => key === 'type' || key === 'id') && editor.type === 'human' && text(editor.id, MAX_ACTOR_ID);
@@ -272,6 +337,28 @@ export function bindingErrors(binding) {
 const isPlainMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
   && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 
+// The keys that the form gives for each operation on a repeated group. The new value comes from the request and the
+// actor from the binding, as for each other edit.
+const GROUP_EDIT_INPUT = Object.freeze({
+  add: Object.freeze(['field', 'item', 'op', 'type', 'time']),
+  set: Object.freeze(['field', 'item', 'member', 'op', 'type', 'old_value', 'time']),
+  remove: Object.freeze(['field', 'item', 'op', 'type', 'old_value', 'time']),
+});
+
+function groupEditOf(edit, binding, values) {
+  const keys = Object.hasOwn(GROUP_EDIT_INPUT, edit.op) ? GROUP_EDIT_INPUT[edit.op] : null;
+  if (!keys || !Object.keys(edit).every((key) => keys.includes(key)) || !keys.every((key) => Object.hasOwn(edit, key))) return null;
+  const { field } = edit;
+  if (!binding.typed.includes(field) || !Object.hasOwn(binding.groups, field) || !Object.hasOwn(values, field)) return null;
+  const listed = values[field].items.find((item) => item.id === edit.item);
+  const full = { ...edit, actor: binding.editor };
+  if (edit.op === 'add') full.new_value = listed?.fields;
+  if (edit.op === 'set') full.new_value = listed?.fields[edit.member];
+  if (full.new_value === undefined && edit.op !== 'remove') return null;
+  // The queue check gives the full rules. editsOf copies the edit only after that check.
+  return full;
+}
+
 // Returns the frozen edits of a request, or null if an edit is not valid. Each edit names a typed field
 // that the request sends, one time, with a type, the old value and the time. The new value comes from the
 // request and the actor from the binding, so an edit cannot name a different value or a different person.
@@ -280,6 +367,12 @@ function editsOf(edits, binding, values) {
   const result = [];
   for (const edit of edits) {
     if (edit === null || typeof edit !== 'object' || Array.isArray(edit)) return null;
+    if (Object.hasOwn(edit, 'op')) {
+      const group = groupEditOf(edit, binding, values);
+      if (!group) return null;
+      result.push(group);
+      continue;
+    }
     if (!Object.keys(edit).every((key) => ['field', 'type', 'old_value', 'time'].includes(key))) return null;
     const { field, type, old_value: old, time } = edit;
     if (!binding.typed.includes(field) || !Object.hasOwn(values, field)) return null;
@@ -297,7 +390,10 @@ function editsOf(edits, binding, values) {
   }
   // The queue and the action path use one check of the full edits: the keys, the edit type, the editor, the
   // time, one edit for each field, and a new value that is the value of the request.
-  return typedEditsError(result, values) ? null : Object.freeze(result);
+  // A group edit is copied after the check, so a value that the check refuses is never read as a map of fields.
+  // The copy keeps the keys in the order of the catalog rules.
+  if (typedEditsError(result, values)) return null;
+  return Object.freeze(result.map((edit) => (Object.hasOwn(edit, 'op') ? Object.freeze(copyEdit(edit)) : edit)));
 }
 
 export class ActionState {
@@ -419,6 +515,11 @@ export class ActionState {
     return this.#binding ? this.#binding.unknown : null;
   }
 
+  // The declaration of each repeated group, by name. Without a binding, the value is null.
+  get groups() {
+    return this.#binding ? this.#binding.groups : null;
+  }
+
   // The editable names that need an edit type. Without a binding, the value is null.
   get typed() {
     return this.#binding ? this.#binding.typed : null;
@@ -446,6 +547,12 @@ export class ActionState {
       quantities: Object.freeze(Object.assign(Object.create(null), Object.fromEntries(Object.entries(binding.quantities ?? {})
         .map(([name, kind]) => [name, Object.freeze({ ...kind })])))),
       unknown: Object.freeze(Object.assign(Object.create(null), binding.unknown ?? {})),
+      groups: Object.freeze(Object.assign(Object.create(null), Object.fromEntries(Object.entries(binding.groups ?? {}).map(([name, group]) => [name,
+        Object.freeze({ item_label: group.item_label, minimum: group.minimum, maximum: group.maximum,
+          fields: Object.freeze(Object.assign(Object.create(null), group.fields)),
+          quantities: Object.freeze(Object.assign(Object.create(null), Object.fromEntries(Object.entries(group.quantities ?? {})
+            .map(([field, kind]) => [field, Object.freeze({ ...kind })])))),
+          unknown: Object.freeze(Object.assign(Object.create(null), group.unknown ?? {})) })])))),
       editor: binding.editor ? Object.freeze({ type: binding.editor.type, id: binding.editor.id }) : null,
       confirm: binding.confirm ? Object.freeze({ message: binding.confirm.message, label: binding.confirm.label }) : null });
     this.renew();
@@ -487,8 +594,8 @@ export class ActionState {
     if (Object.keys(extra).some((name) => !Object.hasOwn(this.#binding.editable, name))) return null;
     if (!Object.values(extra).every(isActionValue)) return null;
     // A typed value agrees with the binding: the kind of a quantity field, and "I do not know" only where the page permits it.
-    const { quantities, unknown } = this.#binding;
-    if (Object.entries(extra).some(([name, value]) => (Object.hasOwn(quantities, name)
+    const { quantities, unknown, groups } = this.#binding;
+    if (Object.entries(extra).some(([name, value]) => (Object.hasOwn(groups, name) ? !groupValue(value, groups[name]) : Object.hasOwn(quantities, name)
       ? !quantityValue(value, quantities[name], Object.hasOwn(unknown, name))
       : isTypedValue(value) && (Object.hasOwn(value, 'kind') || (value.state === 'unknown' && !Object.hasOwn(unknown, name)))))) return null;
     const values = Object.fromEntries(Object.entries(extra).map(([name, value]) => [name, copyValue(value)]));
