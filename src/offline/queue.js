@@ -295,6 +295,8 @@ function checkedRecord(record) {
   const hasEdits = Object.hasOwn(record, 'edits');
   const edits = hasEdits ? editsOf(record.edits, args, typed) : undefined;
   if (edits === null) return { error: 'The edits are not valid.' };
+  const nested = groupCredential(args, edits);
+  if (nested) return { error: `The queue does not keep the field ${nested.member.slice(0, 40)} of the argument ${nested.field.slice(0, 40)}. Its name looks like a credential.` };
   // The queue writes a version 2 record only for a typed value, so a version 2 record with none is not valid.
   if ((typed && !hasTypedValue(args, edits)) || !isPrincipal(principal)
     || typeof owner !== 'string' || !ID.test(owner) || !isCount(order) || !isCount(tries)
@@ -304,6 +306,28 @@ function checkedRecord(record) {
   const copy = { ...record, arguments: copyArgs(args), ...(hasEdits ? { edits } : {}) };
   if (JSON.stringify(copy).length > MAX_RECORD) return { error: 'The action is too large for the queue.' };
   return { record: copy };
+}
+
+// Returns the first field of a repeated group whose name looks like a credential, in an argument or in an edit, or
+// null. A removed item is only in its edit, so the check reads the edits too.
+function groupCredential(args, edits = []) {
+  const names = (fields) => Object.keys(fields).find((member) => CREDENTIAL.test(member));
+  for (const [field, value] of Object.entries(args)) {
+    if (!isGroupValue(value)) continue;
+    for (const item of value.items) {
+      const member = names(item.fields);
+      if (member !== undefined) return { field, member };
+    }
+  }
+  for (const edit of edits) {
+    if (!Object.hasOwn(edit, 'op')) continue;
+    if (typeof edit.member === 'string' && CREDENTIAL.test(edit.member)) return { field: edit.field, member: edit.member };
+    for (const map of [edit.old_value, edit.new_value]) {
+      const member = isMemberMap(map) ? names(map) : undefined;
+      if (member !== undefined) return { field: edit.field, member };
+    }
+  }
+  return null;
 }
 
 function hasTypedValue(args, edits = []) {

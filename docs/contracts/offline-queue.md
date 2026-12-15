@@ -104,7 +104,7 @@ A version 1 record with a typed value is not valid, so a queue reads it as unrea
 The queue stores no secret and no token:
 
 - The record has no header, no cookie and no credential. The send function adds them at the time of each try.
-- The queue refuses a request with an argument name that looks like a credential, for example `token`, `password`, `secret`, `api_key`, `authorization` or `cookie`. This is a guard, not a proof. The application must not bind a secret as an argument of an action.
+- The queue refuses a request with an argument name that looks like a credential, for example `token`, `password`, `secret`, `api_key`, `authorization` or `cookie`. It also refuses a field of a repeated group with such a name, in an argument or in an edit. This is a guard, not a proof. The application must not bind a secret as an argument of an action.
 - A record is 200000 characters maximum as JSON.
 
 A queue takes a record from the store only if its version is supported and its keys, types and limits agree with the rules for that version. If a record has no `version`, the queue applies the version 1 rules. An invalid record or a record of an unknown version stays in the store. If it has this queue's principal, the queue shows it as `unreadable` and leaves it for dismissal. A record of a different principal or with no valid principal stays hidden. The queue never sends or retries these records. If the store has more than 100 valid records of the principal, the queue takes the oldest 100 and takes the others when it has room.

@@ -466,6 +466,33 @@ test('the queue refuses an argument name that looks like a credential, online an
   }
 });
 
+test('the queue refuses a field of a repeated group whose name looks like a credential', async () => {
+  const time = '2026-11-24T10:00:00.000Z';
+  const actor = { type: 'human', id: 'person-1' };
+  const group = (fields) => ({ kind: 'group', items: [{ id: 'm-1', fields }] });
+  const cases = [
+    // A field of an item in the argument.
+    [{ tool_id: 'T-01', members: group({ name: 'Ana', api_key: 'synthetic-credential' }) }, undefined, 'api_key'],
+    // A field of a removed item, which is only in its edit.
+    [{ tool_id: 'T-01', members: group({ name: 'Ana' }) },
+      [{ field: 'members', item: 'm-2', op: 'remove', type: 'judgment', old_value: { name: 'Bo', password: 'synthetic-credential' }, actor, time }],
+      'password'],
+  ];
+  for (const online of [true, false]) {
+    for (const [args, edits, member] of cases) {
+      const net = device();
+      net.online = online;
+      const queue = await net.open();
+      const receipt = await queue.perform({ ...request(), arguments: args, ...(edits ? { edits } : {}) }, element());
+      assert.deepEqual([receipt.ok, receipt.message],
+        [false, `The queue does not keep the field ${member} of the argument members. Its name looks like a credential.`]);
+      assert.equal(net.sent.length, 0);
+      assert.deepEqual(await net.store.all(), []);
+      queue.close();
+    }
+  }
+});
+
 test('the queue refuses a request that is not valid and keeps nothing', async () => {
   const net = device();
   const queue = await net.open();
