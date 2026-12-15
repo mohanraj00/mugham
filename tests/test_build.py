@@ -333,9 +333,13 @@ class PackageImportTest(unittest.TestCase):
         code = (build.ROOT / 'src/offline/source.js').read_text(encoding='utf-8')
         self.assertEqual(specifiers(code), [])
 
-    def test_the_offline_queue_imports_only_the_shared_rich_text_rules(self):
+    def test_the_offline_queue_imports_only_the_shared_value_rules(self):
         queue = (build.ROOT / 'src/offline/queue.js').read_text(encoding='utf-8')
-        self.assertEqual(specifiers(queue), ['../render/rich-text-value.js'])
+        self.assertEqual(specifiers(queue), ['../render/rich-text-value.js', './typed-value.js'])
+
+    def test_the_shared_typed_value_rules_import_nothing(self):
+        rules = (build.ROOT / 'src/offline/typed-value.js').read_text(encoding='utf-8')
+        self.assertEqual(specifiers(rules), [])
 
     def test_the_shared_rich_text_rules_import_nothing(self):
         rules = (build.ROOT / 'src/render/rich-text-value.js').read_text(encoding='utf-8')

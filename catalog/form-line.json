@@ -1,5 +1,6 @@
 {
   "name": "form-line",
+  "version": "1.1.0",
   "description": "One line of a form card: an optional line number, a field and a read-only flag.",
   "parts": [],
   "data": {
@@ -8,7 +9,7 @@
     "field": {
       "type": "component",
       "required": true,
-      "names": ["field", "long-text-field", "number-field", "date-field", "choice-field"]
+      "names": ["field", "long-text-field", "number-field", "date-field", "choice-field", "quantity-field", "yes-no-field"]
     }
   },
   "tokens": ["color.text", "color.text-muted", "space.1", "space.2", "type.body", "type.caption"]

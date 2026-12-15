@@ -4,6 +4,19 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 
 ## Unreleased
 
+### Added
+
+- The components `quantity-field` and `yes-no-field`. A quantity field takes a money amount, a percent or an amount with a unit, as exact decimal text. A yes or no field takes `true` or `false`. Each of the two can permit the answer `I do not know`. The page declares the kind, the currency or the unit and the decimals of each amount in the binding key `quantities`, and the text of each answer `I do not know` in the binding key `unknown`. A model cannot change them (#347).
+- Typed values: `{ "kind": "money", "currency": "EUR", "amount": "120.50" }`, `{ "kind": "percent", "amount": "12.5" }`, `{ "kind": "unit", "unit": "kg", "amount": "1.25" }`, `{ "state": "unanswered" }` and `{ "state": "unknown" }`. "Not answered", "I do not know", "no" and zero are four different values in the request, the typed edit, the queue, the receipt and the replay. The catalog README gives the rules in "Typed values" (#347).
+- Record version `2` of the offline queue. The queue writes it only for a record with a typed value. Each other record keeps version `1` (#347).
+- The example `examples/forms/room.html`, a library room booking with the two new fields, also with `?locale=de-DE` (#347).
+- 28 cases of the kind `record` with `since` `1.4.0` (#347).
+
+### Changed
+
+- The contract `form-line` has the version `1.1.0`. A line can hold a quantity field or a yes or no field (#347).
+- The checkout of `main` has no `dist/` folder. Only the release preparation writes it, as decision 0015 says. The README include stays at release 1.3.0 (#347).
+
 ## 1.3.0, 2026-12-08
 
 The [upgrade guide](docs/UPGRADE.md) gives each step of the upgrade from 1.2.1. Release 1.3.0 removes no stable item, and it needs no change in a page that uses the kit as the docs say. Each change is compatible under the [compatibility statement](docs/COMPATIBILITY.md). Each new feature is optional. The statement tells which new items are stable and which are experimental.

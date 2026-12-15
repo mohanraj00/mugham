@@ -549,6 +549,19 @@
    "reason": true,
    "value": true
   },
+  "mu-quantity-field": {
+   "copy": true,
+   "copy-status": true,
+   "details": true,
+   "edit-type": true,
+   "input": true,
+   "kind": true,
+   "label": true,
+   "next": true,
+   "problem": true,
+   "reason": true,
+   "unknown": true
+  },
   "mu-range-field": {
    "controls": true,
    "copy": true,
@@ -831,6 +844,17 @@
    "state": true,
    "status": true,
    "upload": false
+  },
+  "mu-yes-no-field": {
+   "choices": true,
+   "copy": true,
+   "copy-status": true,
+   "details": true,
+   "edit-type": true,
+   "label": true,
+   "next": true,
+   "problem": true,
+   "reason": true
   }
  },
  "exported": [

@@ -92,7 +92,14 @@ No state of the queue shows as done. `queue.entries` gives a frozen list of the 
 
 ## What the queue stores
 
-The store holds one version 1 record for each action. The value of `version` is `1`. The other required fields are `key`, `principal`, `owner`, `order`, `tool`, `arguments`, `label`, `queued`, `tries`, `state` and `message`. It also has `edits` if the request has edits. The queue makes each record from a request that it checked. It copies only these fields.
+The store holds one record for each action. The queue writes the field `version`. The other required fields are `key`, `principal`, `owner`, `order`, `tool`, `arguments`, `label`, `queued`, `tries`, `state` and `message`. A record also has `edits` if the request has edits. The queue makes each record from a request that it checked. It copies only these fields.
+
+The queue writes two record versions:
+
+- **Version 1.** The value of `version` is `1`. The queue writes a version 1 record for each request with no typed value. Such a record is the record of release 1.3.0, with no change.
+- **Version 2.** The value of `version` is `2`. The queue writes a version 2 record only if an argument, an old value or a new value of the request is a typed value ([catalog rules](../../catalog/README.md#typed-values)). A version 2 record has the fields of version 1. It also accepts a typed value in `arguments`, in `old_value` and in `new_value`. It has at least one typed value. A version 2 record with no typed value is not valid, because the queue never writes it.
+
+A version 1 record with a typed value is not valid, so a queue reads it as unreadable. A typed value with a kind, a state or a key that this version does not know is also not valid. Thus `{"state":"unanswered"}`, `{"state":"unknown"}`, `false` and `"0"` stay four different values after a restart of the page. A kit of release 1.3.0 does not know version 2, so it shows a version 2 record as unreadable and does not send it.
 
 The queue stores no secret and no token:
 

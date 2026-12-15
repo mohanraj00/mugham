@@ -211,6 +211,8 @@ A binding has these keys. Only `tool` is necessary.
 | `editable` | The names that an editable form or a form card can send, each with its label. Up to 400 names, because a form card has up to 10 sections of 40 fields. |
 | `time_zones` | Optional. Maps names from `editable` to IANA time zone names, with one entry that matches the `time_zone` of each `date-time-field` in the fill. |
 | `typed` | Optional. The editable names that need an edit type. See "Typed edits". |
+| `quantities` | Optional. Maps each name of a `quantity-field` in `editable` to its kind: `{ kind, currency, unit, decimals, minimum, maximum }`. See "Typed values". |
+| `unknown` | Optional. Maps names from `editable` to the text of the answer "I do not know", 1 to 80 characters. See "Typed values". |
 | `editor` | The person who edits a typed form: `{ type: 'human', id }`. `id` has 1 to 128 characters. It is necessary if `typed` has a name. |
 | `confirm` | Optional. The confirm step: `{ message, label }`. `message` has 1 to 200 characters. `label` has 1 to 40 characters. |
 
@@ -307,9 +309,39 @@ The action path and the offline queue check the edits of a request with one func
 
 A field that did not change has no edit. A disabled field has no edit, because the form does not send its value. A change of the edit type after a request also makes the values new, so the receipt of that request does not show `Done`.
 
+### Typed values
+
+A `quantity-field` and a `yes-no-field` send a typed value. A typed value tells the kind of an amount, and it keeps "not answered" and "I do not know" apart from each other answer. The other fields send the values of release 1.3.0 with no change.
+
+| Answer | Value in the request |
+|---|---|
+| Money | `{"kind":"money","currency":"EUR","amount":"120.50"}` |
+| Percent | `{"kind":"percent","amount":"12.5"}`. This is 12.5 %, not 0.125. |
+| Unit | `{"kind":"unit","unit":"kg","amount":"1.25"}` |
+| Yes, no | `true`, `false` |
+| Not answered | `{"state":"unanswered"}` |
+| I do not know | `{"state":"unknown"}` |
+
+These are the rules:
+
+1. **An exact amount.** An amount is a decimal text: an optional minus sign, the digits of the integer part, and an optional point with 1 to 6 decimals. The integer part has no leading zero, except the single digit `0`. The text has no plus sign, no exponent, no group mark and no space. An amount has 30 digits maximum. A negative zero, for example `-0.00`, is not valid. No step uses a binary floating-point number, so `9007199254740993` stays `9007199254740993`.
+2. **The page declares the kind.** The binding key `quantities` gives the kind of each quantity field: `money` with a `currency` code of 3 capital letters, `percent`, or `unit` with a `unit` text of 1 to 16 characters. It also gives `decimals`, an integer from 0 to 6, and the optional limits `minimum` and `maximum` as amounts. The kit does not know the decimals of a currency, so the page gives them, for example 0 for `JPY` and 3 for `KWD`. The fill must give the same `kind`, `currency`, `unit`, `decimals`, `minimum` and `maximum` as the binding, or the form refuses the fill. Thus a model cannot change the currency of an amount.
+3. **One form only.** The request has exactly `decimals` decimals, and no point if `decimals` is 0. With 2 decimals, the input `120.5` and the input `120.50` both send `"120.50"`, and a change between them is not an edit. A fill value must have this form. A person can type at most `decimals` decimals. The field refuses an input with more decimals and shows the reason. The kit never rounds an amount.
+4. **The decimal mark of the locale.** A person can type the point. If the locale of the page uses a comma as its decimal mark, a person can also type the comma. If the locale uses the point as its group mark, the field refuses a point, because `1.000` can mean one or one thousand there. The field refuses each group mark. The request always has the point.
+5. **The percent.** The amount of a percent is the number that the person typed: `12.5` is 12.5 %. The application calculates the ratio where it needs one.
+6. **Four different answers.** "Not answered", "I do not know", `false` and the amount `"0"` are four different values. They stay different in the request, in a typed edit, in the offline queue, in the receipt of an edit and in a replay. A field with no answer sends `{"state":"unanswered"}`, never an empty text, zero or `false`.
+7. **A necessary field.** A field with `required: true` needs an answer. A submit sends no action, the field shows `Give an answer.` and the focus goes to the field. A necessary field accepts "I do not know" only if the page permits it.
+8. **"I do not know".** The binding key `unknown` gives the visible text of the answer for each field that permits it, for example `{ insured: 'I do not know' }`. The fill flag `unknown: true` must agree with the binding, as the flag `typed` must agree with `typed`. A fill can only give the saved answer with `answer: "unknown"`. A fill with `answer` and `value` is refused. A model fill cannot select the answer of a person: the request sends the answer that the person gave.
+9. **Typed edits.** A change from a value to "I do not know", from "I do not know" to a value, and from "not answered" to an answer is an edit, with its type, as each other change. The old value and the new value of the edit are typed values.
+10. **A closed reader.** A reader that does not know a kind or a state refuses the value, with each other key of the value. It never changes the value into text, zero, `false` or nothing. Thus a later version can add a kind or a state, and an earlier kit refuses it.
+
+The value holds only the answer. A later version can add a revision token of an edit, a state of a field, the field of a refusal, an update of a mounted form, the type and the limits in a manifest, and a binding of a typed value. Each of them goes next to the value, in the edit, the binding, the receipt or the manifest, and never inside the value. Thus the format of a typed value stays the same.
+
+A data grid cell does not take a typed value in this version.
+
 ### Input types
 
-An editable form accepts the twelve kit field contracts below and each registered contract with `field: true`. Each kit field has the data fields `name`, `label`, `hint`, `error`, `disabled` and `typed`. The [field protocol](../docs/guides/contracts.md#field-protocol) gives the rules for registered fields.
+An editable form accepts the fourteen kit field contracts below and each registered contract with `field: true`. Each kit field has the data fields `name`, `label`, `hint`, `error`, `disabled` and `typed`. The [field protocol](../docs/guides/contracts.md#field-protocol) gives the rules for registered fields.
 
 | Contract | Value | Other data | The request sends |
 |---|---|---|---|
@@ -325,6 +357,8 @@ An editable form accepts the twelve kit field contracts below and each registere
 | `range-field` | A number for one handle, or a pair of numbers for two handles. | `minimum`, `maximum` and a positive `step`, all required. | A number or a pair in low to high order. |
 | `select-field` | One of the choices. | `choices`: 1 to 500 unique texts. | The text of the choice, or empty text if there is no selection. |
 | `multi-choice-field` | A list of unique choices in choice order. The default is an empty list. | `choices` has 1 to 500 unique texts. The optional `min_items` and `max_items` limit the number of selections. | A list of texts in choice order. |
+| `quantity-field` | An amount of money, a percent or an amount in a unit, as an exact decimal text. | `kind`, `decimals` and the optional `currency`, `unit`, `minimum`, `maximum`, `required`, `unknown` and `answer`. | A typed value, for example `{"kind":"money","currency":"EUR","amount":"120.50"}`. See "Typed values". |
+| `yes-no-field` | Yes or no. No radio is selected until a person answers. | The optional `required`, `unknown` and `answer`. | `true`, `false`, `{"state":"unanswered"}` or `{"state":"unknown"}`. |
 
 Omit the value of a select field to start with no selection. Space, Enter, Up or Down opens the list. A list of more than seven choices has a search box that takes focus when the list opens. Search matches text in any part of a choice and ignores case. The field announces `No match` when the search has no result.
 
@@ -356,11 +390,17 @@ Give the time step as a positive integer in minutes. The default is one minute. 
 
 The date-time field shows the time zone as fixed text next to the control. Both fill validators check the `Area/Location` form, which can have more than two parts. The action binding also checks that the client knows the time zone. The kit checks the calendar date and clock time and sends the local value without an offset. The application handles time zone conversion and daylight saving rules.
 
+A quantity field shows the currency code, the percent sign or the unit as fixed text after the input. The accessible name of the input is the label and that text, for example `Deposit EUR`. The kind text is not a part of the value that a person types. If the field permits "I do not know", a checkbox with the text of the page shows below the input. Space changes the checkbox. When a person selects it, the input clears and is disabled. When a person clears it, the input is empty and enabled again.
+
+A yes or no field is a group of radios, named by the label: `Yes`, `No` and, if the page permits it, the text of the page for "I do not know". At the start, no radio is selected, unless the fill gives the saved answer. Tab moves the focus into and out of the group. The arrow keys select the next or the previous radio. A person cannot clear an answer, because an answer is a decision. A new fill with no answer shows the question again.
+
+A form card shows a typed value as text. An amount uses the number format of the locale with its decimals, for example `EUR 120.50` in `en-US` and `120,50 EUR` in `de-DE`. A percent shows `12.5 %`, and a unit shows `1.25 kg`, with the decimal mark of the locale. "Not answered" shows `Not answered`, "I do not know" shows the text of the page, and the answers of a yes or no field show `Yes` and `No`. The shown text is only for the display. The request has the typed value.
+
 ### Form card
 
 A form card shows a long form as labels and values. A person reads the form first, and then edits one field at a time. The card has up to 10 sections, and each section has up to 40 lines. Thus a card can have more than 20 fields.
 
-Each `form-line` has one field of the five input types, an optional `line` text of 12 characters at most, for example `2.1`, and an optional `read_only` flag. The `hint` of the field is the help text. A form card uses `read_only`, so it refuses a field with `disabled`.
+Each `form-line` has one field of the seven input types (`field`, `long-text-field`, `number-field`, `date-field`, `choice-field`, `quantity-field` and `yes-no-field`), an optional `line` text of 12 characters at most, for example `2.1`, and an optional `read_only` flag. The `hint` of the field is the help text. A form card uses `read_only`, so it refuses a field with `disabled`.
 
 The binding is the binding of an editable form: `tool`, `label`, `title`, `arguments`, `editable`, and `typed` and `editor` for typed edits. `label` is the `submit_label` of the card. The card refuses a fill in these conditions:
 

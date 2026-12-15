@@ -1,0 +1,45 @@
+{
+  "name": "quantity-field",
+  "kind": "primitive",
+  "description": "A labeled amount of money, a percent or an amount in a unit. The value is an exact decimal text. The field can permit the answer \"I do not know\".",
+  "ai_content": false,
+  "field": true,
+  "parts": [
+    {"name": "copy", "description": "Button that copies text.", "guardrail": true},
+    {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
+    {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
+    {"name": "edit-type", "description": "Choices for the type of edit.", "guardrail": true},
+    {"name": "input", "description": "Input for the amount.", "guardrail": true},
+    {"name": "kind", "description": "Fixed text of the currency code, the percent sign or the unit.", "guardrail": true},
+    {"name": "label", "description": "Label of the field.", "guardrail": true},
+    {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
+    {"name": "problem", "description": "Reason that a field value is invalid.", "guardrail": true},
+    {"name": "reason", "description": "Reason for a refusal or an edit error.", "guardrail": true},
+    {"name": "unknown", "description": "Checkbox for the answer \"I do not know\", with the text of the page.", "guardrail": true}
+  ],
+  "data": {
+    "name": {"type": "text", "size": "short"},
+    "label": {"type": "text", "required": true, "min_length": 1, "size": "line"},
+    "kind": {"type": "enum", "required": true, "values": ["money", "percent", "unit"]},
+    "currency": {"type": "text", "min_length": 3, "max_length": 3},
+    "unit": {"type": "text", "min_length": 1, "max_length": 16},
+    "decimals": {"type": "integer", "required": true, "minimum": 0, "maximum": 6},
+    "value": {"type": "text", "min_length": 1, "size": "short", "editable": true},
+    "answer": {"type": "enum", "values": ["unknown"]},
+    "minimum": {"type": "text", "min_length": 1, "size": "short"},
+    "maximum": {"type": "text", "min_length": 1, "size": "short"},
+    "required": {"type": "boolean"},
+    "unknown": {"type": "boolean"},
+    "hint": {"type": "text", "size": "summary"},
+    "error": {"type": "text", "size": "summary"},
+    "disabled": {"type": "boolean"},
+    "typed": {"type": "boolean"}
+  },
+  "states": ["+disabled", "+error"],
+  "tokens": ["color.surface", "color.text", "color.text-muted", "color.border", "color.focus", "color.danger", "space.1", "space.2", "radius.1", "type.body", "type.caption", "motion.fast"],
+  "accessibility": {
+    "role": "textbox",
+    "name": {"field": "label"},
+    "keyboard": ["Tab", "Shift+Tab", "ArrowLeft", "ArrowRight", "Space"]
+  }
+}

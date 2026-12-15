@@ -151,6 +151,8 @@ const fields = [
     fill('rich-paragraph', { content: [fill('rich-span', { text: 'Keep the tray in shade.' })] }),
   ] }) }),
   fill('number-field', { name: 'seeds', label: 'Seed count', value: 12 }),
+  fill('quantity-field', { name: 'soil', label: 'Soil weight', kind: 'unit', unit: 'kg', decimals: 1, value: '2.5' }),
+  fill('yes-no-field', { name: 'shade', label: 'Does the tray need shade?', value: true, unknown: true }),
   fill('date-field', { name: 'date', label: 'Sow date', value: '2028-04-10' }),
   fill('choice-field', { name: 'shelf', label: 'Shelf', choices: ['A', 'B'], value: 'A' }),
   fill('select-field', { name: 'bed', label: 'Garden bed', choices: ['East', 'West'], value: 'East' }),
@@ -164,6 +166,7 @@ const fields = [
 mount('editable-form', { title: 'Planting plan', fields, submit_label: 'Save plan' }, { parent: forms, action: {
   tool: 'garden.save_plan', title: 'Planting plan', label: 'Save plan',
   editable: Object.fromEntries(fields.map(({ data }) => [data.name, data.label])), time_zones: { delivery: zone },
+  quantities: { soil: { kind: 'unit', unit: 'kg', decimals: 1 } }, unknown: { shade: 'I do not know' },
 } });
 const line = fill('form-line', { line: '1', field: fill('field', { name: 'label', label: 'Label', value: 'East shed' }) });
 mount('form-card', { title: 'Shed record', submit_label: 'Save record',

@@ -10,6 +10,7 @@ import { copyArgs, copyValue, isEditType, isTextList, receiptOf, typedEditsError
 import { isOrderedPair, sameValue } from '../render/range.js';
 import { RICH_TEXT_SCHEMES, richTextValueErrors, sameRichTextValue } from '../render/rich-text.js';
 import { hasTimeZoneForm } from '../render/validate.js';
+import { compareAmounts, isAmount, isTypedValue, sameTypedData } from '../offline/typed-value.js';
 import { actionStays, discardResult, sessionCurrent, sessionToken } from '../session.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
@@ -115,8 +116,51 @@ function scalar(value) {
 }
 
 export function isActionValue(value) {
-  return scalar(value) || isOrderedPair(value) || isTextList(value)
+  return scalar(value) || isOrderedPair(value) || isTextList(value) || isTypedValue(value)
     || (value?.component === 'rich-text' && richTextValueErrors(value).length === 0);
+}
+
+// The keys of the kind of a quantity field in the binding (catalog/README.md, "Typed values", rule 2).
+const QUANTITY_KEYS = Object.freeze(['kind', 'currency', 'unit', 'decimals', 'minimum', 'maximum']);
+const CURRENCY = /^[A-Z]{3}$/;
+const MAX_UNIT = 16;
+const MAX_DECIMALS = 6;
+const MAX_UNKNOWN = 80;
+const decimalsOf = (amount) => amount.split('.')[1]?.length ?? 0;
+
+// The first error of the kind of one quantity field, or ''.
+function quantityError(kind) {
+  if (kind === null || typeof kind !== 'object' || Array.isArray(kind) || !Object.keys(kind).every((key) => QUANTITY_KEYS.includes(key))) {
+    return `must have only the keys ${QUANTITY_KEYS.join(', ')}`;
+  }
+  if (!['money', 'percent', 'unit'].includes(kind.kind)) return 'kind must be money, percent or unit';
+  if ((kind.kind === 'money') !== (kind.currency !== undefined)) return 'only money has a currency, and money needs one';
+  if (kind.currency !== undefined && (typeof kind.currency !== 'string' || !CURRENCY.test(kind.currency))) {
+    return 'currency must be a code of 3 capital letters';
+  }
+  if ((kind.kind === 'unit') !== (kind.unit !== undefined)) return 'only unit has a unit, and unit needs one';
+  if (kind.unit !== undefined && !text(kind.unit, MAX_UNIT)) return `unit must be a text of 1 to ${MAX_UNIT} characters`;
+  if (!Number.isInteger(kind.decimals) || kind.decimals < 0 || kind.decimals > MAX_DECIMALS) return `decimals must be an integer from 0 to ${MAX_DECIMALS}`;
+  for (const limit of ['minimum', 'maximum']) {
+    if (kind[limit] !== undefined && (!isAmount(kind[limit]) || decimalsOf(kind[limit]) !== kind.decimals)) {
+      return `${limit} must be an amount with ${kind.decimals} decimals`;
+    }
+  }
+  if (kind.minimum !== undefined && kind.maximum !== undefined && compareAmounts(kind.minimum, kind.maximum) > 0) {
+    return 'the minimum is more than the maximum';
+  }
+  return '';
+}
+
+// True if a value of a request agrees with the kind of its quantity field: the same kind, currency or unit, the
+// declared decimals and the limits. A state is valid too. "I do not know" needs the permission of the page.
+function quantityValue(value, kind, unknown) {
+  if (!isTypedValue(value)) return false;
+  if (Object.hasOwn(value, 'state')) return value.state === 'unanswered' || unknown;
+  if (value.kind !== kind.kind || value.currency !== kind.currency || value.unit !== kind.unit) return false;
+  if (decimalsOf(value.amount) !== kind.decimals) return false;
+  return (kind.minimum === undefined || compareAmounts(value.amount, kind.minimum) >= 0)
+    && (kind.maximum === undefined || compareAmounts(value.amount, kind.maximum) <= 0);
 }
 
 export { copyValue as copyActionValue };
@@ -140,8 +184,8 @@ function isKnownTimeZone(name) {
 const ACTION_KEYS = ['tool', 'arguments', 'label', 'confirm'];
 export const BINDING_KEYS = Object.freeze({
   'action-button': Object.freeze([...ACTION_KEYS, 'description', 'icon', 'display']),
-  'editable-form': Object.freeze([...ACTION_KEYS, 'title', 'icon', 'display', 'editable', 'time_zones', 'typed', 'editor']),
-  'form-card': Object.freeze([...ACTION_KEYS, 'title', 'editable', 'typed', 'editor']),
+  'editable-form': Object.freeze([...ACTION_KEYS, 'title', 'icon', 'display', 'editable', 'time_zones', 'typed', 'editor', 'quantities', 'unknown']),
+  'form-card': Object.freeze([...ACTION_KEYS, 'title', 'editable', 'typed', 'editor', 'quantities', 'unknown']),
   upload: Object.freeze(['tool', 'arguments', 'label', 'accept', 'max_size', 'max_files']),
   'data-grid': Object.freeze(['tool', 'arguments', 'title', 'rows', 'columns']),
 });
@@ -199,6 +243,23 @@ export function bindingErrors(binding) {
   if (!Array.isArray(typed) || new Set(typed).size !== typed.length || !typed.every((name) => names.has(name))) {
     errors.push('typed must list names that editable gives, each one time');
   }
+  // The application gives the kind of each quantity field and the text of "I do not know", so a fill cannot change
+  // the currency of an amount or select the answer of a person.
+  const quantities = binding.quantities ?? {};
+  if (!isPlainMap(quantities)) errors.push('quantities must map editable field names to their kinds');
+  else {
+    for (const [name, kind] of Object.entries(quantities)) {
+      const error = names.has(name) ? quantityError(kind) : 'the name is not in editable';
+      if (error) {
+        errors.push(`quantities.${name}: ${error}`);
+        break;
+      }
+    }
+  }
+  const unknown = binding.unknown ?? {};
+  if (!isPlainMap(unknown) || !Object.entries(unknown).every(([name, label]) => names.has(name) && text(label, MAX_UNKNOWN))) {
+    errors.push(`unknown must map editable field names to a text of 1 to ${MAX_UNKNOWN} characters`);
+  }
   const editor = binding.editor;
   const person = editor !== null && typeof editor === 'object' && !Array.isArray(editor)
     && Object.keys(editor).every((key) => key === 'type' || key === 'id') && editor.type === 'human' && text(editor.id, MAX_ACTOR_ID);
@@ -207,6 +268,9 @@ export function bindingErrors(binding) {
   }
   return errors;
 }
+
+const isPlainMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+  && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 
 // Returns the frozen edits of a request, or null if an edit is not valid. Each edit names a typed field
 // that the request sends, one time, with a type, the old value and the time. The new value comes from the
@@ -220,7 +284,7 @@ function editsOf(edits, binding, values) {
     const { field, type, old_value: old, time } = edit;
     if (!binding.typed.includes(field) || !Object.hasOwn(values, field)) return null;
     const next = values[field];
-    if (sameValue(old, next)) return null;
+    if (sameValue(old, next) || sameTypedData(old, next)) return null;
     if (Array.isArray(old) || Array.isArray(next)) {
       const pair = isOrderedPair(old) && isOrderedPair(next);
       const texts = isTextList(old) && isTextList(next);
@@ -228,7 +292,7 @@ function editsOf(edits, binding, values) {
       if (texts && old.length === next.length && next.every((value, index) => value === old[index])) return null;
     } else if (old?.component === 'rich-text' || next?.component === 'rich-text') {
       if (richTextValueErrors(old, RICH_TEXT_SCHEMES).length || next?.component !== 'rich-text' || sameRichTextValue(old, next)) return null;
-    } else if (!scalar(old)) return null;
+    } else if (!scalar(old) && !isTypedValue(old)) return null;
     result.push(Object.freeze({ field, type, old_value: copyValue(old), new_value: next, actor: binding.editor, time }));
   }
   // The queue and the action path use one check of the full edits: the keys, the edit type, the editor, the
@@ -345,6 +409,16 @@ export class ActionState {
     return this.#binding ? this.#binding.time_zones : null;
   }
 
+  // The kind of each quantity field, by name. Without a binding, the value is null.
+  get quantities() {
+    return this.#binding ? this.#binding.quantities : null;
+  }
+
+  // The text of the answer "I do not know" for each field that permits it. Without a binding, the value is null.
+  get unknown() {
+    return this.#binding ? this.#binding.unknown : null;
+  }
+
   // The editable names that need an edit type. Without a binding, the value is null.
   get typed() {
     return this.#binding ? this.#binding.typed : null;
@@ -369,6 +443,9 @@ export class ActionState {
       editable: Object.freeze(Object.assign(Object.create(null), binding.editable ?? {})),
       time_zones: Object.freeze(Object.assign(Object.create(null), binding.time_zones ?? {})),
       typed: Object.freeze([...(binding.typed ?? [])]),
+      quantities: Object.freeze(Object.assign(Object.create(null), Object.fromEntries(Object.entries(binding.quantities ?? {})
+        .map(([name, kind]) => [name, Object.freeze({ ...kind })])))),
+      unknown: Object.freeze(Object.assign(Object.create(null), binding.unknown ?? {})),
       editor: binding.editor ? Object.freeze({ type: binding.editor.type, id: binding.editor.id }) : null,
       confirm: binding.confirm ? Object.freeze({ message: binding.confirm.message, label: binding.confirm.label }) : null });
     this.renew();
@@ -409,6 +486,11 @@ export class ActionState {
     }
     if (Object.keys(extra).some((name) => !Object.hasOwn(this.#binding.editable, name))) return null;
     if (!Object.values(extra).every(isActionValue)) return null;
+    // A typed value agrees with the binding: the kind of a quantity field, and "I do not know" only where the page permits it.
+    const { quantities, unknown } = this.#binding;
+    if (Object.entries(extra).some(([name, value]) => (Object.hasOwn(quantities, name)
+      ? !quantityValue(value, quantities[name], Object.hasOwn(unknown, name))
+      : isTypedValue(value) && (Object.hasOwn(value, 'kind') || (value.state === 'unknown' && !Object.hasOwn(unknown, name)))))) return null;
     const values = Object.fromEntries(Object.entries(extra).map(([name, value]) => [name, copyValue(value)]));
     const typed = this.#binding.typed.length > 0;
     if (!typed && edits !== undefined && !(Array.isArray(edits) && edits.length === 0)) return null;

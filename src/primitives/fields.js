@@ -7,6 +7,7 @@ import { el, setText, sheet } from '../render/dom.js';
 import { CATALOG } from '../render/catalog.js';
 import { isDate } from '../render/validate.js';
 import { PERSON } from '../session.js';
+import { sameTypedData } from '../offline/typed-value.js';
 
 let fieldCount = 0;
 
@@ -135,7 +136,7 @@ export class FieldElement extends MuElement {
 
   // True if the value is not the value of the fill.
   get changed() {
-    return this.value !== null && this.value !== this.#initial;
+    return this.value !== null && !sameTypedData(this.value, this.#initial);
   }
 
   // The reason why the contract does not accept the value, as text. Else null.
