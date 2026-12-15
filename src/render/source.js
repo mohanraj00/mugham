@@ -6,11 +6,21 @@ import { FORMATS, formatProblem } from '../format.js';
 import { discardResult, sessionCurrent, sessionGiven, sessionKeeps, sessionSame, sessionToken, showRows } from '../session.js';
 import { countHint, diagnostic, errorTexts } from './diagnostics.js';
 import { STORED_GROUPS, groupRows, groupValue, pageGroups, storedGroups } from './group.js';
+import FILL_SCHEMA from '../../catalog/schema/fill.schema.json' with { type: 'json' };
 
 export const COLUMN_TYPES = Object.freeze(['text', 'number', 'date', 'boolean', 'enum']);
 export const VIEW_OPERATIONS = Object.freeze(['sort', 'filter', 'group', 'expand', 'page']);
 export const FILTER_OPERATORS = Object.freeze(['equals', 'not-equals', 'one-of', 'at-least', 'at-most', 'contains']);
 export const SORT_ORDERS = Object.freeze(['ascending', 'descending']);
+// The citations of the shown cells of a view row (docs/guides/adaptive.md, "Cite a cell of a source"). The key is a
+// symbol, so the citations are not a field of the row, and a copy or a replay record of the row has none.
+export const CELL_CITATIONS = Symbol('mugham cell citations');
+const ENTRY_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/;
+const MAX_CITATIONS = 1000;
+// The rules of the citation slot (catalog/schema/fill.schema.json). The check of the fill (src/render/locator.js)
+// imports this module, so this module reads the same schema and does not import that check.
+const CITATION = FILL_SCHEMA.properties.slots.properties.citation.properties;
+const CITATION_LOCATOR = new RegExp(CITATION.locator.pattern, 'u');
 const VIEW_KEYS = new Set(['source', 'columns', 'view', 'column', 'order', 'key', 'size', 'index', 'collapsed',
   ...VIEW_OPERATIONS, ...FILTER_OPERATORS]);
 
@@ -268,7 +278,7 @@ function columnsOf(columns) {
     const path = `columns[${index}]`;
     if (!isPlain(column)) throw new SourceError(`${path}: must be an object`);
     for (const key of Object.keys(column)) {
-      if (key !== 'name' && key !== 'type' && !(key === 'values' && column.type === 'enum')
+      if (key !== 'name' && key !== 'type' && key !== 'citation' && !(key === 'values' && column.type === 'enum')
         && !((key === 'format' || key === 'currency') && Object.hasOwn(FORMATS, column.type))) {
         throw new SourceError(`${path}: unknown key ${shown(key)}`);
       }
@@ -296,7 +306,51 @@ function columnsOf(columns) {
     formats.set(column.name, { ...(format === undefined ? {} : { format }), ...(currency === undefined ? {} : { currency }) });
     result.set(column.name, column.type);
   });
-  return { types: result, choices, formats };
+  // A cited column names a different text column of the source. Each cell of that column is an entry ID or null.
+  const cites = new Map();
+  columns.forEach((column, index) => {
+    if (!Object.hasOwn(column, 'citation')) return;
+    if (column.citation === column.name || result.get(column.citation) !== 'text') {
+      throw new SourceError(`columns[${index}].citation: must name a different text column of the source`);
+    }
+    cites.set(column.name, column.citation);
+  });
+  return { types: result, choices, formats, cites };
+}
+
+// True if the locator parses as an https: address with no user name, as the check of the provenance needs.
+function httpsAddress(locator) {
+  try {
+    const url = new URL(locator);
+    return url.protocol === 'https:' && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+// Check and copy the citation entries of a spec: 1 to 1000 entry IDs, each with a citation { source, locator }.
+function citationsOf(entries) {
+  const list = isPlain(entries) ? Object.entries(entries) : [];
+  if (list.length < 1 || list.length > MAX_CITATIONS || !list.every(([id]) => ENTRY_ID.test(id))) {
+    throw new SourceError(`citations: must map 1 to ${MAX_CITATIONS} entry IDs to their citations`);
+  }
+  const result = Object.create(null);
+  for (const [id, citation] of list) {
+    const path = `citations.${id}`;
+    if (!isPlain(citation) || Object.keys(citation).length !== 2 || !Object.hasOwn(citation, 'source') || !Object.hasOwn(citation, 'locator')) {
+      throw new SourceError(`${path}: must have only the keys source and locator`);
+    }
+    const { source, locator } = citation;
+    const count = typeof source === 'string' ? [...source].length : 0;
+    if (count < CITATION.source.minLength || count > CITATION.source.maxLength) {
+      throw new SourceError(`${path}.source: must be a text of ${CITATION.source.minLength} to ${CITATION.source.maxLength} characters`);
+    }
+    if (typeof locator !== 'string' || [...locator].length > CITATION.locator.maxLength || !CITATION_LOCATOR.test(locator) || !httpsAddress(locator)) {
+      throw new SourceError(`${path}.locator: must be an https: address of ${CITATION.locator.maxLength} characters at most, with no user name`);
+    }
+    result[id] = Object.freeze({ source, locator });
+  }
+  return Object.freeze(result);
 }
 
 // Give the problems of a list of rows. Each row has each declared column, and only those.
@@ -322,6 +376,7 @@ function checkRows(source, rows) {
     return errors;
   }
   const keys = new Set();
+  const references = new Set(source.cites?.values() ?? []);
   rows.forEach((row, index) => {
     const path = `rows[${index}]`;
     if (!isPlain(row)) return add(`${path}: must be an object`);
@@ -334,6 +389,8 @@ function checkRows(source, rows) {
         if (name === source.key) add(`${path}.${name}: the key cell cannot be null`);
       } else if (!ofType(type, row[name], MAX_SOURCE_TEXT_LENGTH, source.choices.get(name))) {
         add(`${path}.${name}: must be ${TYPE_TEXT[type](MAX_SOURCE_TEXT_LENGTH)} or null`);
+      } else if (references.has(name) && !Object.hasOwn(source.citations, row[name])) {
+        add(`${path}.${name}: the source has no citation ${shown(row[name])}`);
       } else if (name === source.key) {
         if (keys.has(row[name])) add(`${path}.${name}: two rows have the key ${shown(row[name])}`);
         keys.add(row[name]);
@@ -390,7 +447,7 @@ function bind(root, name, spec) {
   }
   if (!isPlain(spec)) throw new SourceError('spec: must be an object');
   for (const key of Object.keys(spec)) {
-    if (!['columns', 'key', 'rows', 'fetch'].includes(key)) throw new SourceError(`spec: unknown key ${shown(key)}`);
+    if (!['columns', 'key', 'rows', 'fetch', 'citations'].includes(key)) throw new SourceError(`spec: unknown key ${shown(key)}`);
   }
   // Read each field one time, and check only copies of the data.
   const hasKey = Object.hasOwn(spec, 'key');
@@ -398,12 +455,23 @@ function bind(root, name, spec) {
   const hasFetch = Object.hasOwn(spec, 'fetch');
   const fields = { columns: spec.columns, key: hasKey ? spec.key : null, rows: hasRows ? spec.rows : null };
   const fetch = hasFetch ? spec.fetch : null;
+  const hasCitations = Object.hasOwn(spec, 'citations');
+  const entries = hasCitations ? snapshot(spec.citations) : null;
   const columns = snapshot(fields.columns);
   if (!columns) throw new SourceError(`columns: ${NOT_DATA}`);
-  const { types, choices, formats } = columnsOf(columns.copy);
+  const { types, choices, formats, cites } = columnsOf(columns.copy);
   const key = fields.key;
   if (hasKey && !(typeof key === 'string' && types.has(key) && ['text', 'number', 'date'].includes(types.get(key)))) {
     throw new SourceError('key: must name a declared column of type text, number or date');
+  }
+  let citations = null;
+  if (hasCitations) {
+    if (!entries) throw new SourceError(`citations: must map 1 to ${MAX_CITATIONS} entry IDs to their citations`);
+    citations = citationsOf(entries.copy);
+    if (!hasKey) throw new SourceError('citations: a spec with citations has a key column');
+  } else if (cites.size) {
+    const index = columns.copy.findIndex((column) => Object.hasOwn(column, 'citation'));
+    throw new SourceError(`columns[${index}].citation: the spec has no citations`);
   }
   if (hasRows === hasFetch) throw new SourceError('spec: give rows or fetch, and not both');
   if (!hasRows && typeof fetch !== 'function') throw new SourceError('fetch: must be a function that gives a promise of rows');
@@ -412,6 +480,8 @@ function bind(root, name, spec) {
     key: hasKey ? key : null,
     types,
     choices,
+    cites,
+    citations,
     columns: Object.freeze([...types].map(([column, type]) => Object.freeze(
       choices.has(column) ? { name: column, type, values: choices.get(column) } : { name: column, type, ...formats.get(column) }))),
   };
@@ -886,8 +956,14 @@ function compare(first, second, order) {
   return (first < second ? -1 : 1) * order;
 }
 
-function project(row, columns) {
-  return Object.freeze(Object.fromEntries(columns.map((name) => [name, row[name]])));
+function project(source, row, columns) {
+  const result = Object.fromEntries(columns.map((name) => [name, row[name]]));
+  const cited = source.cites.size ? columns.filter((name) => source.cites.has(name) && row[source.cites.get(name)] !== null) : [];
+  if (cited.length) {
+    const value = Object.freeze(Object.fromEntries(cited.map((name) => [name, source.citations[row[source.cites.get(name)]]])));
+    Object.defineProperty(result, CELL_CITATIONS, { value });
+  }
+  return Object.freeze(result);
 }
 
 function applyChecked(source, rows, value) {
@@ -913,13 +989,13 @@ function applyChecked(source, rows, value) {
   const expanded = view.expand ? shownRows.find((row) => row[source.key] === view.expand.key) ?? null : null;
 
   return Object.freeze({
-    rows: Object.freeze(shownRows.map((row) => project(row, value.columns))),
+    rows: Object.freeze(shownRows.map((row) => project(source, row, value.columns))),
     keys: source.key ? Object.freeze(shownRows.map((row) => row[source.key])) : null,
     groups: groups && Object.freeze(groups.map((group) => Object.freeze({
-      ...group, rows: Object.freeze(group.rows.map((row) => project(row, value.columns))),
+      ...group, rows: Object.freeze(group.rows.map((row) => project(source, row, value.columns))),
     }))),
     page: Object.freeze(page),
-    expanded: expanded && project(expanded, value.columns),
+    expanded: expanded && project(source, expanded, value.columns),
   });
 }
 

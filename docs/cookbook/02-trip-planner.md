@@ -164,7 +164,7 @@ A named list of tabs with one selected tab and one page content slot for each pa
 - selected (Start tab): optional, text, 1 to 40 characters, lowercase words with _ between them
 
 table 1.2.0
-Text columns and rows with optional status. Each row has one cell per column. Each status is in status_values. The sort key is a zero-based column index. Equal cells keep their order. A bound source can supply rows to sort, filter, group, page or open.
+Text columns and rows with optional status. Each row has one cell per column. Each status is in status_values. The sort key is a zero-based column index. Equal cells keep their order. A bound source can supply rows to sort, filter, group, page or open, and a citation for each cell of a column.
 - label (Table name): required, text, 1 to 120 characters
 - columns (Column headers): required, list of text (1 to 80 characters), at most 12 items
 - rows: optional, list of fills of table-row, at most 500 items

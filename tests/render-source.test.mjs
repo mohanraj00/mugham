@@ -8,8 +8,9 @@ import { getEventListeners } from 'node:events';
 import { EXPRESSIONS, MARKUP, viewFields } from './source-literals.mjs';
 import { validateFill } from '../src/kit.js';
 import { CATALOG } from '../src/render/catalog.js';
+import { citationErrors } from '../src/render/locator.js';
 import {
-  applyView, bindSource, checkView, looksLikeCode, openView, resolveSource, rowErrors, sourceShapeDiagnostics,
+  applyView, bindSource, CELL_CITATIONS, checkView, looksLikeCode, openView, resolveSource, rowErrors, sourceShapeDiagnostics,
 } from '../src/render/source.js';
 
 const LOAN_COLUMNS = [
@@ -916,4 +917,99 @@ test('a format does not change a row of a view: sort, filter, group and page use
     assert.deepEqual(results[1].rows.map(({ title }) => LOANS.find((loan) => loan.title === title).id), ids, JSON.stringify(view));
     assert.deepEqual(results[1], results[0], JSON.stringify(view));
   }
+});
+
+// A citation for each cell of a column (docs/guides/adaptive.md, "Cite a cell of a source", mohanraj00/mugham#353).
+// Each expected result comes from the rules of the guide. The data is synthetic.
+const SCHEDULE = { source: 'Synthetic fee schedule', locator: 'https://example.org/fees' };
+const NOTICE = { source: 'Synthetic fee notice', locator: 'https://example.org/fees/notice' };
+const FEE_COLUMNS = [
+  { name: 'id', type: 'text' },
+  { name: 'item', type: 'text', citation: 'item_source' },
+  { name: 'fee', type: 'number', citation: 'fee_source' },
+  { name: 'fee_source', type: 'text' },
+  { name: 'item_source', type: 'text' },
+];
+const FEES = [
+  { id: 'F-1', item: 'Late book', fee: 0.5, fee_source: 'schedule', item_source: 'schedule' },
+  { id: 'F-2', item: 'Lost card', fee: 3, fee_source: 'notice', item_source: 'schedule' },
+  { id: 'F-3', item: 'Room hour', fee: 0, fee_source: null, item_source: null },
+];
+const FEE_SPEC = { columns: FEE_COLUMNS, key: 'id', citations: { schedule: SCHEDULE, notice: NOTICE }, rows: FEES };
+const citesOf = (row) => row[CELL_CITATIONS] ?? null;
+
+test('a source can give a citation for each cell of a column, from the entries of the page', () => {
+  const root = {};
+  assert.deepEqual(bindSource(root, 'fees', FEE_SPEC).errors, []);
+  const { errors, result } = applyView(root, FEES, { source: 'fees', columns: ['item', 'fee'] }, ALL);
+  assert.deepEqual(errors, []);
+  // A row citation: both cited columns of F-1 name the schedule. A cell citation: the fee of F-2 names the notice.
+  assert.deepEqual(result.rows.map(citesOf), [
+    { item: SCHEDULE, fee: SCHEDULE },
+    { item: SCHEDULE, fee: NOTICE },
+    null,
+  ]);
+  // The citation is not a field of the row, so a copy of a row or a replay has no citation.
+  assert.deepEqual(Object.keys(result.rows[0]), ['item', 'fee']);
+  assert.deepEqual(structuredClone(result.rows[0]), { item: 'Late book', fee: 0.5 });
+  // Two cells that name the same entry show the same citation.
+  assert.equal(citesOf(result.rows[0]).fee, citesOf(result.rows[1]).item);
+  // A view that shows only the item has only the citation of the item.
+  const items = applyView(root, FEES, { source: 'fees', columns: ['item'] }, ALL).result;
+  assert.deepEqual(citesOf(items.rows[1]), { item: SCHEDULE });
+});
+
+test('each view operation keeps the citation with its cell', () => {
+  const root = {};
+  bindSource(root, 'fees', FEE_SPEC);
+  const view = (more) => applyView(root, FEES, { source: 'fees', columns: ['item', 'fee'], view: more }, ALL).result;
+  const fees = (rows) => rows.map((row) => [row.item, citesOf(row)?.fee ?? null]);
+  assert.deepEqual(fees(view({ sort: { column: 'fee', order: 'descending' } }).rows),
+    [['Lost card', NOTICE], ['Late book', SCHEDULE], ['Room hour', null]]);
+  assert.deepEqual(fees(view({ filter: { column: 'fee', 'at-least': 1 } }).rows), [['Lost card', NOTICE]]);
+  assert.deepEqual(fees(view({ page: { size: 1, index: 1 } }).rows), [['Lost card', NOTICE]]);
+  const grouped = view({ group: { column: 'fee_source' } });
+  assert.deepEqual(grouped.groups.map((group) => [group.value, fees(group.rows)]),
+    [['schedule', [['Late book', SCHEDULE]]], ['notice', [['Lost card', NOTICE]]], [null, [['Room hour', null]]]]);
+  // A group header has no citation.
+  assert.equal(citesOf(grouped.groups[0]), null);
+  assert.deepEqual(citesOf(view({ expand: { key: 'F-2' } }).expanded), { item: SCHEDULE, fee: NOTICE });
+});
+
+test('a source refuses an unknown citation entry and a cited column with no entries', async () => {
+  const bad = (change) => bindError({}, 'fees', { ...FEE_SPEC, ...change });
+  assert.equal(bad({ rows: [FEES[0], { ...FEES[1], fee_source: 'notice-9' }] }),
+    'source fees: rows[1].fee_source: the source has no citation "notice-9"');
+  assert.equal(bad({ citations: undefined }), 'citations: must map 1 to 1000 entry IDs to their citations');
+  const { citations, ...plain } = FEE_SPEC;
+  assert.equal(bindError({}, 'fees', plain), 'columns[1].citation: the spec has no citations');
+  // The key column can be a reference column, but then each key must be an entry ID.
+  assert.equal(bad({ columns: FEE_COLUMNS.map((column) => (column.name === 'fee' ? { ...column, citation: 'id' } : column)) }),
+    'source fees: rows[0].id: the source has no citation "F-1"; rows[1].id: the source has no citation "F-2"; rows[2].id: the source has no citation "F-3"');
+  assert.equal(bad({ columns: FEE_COLUMNS.map((column) => (column.name === 'fee' ? { ...column, citation: 'fee' } : column)) }),
+    'columns[2].citation: must name a different text column of the source');
+  assert.equal(bad({ columns: FEE_COLUMNS.map((column) => (column.name === 'fee' ? { ...column, citation: 'nothing' } : column)) }),
+    'columns[2].citation: must name a different text column of the source');
+  assert.equal(bad({ columns: [...FEE_COLUMNS.slice(0, 4), { name: 'item_source', type: 'number' }] }),
+    'columns[1].citation: must name a different text column of the source');
+  // An entry has the rules of the citation slot, so an http: locator is refused at the path of the entry.
+  assert.match(bad({ citations: { schedule: { source: 'Fees', locator: 'http://example.org/fees' } } }), /^citations\.schedule\.locator: /);
+  assert.match(bad({ citations: { schedule: { source: 'Fees' } } }), /^citations\.schedule/);
+  // The entries have the rules of the citation slot of a fill: each entry agrees with citationErrors.
+  for (const citation of [SCHEDULE, { source: 'x'.repeat(120), locator: 'https://example.org' }, { source: 'x'.repeat(121), locator: 'https://example.org' },
+    { source: '', locator: 'https://example.org' }, { source: 'Fees', locator: 'https://user@example.org' }, { source: 'Fees', locator: 'https://example.org/a b' },
+    { source: 'Fees', locator: `https://example.org/${'a'.repeat(1990)}` }, { source: 'Fees', locator: 'https://example.org', quote: 'x' }, { source: 3, locator: 'https://example.org' }]) {
+    assert.equal(bad({ citations: { schedule: citation, notice: NOTICE } }) === '', citationErrors(citation, 'c').length === 0, JSON.stringify(citation).slice(0, 80));
+  }
+  assert.equal(bad({ citations: { 'bad id': SCHEDULE } }), 'citations: must map 1 to 1000 entry IDs to their citations');
+  assert.equal(bad({ citations: {} }), 'citations: must map 1 to 1000 entry IDs to their citations');
+  const { key, ...unkeyed } = FEE_SPEC;
+  assert.equal(bindError({}, 'fees', unkeyed), 'citations: a spec with citations has a key column');
+  // A fetch result gets the same check of each reference.
+  const root = {};
+  const { rows, ...fetched } = FEE_SPEC;
+  bindSource(root, 'fees', { ...fetched, fetch: async () => [{ ...FEES[0], item_source: 'notice-9' }] });
+  await assert.rejects(resolveSource(root, 'fees'), /rows\[0\]\.item_source: the source has no citation "notice-9"/);
+  // A source with no cited column shows no change.
+  assert.equal(citesOf(applyView(page(), LOANS, { source: 'loans', columns: ['title'] }, ALL).result.rows[0]), null);
 });

@@ -384,12 +384,81 @@ async function cardGridChecks() {
   check('cards: the fill check needs a label for each column', refused(missing, 'data.labels: give 3 items'), refusals.get(missing));
 }
 
+// A citation for each cell of a column (docs/guides/adaptive.md, "Cite a cell of a source", mohanraj00/mugham#353).
+// 25 fees: 22 from the fee schedule, 3 from a later notice. The fee of F-25 has no citation.
+const SCHEDULE = { source: 'Synthetic fee schedule', locator: 'https://example.org/fees' };
+const NOTICE = { source: 'Synthetic fee notice', locator: 'https://example.org/fees/notice' };
+const FEES = Array.from({ length: 25 }, (_, index) => ({ id: `F-${pad(index + 1)}`, item: `Fee ${pad(index + 1)}`, fee: index + 1,
+  fee_source: index === 24 ? null : [3, 8, 13].includes(index) ? 'notice' : 'schedule' }));
+bindSource(page, 'fees', { columns: [{ name: 'id', type: 'text' }, { name: 'item', type: 'text' },
+  { name: 'fee', type: 'number', citation: 'fee_source' }, { name: 'fee_source', type: 'text' }], key: 'id',
+citations: { schedule: SCHEDULE, notice: NOTICE }, rows: FEES });
+
+async function citeChecks() {
+  const table = mount('table', { label: 'Fees', columns: ['Item', 'Fee'], source: { source: 'fees', columns: ['item', 'fee'], view: { page: { size: 25, index: 0 } } } });
+  await wait(() => table.dataset.state === 'default');
+  const root = table.shadowRoot;
+  const buttons = () => [...root.querySelectorAll('[part="cite"]')];
+  const named = (name) => buttons().find((button) => button.getAttribute('aria-label') === name);
+  const panel = root.querySelector('[part="cite-panel"]');
+  const names = buttons().map((button) => button.getAttribute('aria-label'));
+  check('cite: each cited cell of 25 rows has a Source button with the column and the row in its name', names.length === 24
+    && names[0] === 'Source of Fee, F-01' && names[23] === 'Source of Fee, F-24' && !names.includes('Source of Fee, F-25')
+    && buttons().every((button) => button.localName === 'button' && button.type === 'button' && button.tabIndex === 0 && button.textContent === 'Source'),
+  names.slice(0, 2));
+  check('cite: a cell with no citation and a column with no citation show no button', !rows(table)[24][1].includes('Source')
+    && !rows(table)[0][0].includes('Source') && panel.hidden, rows(table)[24]);
+  const fourth = named('Source of Fee, F-04');
+  fourth.click();
+  const shown = () => [...panel.querySelectorAll('p')].map((node) => node.textContent);
+  check('cite: a press opens the citation of the cell below the table, and the focus goes to it', !panel.hidden
+    && root.activeElement === panel && fourth.getAttribute('aria-expanded') === 'true' && panel.getAttribute('aria-label') === 'Source of Fee, F-04'
+    && JSON.stringify(shown()) === JSON.stringify(['Source of Fee, F-04', 'Source: Synthetic fee notice', 'https://example.org/fees/notice']), shown());
+  let opened = null;
+  table.addEventListener('mu-open', (event) => { opened = event.detail.locator; event.preventDefault(); }, { once: true });
+  panel.querySelector('[part="open"]').click();
+  check('cite: Open source sends the locator of the cell', opened === 'https://example.org/fees/notice', opened);
+  // A sort by fee, high to low, moves the rows. The citation stays with its cell, and the open citation stays open.
+  const header = root.querySelectorAll('th button')[1];
+  header.click();
+  header.click();
+  const after = named('Source of Fee, F-04');
+  const row = after?.closest('tr');
+  check('cite: a sort keeps the citation with its cell and keeps the citation open', rows(table)[0][0] === 'Fee 25'
+    && row?.cells[0].textContent === 'Fee 04' && after.getAttribute('aria-expanded') === 'true' && !panel.hidden, rows(table)[0]);
+  panel.querySelector('[part="cite-close"]').click();
+  check('cite: Close source closes the citation and gives the focus back to its button', panel.hidden && panel.childElementCount === 0
+    && root.activeElement === after && after.getAttribute('aria-expanded') === 'false', root.activeElement?.getAttribute('aria-label'));
+  const first = named('Source of Fee, F-01');
+  first.click();
+  named('Source of Fee, F-02').click();
+  check('cite: one citation is open at a time', first.getAttribute('aria-expanded') === 'false' && panel.getAttribute('aria-label') === 'Source of Fee, F-02'
+    && shown()[1] === 'Source: Synthetic fee schedule', panel.getAttribute('aria-label'));
+  named('Source of Fee, F-02').click();
+  check('cite: a second press of the same button closes the citation', panel.hidden, panel.hidden);
+  // A page change removes the row of the open citation from the view. Close source then gives the focus to the table.
+  const paged = mount('table', { label: 'Fees by page', columns: ['Item', 'Fee'], source: { source: 'fees', columns: ['item', 'fee'], view: { page: { size: 10, index: 0 } } } });
+  await wait(() => paged.dataset.state === 'default');
+  const pagedRoot = paged.shadowRoot;
+  const pagedPanel = pagedRoot.querySelector('[part="cite-panel"]');
+  [...pagedRoot.querySelectorAll('[part="cite"]')].find((button) => button.getAttribute('aria-label') === 'Source of Fee, F-01').click();
+  pagedRoot.querySelector('[part="page-next"]').click();
+  await wait(() => rows(paged)[0]?.[0] === 'Fee 11');
+  const stays = !pagedPanel.hidden;
+  pagedPanel.querySelector('[part="cite-close"]').click();
+  const group = pagedRoot.querySelector('div[part="table"]');
+  check('cite: when a view change removes the row of the open citation, Close source gives the focus to the table', stays && pagedPanel.hidden
+    && pagedRoot.activeElement === group && group.getAttribute('role') === 'group', pagedRoot.activeElement?.outerHTML?.slice(0, 80));
+  paged.remove();
+}
+
 try {
   await tableChecks();
   await staleChecks();
   await gridChecks();
   await chartChecks();
   await cardGridChecks();
+  await citeChecks();
   await moveChecks();
   await removeChecks();
 } catch (error) {

@@ -4,7 +4,8 @@ import { t } from '../locale.js';
 import { MuElement } from '../primitives/base.js';
 import { EDGE, authorLine, controlIcon, el, setText, sheet } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
-import { PLACE_ERRORS } from '../render/source.js';
+import { openLocator, safeLocator } from '../render/locator.js';
+import { CELL_CITATIONS, PLACE_ERRORS } from '../render/source.js';
 import { SourceView } from '../render/source-view.js';
 import { GROUP_VIEW_CSS, groupSelect, sourceViewRows } from '../render/group-view.js';
 import { checkFollowUp, followUpButton, refText } from '../render/follow-up-view.js';
@@ -55,6 +56,15 @@ export class MuTable extends MuElement {
     .view-control { display: inline-flex; align-items: center; gap: var(--mu-space-1); font: var(--mu-type-caption); }
     .view-controls select, .view-controls button { font: inherit; min-height: var(--mu-size-control); min-width: var(--mu-size-control); }
     [part="follow-up"] { font: inherit; min-height: var(--mu-size-control); min-width: var(--mu-size-control); }
+    /* The citation of one cell: a button after the cell text, and one area below the table. */
+    [part="cite"] { font: var(--mu-type-caption); min-height: var(--mu-size-control); min-width: var(--mu-size-control);
+      margin-inline-start: var(--mu-space-1); }
+    [part="cite-panel"] { display: flex; flex-direction: column; gap: var(--mu-space-1); padding: var(--mu-space-2) var(--mu-space-3);
+      border-block-start: 1px solid var(--mu-color-border); }
+    [part="cite-panel"][hidden] { display: none; }
+    [part="cite-panel"] p { margin: 0; }
+    [part="cite-panel"] .cite-actions { display: flex; flex-wrap: wrap; gap: var(--mu-space-2); }
+    [part="cite-panel"] button { font: inherit; min-height: var(--mu-size-control); min-width: var(--mu-size-control); }
     [part="follow-up"][aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
     .view-controls [aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
     .muted { font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
@@ -244,9 +254,60 @@ export class MuTable extends MuElement {
     const followUp = data.follow_up;
     const detailsHeader = el('th', { scope: 'col' }, t('table.row_details'));
     const component = refText(data.label);
+    // The citation of one cell (docs/guides/adaptive.md, "Cite a cell of a source"). The page gives the entries, so a
+    // fill cannot add one. One citation is open at a time, and it stays open after a view change.
+    const panel = el('div', { part: 'cite-panel', role: 'region', tabindex: '-1', id: 'cite-panel' });
+    panel.hidden = true;
+    let opened = null;
+    const group = el('div', { class: 'table', role: 'group', 'aria-label': data.label, tabindex: '0', part: 'table' });
+    const closeCitation = (focus) => {
+      const button = opened?.button;
+      opened = null;
+      panel.hidden = true;
+      panel.replaceChildren();
+      panel.removeAttribute('aria-label');
+      button?.setAttribute('aria-expanded', 'false');
+      // A view change can remove the row of the button. Then the focus goes to the table, which stays in the page.
+      if (focus) (button?.isConnected ? button : group).focus();
+    };
+    const showCitation = (citation, name, place) => {
+      opened?.button.setAttribute('aria-expanded', 'false');
+      opened = place;
+      place.button.setAttribute('aria-expanded', 'true');
+      const open = el('button', { type: 'button', part: 'open', 'aria-label': t('source.open_name', { source: citation.source }) }, t('source.open'));
+      open.addEventListener('click', () => openLocator(open, citation.locator));
+      const close = el('button', { type: 'button', part: 'cite-close' }, t('table.cite_close'));
+      close.addEventListener('click', () => closeCitation(true));
+      panel.setAttribute('aria-label', name);
+      panel.replaceChildren(el('p', { class: 'muted' }, name), el('p', { part: 'citation' }, t('source.name', { source: citation.source })),
+        el('p', { class: 'muted', part: 'locator' }, safeLocator(citation.locator)?.href ?? citation.locator),
+        el('div', { class: 'cite-actions' }, open, close));
+      panel.hidden = false;
+      panel.focus();
+    };
+    const citeButton = (citation, column, rowKey) => {
+      const name = t('table.cite_name', { column: this.#label(column), row: String(this.#source.text(this.#key, rowKey)) });
+      const button = el('button', { type: 'button', part: 'cite', 'aria-expanded': 'false', 'aria-controls': 'cite-panel', 'aria-label': name },
+        t('table.cite'));
+      const place = { key: rowKey, column, button };
+      if (opened && opened.key === rowKey && opened.column === column) {
+        opened = place;
+        button.setAttribute('aria-expanded', 'true');
+      }
+      button.addEventListener('click', () => {
+        if (opened?.button === button) closeCitation(true);
+        else showCitation(citation, name, place);
+      });
+      return button;
+    };
     // A view row has the shown columns. The key of the row comes from the keys of the view.
     const cells = (row, rowKey) => {
-      const tds = names.map((column) => el('td', {}, this.#source.text(column, row[column])));
+      const cites = row[CELL_CITATIONS];
+      const tds = names.map((column) => {
+        const cell = el('td', {}, this.#source.text(column, row[column]));
+        if (cites?.[column]) cell.append(' ', citeButton(cites[column], column, rowKey));
+        return cell;
+      });
       if (!followUp) return tds;
       const value = { ...Object.fromEntries(names.map((column) => [column, row[column]])), [this.#key]: rowKey };
       // The event has the raw key, and the name of the button has the key as the row shows it.
@@ -257,6 +318,7 @@ export class MuTable extends MuElement {
     this.#clear = () => {
       body.replaceChildren();
       empty.hidden = true;
+      closeCitation(false);
     };
     this.#paint = (result) => {
       const sort = this.#source.view?.sort;
@@ -280,10 +342,10 @@ export class MuTable extends MuElement {
       empty.hidden = result.page.total > 0 || Boolean(result.groups?.length);
       setText(announcement, sort ? sorted(this.#label(sort.column), sort.order) : '');
     };
-    return [this.#source.bar, el('div', { class: 'table', role: 'group', 'aria-label': data.label, tabindex: '0', part: 'table' },
-      el('table', {}, el('caption', {}, data.label),
-        el('thead', {}, el('tr', {}, ...headers, followUp ? el('th', { scope: 'col' }, followUp.label) : null)), body),
-      empty, this.#source.status, announcement,
-      el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship)))];
+    group.append(el('table', {}, el('caption', {}, data.label),
+      el('thead', {}, el('tr', {}, ...headers, followUp ? el('th', { scope: 'col' }, followUp.label) : null)), body),
+    panel, empty, this.#source.status, announcement,
+    el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship)));
+    return [this.#source.bar, group];
   }
 }
