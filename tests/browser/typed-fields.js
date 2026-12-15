@@ -21,6 +21,7 @@ export async function typedFieldChecks(session, sessionId, base, modes, { evalua
     const card = document.querySelector('mu-form-card');
     const field = (name) => [...form.shadowRoot.querySelectorAll('mu-quantity-field, mu-yes-no-field')].find((node) => node.fill.data.name === name);
     const input = (name) => field(name).shadowRoot.querySelector('[part="input"]');
+    const parsed = (name) => field(name).shadowRoot.querySelector('[part="parsed"]');
     const focused = () => {
       let node = document.activeElement;
       while (node?.shadowRoot?.activeElement) node = node.shadowRoot.activeElement;
@@ -68,6 +69,10 @@ export async function typedFieldChecks(session, sessionId, base, modes, { evalua
           radios: radios.map((radio) => radio.labels[0].textContent), checked: radios.filter((radio) => radio.checked).map((radio) => radio.value),
           unknownBox: field('boxes').shadowRoot.querySelector('[part="unknown"]')?.labels[0].textContent,
           cardValues: [...card.shadowRoot.querySelectorAll('[part="value"]')].map((node) => node.textContent),
+          parsed: parsed('deposit').textContent, parsedLive: parsed('deposit').getAttribute('aria-live'),
+          parsedDescribes: (deposit.getAttribute('aria-describedby') ?? '').split(' ').includes(parsed('deposit').id),
+          parsedColor: !forced || getComputedStyle(parsed('deposit')).color === canvasText,
+          parsedEmpty: parsed('club_share').textContent,
         };
       })()`);
       check(mode, 'the accessible name of an amount has its label and its kind', start.name === 'Deposit EUR'
@@ -77,6 +82,8 @@ export async function typedFieldChecks(session, sessionId, base, modes, { evalua
         && start.unknownBox === 'I do not know', start);
       check(mode, 'the form card shows each typed value as text', JSON.stringify(start.cardValues)
         === JSON.stringify(['EUR 120.00'.replace(' ', ' '), 'Not answered', 'Not answered', 'No']), start);
+      check(mode, 'the parsed view shows the amount as the kit reads it, in the format of the read view', start.parsed === start.cardValues[0]
+        && start.parsedLive === null && start.parsedDescribes && start.parsedColor && start.parsedEmpty === '', start);
       if (mode !== 'light') continue;
 
       // A necessary amount with no answer: a submit sends nothing, and the focus goes to the amount.
@@ -88,12 +95,16 @@ export async function typedFieldChecks(session, sessionId, base, modes, { evalua
           sent: document.querySelector('#main pre').textContent };
       })()`);
       check(mode, 'a necessary amount with no answer sends nothing', empty.focus && empty.problem === 'Give an answer.' && empty.sent === '', empty);
+      const noParsed = await page(`(() => { ${helpers} return parsed('deposit').textContent; })()`);
+      check(mode, 'an empty amount shows no parsed text', noParsed === '', noParsed);
 
       // More decimals than the page permits: the field never rounds.
       await type('120.505');
       await tab();
       const decimals = await page(`(() => { ${helpers} return field('deposit').shadowRoot.querySelector('[part="problem"]').textContent; })()`);
       check(mode, 'an amount with too many decimals is refused, not rounded', decimals === 'Give at most 2 decimals.', decimals);
+      const refusedParsed = await page(`(() => { ${helpers} return parsed('deposit').textContent; })()`);
+      check(mode, 'an amount with a problem shows no parsed text', refusedParsed === '', refusedParsed);
 
       // The person types 120.5 and selects the edit type with the keyboard.
       await clear('deposit');
@@ -150,6 +161,12 @@ export async function typedFieldChecks(session, sessionId, base, modes, { evalua
     await tab();
     const point = await page(`(() => { ${helpers} return field('deposit').shadowRoot.querySelector('[part="problem"]').textContent; })()`);
     check('de-DE', 'a point is refused where it is the group mark', point === 'Do not use a group mark. Use , for decimals.', point);
+    const pointParsed = await page(`(() => { ${helpers} return parsed('deposit').textContent; })()`);
+    check('de-DE', 'a refused point shows no parsed text', pointParsed === '', pointParsed);
+    await clear('deposit');
+    await type('1000');
+    const thousand = await page(`(() => { ${helpers} return parsed('deposit').textContent; })()`);
+    check('de-DE', 'the parsed view of 1000 is 1.000,00 EUR', thousand === '1.000,00 EUR', thousand);
     await clear('deposit');
     await type('1,5');
     const comma = await page(`(() => { ${helpers} return field('deposit').value; })()`);

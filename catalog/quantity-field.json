@@ -13,6 +13,7 @@
     {"name": "kind", "description": "Fixed text of the currency code, the percent sign or the unit.", "guardrail": true},
     {"name": "label", "description": "Label of the field.", "guardrail": true},
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
+    {"name": "parsed", "description": "Amount as the kit reads it, in the number format of the locale.", "guardrail": true},
     {"name": "problem", "description": "Reason that a field value is invalid.", "guardrail": true},
     {"name": "reason", "description": "Reason for a refusal or an edit error.", "guardrail": true},
     {"name": "unknown", "description": "Checkbox for the answer \"I do not know\", with the text of the page.", "guardrail": true}

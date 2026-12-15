@@ -316,7 +316,7 @@ From release 1.0.0, the declared parts and the exported parts are stable. A mino
 | `mu-pagination` | `copy`\*, `copy-status`\*, `details`\*, `gap`, `nav`\*, `next`\*, `next-page`\*, `page`\*, `previous-page`\*, `reason`\* |
 | `mu-plan` | `announcement`\*, `authorship`\*, `copy`\*, `copy-status`\*, `details`\*, `list`\*, `name`\*, `next`\*, `reason`\*, `state`\*, `task` |
 | `mu-progress` | `bar`\*, `copy`\*, `copy-status`\*, `details`\*, `indicator`\*, `label`\*, `next`\*, `reason`\*, `value`\* |
-| `mu-quantity-field` | `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `input`\*, `kind`\*, `label`\*, `next`\*, `problem`\*, `reason`\*, `unknown`\* |
+| `mu-quantity-field` | `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `input`\*, `kind`\*, `label`\*, `next`\*, `parsed`\*, `problem`\*, `reason`\*, `unknown`\* |
 | `mu-range-field` | `controls`\*, `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `group`\*, `handle-label`\*, `label`\*, `next`\*, `number`\*, `problem`\*, `reason`\*, `slider`\* |
 | `mu-rich-text-field` | `copy`\*, `copy-status`\*, `details`\*, `edit-type`\*, `format`\*, `icon`\*, `input`\*, `label`\*, `link-apply`\*, `link-cancel`\*, `link-editor`\*, `link-tooltip`\*, `next`\*, `problem`\*, `reason`\*, `status`\*, `toolbar`\*, `tooltip`\* |
 | `mu-rich-text` | `approval-mark`\*, `authorship`\*, `code`, `copy`\*, `copy-status`\*, `details`\*, `empty`, `link`\*, `next`\*, `read-more-content`\*, `read-more-toggle`\*, `reason`\*, `rich-text`, `target`\* |
