@@ -52,7 +52,7 @@ export class MuComparison extends MuElement {
     th, td { border: 1px solid var(--mu-color-border); padding: var(--mu-space-2); text-align: start; vertical-align: top;
       overflow-wrap: anywhere; }
     th[scope="col"] { font-weight: var(--mu-type-weight-strong); }
-    th[scope="col"] .marks { display: flex; flex-wrap: wrap; gap: var(--mu-space-1); margin-block-start: var(--mu-space-1); }
+    .marks { display: flex; flex-wrap: wrap; gap: var(--mu-space-1); margin-block-start: var(--mu-space-1); }
     [part="value"], [part="difference"], [part="missing"] { display: block; }
     [part="difference"], [part="subject"], [part="unit"] { color: var(--mu-color-text-muted); font: var(--mu-type-caption); }
     [part="unit"], [part="subject"] { margin-inline-start: var(--mu-space-1); }
@@ -94,10 +94,11 @@ export class MuComparison extends MuElement {
         binding.subject ? el('span', { part: 'subject' }, binding.subject) : null),
       binding.citation ? source(binding.citation) : null];
     };
-    const header = el('tr', {}, el('td', {}), ...data.choices.map((choice) => el('th', { scope: 'col', part: 'choice' }, choice,
-      choice === data.base || choice === data.pick ? el('span', { class: 'marks' },
-        choice === data.base ? el('span', { part: 'base' }, t('comparison.base')) : null,
-        choice === data.pick ? el('span', { part: 'pick' }, data.pick_label ?? t('comparison.pick')) : null) : null)));
+    // The marks of a choice show in its column heading, and on a narrow screen beside the name in each cell.
+    const marks = (choice) => (choice === data.base || choice === data.pick ? el('span', { class: 'marks' },
+      choice === data.base ? el('span', { part: 'base' }, t('comparison.base')) : null,
+      choice === data.pick ? el('span', { part: 'pick' }, data.pick_label ?? t('comparison.pick')) : null) : null);
+    const header = el('tr', {}, el('td', {}), ...data.choices.map((choice) => el('th', { scope: 'col', part: 'choice' }, choice, marks(choice))));
     const rows = data.rows.map(({ data: line }, row) => el('tr', {},
       el('th', { scope: 'row', part: 'label' }, line.label),
       ...line.cells.map(({ data: cell }, index) => {
@@ -108,7 +109,7 @@ export class MuComparison extends MuElement {
           : el('span', { part: 'value' }, ...shown(`${at}.value`, cell.value));
         const difference = cell.difference === undefined ? null : el('span', { part: 'difference' },
           `${cell.difference_label ?? t('comparison.difference', { base: data.base })}: `, ...shown(`${at}.difference`, cell.difference));
-        return el('td', { part: 'cell' }, el('span', { part: 'choice-name' }, choice), value, difference);
+        return el('td', { part: 'cell' }, el('span', { part: 'choice-name' }, choice, marks(choice)), value, difference);
       })));
     const pick = data.pick === undefined ? null : el('p', { class: 'pick-line' },
       el('span', { part: 'pick' }, data.pick_label ?? t('comparison.pick')), ' ', ...shown('data.pick', data.pick),

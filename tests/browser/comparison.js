@@ -21,11 +21,12 @@ function view() {
   // Each cell of a body row has the column heading of its index, after the row heading.
   const cells = rows.map((row) => [...row.cells].slice(1).map((cell) => ({
     column: heads[cell.cellIndex - 1]?.firstChild.textContent,
-    choice: cell.querySelector('[part="choice-name"]').textContent,
+    choice: cell.querySelector('[part="choice-name"]').firstChild.textContent,
+    marks: [...cell.querySelectorAll('[part="choice-name"] [part="base"], [part="choice-name"] [part="pick"]')].map((mark) => mark.textContent),
     choiceShown: shown(cell.querySelector('[part="choice-name"]')),
     together: cell.querySelector('[part="choice-name"]').getBoundingClientRect().bottom
       <= (cell.querySelector('[part="value"], [part="missing"]').getBoundingClientRect().top + 1),
-    text: cell.textContent,
+    text: [...cell.childNodes].filter((node) => node.getAttribute?.('part') !== 'choice-name').map((node) => node.textContent).join(''),
   })));
   const viewport = document.documentElement;
   return {
@@ -90,7 +91,9 @@ export async function comparisonChecks(session, id, base, modes, { open, evaluat
         const [fee, loans] = state.cells;
         check('A bound value shows its unit and its subject, a difference shows its label, and a value that is not known shows its text',
           fee[1].text.includes('18.00EURPlan B') && fee[1].text.includes('Compared with Plan A: 12.00 lessEURPlan B')
-          && loans[2].text === 'Plan CNot known: Not published' && !loans[0].text.includes('Compared'), { fee, loans });
+          && loans[2].text === 'Not known: Not published' && !loans[0].text.includes('Compared'), { fee, loans });
+        check('Each cell has the marks of its choice beside the name, so a narrow screen shows the base choice and the mark of the page',
+          state.cells.every((row) => JSON.stringify(row.map((cell) => cell.marks)) === JSON.stringify([['Base'], ['Recommended'], []])), state.cells);
         check('The mark of the page is text with its reason, and a comparison with no mark shows none',
           state.pick === 'Recommended Plan B. Reason: Lowest cost for 30 loans' && state.plainPick === null && state.marks === 0, state);
         check(width === 375 ? 'On a narrow screen, each value shows the name of its choice above it, and the page fits'

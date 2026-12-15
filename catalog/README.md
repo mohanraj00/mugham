@@ -538,7 +538,7 @@ Give `mu-comparison` a `title`, 2 to 4 different `choices`, the `base` choice an
 3. A cell can give a `difference` from the base choice, with an optional `difference_label`. The page gives each difference as text. The kit calculates nothing. The cell of the base choice and a cell with `missing` have no difference.
 4. `pick` can name one choice that the page recommends, with an optional `pick_reason`. The mark is the text `Recommended`, or `pick_label`, in the column heading and above the table. A comparison with no `pick` is also valid.
 5. `value` and `difference` of a cell, `pick` and `pick_reason` can take a value that the page bound, as in [the adaptive screens guide](../docs/guides/adaptive.md#bind-a-checked-value). The kit shows the unit, the subject and the source of a bound value. With the key `bound` of a region, for example `{ "comparison-cell.value": ["plan-cost"] }`, a field takes only a bound value. The label of a cell is optional, and if it is given it is the label of its row. Thus a binding under a different row is refused.
-6. The table has a column heading for each choice and a row heading for each row. When the component is 32rem wide or less, each row is a block and each value shows the name of its choice.
+6. The table has a column heading for each choice and a row heading for each row. When the component is 32rem wide or less, each row is a block and each value shows the name of its choice, with the marks `Base` and `Recommended` of that choice.
 
 ## Service status
 
