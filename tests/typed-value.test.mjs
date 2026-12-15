@@ -2,7 +2,7 @@
 // Each expected result comes from the rules of the contract, not from a run of the code.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareAmounts, isAmount, isTypedValue, sameTypedData } from '../src/offline/typed-value.js';
+import { compareAmounts, copyTypedValue, isAmount, isTypedValue, sameTypedData } from '../src/offline/typed-value.js';
 import { amountMarks, readAmount } from '../src/primitives/amount.js';
 
 const EN = { decimal: '.', group: ',' };
@@ -120,4 +120,38 @@ test('the marks of a locale come from Intl', () => {
   assert.equal(amountMarks('fr-FR').decimal, ',');
   // With no locale, the kit reads the point only, as in en-US.
   assert.deepEqual(amountMarks(null), EN);
+});
+
+// A repeated group (catalog/README.md, "Repeated groups").
+const ITEM = (id, fields) => ({ id, fields });
+const GROUP = (...items) => ({ kind: 'group', items });
+
+test('a group value has unique item IDs and a flat map of field values', () => {
+  const fee = { kind: 'money', currency: 'EUR', amount: '40.00' };
+  assert.equal(isTypedValue(GROUP()), true);
+  assert.equal(isTypedValue(GROUP(ITEM('m-ana', { name: 'Ana', fee, active: { state: 'unknown' } }))), true);
+  assert.equal(isTypedValue(GROUP(ITEM('item-0123456789abcdef0123456789abcdef', { name: '' }))), true);
+  // A repeated ID, an ID with a space, an ID of 41 characters and an ID that starts with a mark.
+  assert.equal(isTypedValue(GROUP(ITEM('m-1', { name: 'A' }), ITEM('m-1', { name: 'B' }))), false);
+  assert.equal(isTypedValue(GROUP(ITEM('m 1', { name: 'A' }))), false);
+  assert.equal(isTypedValue(GROUP(ITEM('a'.repeat(41), { name: 'A' }))), false);
+  assert.equal(isTypedValue(GROUP(ITEM('-m', { name: 'A' }))), false);
+  // No fields, 9 fields, 21 items, a group in an item and an extra key.
+  assert.equal(isTypedValue(GROUP(ITEM('m-1', {}))), false);
+  assert.equal(isTypedValue(GROUP(ITEM('m-1', Object.fromEntries([...'abcdefghi'].map((name) => [name, 'x']))))), false);
+  assert.equal(isTypedValue(GROUP(...Array.from({ length: 21 }, (_, index) => ITEM(`m-${index}`, { name: 'A' })))), false);
+  assert.equal(isTypedValue(GROUP(ITEM('m-1', { inner: GROUP() }))), false);
+  assert.equal(isTypedValue({ ...GROUP(), extra: 1 }), false);
+  assert.equal(isTypedValue(GROUP({ id: 'm-1', fields: { name: 'A' }, label: 'x' })), false);
+});
+
+test('two groups are the same only with the same items in the same order', () => {
+  const one = GROUP(ITEM('m-1', { name: 'Ana' }), ITEM('m-2', { name: 'Bo' }));
+  assert.equal(sameTypedData(one, GROUP(ITEM('m-1', { name: 'Ana' }), ITEM('m-2', { name: 'Bo' }))), true);
+  assert.equal(sameTypedData(one, GROUP(ITEM('m-2', { name: 'Bo' }), ITEM('m-1', { name: 'Ana' }))), false);
+  assert.equal(sameTypedData(one, GROUP(ITEM('m-1', { name: 'Ana' }), ITEM('m-3', { name: 'Bo' }))), false);
+  assert.equal(sameTypedData(GROUP(ITEM('m-1', { active: false })), GROUP(ITEM('m-1', { active: { state: 'unanswered' } }))), false);
+  const copy = copyTypedValue(one);
+  assert.equal(sameTypedData(copy, one), true);
+  assert.equal(Object.isFrozen(copy.items[0].fields), true);
 });

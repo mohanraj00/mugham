@@ -532,3 +532,72 @@ test('a service name and a code with markup stay text, and each has a limit of 8
   assert.deepEqual([action.service, action.code], [markup, markup]);
   assert.equal(action.outcome, `Service: ${markup}. Code: ${markup}.`);
 });
+
+// A repeated group (catalog/README.md, "Repeated groups"). Each expected result comes from the rules of the contract.
+const CLUB = { tool: 'club.save', label: 'Save', title: 'Club', arguments: { club_id: 'C-7' }, editable: { members: 'Club members' },
+  typed: ['members'], editor: { type: 'human', id: 'person-desk' },
+  groups: { members: { item_label: 'Member', minimum: 1, maximum: 2, fields: { name: 'Name', active: 'Active member?' },
+    unknown: { active: 'I do not know' } } } };
+const MEMBER = (id, name, active) => ({ id, fields: { name, active } });
+const MEMBERS = (...items) => ({ kind: 'group', items });
+const GROUP_TIME = '2028-04-09T07:59:00.000Z';
+
+test('the page declares each group: the item label, the limits and the fields', () => {
+  assert.deepEqual(bindingErrors(CLUB), []);
+  const group = CLUB.groups.members;
+  const errors = (change) => bindingErrors({ ...CLUB, groups: { members: { ...group, ...change } } });
+  assert.deepEqual(errors({ maximum: 0 }), ['groups.members: maximum must be an integer from the minimum and 1 to 20']);
+  assert.deepEqual(errors({ minimum: 3 }), ['groups.members: maximum must be an integer from the minimum and 1 to 20']);
+  assert.deepEqual(errors({ maximum: 21 }), ['groups.members: maximum must be an integer from the minimum and 1 to 20']);
+  assert.deepEqual(errors({ fields: {} }), ['groups.members: fields must map 1 to 8 field names to their labels']);
+  assert.deepEqual(errors({ unknown: { other: 'I do not know' } }),
+    ['groups.members: unknown must map field names of the group to a text of 1 to 80 characters']);
+  assert.deepEqual(errors({ color: 'red' }), ['groups.members: must have only the keys item_label, minimum, maximum, fields, quantities, unknown']);
+  assert.deepEqual(bindingErrors({ ...CLUB, groups: { other: group } }), ['groups.other: the name is not in editable']);
+  assert.deepEqual(bindingErrors({ ...CLUB, unknown: { members: 'x' } }).at(-1),
+    'groups.members: a group has no quantity, no "I do not know" and no time zone');
+});
+
+test('a group value agrees with its declaration before the action starts', () => {
+  const state = () => {
+    const action = new ActionState();
+    assert.deepEqual(action.bind(CLUB), []);
+    return action;
+  };
+  const one = MEMBERS(MEMBER('m-1', 'Ana', true));
+  assert.notEqual(state().start({ members: one }, false, []), null);
+  // More items than the maximum, fewer than the minimum, a missing field, an extra field and a refused unknown.
+  assert.equal(state().start({ members: MEMBERS(MEMBER('m-1', 'A', true), MEMBER('m-2', 'B', true), MEMBER('m-3', 'C', true)) }, false, []), null);
+  assert.equal(state().start({ members: MEMBERS() }, false, []), null);
+  assert.equal(state().start({ members: MEMBERS({ id: 'm-1', fields: { name: 'Ana' } }) }, false, []), null);
+  assert.equal(state().start({ members: MEMBERS({ id: 'm-1', fields: { name: 'Ana', active: true, age: '30' } }) }, false, []), null);
+  assert.equal(state().start({ members: MEMBERS({ id: 'm-1', fields: { name: { state: 'unknown' }, active: true } }) }, false, []), null);
+  assert.notEqual(state().start({ members: MEMBERS(MEMBER('m-1', 'Ana', { state: 'unknown' })) }, false, []), null);
+});
+
+test('the edits of a group name the item, and the kit adds the new value and the actor', () => {
+  const action = new ActionState();
+  action.bind(CLUB);
+  const value = MEMBERS(MEMBER('m-1', 'Ana', false), MEMBER('item-0123456789abcdef0123456789abcdef', 'Cy', true));
+  const started = action.start({ members: value }, false, [
+    { field: 'members', item: 'm-1', member: 'active', op: 'set', type: 'correction', old_value: true, time: GROUP_TIME },
+    { field: 'members', item: 'item-0123456789abcdef0123456789abcdef', op: 'add', type: 'judgment', time: GROUP_TIME },
+    { field: 'members', item: 'm-2', op: 'remove', type: 'judgment', old_value: { name: 'Bo', active: true }, time: GROUP_TIME },
+  ]);
+  const actor = { type: 'human', id: 'person-desk' };
+  assert.deepEqual(started.edits, [
+    { field: 'members', item: 'm-1', member: 'active', op: 'set', type: 'correction', old_value: true, new_value: false, actor, time: GROUP_TIME },
+    { field: 'members', item: 'item-0123456789abcdef0123456789abcdef', op: 'add', type: 'judgment', new_value: { name: 'Cy', active: true }, actor, time: GROUP_TIME },
+    { field: 'members', item: 'm-2', op: 'remove', type: 'judgment', old_value: { name: 'Bo', active: true }, actor, time: GROUP_TIME },
+  ]);
+  // An edit after the removal of its item, an add of type correction and a set with the new value already in the old value.
+  const refused = (edit) => {
+    const other = new ActionState();
+    other.bind(CLUB);
+    return other.start({ members: value }, false, [edit]);
+  };
+  assert.equal(refused({ field: 'members', item: 'm-2', member: 'name', op: 'set', type: 'correction', old_value: 'Bo', time: GROUP_TIME }), null);
+  assert.equal(refused({ field: 'members', item: 'item-0123456789abcdef0123456789abcdef', op: 'add', type: 'correction', time: GROUP_TIME }), null);
+  assert.equal(refused({ field: 'members', item: 'm-1', member: 'active', op: 'set', type: 'judgment', old_value: false, time: GROUP_TIME }), null);
+  assert.equal(refused({ field: 'members', item: 'm-1', op: 'move', type: 'judgment', time: GROUP_TIME }), null);
+});

@@ -162,11 +162,15 @@ const fields = [
   fill('date-range-field', { name: 'dates', label: 'Planting dates', value: ['2028-04-10', '2028-04-12'] }),
   fill('time-field', { name: 'time', label: 'Watering time', value: '10:00' }),
   fill('date-time-field', { name: 'delivery', label: 'Tray delivery', value: '2028-04-10T09:00', time_zone: zone }),
+  fill('field-group', { name: 'helpers', label: 'Helpers', item_label: 'Helper', minimum: 0, maximum: 3,
+    fields: [fill('field', { name: 'name', label: 'Name' })],
+    items: [fill('group-item', { id: 'helper-1', fields: [fill('field', { name: 'name', label: 'Name', value: 'Ana' })] })] }),
 ];
 mount('editable-form', { title: 'Planting plan', fields, submit_label: 'Save plan' }, { parent: forms, action: {
   tool: 'garden.save_plan', title: 'Planting plan', label: 'Save plan',
   editable: Object.fromEntries(fields.map(({ data }) => [data.name, data.label])), time_zones: { delivery: zone },
   quantities: { soil: { kind: 'unit', unit: 'kg', decimals: 1 } }, unknown: { shade: 'I do not know' },
+  groups: { helpers: { item_label: 'Helper', minimum: 0, maximum: 3, fields: { name: 'Name' } } },
 } });
 const line = fill('form-line', { line: '1', field: fill('field', { name: 'label', label: 'Label', value: 'East shed' }) });
 mount('form-card', { title: 'Shed record', submit_label: 'Save record',

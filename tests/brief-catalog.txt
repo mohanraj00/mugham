@@ -119,7 +119,7 @@ A modal dialog at the inline end of the page, with a title, a close button and a
 editable-form 1.0.0
 A form with up to 20 kit or registered fields. The form sends the values and the edit types as one action. A pending action offers retry and cancel. The binding can ask for an icon display of the save control. The submit label stays the name of the control and shows as its tooltip.
 - title: required, text, 1 to 120 characters
-- fields: required, list of fills of choice-field, date-field, field, long-text-field, number-field, toggle-field, range-field, multi-choice-field, date-range-field, time-field, date-time-field, select-field, quantity-field, yes-no-field or rich-text-field, at most 20 items
+- fields: required, list of fills of choice-field, date-field, field, long-text-field, number-field, toggle-field, range-field, multi-choice-field, date-range-field, time-field, date-time-field, select-field, quantity-field, yes-no-field, field-group or rich-text-field, at most 20 items
 - submit_label: required, text, 1 to 40 characters
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 The submit_label must be equal to the label that the page gives for the action.
@@ -466,6 +466,25 @@ A labeled yes or no question with the radios Yes and No. No radio is selected un
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
+
+field-group 1.0.0
+A labeled group of fields that a person can repeat: up to 20 items with up to 8 fields each. A person adds an item, changes it and removes it. Each item keeps its ID.
+- name: optional, text, at most 40 characters
+- label: required, text, 1 to 80 characters
+- item_label: required, text, 1 to 40 characters
+- minimum: required, integer, 0 to 20
+- maximum: required, integer, 1 to 20
+- fields: required, list of fills of field, long-text-field, number-field, date-field, time-field, choice-field, select-field, toggle-field, quantity-field or yes-no-field, 1 to 8 items
+- items: optional, list of fills of group-item, at most 20 items
+- hint: optional, text, at most 200 characters
+- error: optional, text, at most 200 characters
+- typed: optional, true or false
+
+group-item 1.0.0
+One item of a repeated group: its ID and its fields with their values.
+- id: required, text, 1 to 40 characters
+- fields: required, list of fills of field, long-text-field, number-field, date-field, time-field, choice-field, select-field, toggle-field, quantity-field or yes-no-field, 1 to 8 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 
 chart 1.1.0
 An SVG chart with a table view. Each series has one value per category. Stacks keep positive and negative totals separate. Arrow keys move through the points and wrap. Instead of series, a chart can show a bound source: the first column gives the categories, and each other column is a series.

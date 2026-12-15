@@ -171,6 +171,14 @@ A control can have a key for its label and a key with the end `_name` for its ac
 | `grid.not_saved` | `Not saved. {reason}` |
 | `grid.read_only` | `This cell is read-only.` |
 | `grid.too_long` | `other: Give a text of {count} characters at most.` |
+| `group.add` | `Add {item}` |
+| `group.added` | `{item} added.` |
+| `group.at_least` | `one: A group needs at least {count} item.`<br>`other: A group needs at least {count} items.` |
+| `group.at_most` | `one: A group has at most {count} item.`<br>`other: A group has at most {count} items.` |
+| `group.item` | `{item} {number}` |
+| `group.remove` | `Remove` |
+| `group.remove_item` | `Remove {item}` |
+| `group.removed` | `{item} removed.` |
 | `image.close` | `Close image` |
 | `image.failed` | `Image failed to load.` |
 | `image.failed_name` | `Image failed to load. {alt}` |
