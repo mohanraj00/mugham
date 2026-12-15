@@ -32,6 +32,8 @@ const hasKeys = (value, keys) => {
 
 // A repeated group (catalog/README.md, "Repeated groups"): 20 items maximum, each with an ID and 1 to 8 fields.
 export const ITEM_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,39}$/;
+// The ID that the kit gives an added item (catalog/README.md, "Repeated groups", rule 3).
+export const KIT_ITEM_ID = /^item-[0-9a-f]{32}$/;
 const MEMBER = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 export const MAX_GROUP_ITEMS = 20;
 export const MAX_GROUP_FIELDS = 8;

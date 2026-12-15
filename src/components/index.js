@@ -1295,7 +1295,8 @@ function typedFieldError(fields, action, where) {
 }
 
 // Each repeated group of a form agrees with the declaration of the page (catalog/README.md, "Repeated groups"):
-// the item label, the limits, the fields of an item with their labels, their kinds and "I do not know".
+// the item label, the limits, the fields of an item with their labels, their kinds and "I do not know". With bound
+// items, each item of the fill has a bound ID (rule 9), because the form shows a position and not the ID.
 function groupFieldError(fields, action, where) {
   const groups = action.groups ?? {};
   const seen = new Set();
@@ -1311,6 +1312,8 @@ function groupFieldError(fields, action, where) {
     }
     const kind = typedFieldError(data.fields, group, `${where}: the group ${data.name}`);
     if (kind) return kind;
+    const unbound = group.items ? (data.items ?? []).find(({ data: item }) => !group.items.includes(item.id)) : null;
+    if (unbound) return `${where}: the item ${unbound.data.id} of the group ${data.name} is not an item of the application`;
     seen.add(data.name);
   }
   const extra = Object.keys(groups).find((name) => !seen.has(name));

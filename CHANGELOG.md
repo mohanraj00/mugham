@@ -2,6 +2,12 @@
 
 Each release has an entry. The newest entry is first. From release 1.0.0, an entry lists each deprecated item under `Deprecated`, with its replacement, and each security fix under `Security`, with the steps for a consumer. The [compatibility statement](docs/COMPATIBILITY.md) gives the rules.
 
+## Unreleased
+
+### Added
+
+- The binding key `items` of a repeated group: the IDs of the saved items. With `items`, the form refuses a fill with an item ID that the page does not bind, and the refusal names the ID. A `set` and a `remove` edit name only a bound ID, an `add` edit never names one, and an unbound ID in the request is an ID of the kit. A binding with no `items` keeps the behavior of release 1.4.0. The catalog README gives the rules in "Repeated groups", rule 9 (#374).
+
 ## 1.4.0, 2026-12-15
 
 The [upgrade guide](docs/UPGRADE.md) gives each step of the upgrade from 1.3.0. Release 1.4.0 removes no stable item, and it needs no change in a page that uses the kit as the docs say. Each change is compatible under the [compatibility statement](docs/COMPATIBILITY.md). Each new feature is optional. A kit of release 1.3.0 cannot send a queued action with a typed value, so do not go back to release 1.3.0 while such an action waits in the queue.

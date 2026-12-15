@@ -10,7 +10,7 @@ import { copyArgs, copyEdit, copyValue, isEditType, isTextList, MAX_EDITS, recei
 import { isOrderedPair, sameValue } from '../render/range.js';
 import { RICH_TEXT_SCHEMES, richTextValueErrors, sameRichTextValue } from '../render/rich-text.js';
 import { hasTimeZoneForm } from '../render/validate.js';
-import { compareAmounts, isAmount, isTypedValue, MAX_GROUP_FIELDS, MAX_GROUP_ITEMS, sameTypedData } from '../offline/typed-value.js';
+import { compareAmounts, isAmount, isTypedValue, ITEM_ID, KIT_ITEM_ID, MAX_GROUP_FIELDS, MAX_GROUP_ITEMS, sameTypedData } from '../offline/typed-value.js';
 import { actionStays, discardResult, sessionCurrent, sessionToken } from '../session.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
@@ -152,7 +152,7 @@ function quantityError(kind) {
   return '';
 }
 
-const GROUP_KEYS = Object.freeze(['item_label', 'minimum', 'maximum', 'fields', 'quantities', 'unknown']);
+const GROUP_KEYS = Object.freeze(['item_label', 'minimum', 'maximum', 'fields', 'quantities', 'unknown', 'items']);
 const MAX_ITEM_LABEL = 40;
 
 // The first error of the declaration of one repeated group, or ''.
@@ -177,6 +177,12 @@ function groupError(group) {
   if (!isPlainMap(unknown) || !Object.entries(unknown).every(([name, label]) => Object.hasOwn(group.fields, name) && text(label, MAX_UNKNOWN))) {
     return `unknown must map field names of the group to a text of 1 to ${MAX_UNKNOWN} characters`;
   }
+  // The IDs of the saved items (rule 9): 0 to the maximum, each with the form of an item ID and each one time.
+  const { items } = group;
+  if (items !== undefined && !(Array.isArray(items) && items.length <= group.maximum
+    && items.every((id) => typeof id === 'string' && ITEM_ID.test(id)) && new Set(items).size === items.length)) {
+    return `items must list 0 to ${group.maximum} item IDs, each one time`;
+  }
   return '';
 }
 
@@ -187,11 +193,13 @@ function memberValue(value, name, quantities, unknown) {
   return !isTypedValue(value) || (Object.hasOwn(value, 'state') && (value.state === 'unanswered' || Object.hasOwn(unknown, name)));
 }
 
-// True if a group value agrees with its declaration: the limits, the fields of each item and their kinds.
+// True if a group value agrees with its declaration: the limits, the fields of each item and their kinds. With
+// bound items, an item ID that the page does not bind is an ID that the kit gave an added item (rule 9).
 function groupValue(value, group) {
   if (!isTypedValue(value) || value.kind !== 'group' || value.items.length < group.minimum || value.items.length > group.maximum) return false;
   const names = Object.keys(group.fields);
-  return value.items.every(({ fields }) => Object.keys(fields).length === names.length
+  return value.items.every(({ id, fields }) => (!group.items || group.items.includes(id) || KIT_ITEM_ID.test(id))
+    && Object.keys(fields).length === names.length
     && names.every((name) => Object.hasOwn(fields, name) && memberValue(fields[name], name, group.quantities, group.unknown)));
 }
 
@@ -350,6 +358,9 @@ function groupEditOf(edit, binding, values) {
   if (!keys || !Object.keys(edit).every((key) => keys.includes(key)) || !keys.every((key) => Object.hasOwn(edit, key))) return null;
   const { field } = edit;
   if (!binding.typed.includes(field) || !Object.hasOwn(binding.groups, field) || !Object.hasOwn(values, field)) return null;
+  // With bound items, a set and a remove name a bound ID, and an add names a new ID (rule 9).
+  const bound = binding.groups[field].items;
+  if (bound && bound.includes(edit.item) !== (edit.op !== 'add')) return null;
   const listed = values[field].items.find((item) => item.id === edit.item);
   const full = { ...edit, actor: binding.editor };
   if (edit.op === 'add') full.new_value = listed?.fields;
@@ -552,7 +563,8 @@ export class ActionState {
           fields: Object.freeze(Object.assign(Object.create(null), group.fields)),
           quantities: Object.freeze(Object.assign(Object.create(null), Object.fromEntries(Object.entries(group.quantities ?? {})
             .map(([field, kind]) => [field, Object.freeze({ ...kind })])))),
-          unknown: Object.freeze(Object.assign(Object.create(null), group.unknown ?? {})) })])))),
+          unknown: Object.freeze(Object.assign(Object.create(null), group.unknown ?? {})),
+          ...(group.items ? { items: Object.freeze([...group.items]) } : {}) })])))),
       editor: binding.editor ? Object.freeze({ type: binding.editor.type, id: binding.editor.id }) : null,
       confirm: binding.confirm ? Object.freeze({ message: binding.confirm.message, label: binding.confirm.label }) : null });
     this.renew();

@@ -12,6 +12,8 @@ const members = {
   item_label: 'Member', minimum: 1, maximum: 6,
   fields: { name: 'Name', birth_date: 'Birth date', fee: 'Yearly fee', active: 'Active member?' },
   quantities: { fee }, unknown: { active: 'I do not know' },
+  // The IDs of the saved members. The form refuses a fill with a different ID.
+  items: ['m-ana', 'm-bo'],
 };
 const action = { tool: 'club.save', label: 'Save', title: 'Reading club C-7', arguments: { club_id: 'C-7' },
   editable: { members: 'Club members' }, groups: { members }, typed: ['members'], editor: { type: 'human', id: 'person-desk' } };

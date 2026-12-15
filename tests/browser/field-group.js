@@ -103,6 +103,31 @@ export async function fieldGroupChecks(session, sessionId, base, modes, { evalua
         };
       })()`);
       const has = (list, text) => Array.isArray(list) && list.some((error) => String(error).includes(text));
+      // With bound items (rule 9), the form refuses a fill with an item ID that the page does not bind, and the
+      // refusal names the ID. The same fill with the bound IDs, and a binding with no items, are accepted.
+      const bound = await page(`(() => {
+        const field = (name, value) => ({ component: 'field', version: '1.0.0', data: { name, label: 'Name', ...(value === undefined ? {} : { value }) } });
+        const item = (id, value) => ({ component: 'group-item', version: '1.0.0', data: { id, fields: [field('name', value)] } });
+        // The kit binds the actor and gives each fill its authorship slot, so this step takes them from the club form.
+        const club = document.querySelector('mu-editable-form');
+        const slots = club.fill.slots;
+        const errors = (items) => {
+          const node = document.createElement('mu-editable-form');
+          node.actor = club.actor;
+          let found = null;
+          node.addEventListener('mu-refused', (event) => { found = event.detail.errors; });
+          node.action = { tool: 'club.save', label: 'Save', title: 'Club', editable: { members: 'Club members' },
+            groups: { members: { item_label: 'Member', minimum: 1, maximum: 2, fields: { name: 'Name' }, ...(items ? { items } : {}) } } };
+          node.fill = { component: 'editable-form', version: '1.0.0', data: { title: 'Club', submit_label: 'Save', fields: [
+            { component: 'field-group', version: '1.0.0', data: { name: 'members', label: 'Club members', item_label: 'Member',
+              minimum: 1, maximum: 2, fields: [field('name')], items: [item('m-ana', 'Ana'), item('m-zed', 'Zed')] } }] }, slots };
+          return found ? found.map((error) => typeof error === 'string' ? error : error.path + ': ' + error.message) : node.dataset.state;
+        };
+        return { unbound: errors(['m-ana', 'm-bo']), bound: errors(['m-ana', 'm-zed']), none: errors(null) };
+      })()`);
+      check(mode, 'with bound items, the form refuses a fill with an ID that the page does not bind, and names it',
+        has(bound.unbound, 'the item m-zed of the group members is not an item of the application')
+        && bound.bound === 'default' && bound.none === 'default', bound);
       check(mode, 'the element refuses a repeated ID, too many items, a template value and other item fields', refusals.valid === 'default'
         && has(refusals.repeated, 'the item IDs must be unique') && has(refusals.maximum, 'more items than the maximum')
         && has(refusals.template, 'the fields of an item have no value') && has(refusals.other, 'must be field 1 of an item'), refusals);
