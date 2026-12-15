@@ -2,7 +2,9 @@
 
 Each release has an entry. The newest entry is first. From release 1.0.0, an entry lists each deprecated item under `Deprecated`, with its replacement, and each security fix under `Security`, with the steps for a consumer. The [compatibility statement](docs/COMPATIBILITY.md) gives the rules.
 
-## Unreleased
+## 1.4.0, 2026-12-15
+
+The [upgrade guide](docs/UPGRADE.md) gives each step of the upgrade from 1.3.0. Release 1.4.0 removes no stable item, and it needs no change in a page that uses the kit as the docs say. Each change is compatible under the [compatibility statement](docs/COMPATIBILITY.md). Each new feature is optional. A kit of release 1.3.0 cannot send a queued action with a typed value, so do not go back to release 1.3.0 while such an action waits in the queue.
 
 ### Added
 
@@ -21,7 +23,8 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 ### Changed
 
 - The contract `form-line` has the version `1.1.0`. A line can hold a quantity field or a yes or no field (#347).
-- The checkout of `main` has no `dist/` folder. Only the release preparation writes it, as decision 0015 says. The README include stays at release 1.3.0 (#347).
+- The checkout of `main` has no `dist/` folder. Only the release preparation writes it, as decision 0015 says (#347).
+- The include blocks of the README, the include guide and the tutorial name release `v1.4.0`.
 
 ## 1.3.0, 2026-12-08
 

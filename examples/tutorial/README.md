@@ -14,17 +14,17 @@ Save this page as `loan-desk.html`. Open it in Chrome or Edge 127, Firefox 138, 
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Loan desk</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.3.0/dist/mugham.css"
-    integrity="sha256-MkP/IeU/09eK+5/HzxBHYPue+qV7VyVBqpcOft4xI2c=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.4.0/dist/mugham.css"
+    integrity="sha256-SVxECoqNRfrch72YsC6LUFb6CgROHgJzdRLFkwPnupQ=" crossorigin="anonymous">
   <script type="importmap">
 {
   "imports": {
-    "mugham": "https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.3.0/dist/mugham.js",
-    "tutorial-checkpoint": "https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.3.0/examples/tutorial/checkpoint.js"
+    "mugham": "https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.4.0/dist/mugham.js",
+    "tutorial-checkpoint": "https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.4.0/examples/tutorial/checkpoint.js"
   },
   "integrity": {
-    "https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.3.0/dist/mugham.js": "sha256-G+qTU6MlcjY9wXfosav5fkryQRffEjmc2HTA/CDmwGk=",
-    "https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.3.0/examples/tutorial/checkpoint.js": "sha256-eXAiDQ4Qf8BoLn9Pipi6MommyoU+R2uesMGKU8SeI0M="
+    "https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.4.0/dist/mugham.js": "sha256-Ao5KjbZ8cogPOA92g8zjqy8j/QV96ZeU+QOOfZxMvWc=",
+    "https://cdn.jsdelivr.net/gh/mohanraj00/mugham@v1.4.0/examples/tutorial/checkpoint.js": "sha256-eXAiDQ4Qf8BoLn9Pipi6MommyoU+R2uesMGKU8SeI0M="
   }
 }
   </script>
