@@ -83,6 +83,7 @@ function check(name) {
       assert.deepEqual(validateCompose(value, areas).map(({ message }) => message), expected, where);
     } else if (kind === 'source') {
       assert.deepEqual(expected, [], where);
+      assert.deepEqual(bindSource({}, 'guide', value).errors, [], where);
       source = value;
     } else if (kind === 'view') {
       assert.ok(source, `${where}: a source spec must come before a view`);
@@ -114,7 +115,7 @@ test('each code block of the adaptive screens guide is accepted, or refused with
   assert.ok(text('adaptive.md').includes(OPERATIONS_TEXT));
   const counts = check('adaptive.md');
   assert.deepEqual(counts, {
-    declaration: 2, arrange: 7, source: 1, view: 2, fill: 5, 'follow-up binding': 1, 'follow-up': 2,
+    declaration: 2, arrange: 7, source: 2, view: 2, fill: 5, 'follow-up binding': 1, 'follow-up': 2,
     'compose declaration': 1, compose: 3,
   });
 });

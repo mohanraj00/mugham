@@ -1529,6 +1529,21 @@
    ],
    "plural": false
   },
+  "table.cite": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.cite_close": {
+   "placeholders": [],
+   "plural": false
+  },
+  "table.cite_name": {
+   "placeholders": [
+    "column",
+    "row"
+   ],
+   "plural": false
+  },
   "table.descending": {
    "placeholders": [
     "column"
