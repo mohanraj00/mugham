@@ -388,6 +388,13 @@ class CatalogContractTest(unittest.TestCase):
         self.assertEqual(catalog.fill_errors(outer('editable-form', other), CATALOG),
                          ['data.fields[0].component: must be a field'])
 
+    def test_a_group_refuses_a_field_whose_contract_requires_a_value(self):
+        # The fields of an item template have no value, so a field that needs one cannot be a field of an item.
+        group = {**VALID['field-group'], 'fields': [fill('time-field', {'name': 'start', 'label': 'Start', 'value': '09:00'})]}
+        self.assertEqual(catalog.fill_errors(outer('field-group', group), CATALOG),
+                         ['data.fields[0].component: must be field or long-text-field or number-field or date-field or choice-field '
+                          'or select-field or toggle-field or quantity-field or yes-no-field'])
+
     def test_the_date_and_time_contracts_refuse_invalid_values_in_a_form(self):
         cases = {
             'date-range-field': [

@@ -600,4 +600,7 @@ test('the edits of a group name the item, and the kit adds the new value and the
   assert.equal(refused({ field: 'members', item: 'item-0123456789abcdef0123456789abcdef', op: 'add', type: 'correction', time: GROUP_TIME }), null);
   assert.equal(refused({ field: 'members', item: 'm-1', member: 'active', op: 'set', type: 'judgment', old_value: false, time: GROUP_TIME }), null);
   assert.equal(refused({ field: 'members', item: 'm-1', op: 'move', type: 'judgment', time: GROUP_TIME }), null);
+  // A removal with no map of fields is refused, and the check does not throw.
+  assert.equal(refused({ field: 'members', item: 'm-2', op: 'remove', type: 'judgment', old_value: null, time: GROUP_TIME }), null);
+  assert.equal(refused({ field: 'members', item: 'm-2', op: 'remove', type: 'judgment', old_value: 'Bo', time: GROUP_TIME }), null);
 });

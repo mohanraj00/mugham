@@ -3,7 +3,6 @@
 // value, and it gives the edits of a typed form: an addition, a change of a field and a removal.
 import { MuElement } from './base.js';
 import { FieldElement, MuChoiceField, MuDateField, MuField, MuLongTextField, MuNumberField, MuToggleField } from './fields.js';
-import { MuTimeField } from './date-time-fields.js';
 import { MuSelectField } from './select-field.js';
 import { MuQuantityField, MuYesNoField } from './typed-fields.js';
 import { t } from '../locale.js';
@@ -17,7 +16,6 @@ export const MEMBERS = Object.freeze({
   'long-text-field': ['mu-long-text-field', MuLongTextField],
   'number-field': ['mu-number-field', MuNumberField],
   'date-field': ['mu-date-field', MuDateField],
-  'time-field': ['mu-time-field', MuTimeField],
   'choice-field': ['mu-choice-field', MuChoiceField],
   'select-field': ['mu-select-field', MuSelectField],
   'toggle-field': ['mu-toggle-field', MuToggleField],
@@ -36,7 +34,7 @@ const GROUP_CSS = sheet(`
   .items { display: flex; flex-direction: column; gap: var(--mu-space-3); }
   [part="item"] { gap: var(--mu-space-2); }
   [part="item-label"] { font: var(--mu-type-body); font-weight: var(--mu-type-weight-strong); }
-  [part="item"] > :is(mu-field, mu-number-field, mu-date-field, mu-time-field, mu-choice-field, mu-select-field,
+  [part="item"] > :is(mu-field, mu-number-field, mu-date-field, mu-choice-field, mu-select-field,
     mu-quantity-field, mu-yes-no-field) { max-inline-size: var(--mu-size-field); }
   button {
     align-self: flex-start; font: var(--mu-type-body); min-height: var(--mu-size-control); min-width: var(--mu-size-control);

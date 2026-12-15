@@ -348,8 +348,8 @@ function groupEditOf(edit, binding, values) {
   if (edit.op === 'add') full.new_value = listed?.fields;
   if (edit.op === 'set') full.new_value = listed?.fields[edit.member];
   if (full.new_value === undefined && edit.op !== 'remove') return null;
-  // The queue check gives the full rules. A copy keeps the keys in the order of the catalog rules.
-  return Object.freeze(copyEdit(full));
+  // The queue check gives the full rules. editsOf copies the edit only after that check.
+  return full;
 }
 
 // Returns the frozen edits of a request, or null if an edit is not valid. Each edit names a typed field
@@ -383,7 +383,10 @@ function editsOf(edits, binding, values) {
   }
   // The queue and the action path use one check of the full edits: the keys, the edit type, the editor, the
   // time, one edit for each field, and a new value that is the value of the request.
-  return typedEditsError(result, values) ? null : Object.freeze(result);
+  // A group edit is copied after the check, so a value that the check refuses is never read as a map of fields.
+  // The copy keeps the keys in the order of the catalog rules.
+  if (typedEditsError(result, values)) return null;
+  return Object.freeze(result.map((edit) => (Object.hasOwn(edit, 'op') ? Object.freeze(copyEdit(edit)) : edit)));
 }
 
 export class ActionState {

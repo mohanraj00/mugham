@@ -474,7 +474,7 @@ A labeled group of fields that a person can repeat: up to 20 items with up to 8 
 - item_label: required, text, 1 to 40 characters
 - minimum: required, integer, 0 to 20
 - maximum: required, integer, 1 to 20
-- fields: required, list of fills of field, long-text-field, number-field, date-field, time-field, choice-field, select-field, toggle-field, quantity-field or yes-no-field, 1 to 8 items
+- fields: required, list of fills of field, long-text-field, number-field, date-field, choice-field, select-field, toggle-field, quantity-field or yes-no-field, 1 to 8 items
 - items: optional, list of fills of group-item, at most 20 items
 - hint: optional, text, at most 200 characters
 - error: optional, text, at most 200 characters
@@ -483,7 +483,7 @@ A labeled group of fields that a person can repeat: up to 20 items with up to 8 
 group-item 1.0.0
 One item of a repeated group: its ID and its fields with their values.
 - id: required, text, 1 to 40 characters
-- fields: required, list of fills of field, long-text-field, number-field, date-field, time-field, choice-field, select-field, toggle-field, quantity-field or yes-no-field, 1 to 8 items
+- fields: required, list of fills of field, long-text-field, number-field, date-field, choice-field, select-field, toggle-field, quantity-field or yes-no-field, 1 to 8 items
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 
 chart 1.1.0
