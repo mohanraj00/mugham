@@ -127,7 +127,7 @@ function validArguments(args, typed) {
 // The edit types of a typed field, and the keys of an edit (catalog/README.md, "Typed edits").
 const EDIT_TYPES = Object.freeze(['judgment', 'correction', 'override']);
 const EDIT_KEYS = Object.freeze(['field', 'type', 'old_value', 'new_value', 'actor', 'time']);
-const MAX_EDITS = 400;
+export const MAX_EDITS = 400;
 const MAX_EDITOR_ID = 128;
 
 export function isEditType(value) {

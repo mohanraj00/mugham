@@ -6,7 +6,7 @@
 import actionButton from '../../catalog/action-button.json' with { type: 'json' };
 import TEXTS from '../locale/texts.json' with { type: 'json' };
 import { KitText, kitMessage, t } from '../locale.js';
-import { copyArgs, copyEdit, copyValue, isEditType, isTextList, receiptOf, typedEditsError } from '../offline/queue.js';
+import { copyArgs, copyEdit, copyValue, isEditType, isTextList, MAX_EDITS, receiptOf, typedEditsError } from '../offline/queue.js';
 import { isOrderedPair, sameValue } from '../render/range.js';
 import { RICH_TEXT_SCHEMES, richTextValueErrors, sameRichTextValue } from '../render/rich-text.js';
 import { hasTimeZoneForm } from '../render/validate.js';
@@ -317,6 +317,13 @@ export function bindingErrors(binding) {
         break;
       }
     }
+  }
+  // A typed group gives at most one edit for each field of each item in the list, and one removal for each item of
+  // the fill. The edits of one request have a limit, so a page cannot declare groups that a person can fill past it.
+  if (!errors.length && Array.isArray(typed)) {
+    const most = typed.reduce((sum, name) => sum + (Object.hasOwn(groups, name)
+      ? groups[name].maximum * (Object.keys(groups[name].fields).length + 1) : 1), 0);
+    if (most > MAX_EDITS) errors.push(`groups: the typed fields and groups can give ${most} edits, and a request has at most ${MAX_EDITS}`);
   }
   const editor = binding.editor;
   const person = editor !== null && typeof editor === 'object' && !Array.isArray(editor)

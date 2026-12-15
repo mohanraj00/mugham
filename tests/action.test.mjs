@@ -554,6 +554,17 @@ test('the page declares each group: the item label, the limits and the fields', 
     ['groups.members: unknown must map field names of the group to a text of 1 to 80 characters']);
   assert.deepEqual(errors({ color: 'red' }), ['groups.members: must have only the keys item_label, minimum, maximum, fields, quantities, unknown']);
   assert.deepEqual(bindingErrors({ ...CLUB, groups: { other: group } }), ['groups.other: the name is not in editable']);
+  // Three typed groups of 20 items with 8 fields can give 3 x 20 x (8 + 1) = 540 edits, more than the 400 of a request.
+  const eight = Object.fromEntries([...'abcdefgh'].map((name) => [name, name.toUpperCase()]));
+  const big = { item_label: 'Row', minimum: 0, maximum: 20, fields: eight };
+  const many = { ...CLUB, editable: { one: 'One', two: 'Two', three: 'Three' }, typed: ['one', 'two', 'three'],
+    groups: { one: big, two: big, three: big } };
+  assert.deepEqual(bindingErrors(many), ['groups: the typed fields and groups can give 540 edits, and a request has at most 400']);
+  // Two such groups give 360 edits, and two more typed names give 362.
+  assert.deepEqual(bindingErrors({ ...many, editable: { one: 'One', two: 'Two', x: 'X', y: 'Y' }, typed: ['one', 'two', 'x', 'y'],
+    groups: { one: big, two: big } }), []);
+  // An untyped group gives no edit.
+  assert.deepEqual(bindingErrors({ ...many, typed: [], editor: undefined }), []);
   assert.deepEqual(bindingErrors({ ...CLUB, unknown: { members: 'x' } }).at(-1),
     'groups.members: a group has no quantity, no "I do not know" and no time zone');
 });
