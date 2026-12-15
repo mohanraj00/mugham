@@ -410,6 +410,44 @@ data: give exactly one of the fields rows and source
 
 `examples/apps/loans-source.html` binds a source and shows it in a table and in a data grid.
 
+### Cite a cell of a source
+
+A source can give the citation of each cell of a column (mohanraj00/mugham#353). The page supplies the citation entries in the spec, and each row names its entry. A model cannot add an entry, because the spec is code of the page. These are the rules:
+
+1. **The entries.** The spec key `citations` maps each entry ID to a citation with `source` and `locator`, with the rules of the [citation slot](contracts.md#the-citation-slot). An entry ID is 1 to 64 characters: a letter or a digit, then letters, digits, `_`, `.`, `:` or `-`. A spec has 1 to 1000 entries. A spec with `citations` has a key column.
+2. **The cited column.** A column can give the key `citation` with the name of a `text` column of the same source. That text column is the reference column of the cited column. Each cell of the reference column is an entry ID or `null`. `null` is the explicit value for no citation.
+3. **A row and a cell.** For one citation of a row, each cited column of the row names the same reference column. For a different source in one cell, its column names a different reference column. Two cells that name the same entry show the same citation.
+4. **An unknown entry.** A reference cell that names an entry that the spec does not have is a refusal of the rows, for example `rows[2].fee_source: the source has no citation "notice-9"`. A cited column without `citations` in the spec, or a `citation` key that does not name a `text` column, is a refusal of the bind.
+5. **The view.** Sort, filter, group, page and expand keep the citation with its cell, because the reference is a cell of the same row. A view does not need to show the reference column. A group header has no citation.
+6. **The table.** In a `table`, a cited cell with an entry shows its text, then a `Source` button with the accessible name `Source of <column label>, <row key>`, for example `Source of Fee, L-2`. The button opens the citation below the table: the same name, the source name, the locator and an `Open source` button. The focus goes to the citation. Its `Close source` button closes it, and the focus goes back to the `Source` button. The citation stays open after a sort, a filter, a group or a page. If that change removes the row of the button from the view, the focus goes to the table. One citation is open at a time. A second press of the same `Source` button closes it. A cell with `null` shows no button.
+7. **The other components.** A `data-grid`, a `chart` and a `card-grid` show no cell citation in this version. A replay record keeps no cell citation in this version.
+
+A table with no cited column shows no change.
+
+This spec gives nine fees from the fee schedule and one fee from a later notice:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "columns": [
+    { "name": "id", "type": "text" },
+    { "name": "item", "type": "text" },
+    { "name": "fee", "type": "number", "citation": "fee_source" },
+    { "name": "fee_source", "type": "text" }
+  ],
+  "key": "id",
+  "citations": {
+    "schedule": { "source": "Synthetic fee schedule", "locator": "https://example.org/fees" },
+    "notice": { "source": "Synthetic fee notice", "locator": "https://example.org/fees/notice" }
+  },
+  "rows": [
+    { "id": "F-1", "item": "Late book", "fee": 0.5, "fee_source": "schedule" },
+    { "id": "F-2", "item": "Lost card", "fee": 3, "fee_source": "notice" },
+    { "id": "F-3", "item": "Room hour", "fee": 0, "fee_source": null }
+  ]
+}
+```
+
 ### Show the source in a chart or a card grid
 
 A `chart` and a `card-grid` declare the operations `sort`, `filter` and `page`. A `chart` fill gives exactly one of the fields `series` and `source`, and a `card-grid` fill gives exactly one of the fields `cards` and `source`. Each has a sort select, a select for each `enum` column, and the Previous page and Next page buttons. The field `labels` gives the labels of the source columns, and the fill check counts them:

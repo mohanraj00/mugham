@@ -7,6 +7,7 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 ### Added
 
 - The binding key `items` of a repeated group: the IDs of the saved items. With `items`, the form refuses a fill with an item ID that the page does not bind, and the refusal names the ID. A `set` and a `remove` edit name only a bound ID, an `add` edit never names one, and an unbound ID in the request is an ID of the kit. A binding with no `items` keeps the behavior of release 1.4.0. The catalog README gives the rules in "Repeated groups", rule 9 (#374).
+- A citation for each cell of a column of a bound data source. The spec of the source maps entry IDs to their citations, and the column key `citation` names a text column with the entry ID of each row. A `table` shows a `Source` button in each cited cell, and the button opens the citation below the table. A sort, a filter, a group and a page keep the citation with its row (#353).
 - The component `comparison` with its parts `comparison-row` and `comparison-cell`: 2 to 4 named choices in a table, the difference of each value from the base choice, and an optional mark of the choice of the page with its reason. A value that is not known is a typed state with a text. A value, a difference and the mark can take a value that the page bound. On a narrow screen, each value shows the name of its choice (#349).
 - The example `examples/tables/plans.html`, three synthetic membership plans with bound values (#349).
 
