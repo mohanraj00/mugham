@@ -213,7 +213,7 @@ A binding has these keys. Only `tool` is necessary.
 | `typed` | Optional. The editable names that need an edit type. See "Typed edits". |
 | `quantities` | Optional. Maps each name of a `quantity-field` in `editable` to its kind: `{ kind, currency, unit, decimals, minimum, maximum }`. See "Typed values". |
 | `unknown` | Optional. Maps names from `editable` to the text of the answer "I do not know", 1 to 80 characters. See "Typed values". |
-| `groups` | Optional. Maps each name of a `field-group` in `editable` to its item label, its limits and the fields of an item. See "Repeated groups". |
+| `groups` | Optional. Maps each name of a `field-group` in `editable` to its item label, its limits, the fields of an item and the IDs of the saved items. See "Repeated groups". |
 | `editor` | The person who edits a typed form: `{ type: 'human', id }`. `id` has 1 to 128 characters. It is necessary if `typed` has a name. |
 | `confirm` | Optional. The confirm step: `{ message, label }`. `message` has 1 to 200 characters. `label` has 1 to 40 characters. |
 
@@ -362,12 +362,13 @@ The page declares each group in the binding key `groups`, because the fill comes
 form.action = { tool: 'library.save_club', label: 'Save', title: 'Reading club', arguments: { club_id: 'C-7' },
   editable: { members: 'Club members' }, typed: ['members'], editor: { type: 'human', id: 'person-desk' },
   groups: { members: { item_label: 'Member', minimum: 1, maximum: 6,
-    fields: { name: 'Name', birth_date: 'Birth date', active: 'Active member' }, unknown: { active: 'I do not know' } } } };
+    fields: { name: 'Name', birth_date: 'Birth date', active: 'Active member' }, unknown: { active: 'I do not know' },
+    items: ['m1'] } } };
 ```
 
 These are the rules:
 
-1. **The page declares the group.** Each entry of `groups` names a `field-group` in `editable`. It gives `item_label` (1 to 40 characters), `minimum` (0 to 20), `maximum` (1 to 20, not less than `minimum`) and `fields`: the name and the label of each field of an item, 1 to 8 fields. It can give `quantities` and `unknown` for the fields of an item, as the binding keys of the same names do for a form ("Typed values"). The form refuses a fill that does not agree: the label, the item label, the limits, the field names and labels, the kinds and "I do not know".
+1. **The page declares the group.** Each entry of `groups` names a `field-group` in `editable`. It gives `item_label` (1 to 40 characters), `minimum` (0 to 20), `maximum` (1 to 20, not less than `minimum`) and `fields`: the name and the label of each field of an item, 1 to 8 fields. It can give `quantities` and `unknown` for the fields of an item, as the binding keys of the same names do for a form ("Typed values"). It can give `items`, the IDs of the saved items (rule 9). The form refuses a fill that does not agree: the label, the item label, the limits, the field names and labels, the kinds and "I do not know".
 2. **The fields of an item.** An item can hold a `field`, `long-text-field`, `number-field`, `date-field`, `choice-field`, `select-field`, `toggle-field`, `quantity-field` or `yes-no-field`. An item cannot hold a field whose contract requires a value, for example a `time-field`, because the fields of an item have no value in `fields`. Each field of `fields` has no `value`, no `answer`, no `typed` and no `disabled` key. Each item has the same fields in the same order, with the same data apart from `value` and `answer`.
 3. **A stable ID.** Each item has an ID of 1 to 40 characters: a letter or a digit, then letters, digits, `_`, `.`, `:` or `-`. The form refuses a fill with a repeated ID before it shows the group. The kit gives an added item its ID before its first edit, also offline: `item-` and 32 lowercase hexadecimal digits. An ID never changes, and the kit never gives an ID again, also after a removal. A position, a name or a date is never the ID.
 4. **The limits.** A fill has at most `maximum` items. It can have fewer than `minimum` items, and the person then adds the others. A submit with fewer than `minimum` items sends no action, and the group shows the reason. At `maximum` items, the `Add` button stays in the tab order with `aria-disabled="true"`, and a press shows `A group has at most 6 items.` At `minimum` items, each `Remove` button does the same with `A group needs at least 1 item.` A request has at most 400 edits. A typed group can give `maximum` × (the number of its fields + 1) edits, and each other typed field one edit. The binding is refused when the sum is more than 400.
@@ -383,6 +384,13 @@ These are the rules:
    The type of an `add` and of a `remove` is always `judgment`, and the person selects nothing. A changed field of an item of the fill asks for its edit type, as a typed field does. The edits of an added item are a part of its `add`. An item that the person adds and removes before a save gives no edit. Each item has at most one `add` or one `remove`, and each field of an item has at most one `set`. The kit checks that the edits agree with the list. The API checks the old values, because only the API has the saved answer.
 7. **One action.** A save of a group is one action with one result. If the API refuses one item, the full action is refused, and the edits of the person stay.
 8. **The address of a value.** The group name, the item ID and the field name give the address of a value. A later version can use the same address, for example for the field of a refusal or for a result of each item. Each of them goes next to the value, never inside it.
+9. **The saved items.** The entry of a group can give `items`: the IDs of the items of the saved answer, 0 to `maximum` IDs. Each ID has the form of rule 3, and no ID is in the list two times. Give `items` when a model or a different service makes the fill. The form shows the position of an item, not its ID, so a person cannot see an ID of a different record. With `items`, these rules apply too:
+   - The form refuses a fill with an item ID that `items` does not list, before it shows the group. The refusal names the ID, for example `data.fields: the item m-zed of the group members is not an item of the application`.
+   - A fill can have fewer items than `items`.
+   - A `set` or a `remove` edit names an ID of `items`. An `add` edit never names an ID of `items`.
+   - In the value of the request, an item ID that `items` does not list is an ID of the kit: `item-` and 32 lowercase hexadecimal digits.
+
+   Without `items`, the form takes the IDs from the fill, as in release 1.4.0. The API must then check each ID against the saved answer.
 
 The group shows its label, then each item as a group with the label of the item and its position, for example `Member 2`. The fields of the item follow, then a `Remove` button with the accessible name `Remove Member 2`. An `Add Member` button follows the items. After an addition, the focus goes to the first field of the new item. After a removal, the focus goes to the first field of the next item, or to the `Add` button after the last item. A status text gives the result, for example `Member 3 added.` or `Member 2 removed.`, and the positions of the other items change.
 

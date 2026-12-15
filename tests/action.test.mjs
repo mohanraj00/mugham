@@ -552,7 +552,7 @@ test('the page declares each group: the item label, the limits and the fields', 
   assert.deepEqual(errors({ fields: {} }), ['groups.members: fields must map 1 to 8 field names to their labels']);
   assert.deepEqual(errors({ unknown: { other: 'I do not know' } }),
     ['groups.members: unknown must map field names of the group to a text of 1 to 80 characters']);
-  assert.deepEqual(errors({ color: 'red' }), ['groups.members: must have only the keys item_label, minimum, maximum, fields, quantities, unknown']);
+  assert.deepEqual(errors({ color: 'red' }), ['groups.members: must have only the keys item_label, minimum, maximum, fields, quantities, unknown, items']);
   assert.deepEqual(bindingErrors({ ...CLUB, groups: { other: group } }), ['groups.other: the name is not in editable']);
   // Three typed groups of 20 items with 8 fields can give 3 x 20 x (8 + 1) = 540 edits, more than the 400 of a request.
   const eight = Object.fromEntries([...'abcdefgh'].map((name) => [name, name.toUpperCase()]));
@@ -584,6 +584,60 @@ test('a group value agrees with its declaration before the action starts', () =>
   assert.equal(state().start({ members: MEMBERS({ id: 'm-1', fields: { name: 'Ana', active: true, age: '30' } }) }, false, []), null);
   assert.equal(state().start({ members: MEMBERS({ id: 'm-1', fields: { name: { state: 'unknown' }, active: true } }) }, false, []), null);
   assert.notEqual(state().start({ members: MEMBERS(MEMBER('m-1', 'Ana', { state: 'unknown' })) }, false, []), null);
+});
+
+// The page can bind the IDs of the saved items (catalog/README.md, "Repeated groups", rule 9).
+test('the page can bind the IDs of the saved items of a group', () => {
+  const group = CLUB.groups.members;
+  const errors = (items) => bindingErrors({ ...CLUB, groups: { members: { ...group, items } } });
+  assert.deepEqual(errors(['m-1', 'm-2']), []);
+  assert.deepEqual(errors([]), []);
+  const refusal = ['groups.members: items must list 0 to 2 item IDs, each one time'];
+  assert.deepEqual(errors(['m-1', 'm-1']), refusal);
+  assert.deepEqual(errors(['m-1', 'm-2', 'm-3']), refusal);
+  assert.deepEqual(errors(['bad id']), refusal);
+  assert.deepEqual(errors([7]), refusal);
+  assert.deepEqual(errors('m-1'), refusal);
+  // A bound action keeps a copy, so a later change of the list of the page changes nothing.
+  const items = ['m-1'];
+  const action = new ActionState();
+  assert.deepEqual(action.bind({ ...CLUB, groups: { members: { ...group, items } } }), []);
+  items.push('m-9');
+  assert.deepEqual([...action.groups.members.items], ['m-1']);
+});
+
+test('with bound items, an edit and a value name only a bound ID or a new ID of the kit', () => {
+  const ADDED = 'item-0123456789abcdef0123456789abcdef';
+  const bound = { ...CLUB, groups: { members: { ...CLUB.groups.members, items: ['m-1', 'm-2'] } } };
+  const start = (value, edits, binding = bound) => {
+    const action = new ActionState();
+    assert.deepEqual(action.bind(binding), []);
+    return action.start({ members: value }, false, edits);
+  };
+  const set = (item) => ({ field: 'members', item, member: 'active', op: 'set', type: 'correction', old_value: true, time: GROUP_TIME });
+  const remove = (item) => ({ field: 'members', item, op: 'remove', type: 'judgment', old_value: { name: 'Bo', active: true }, time: GROUP_TIME });
+  const add = (item) => ({ field: 'members', item, op: 'add', type: 'judgment', time: GROUP_TIME });
+  // The positive cases: a bound item, a set and a remove of a bound ID, and an add with a new ID of the kit.
+  assert.notEqual(start(MEMBERS(MEMBER('m-1', 'Ana', false)), [set('m-1'), remove('m-2')]), null);
+  assert.notEqual(start(MEMBERS(MEMBER('m-1', 'Ana', true), MEMBER(ADDED, 'Cy', true)), [add(ADDED)]), null);
+  // An item that the list does not bind, and that is not an ID of the kit, is refused.
+  assert.equal(start(MEMBERS(MEMBER('m-zed', 'Zed', true)), []), null);
+  // A set and a remove of an ID that the list does not bind are refused.
+  assert.equal(start(MEMBERS(MEMBER(ADDED, 'Ana', false)), [set(ADDED)]), null);
+  assert.equal(start(MEMBERS(MEMBER('m-1', 'Ana', true)), [remove('m-zed')]), null);
+  // An add of a bound ID is refused.
+  assert.equal(start(MEMBERS(MEMBER('m-1', 'Ana', true), MEMBER('m-2', 'Bo', true)), [add('m-2')]), null);
+  // Without items, the binding of release 1.4.0 accepts the same requests.
+  assert.notEqual(start(MEMBERS(MEMBER('m-zed', 'Zed', true)), [], CLUB), null);
+  assert.notEqual(start(MEMBERS(MEMBER('m-1', 'Ana', true)), [remove('m-zed')], CLUB), null);
+  // An untyped group with bound items keeps the rule of the value.
+  const untyped = { ...bound, typed: [], editor: undefined };
+  const action = new ActionState();
+  assert.deepEqual(action.bind(untyped), []);
+  assert.equal(action.start({ members: MEMBERS(MEMBER('m-zed', 'Zed', true)) }, false), null);
+  const other = new ActionState();
+  other.bind(untyped);
+  assert.notEqual(other.start({ members: MEMBERS(MEMBER('m-2', 'Bo', true), MEMBER(ADDED, 'Cy', true)) }, false), null);
 });
 
 test('the edits of a group name the item, and the kit adds the new value and the actor', () => {
