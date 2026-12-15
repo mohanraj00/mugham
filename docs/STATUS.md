@@ -1,6 +1,6 @@
 # Status
 
-2026-12-15. Release 1.4.0 is ready for the owner to tag. The v1.4 scope is complete. Release 1.4.0 is a minor release. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 1.3.0 to release 1.4.0, from release 1.2.1 to release 1.3.0, from release 1.2.0 to release 1.2.1, from release 1.1.0 to release 1.2.0, from release 1.0.0 to release 1.1.0 and from release 0.9.0 to release 1.0.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
+2026-12-15. Release 1.4.0 is tagged as `v1.4.0`, and its GitHub release is published. The v1.4 scope is complete. Release 1.4.0 is a minor release. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 1.3.0 to release 1.4.0, from release 1.2.1 to release 1.3.0, from release 1.2.0 to release 1.2.1, from release 1.1.0 to release 1.2.0, from release 1.0.0 to release 1.1.0 and from release 0.9.0 to release 1.0.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
 
 ## In release 1.4.0
 
@@ -140,4 +140,4 @@ The GitHub milestones hold the issues of each release.
 
 ## Next
 
-1. The owner tags release 1.4.0.
+1. The v1.5 issues. The owner gives their order.
