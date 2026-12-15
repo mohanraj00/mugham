@@ -1,0 +1,14 @@
+{
+  "name": "comparison-cell",
+  "description": "The value of one choice in a row of a comparison, or the text of a value that is not known, with an optional difference from the base choice.",
+  "parts": [],
+  "data": {
+    "label": {"type": "text", "min_length": 1, "size": "short"},
+    "value": {"type": "text", "min_length": 1, "size": "short", "bind": {"label": "label"}},
+    "missing": {"type": "text", "label": "Why the value is not known", "min_length": 1, "size": "short"},
+    "difference": {"type": "text", "label": "Difference from the base choice", "min_length": 1, "size": "short", "bind": {"label": "difference_label"}},
+    "difference_label": {"type": "text", "label": "Label of the difference", "min_length": 1, "size": "short"}
+  },
+  "exactly_one": [["value", "missing"]],
+  "tokens": ["color.text", "color.text-muted", "type.body", "type.caption"]
+}

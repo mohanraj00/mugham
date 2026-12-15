@@ -322,7 +322,11 @@ function sample(field) {
     case 'boolean': return true;
     case 'date': return '2026-12-01';
     case 'enum': return field.values[0];
-    case 'list': return [sample(field.items)];
+    // A list gives its minimum number of items, at least one. Text items are different, for a list of unique items.
+    case 'list': return Array.from({ length: Math.max(1, field.min_items ?? 0) }, (_, index) => {
+      const item = sample(field.items);
+      return typeof item === 'string' ? item + 'y'.repeat(index) : item;
+    });
     case 'record': return Object.fromEntries(Object.entries(field.fields).map(([key, rule]) => [key, sample(rule)]));
     case 'component': {
       const name = field.field ? 'field' : field.name ?? field.names[0];

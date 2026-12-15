@@ -42,6 +42,7 @@ export const COVERAGE = {
   'chart-series': 'chart', chart: 'own', 'choice-cell': 'data-grid', 'choice-field': 'editable-form', citation: 'own',
   'data-grid-column': 'data-grid', 'data-grid-row': 'data-grid', 'data-grid': 'own', 'date-cell': 'data-grid',
   'date-field': 'editable-form', 'date-range-field': 'editable-form', 'date-time-field': 'editable-form', dialog: 'own',
+  comparison: 'own', 'comparison-cell': 'comparison', 'comparison-row': 'comparison',
   'diff-change': 'diff', 'diff-part': 'diff', diff: 'own', drawer: 'own', 'editable-form': 'own', 'empty-state': 'own',
   excerpt: 'own', fact: 'card', field: 'editable-form', 'form-card': 'own', 'field-group': 'editable-form', 'form-line': 'editable-form', 'group-item': 'editable-form',
   'form-section': 'editable-form', grid: 'own', image: 'own', 'long-text-field': 'editable-form', menu: 'own',

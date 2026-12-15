@@ -12,7 +12,7 @@ const EXAMPLES = [
 ];
 const SRC = [
   'actions/follow-up.js',
-  'actions/action.js', 'actions/service.js', 'components/chart.js', 'components/data-grid.js', 'components/dialog.js', 'components/image.js',
+  'actions/action.js', 'actions/service.js', 'components/chart.js', 'components/comparison.js', 'components/data-grid.js', 'components/dialog.js', 'components/image.js',
   'components/index.js', 'components/navigation.js', 'components/page-states.js', 'components/panels.js', 'components/pending.js', 'components/popovers.js', 'components/progress.js', 'components/receipt.js', 'components/rich-text.js', 'components/run-steps.js', 'components/service-status.js', 'components/status.js',
   'components/table.js', 'components/upload.js', 'envelope/envelope.js', 'envelope/run-steps-events.js', 'kit.js', 'narration/check.js',
   'offline/queue.js', 'offline/source.js', 'offline/typed-value.js', 'primitives/amount.js', 'primitives/badge.js', 'primitives/base.js', 'primitives/choice-list.js', 'primitives/date-time-fields.js', 'primitives/field-group.js',
@@ -34,7 +34,8 @@ const SRC = [
 ];
 const CATALOG = [
   'accordion.json', 'action-button.json', 'action-queue.json', 'app-shell.json', 'approval-queue.json', 'avatar.json', 'badge.json', 'breadcrumbs.json', 'button.json', 'card-grid.json', 'card.json', 'chart-series.json',
-  'chart.json', 'choice-cell.json', 'choice-field.json', 'citation.json', 'data-grid-column.json',
+  'chart.json', 'choice-cell.json', 'choice-field.json', 'citation.json', 'comparison-cell.json', 'comparison-row.json', 'comparison.json',
+  'data-grid-column.json',
   'data-grid-row.json', 'data-grid.json', 'date-cell.json', 'date-field.json', 'date-range-field.json', 'date-time-field.json', 'diff-change.json',
   'diff-part.json', 'diff.json', 'dialog.json', 'drawer.json', 'editable-form.json', 'empty-state.json', 'excerpt.json', 'fact.json', 'field.json',
   'field-group.json', 'form-card.json', 'form-line.json', 'form-section.json', 'grid.json', 'group-item.json', 'image.json', 'long-text-field.json', 'menu.json', 'multi-choice-field.json',

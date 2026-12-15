@@ -8,7 +8,8 @@ import { append, references, targets } from './validate.js';
 // The layout parts. Only a layout part has children. Each one shows no model content except its labels.
 export const LAYOUT_PARTS = Object.freeze(['stack', 'grid', 'tabs']);
 // The contracts with model content and no element of their own. Another component shows them, so they are not nodes.
-export const PART_CONTRACTS = new Set(['chart-series', 'choice-cell', 'data-grid-column', 'data-grid-row', 'date-cell',
+export const PART_CONTRACTS = new Set(['chart-series', 'choice-cell', 'comparison-cell', 'comparison-row',
+  'data-grid-column', 'data-grid-row', 'date-cell',
   'fact', 'form-line', 'form-section', 'group-item', 'number-cell', 'rich-code', 'rich-heading', 'rich-link', 'rich-list',
   'rich-paragraph', 'rich-quote', 'rich-span', 'table-row', 'text-cell']);
 export const MAX_AREAS = 10;

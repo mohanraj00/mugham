@@ -48,8 +48,10 @@ export { MuRichText } from './rich-text.js';
 import { MuDataGrid } from './data-grid.js';
 export { MuDataGrid } from './data-grid.js';
 import { MuUpload } from './upload.js';
+import { MuComparison } from './comparison.js';
 import { PERSON, sendAction, watchConnect } from '../session.js';
 export { MuUpload } from './upload.js';
+export { MuComparison } from './comparison.js';
 
 const FIELD_NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 const boundError = (name) => `data.sections: the read-only field ${name} does not show the bound value`;
@@ -2332,7 +2334,7 @@ export class MuDiff extends MuElement {
 export function define(registry = customElements) {
   definePrimitives(registry);
   for (const [name, element] of [['mu-action-button', MuActionButton], ['mu-card', MuCard],
-    ['mu-card-grid', MuCardGrid], ['mu-editable-form', MuEditableForm], ['mu-form-card', MuFormCard], ['mu-citation', MuCitation], ['mu-diff', MuDiff],
+    ['mu-card-grid', MuCardGrid], ['mu-editable-form', MuEditableForm], ['mu-form-card', MuFormCard], ['mu-citation', MuCitation], ['mu-comparison', MuComparison], ['mu-diff', MuDiff],
     ['mu-dialog', MuDialog], ['mu-drawer', MuDrawer],
     ['mu-menu', MuMenu], ['mu-tooltip', MuTooltip], ['mu-toast', MuToast],
     ['mu-tabs', MuTabs], ['mu-accordion', MuAccordion],

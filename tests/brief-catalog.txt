@@ -74,6 +74,34 @@ The source of a claim: a source name, a locator as text, an optional quote and a
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 - slot citation: optional, object { source: required, text, 1 to 120 characters; locator: required, https address, at most 2000 characters }
 
+comparison 1.0.0
+Two to four named choices in a table. Each row gives one value for each choice and the difference from the base choice that the page names. The page can mark one choice with a reason. On a narrow screen, each value shows the name of its choice.
+- title: required, text, 1 to 120 characters
+- choices: required, list of text (1 to 40 characters), 2 to 4 items, all different
+- base (Base choice): required, text, 1 to 40 characters
+- pick (Choice of the page): optional, text, 1 to 40 characters
+- pick_label (Label of the choice of the page): optional, text, 1 to 40 characters
+- pick_reason (Reason for the choice of the page): optional, text, 1 to 200 characters
+- pick_reason_label (Label of the reason): optional, text, 1 to 40 characters
+- rows: required, list of fills of comparison-row, 1 to 20 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+comparison-row 1.0.0
+A row of a comparison: a label and one cell for each choice, in the order of the choices.
+- label: required, text, 1 to 40 characters
+- cells: required, list of fills of comparison-cell, 2 to 4 items
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
+comparison-cell 1.0.0
+The value of one choice in a row of a comparison, or the text of a value that is not known, with an optional difference from the base choice.
+- label: optional, text, 1 to 40 characters
+- value: optional, text, 1 to 40 characters
+- missing (Why the value is not known): optional, text, 1 to 40 characters
+- difference (Difference from the base choice): optional, text, 1 to 40 characters
+- difference_label (Label of the difference): optional, text, 1 to 40 characters
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+Give exactly one of value or missing.
+
 date-field 1.0.0
 A labeled date input as YYYY-MM-DD. A person edits the date. The input refuses a date that does not exist or that is outside the range.
 - name: optional, text, at most 40 characters
