@@ -1,0 +1,37 @@
+{
+  "name": "yes-no-field",
+  "kind": "primitive",
+  "description": "A labeled yes or no question with the radios Yes and No. No radio is selected until a person answers. The field can permit the answer \"I do not know\".",
+  "ai_content": false,
+  "field": true,
+  "parts": [
+    {"name": "choices", "description": "Group of the answer radios.", "guardrail": true},
+    {"name": "copy", "description": "Button that copies text.", "guardrail": true},
+    {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
+    {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
+    {"name": "edit-type", "description": "Choices for the type of edit.", "guardrail": true},
+    {"name": "label", "description": "Label of the field.", "guardrail": true},
+    {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
+    {"name": "problem", "description": "Reason that a field value is invalid.", "guardrail": true},
+    {"name": "reason", "description": "Reason for a refusal or an edit error.", "guardrail": true}
+  ],
+  "data": {
+    "name": {"type": "text", "size": "short"},
+    "label": {"type": "text", "required": true, "min_length": 1, "size": "line"},
+    "value": {"type": "boolean", "editable": true},
+    "answer": {"type": "enum", "values": ["unknown"]},
+    "required": {"type": "boolean"},
+    "unknown": {"type": "boolean"},
+    "hint": {"type": "text", "size": "summary"},
+    "error": {"type": "text", "size": "summary"},
+    "disabled": {"type": "boolean"},
+    "typed": {"type": "boolean"}
+  },
+  "states": ["+disabled", "+error"],
+  "tokens": ["color.surface", "color.text", "color.text-muted", "color.border", "color.focus", "color.danger", "space.1", "space.2", "radius.1", "type.body", "type.caption", "motion.fast"],
+  "accessibility": {
+    "role": "group",
+    "name": {"field": "label"},
+    "keyboard": ["Tab", "Shift+Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]
+  }
+}

@@ -45,13 +45,13 @@ export const COVERAGE = {
   'diff-change': 'diff', 'diff-part': 'diff', diff: 'own', drawer: 'own', 'editable-form': 'own', 'empty-state': 'own',
   excerpt: 'own', fact: 'card', field: 'editable-form', 'form-card': 'own', 'form-line': 'editable-form',
   'form-section': 'editable-form', grid: 'own', image: 'own', 'long-text-field': 'editable-form', menu: 'own',
-  'multi-choice-field': 'editable-form', 'number-cell': 'data-grid', 'number-field': 'editable-form', pagination: 'own',
+  'multi-choice-field': 'editable-form', 'number-cell': 'data-grid', 'number-field': 'editable-form', pagination: 'own', 'quantity-field': 'editable-form',
   plan: 'own', progress: 'own', 'queued-action': 'action-queue', 'range-field': 'editable-form', 'rich-code': 'rich-text',
   'rich-heading': 'rich-text', 'rich-link': 'rich-text', 'rich-list': 'rich-text', 'rich-paragraph': 'rich-text',
   'rich-quote': 'rich-text', 'rich-span': 'rich-text', 'rich-text-field': 'editable-form', 'rich-text': 'own',
   'run-steps': 'own', 'select-field': 'editable-form', 'service-status': 'own', skeleton: 'own', 'source-status': 'own',
   stack: 'own', status: 'own', steps: 'own', 'table-row': 'table', table: 'own', tabs: 'own', 'text-cell': 'data-grid',
-  text: 'own', 'time-field': 'editable-form', 'toggle-field': 'editable-form', toast: 'own', tooltip: 'own', upload: 'own',
+  text: 'own', 'time-field': 'editable-form', 'toggle-field': 'editable-form', toast: 'own', tooltip: 'own', upload: 'own', 'yes-no-field': 'editable-form',
 };
 
 // The contract names of catalog/. Each contract file is catalog/<name>.json.

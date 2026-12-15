@@ -428,6 +428,32 @@
    ],
    "plural": false
   },
+  "field.amount": {
+   "placeholders": [
+    "mark"
+   ],
+   "plural": false
+  },
+  "field.amount_decimals": {
+   "placeholders": [
+    "count"
+   ],
+   "plural": true
+  },
+  "field.amount_digits": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.amount_group": {
+   "placeholders": [
+    "mark"
+   ],
+   "plural": false
+  },
+  "field.amount_whole": {
+   "placeholders": [],
+   "plural": false
+  },
   "field.choices_max": {
    "placeholders": [
     "count"
@@ -505,6 +531,14 @@
    "placeholders": [
     "label"
    ],
+   "plural": false
+  },
+  "field.need_answer": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.no": {
+   "placeholders": [],
    "plural": false
   },
   "field.no_match": {
@@ -621,6 +655,18 @@
    "placeholders": [
     "zone"
    ],
+   "plural": false
+  },
+  "field.unanswered": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.unknown": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.yes": {
+   "placeholders": [],
    "plural": false
   },
   "form.bad_initial": {

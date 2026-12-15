@@ -97,6 +97,11 @@ A control can have a key for its label and a key with the end `_name` for its ac
 | `diff.total` | `In all: {counts}.` |
 | `diff.unchanged` | `Unchanged` |
 | `diff.versions` | `{before} to {after}` |
+| `field.amount` | `Give an amount as digits, for example 12 or 12{mark}50.` |
+| `field.amount_decimals` | `one: Give at most {count} decimal.`<br>`other: Give at most {count} decimals.` |
+| `field.amount_digits` | `Give an amount with at most 30 digits.` |
+| `field.amount_group` | `Do not use a group mark. Use {mark} for decimals.` |
+| `field.amount_whole` | `Give a whole amount with no decimals.` |
 | `field.choices_max` | `one: Select at most {count} choice.`<br>`other: Select at most {count} choices.` |
 | `field.choices_min` | `one: Select at least {count} choice.`<br>`other: Select at least {count} choices.` |
 | `field.choose` | `Choose an option` |
@@ -113,6 +118,8 @@ A control can have a key for its label and a key with the end `_name` for its ac
 | `field.maximum_name` | `{label} Maximum number` |
 | `field.minimum` | `Minimum` |
 | `field.minimum_name` | `{label} Minimum number` |
+| `field.need_answer` | `Give an answer.` |
+| `field.no` | `No` |
 | `field.no_match` | `No match` |
 | `field.number` | `Give a number, for example 12 or 12.5.` |
 | `field.number_between` | `Give a number from {low} to {high}.` |
@@ -135,6 +142,9 @@ A control can have a key for its label and a key with the end `_name` for its ac
 | `field.time_min` | `Give a time at or after {low}.` |
 | `field.time_step` | `other: Use steps of {count} minutes from {start}.` |
 | `field.time_zone` | `Time zone {zone}` |
+| `field.unanswered` | `Not answered` |
+| `field.unknown` | `I do not know` |
+| `field.yes` | `Yes` |
 | `form.bad_initial` | `{label}: the initial value is not valid for the action.` |
 | `form.bad_value` | `{label}: the value is not valid for the action.` |
 | `form.changed` | `Changed` |

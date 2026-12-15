@@ -5,6 +5,7 @@
 // Each record belongs to one principal, the signed-in person that the application names. A queue takes and sends
 // only the records of its principal. The application checks the credentials in the send function.
 import { RICH_TEXT_SCHEMES, richTextValueErrors } from '../render/rich-text-value.js';
+import { copyTypedValue, isTypedValue } from './typed-value.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 const ID = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -12,7 +13,10 @@ const NAME = /^[a-z0-9_-]{1,64}$/;
 // An argument name that looks like a credential. This is a guard, not a proof.
 const CREDENTIAL = /token|secret|passw|passphrase|authorization|cookie|credential|bearer|api_?key|access_?key|private_?key/i;
 const STATES = ['queued', 'sent', 'stalled', 'rejected'];
+// A version 1 record is the record of release 1.3.0. A version 2 record also holds typed values, and the queue writes
+// it only for a request with a typed value (docs/contracts/offline-queue.md, "What the queue stores").
 const RECORD_VERSION = 1;
+const TYPED_VERSION = 2;
 const REQUIRED_KEYS = ['key', 'principal', 'owner', 'order', 'tool', 'arguments', 'label', 'queued', 'tries', 'state', 'message'];
 const RECORD_KEYS = new Set([...REQUIRED_KEYS, 'version', 'edits']);
 const MAX_ACTIONS = 100;
@@ -99,6 +103,7 @@ function freezeTree(value) {
 
 export function copyValue(value) {
   if (value?.component === 'rich-text') return freezeTree(value);
+  if (isTypedValue(value)) return copyTypedValue(value);
   if (!Array.isArray(value)) return value;
   // Copy only the indexed entries of an array that passed the value check.
   return Object.freeze(Array.from({ length: value.length }, (_, index) => value[index]));
@@ -114,9 +119,9 @@ export function copyArgs(args) {
 const STORED_RICH_TEXT = Object.freeze({ earlierVersion: true });
 const richTextErrors = (value) => richTextValueErrors(value, RICH_TEXT_SCHEMES, STORED_RICH_TEXT);
 
-function validArguments(args) {
+function validArguments(args, typed) {
   return isPlain(args) && Object.values(args).every((value) => isScalar(value) || isOrderedPair(value) || isTextList(value)
-    || richTextErrors(value).length === 0);
+    || (typed && isTypedValue(value)) || richTextErrors(value).length === 0);
 }
 
 // The edit types of a typed field, and the keys of an edit (catalog/README.md, "Typed edits").
@@ -129,8 +134,8 @@ export function isEditType(value) {
   return EDIT_TYPES.includes(value);
 }
 
-const isFieldValue = (value) => isScalar(value) || isOrderedPair(value) || isTextList(value)
-  || (value?.component === 'rich-text' && richTextErrors(value).length === 0);
+const isFieldValue = (value, typed = true) => isScalar(value) || isOrderedPair(value) || isTextList(value)
+  || (typed && isTypedValue(value)) || (value?.component === 'rich-text' && richTextErrors(value).length === 0);
 
 // Give true if two values of a request hold the same data. The order of the keys of an object does not count.
 function sameData(first, second) {
@@ -146,7 +151,8 @@ function sameData(first, second) {
 // for a request, for a stored record and before each try. An edit has the six keys of the catalog rules and no
 // other key. It names one argument of the request, one time, with an edit type, a person as the editor and a
 // time. Its new value is the value of that argument, and it is not the old value. Give '' or the first error.
-export function typedEditsError(edits, args) {
+// With typed set to false, as for a version 1 record, a typed value is not a value of an edit.
+export function typedEditsError(edits, args, { typed = true } = {}) {
   if (!Array.isArray(edits)) return 'edits: must be a list';
   if (edits.length > MAX_EDITS) return `edits: more than ${MAX_EDITS} items`;
   if (!isPlain(args)) return 'edits: the request has no arguments';
@@ -172,16 +178,16 @@ export function typedEditsError(edits, args) {
     if (typeof time !== 'string' || !ISO_TIME.test(time) || !Number.isFinite(Date.parse(time))) {
       return `${at}.time: must be an ISO 8601 time in UTC`;
     }
-    if (!isFieldValue(old)) return `${at}.old_value: must be a value that a request can send`;
-    if (!isFieldValue(next) || !sameData(next, args[field])) return `${at}.new_value: must be the value of the argument`;
+    if (!isFieldValue(old, typed)) return `${at}.old_value: must be a value that a request can send`;
+    if (!isFieldValue(next, typed) || !sameData(next, args[field])) return `${at}.new_value: must be the value of the argument`;
     if (sameData(old, next)) return `${at}: the new value must differ from the old value`;
   }
   return '';
 }
 
 // A deep copy of the typed edits of a request with these arguments, or null if an edit breaks a rule.
-function editsOf(edits, args) {
-  if (typedEditsError(edits, args)) return null;
+function editsOf(edits, args, typed) {
+  if (typedEditsError(edits, args, { typed })) return null;
   return edits.map((edit) => ({ field: edit.field, type: edit.type, old_value: copyValue(edit.old_value),
     new_value: copyValue(edit.new_value), actor: { type: edit.actor.type, id: edit.actor.id }, time: edit.time }));
 }
@@ -190,17 +196,22 @@ function editsOf(edits, args) {
 function checkedRecord(record) {
   if (!isPlain(record) || !REQUIRED_KEYS.every((key) => Object.hasOwn(record, key))
     || !Reflect.ownKeys(record).every((key) => RECORD_KEYS.has(key) && Object.prototype.propertyIsEnumerable.call(record, key))
-    || (Object.hasOwn(record, 'version') && record.version !== RECORD_VERSION)) return { error: 'The record is not valid.' };
+    || (Object.hasOwn(record, 'version') && record.version !== RECORD_VERSION && record.version !== TYPED_VERSION)) {
+    return { error: 'The record is not valid.' };
+  }
+  const typed = record.version === TYPED_VERSION;
   const { key, principal, owner, order, tool, arguments: args, label, queued, tries, state, message } = record;
   if (!isKey(key)) return { error: 'The request has no valid key.' };
   if (typeof tool !== 'string' || tool.length > 80 || !TOOL.test(tool)) return { error: 'The tool name is not valid.' };
-  if (!validArguments(args)) return { error: 'The arguments are not valid.' };
+  if (!validArguments(args, typed)) return { error: 'The arguments are not valid.' };
   const secret = Object.keys(args).find((name) => CREDENTIAL.test(name));
   if (secret !== undefined) return { error: `The queue does not keep the argument ${secret.slice(0, 40)}. Its name looks like a credential.` };
   const hasEdits = Object.hasOwn(record, 'edits');
-  const edits = hasEdits ? editsOf(record.edits, args) : undefined;
+  const edits = hasEdits ? editsOf(record.edits, args, typed) : undefined;
   if (edits === null) return { error: 'The edits are not valid.' };
-  if (!isPrincipal(principal) || typeof owner !== 'string' || !ID.test(owner) || !isCount(order) || !isCount(tries)
+  // The queue writes a version 2 record only for a typed value, so a version 2 record with none is not valid.
+  if ((typed && !hasTypedValue(args, edits)) || !isPrincipal(principal)
+    || typeof owner !== 'string' || !ID.test(owner) || !isCount(order) || !isCount(tries)
     || typeof label !== 'string' || label.length < 1 || label.length > MAX_LABEL
     || typeof queued !== 'string' || !ISO_TIME.test(queued) || !Number.isFinite(Date.parse(queued))
     || !STATES.includes(state) || !shortText(message, MAX_MESSAGE)) return { error: 'The record is not valid.' };
@@ -209,12 +220,17 @@ function checkedRecord(record) {
   return { record: copy };
 }
 
+function hasTypedValue(args, edits = []) {
+  return Object.values(args).some(isTypedValue) || edits.some((edit) => isTypedValue(edit.old_value) || isTypedValue(edit.new_value));
+}
+
 // Makes the record from selected fields. Nothing else from the request goes into the store.
 function recordOf(request, label, { principal, owner, order, queued }) {
   if (!isPlain(request)) return { error: 'The request is not valid.' };
   const { id, key, tool, arguments: args = {}, edits } = request;
   if (typeof id !== 'string' || !ID.test(id)) return { error: 'The request has no valid id.' };
-  const record = { version: RECORD_VERSION, key, principal, owner, order, tool, arguments: args,
+  const version = isPlain(args) && hasTypedValue(args, Array.isArray(edits) ? edits.filter(isPlain) : []) ? TYPED_VERSION : RECORD_VERSION;
+  const record = { version, key, principal, owner, order, tool, arguments: args,
     label: (typeof label === 'string' && label ? label : typeof tool === 'string' ? tool : '').slice(0, MAX_LABEL),
     queued, tries: 0, state: 'queued', message: '', ...(edits === undefined ? {} : { edits }) };
   return checkedRecord(record);

@@ -10,10 +10,12 @@ import { MuMultiChoiceField } from './multi-choice-field.js';
 import { MuRangeField } from './range-field.js';
 import { MuRichTextField } from './rich-text-field.js';
 import { MuSelectField } from './select-field.js';
+import { MuQuantityField, MuYesNoField } from './typed-fields.js';
 import { watchConnect } from '../session.js';
 
 export { FieldElement, MuChoiceField, MuDateField, MuField, MuLongTextField, MuMultiChoiceField, MuNumberField, MuRangeField, MuRichTextField, MuSelectField, MuToggleField };
 export { MuDateRangeField, MuDateTimeField, MuTimeField };
+export { MuQuantityField, MuYesNoField };
 
 export const FIELDS = Object.freeze({
   field: ['mu-field', MuField],
@@ -29,6 +31,8 @@ export const FIELDS = Object.freeze({
   'date-range-field': ['mu-date-range-field', MuDateRangeField],
   'time-field': ['mu-time-field', MuTimeField],
   'date-time-field': ['mu-date-time-field', MuDateTimeField],
+  'quantity-field': ['mu-quantity-field', MuQuantityField],
+  'yes-no-field': ['mu-yes-no-field', MuYesNoField],
 });
 
 const GAPS = { small: 'var(--mu-space-1)', medium: 'var(--mu-space-2)', large: 'var(--mu-space-4)' };

@@ -26,6 +26,7 @@
         {"name": "Input types", "path": "forms/inputs.html", "components": ["editable-form", "field", "long-text-field", "number-field", "date-field", "choice-field"], "text": "A form with text, long text, a number, a date and a choice, with typed edits of the number and the date."},
         {"name": "Library notices", "path": "forms/notices.html", "components": ["editable-form", "toggle-field"], "text": "A library notice form with two switches."},
         {"name": "Loan and price settings", "path": "forms/ranges.html", "components": ["editable-form", "range-field"], "text": "A form with one slider for the loan period and two sliders for a synthetic price range."},
+        {"name": "Library room booking", "path": "forms/room.html", "components": ["editable-form", "form-card", "quantity-field", "yes-no-field"], "text": "A room booking with a deposit, a percent, a weight, a yes or no question and the answer I do not know."},
         {"name": "Library pickup branch", "path": "forms/branches.html", "components": ["editable-form", "select-field"], "text": "Choose a pickup branch from 40 synthetic library branches."},
         {"name": "Garden bed", "path": "forms/garden.html", "components": ["editable-form", "multi-choice-field"], "text": "Choose the sun levels and plants for a garden bed."},
         {"name": "Room booking", "path": "forms/booking.html", "components": ["editable-form", "date-range-field", "time-field", "date-time-field"], "text": "Set the booking dates, the start time and the setup date and time."},
@@ -122,9 +123,9 @@
           "components": [
             "accordion", "action-button", "action-queue", "app-shell", "approval-queue", "avatar", "badge", "breadcrumbs", "button", "card", "card-grid", "chart", "choice-field", "citation",
             "data-grid", "date-field", "date-range-field", "date-time-field", "dialog", "diff", "drawer", "editable-form", "empty-state", "excerpt",
-            "field", "form-card", "grid", "image", "long-text-field", "menu", "multi-choice-field", "number-field",
+            "field", "form-card", "grid", "image", "long-text-field", "menu", "multi-choice-field", "number-field", "quantity-field",
             "pagination", "plan", "progress", "range-field", "rich-text", "rich-text-field", "run-steps", "select-field", "service-status", "skeleton", "source-status", "stack", "status", "steps", "table", "tabs", "text",
-            "time-field", "toast", "toggle-field", "tooltip", "upload", "thread"
+            "time-field", "toast", "toggle-field", "tooltip", "upload", "yes-no-field", "thread"
           ],
           "text": "Compare each catalog component in the three presets and in light and dark modes."
         }

@@ -9,6 +9,7 @@ import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, EDGE, FLOATING_TOOLTIP_CSS, LIFT,
   textDisplayOf, textNodes, el, floatingTooltip, icon, inText, setDisclosure, setText, sheet } from '../render/dom.js';
 import { ACTION_RESULT_CSS, REFERENCE_CSS, showReference } from './receipt.js';
 import { sameRichTextValue } from '../render/rich-text.js';
+import { sameTypedData } from '../offline/typed-value.js';
 import { fillErrors } from '../render/validate.js';
 import { openLocator, safeLocator } from '../render/locator.js';
 import { BOUND_CONTEXT, BOUND_VALUES } from '../render/bind.js';
@@ -1265,9 +1266,36 @@ function fieldEnabled({ data, node }) {
 }
 
 function sameFieldValue(first, second) {
-  return first === second || sameRichTextValue(first, second) || (Array.isArray(first) && Array.isArray(second)
+  return first === second || sameRichTextValue(first, second) || sameTypedData(first, second) || (Array.isArray(first) && Array.isArray(second)
     && first.length === second.length && first.every((value, index) => value === second[index]));
 }
+
+// The application gives the kind of each quantity field and the fields that permit "I do not know" (catalog/README.md,
+// "Typed values"). A fill must show the same kind and the same permission, so a model cannot change the currency of
+// an amount or offer an answer that the page does not permit. Gives the first error, or ''.
+const QUANTITY_KIND_KEYS = Object.freeze(['kind', 'currency', 'unit', 'decimals', 'minimum', 'maximum']);
+function typedFieldError(fields, action, where) {
+  const quantities = action.quantities ?? {};
+  const unknown = action.unknown ?? {};
+  const seen = new Set();
+  for (const { component, data } of fields) {
+    if (component === 'quantity-field') {
+      const kind = Object.hasOwn(quantities, data.name) ? quantities[data.name] : null;
+      if (!kind || QUANTITY_KIND_KEYS.some((key) => data[key] !== kind[key])) {
+        return `${where}: the kind of the field ${data.name} is not the kind of the application`;
+      }
+      seen.add(data.name);
+    }
+    if (Boolean(data.unknown) !== Object.hasOwn(unknown, data.name)) {
+      return `${where}: the answer I do not know of the field ${data.name} is not the rule of the application`;
+    }
+  }
+  const extra = Object.keys(quantities).find((name) => !seen.has(name));
+  return extra ? `${where}: the kind of the application for ${extra} needs a quantity field` : '';
+}
+
+// The value of a field from the data of its fill. A typed field gives a typed value (src/primitives/typed-fields.js).
+const fieldValueOf = (component, data) => FIELDS[component]?.[1].fillValue?.(data) ?? data.value ?? '';
 
 export class MuEditableForm extends ActionElement {
   static component = 'editable-form';
@@ -1277,7 +1305,9 @@ export class MuEditableForm extends ActionElement {
     form { display: flex; flex-direction: column; gap: var(--mu-space-3); }
     /* A single-line field takes the width of its value, not the width of the form. */
     form > :is(mu-field, mu-select-field, mu-number-field, mu-date-field, mu-time-field, mu-date-time-field,
-      mu-date-range-field, mu-choice-field, mu-multi-choice-field, mu-range-field) { max-inline-size: var(--mu-size-field); }
+      mu-date-range-field, mu-choice-field, mu-multi-choice-field, mu-range-field, mu-quantity-field, mu-yes-no-field) {
+      max-inline-size: var(--mu-size-field);
+    }
     .field-error { display: block; color: var(--mu-color-danger); overflow-wrap: anywhere; }
     /* An empty confirm area and an empty error take no space, so the card ends below the save row.
        The empty error stays in the accessibility tree, because it is a live region. */
@@ -1411,7 +1441,8 @@ export class MuEditableForm extends ActionElement {
     const typed = this.action.typed;
     const retyped = data.fields.find((item) => Boolean(item.data.typed) !== typed.includes(item.data.name));
     if (retyped) return [`data.fields: the edit type of the field ${retyped.data.name} is not the rule of the application`];
-    return [];
+    const kind = typedFieldError(data.fields, this.action, 'data.fields');
+    return kind ? [kind] : [];
   }
 
   // A person cannot edit a disabled field, so its value does not go in the request.
@@ -1479,6 +1510,9 @@ export class MuEditableForm extends ActionElement {
       const declared = CONTRACTS[item.component].slots ?? {};
       const slots = Object.fromEntries(Object.entries(this.fill.slots ?? {}).filter(([key]) => Object.hasOwn(declared, key)));
       node.actor = this.actor;
+      // The page gives the text of the answer "I do not know".
+      const unknown = this.action.unknown;
+      if (unknown && Object.hasOwn(unknown, item.data.name)) node.unknownLabel = unknown[item.data.name];
       node.fill = Object.keys(slots).length ? { ...item, slots } : item;
       const field = { node, data: item.data, initial: undefined, editedAt: null };
       if (item.data.typed) {
@@ -1619,7 +1653,8 @@ export class MuFormCard extends ActionElement {
     const typed = this.action.typed;
     const retyped = open.find((line) => Boolean(line.field.data.typed) !== typed.includes(line.field.data.name));
     if (retyped) return [`data.sections: the edit type of the field ${retyped.field.data.name} is not the rule of the application`];
-    return [];
+    const kind = typedFieldError(open.map((line) => line.field), this.action, 'data.sections');
+    return kind ? [kind] : [];
   }
 
   // The rule of the bound values: the request sends the bound arguments, so a read-only line with the name of a
@@ -1652,7 +1687,7 @@ export class MuFormCard extends ActionElement {
     if (this.action.state === 'done' && sent) {
       for (const [name, item] of Object.entries(sent)) {
         this.#base[name] = item;
-        if (this.#changes.get(name)?.value === item) this.#changes.delete(name);
+        if (sameFieldValue(this.#changes.get(name)?.value, item)) this.#changes.delete(name);
       }
     }
     for (const [name, line] of this.#lines) if (!line.editor) this.#show(name);
@@ -1686,8 +1721,13 @@ export class MuFormCard extends ActionElement {
         errors.push(`${name}: the value is not the bound value`);
         continue;
       }
-      const data = { ...line.field.data, value };
-      const problems = [...fillErrors({ ...line.field, data }, CONTRACTS), ...FIELDS[line.field.component][1].rules(data)];
+      const element = FIELDS[line.field.component][1];
+      const data = element.dataOf ? element.dataOf(line.field.data, value) : { ...line.field.data, value };
+      if (!data) {
+        errors.push(`${name}: the value does not agree with the kind of the field`);
+        continue;
+      }
+      const problems = [...fillErrors({ ...line.field, data }, CONTRACTS), ...element.rules(data)];
       if (problems.length) errors.push(`${name}: ${problems[0]}`);
       else next.push([name, value]);
     }
@@ -1710,9 +1750,20 @@ export class MuFormCard extends ActionElement {
     return state === 'pending' || state === 'confirm';
   }
 
-  // The value of a line as text. An empty value shows an empty marker.
-  #text(value) {
+  // The value of a line as text. An empty value shows an empty marker. A typed value shows its display text.
+  #text(value, name) {
+    const line = this.#lines.get(name);
+    const element = line ? FIELDS[line.field.component][1] : null;
+    if (element?.textOf) {
+      const unknown = this.action.unknown;
+      return element.textOf(value, line.field.data, unknown && Object.hasOwn(unknown, name) ? unknown[name] : t('field.unknown'));
+    }
     return value === '' ? t('common.no_value') : String(value);
+  }
+
+  // True for a value that shows the empty marker or "Not answered".
+  #empty(value) {
+    return value === '' || value?.state === 'unanswered';
   }
 
   // The read state of a line: the value, a changed marker as text, and the help text.
@@ -1721,8 +1772,8 @@ export class MuFormCard extends ActionElement {
     line.editor = null;
     const change = this.#changes.get(name);
     const current = change ? change.value : this.#base[name];
-    const text = this.#text(current);
-    const shown = current === '' ? 'muted' : '';
+    const text = this.#text(current, name);
+    const shown = this.#empty(current) ? 'muted' : '';
     let value;
     const parts = [];
     if (line.readOnly) {
@@ -1750,10 +1801,14 @@ export class MuFormCard extends ActionElement {
     if (this.dataset.state === 'refused' || this.#busy() || line.readOnly || line.editor) return;
     const change = this.#changes.get(name);
     const current = change ? change.value : this.#base[name];
+    const element = FIELDS[line.field.component][1];
     const data = { ...line.field.data };
     delete data.value;
     const node = document.createElement(FIELDS[line.field.component][0]);
-    node.fill = { ...line.field, data: current === '' ? data : { ...data, value: current } };
+    const unknown = this.action.unknown;
+    if (unknown && Object.hasOwn(unknown, name)) node.unknownLabel = unknown[name];
+    const shown = element.dataOf ? element.dataOf(line.field.data, current) : current === '' ? data : { ...data, value: current };
+    node.fill = { ...line.field, data: shown ?? data };
     const reason = el('span', { class: 'error', part: 'reason' });
     const save = el('button', { type: 'button', part: 'save' }, t('form.save'));
     const cancel = el('button', { type: 'button', part: 'cancel', class: 'secondary' }, t('action.cancel'));
@@ -1784,7 +1839,7 @@ export class MuFormCard extends ActionElement {
     const { node } = line.editor;
     if (node.needValue()) return;
     const value = node.value ?? '';
-    if (value === this.#base[name]) this.#changes.delete(name);
+    if (sameFieldValue(value, this.#base[name])) this.#changes.delete(name);
     else if (node.changed) {
       if (node.needType()) return;
       this.#changes.set(name, { value, type: node.editType, time: node.editedAt });
@@ -1852,7 +1907,7 @@ export class MuFormCard extends ActionElement {
 
   #line(data) {
     const name = data.field.data.name;
-    this.#base[name] = data.field.data.value ?? '';
+    this.#base[name] = fieldValueOf(data.field.component, data.field.data);
     const slot = el('dd', {});
     const row = el('div', { class: 'line', part: 'line' },
       el('dt', {}, data.line ? el('span', { class: 'number', part: 'line-number' }, data.line) : null,

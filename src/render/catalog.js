@@ -53,6 +53,8 @@ import rangeField from '../../catalog/range-field.json' with { type: 'json' };
 import multiChoiceField from '../../catalog/multi-choice-field.json' with { type: 'json' };
 import selectField from '../../catalog/select-field.json' with { type: 'json' };
 import toggleField from '../../catalog/toggle-field.json' with { type: 'json' };
+import quantityField from '../../catalog/quantity-field.json' with { type: 'json' };
+import yesNoField from '../../catalog/yes-no-field.json' with { type: 'json' };
 import text from '../../catalog/text.json' with { type: 'json' };
 import table from '../../catalog/table.json' with { type: 'json' };
 import tableRow from '../../catalog/table-row.json' with { type: 'json' };
@@ -90,6 +92,7 @@ const FILES = {
   'multi-choice-field': multiChoiceField,
   'date-range-field': dateRangeField, 'time-field': timeField, 'date-time-field': dateTimeField,
   'select-field': selectField,
+  'quantity-field': quantityField, 'yes-no-field': yesNoField,
   chart, 'chart-series': chartSeries,
   'rich-text': richText, 'rich-text-field': richTextField, 'rich-paragraph': richParagraph, 'rich-heading': richHeading, 'rich-list': richList,
   'rich-code': richCode, 'rich-quote': richQuote, 'rich-span': richSpan, 'rich-link': richLink,
