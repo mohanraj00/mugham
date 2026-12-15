@@ -572,6 +572,7 @@
    "kind": true,
    "label": true,
    "next": true,
+   "parsed": true,
    "problem": true,
    "reason": true,
    "unknown": true

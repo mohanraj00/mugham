@@ -4,7 +4,7 @@
 import { FieldElement } from './fields.js';
 import { amountMarks, readAmount } from './amount.js';
 import { localeTag, t } from '../locale.js';
-import { el, sheet } from '../render/dom.js';
+import { el, setText, sheet } from '../render/dom.js';
 import { compareAmounts, isAmount } from '../offline/typed-value.js';
 
 const UNANSWERED = Object.freeze({ state: 'unanswered' });
@@ -16,6 +16,8 @@ const TYPED_CSS = sheet(`
   .amount { display: flex; align-items: center; gap: var(--mu-space-2); }
   .amount input { min-inline-size: 0; inline-size: 100%; }
   [part="kind"] { color: var(--mu-color-text-muted); white-space: nowrap; }
+  [part="parsed"] { display: block; margin-block-start: var(--mu-space-1); }
+  [part="parsed"]:empty { display: none; }
   .unknown { display: flex; align-items: center; gap: var(--mu-space-2); min-block-size: var(--mu-size-touch, 44px); cursor: pointer; }
   .unknown:has(:disabled) { cursor: not-allowed; opacity: 0.6; }
   input:disabled { opacity: 0.6; }
@@ -41,6 +43,7 @@ export class MuQuantityField extends FieldElement {
   #input = null;
   #unknown = null;
   #marks = null;
+  #parsed = null;
 
   // The kind, the currency or unit, the decimals and the limits agree, and each amount has its one form.
   static rules(data) {
@@ -130,6 +133,19 @@ export class MuQuantityField extends FieldElement {
     return this.#input;
   }
 
+  // The parsed view (catalog/README.md, "Typed values", rule 11): the amount as the kit reads it, or no text.
+  changedValue() {
+    this.#showParsed();
+    super.changedValue();
+  }
+
+  #showParsed() {
+    if (!this.#parsed) return;
+    const value = this.value;
+    const shown = typeof value?.amount === 'string' && this.problemText() === null;
+    setText(this.#parsed, shown ? this.constructor.textOf(value, this.fill.data) : '');
+  }
+
   control(data, id) {
     this.#marks = amountMarks(localeTag());
     const kindText = data.kind === 'money' ? data.currency : data.kind === 'percent' ? '%' : data.unit;
@@ -142,7 +158,8 @@ export class MuQuantityField extends FieldElement {
     this.#input = input;
     this.#unknown = null;
     const targets = [input];
-    const parts = [label, el('span', { class: 'amount' }, input, kind)];
+    this.#parsed = el('span', { id: id + '-parsed', class: 'hint', part: 'parsed' });
+    const parts = [label, el('span', { class: 'amount' }, input, kind), this.#parsed];
     if (data.unknown) {
       const box = el('input', { id: id + '-unknown', type: 'checkbox', part: 'unknown' });
       box.checked = data.answer === 'unknown';
@@ -156,7 +173,7 @@ export class MuQuantityField extends FieldElement {
       targets.push(box);
       parts.push(el('label', { for: box.id, class: 'unknown' }, box, el('span', {}, unknownText(this))));
     }
-    return { node: el('span', { class: 'quantity' }, ...parts), targets, labelled: true };
+    return { node: el('span', { class: 'quantity' }, ...parts), targets, labelled: true, descriptionIds: [this.#parsed.id] };
   }
 
   // Only the amount input has the description of the field.
@@ -167,6 +184,7 @@ export class MuQuantityField extends FieldElement {
   rendered() {
     super.rendered?.();
     if (this.#unknown?.checked) this.#input.disabled = true;
+    this.#showParsed();
   }
 }
 

@@ -16,6 +16,7 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 - The binding key `groups` of an editable form. The page gives the item label, the limits and the fields of each group, so a fill cannot change them (#348).
 - The example `examples/forms/club.html`, the members of a reading club (#348).
 - 28 cases of the kind `record` for a group value and its edits, with `since` `1.4.0` (#348).
+- The parsed view of a quantity field: below the input, the part `parsed` shows the amount as the kit reads it, in the number format of the locale. A person sees that `1000` is `1.000,00 EUR` before the send (#373).
 
 ### Changed
 
