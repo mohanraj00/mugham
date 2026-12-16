@@ -9,6 +9,8 @@ import { BRAND, registeredTag } from '../render/registry.js';
 import { bindSource } from '../render/source.js';
 import { discardResult, onSessionChange, sessionAccepts, sessionOf, sessionStays, sessionToken, watchConnect } from '../session.js';
 import { markReplay } from './mark.js';
+import { heldOfEntry, NOT_CURRENT_EDGE, stateText } from '../render/freshness.js';
+import { freshnessLine, freshnessSheet } from '../render/freshness-view.js';
 import { distinct, isFill, missingParts, readReplay, replayFill, sourceSpec, storedContext, valuesAt } from './record.js';
 
 // The host of a replay. It is an element with a connect callback, so the kit sees a move of a replay that has only text.
@@ -44,6 +46,7 @@ const CSS = sheet(`
   .label, .text, .notice, .values { overflow-wrap: anywhere; }
   .label strong { font-weight: var(--mu-type-weight-strong); }
   .region { display: grid; gap: var(--mu-space-3); grid-template-columns: minmax(0, 1fr); }
+  .region[data-freshness] { border: ${NOT_CURRENT_EDGE}; border-radius: var(--mu-radius-2); padding: var(--mu-space-2); }
   .node { display: grid; grid-template-columns: minmax(0, 1fr); }
   .text { white-space: pre-wrap; }
   .muted, .notice, dt { color: var(--mu-color-text-muted); font: var(--mu-type-caption); }
@@ -223,7 +226,7 @@ export function showReplay(parent, value, { theme = 'default', session, componen
   if (!customElements.get(TAG)) customElements.define(TAG, watchConnect(class extends HTMLElement {}));
   const host = el(TAG, { role: 'group', 'aria-label': t('replay.label') });
   const root = host.attachShadow({ mode: 'open' });
-  root.adoptedStyleSheets = [BASE, CSS];
+  root.adoptedStyleSheets = [BASE, freshnessSheet(), CSS];
   markReplay(host);
   let stopMarks = () => {};
   // The page can keep the host, so it also loses its content.
@@ -259,9 +262,14 @@ export function showReplay(parent, value, { theme = 'default', session, componen
       const entry = entries.get(at) ?? null;
       const box = el('div');
       const bound = valuesAt(record, at);
-      const text = () => fillText(fill, entry, bound?.values);
+      // A fill that shows as text keeps the line of its state before the text.
+      const text = () => {
+        const stored = freshness.get(at);
+        const shownText = fillText(fill, entry, bound?.values);
+        return stored ? el('div', {}, freshnessLine(heldOfEntry(stored), host), shownText) : shownText;
+      };
       if (onlyText) box.append(text());
-      else shown.push({ box, entry, fill, bound, text });
+      else shown.push({ box, entry, fill, bound, text, at });
       if (entry && entry.total > entry.rows.length) {
         box.append(el('p', { class: 'muted' }, t('replay.rows', { stored: entry.rows.length, count: entry.total })));
       }
@@ -285,22 +293,30 @@ export function showReplay(parent, value, { theme = 'default', session, componen
       }
       return box;
     };
+    // The freshness state of the page when it made the record (docs/contracts/freshness.md).
+    const freshness = new Map((record.freshness ?? []).map((entry) => [entry.at, entry]));
+    const outer = freshness.has('content') ? heldOfEntry(freshness.get('content')) : null;
     const region = (name, ...items) => el('div', { class: 'region', role: 'group', 'aria-label': name }, ...items);
+    const contentRegion = (name, ...items) => {
+      const box = region(outer ? `${name}, ${stateText(outer)}` : name, freshnessLine(outer, host), ...items);
+      if (outer && outer.state !== 'current') box.dataset.freshness = outer.state;
+      return box;
+    };
     const { content } = record;
     const body = {
       fill: () => [place('content.fill', content.fill)],
-      arrange: () => [region(content.region, ...content.items.map((fill, index) => place(`content.items[${index}]`, fill)))],
-      message: () => [region(t('replay.message'), el('p', { class: 'muted' }, t('replay.from', { who: who(content.actor) })),
+      arrange: () => [contentRegion(content.region, ...content.items.map((fill, index) => place(`content.items[${index}]`, fill)))],
+      message: () => [contentRegion(t('replay.message'), el('p', { class: 'muted' }, t('replay.from', { who: who(content.actor) })),
         ...content.parts.map((part, index) => (part.type === 'component' ? place(`content.parts[${index}].fill`, part.fill)
           : el('p', { class: part.type }, part.type === 'notice' ? kitMessage(part.text, 'refusal') : part.text))))],
-      compose: () => [region(content.area, node(content.root, 'content.root'))],
+      compose: () => [contentRegion(content.area, node(content.root, 'content.root'))],
     }[content.kind]();
     root.append(el('div', { class: 'replay' }, label, ...body,
       ...record.fixed.map(({ name, fills }, at) => region(name, ...fills.map((fill, index) => place(`fixed[${at}].fills[${index}]`, fill)))),
       details(record)));
     // Each element is below the marked host before it gets its fill, so it sends no event and reads no page binding.
     // A layout part adds its children to the end of the list, so the loop also shows them.
-    for (const each of shown) mountStored(record, each, (reason) => {
+    for (const each of shown) mountStored(record, { ...each, freshness }, (reason) => {
       reasons = distinct([...reasons, reason]);
       setLabel();
     });
@@ -326,7 +342,7 @@ export function showReplay(parent, value, { theme = 'default', session, componen
   return Object.freeze({ errors, get state() { return host.dataset.state; }, remove });
 }
 
-function mountStored(record, { box, entry, fill, bound, text, fillIn }, fail) {
+function mountStored(record, { box, entry, fill, bound, text, fillIn, at, freshness }, fail) {
   const messageActor = record.content.actor;
   const asText = () => {
     box.querySelector(':scope > [data-replay]')?.remove();
@@ -348,6 +364,16 @@ function mountStored(record, { box, entry, fill, bound, text, fillIn }, fail) {
   if (bound) element[BOUND_CONTEXT] = storedContext(record, bound);
   if (fill.slots?.authorship) element.actor = fill.slots.authorship;
   element.fill = entry ? replayFill(fill, entry) : fill;
+  const stored = freshness.get(at);
+  if (stored) {
+    // The setter shows the state unknown for a record with no known state, and it throws for that record.
+    const { at: _, ...record } = stored;
+    try {
+      element.freshness = record;
+    } catch {
+      // The element shows the state unknown, as the page showed it.
+    }
+  }
   const refused = () => element.dataset.state === 'refused';
   if (refused()) {
     asText();

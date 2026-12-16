@@ -12,6 +12,8 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 - The example `examples/tables/plans.html`, three synthetic membership plans with bound values (#349).
 - The component `step-list`: the next steps of a person in the order of the fill. The page declares the title, the state, the reason, the actor, the due date and the action of each step, and a fill names only declared steps. An empty list shows the text of the page. A new fill keeps the focus on the same step, and a polite status gives the changes. The element is in `src/components/step-list.js` (#350).
 - The example `examples/tables/next-steps.html`, the next steps of a synthetic chess club from a plain JSON file (#350).
+- The freshness state of a saved result: `current`, `needs_check` or `replaced`, with a reason, a date and an optional new result. Only page code sets it, with `thread.freshness(messageId, record)`, `card.freshness`, `citation.freshness` and `surface(...).freshness(name, record)`. A fill, an envelope and a stream cannot set it. The state shows as text near the title and in the accessible name, and also in a dialog or a drawer that opens in the view. The kit does not send a new action with a tool that the page blocks, and it shows the reason. A record that is not valid gives the state unknown, which holds each action. A replay keeps the state in the new optional key `freshness`. The [freshness contract](docs/contracts/freshness.md) gives the rules (part 1 of #354).
+- The example `examples/cards/saved-plan.html`, a saved cost plan of a club that the page marks as current, as needing a check or as replaced (part 1 of #354).
 
 ## 1.4.0, 2026-12-15
 

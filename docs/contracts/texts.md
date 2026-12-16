@@ -169,6 +169,17 @@ A control can have a key for its label and a key with the end `_name` for its ac
 | `form.override_help` | `I replace a value from a rule, a service or an agent.` |
 | `form.read_only` | `Read-only` |
 | `form.save` | `Save` |
+| `freshness.current` | `Current` |
+| `freshness.needs_check` | `Needs a check` |
+| `freshness.new_locator` | `New locator: {label}` |
+| `freshness.new_result` | `New result: {label}` |
+| `freshness.not_permitted` | `Not permitted: {reason}` |
+| `freshness.open` | `Open` |
+| `freshness.replaced` | `Replaced` |
+| `freshness.state_reason` | `{state}: {reason}` |
+| `freshness.stated` | `Stated {date}` |
+| `freshness.unknown` | `Not known if current` |
+| `freshness.unknown_reason` | `The page gave a state that this kit does not know.` |
 | `grid.cell` | `a cell` |
 | `grid.changed` | `Changed` |
 | `grid.choice` | `Give one of these choices: {choices}.` |

@@ -142,6 +142,10 @@ const answers = surface(main, {
 const refused = answers.compose({ compose: 'answer', root: { ...fill('stack', { label: 'Loans' }), children: [fill('card', { title: 'Renew a loan' })] } });
 ```
 
+### `surface.freshness(name, record)`
+
+Gives a region or an area the freshness state of the page: `current`, `needs_check` or `replaced`, or `null` for no statement. The line shows just before the element of the region or the area, and the state goes at the start of its `aria-description`. The kit does not send a new action in the place with a tool that the record blocks. A fill cannot set the state, and a new fill or tree keeps it. A session change removes it. Call `define()` of the components first, or the method throws a `TypeError` and changes nothing. A record that is not valid causes a `TypeError`, and the place then shows the state unknown and holds each action. [Freshness contract](../docs/contracts/freshness.md) gives the rules. From release 1.5.0.
+
 ### `validateCompose(value, declaration)`
 
 Check a compose tree against a surface declaration with no page. Get the same list of errors as `surface.compose`, without the errors that need the page. An invalid declaration causes a `TypeError`.

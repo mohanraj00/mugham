@@ -30,6 +30,7 @@ await thread.read(events);
 | `messages` | A copy of the envelopes, in the order of the thread. |
 | `state` | `idle`, `reading`, `ended` or `failed`. The element also sets `data-state` to this value. |
 | `followUp(request)` | Sends a follow-up of the person. [Follow-ups](#follow-ups) gives the rules. |
+| `freshness(messageId, record)` | Sets the freshness state of the page for one message: `current`, `needs_check` or `replaced`, or `null` for no statement. The line shows under the header, and the name of the article ends with the state. An envelope, a stream and a snapshot cannot set or remove it. The id can name a message that comes later. A record that is not valid causes a `TypeError`, and the message then shows the state unknown. [Freshness contract](../../docs/contracts/freshness.md) gives the rules. From release 1.5.0. |
 | `clamp` | Optional page policy for plain text parts. `null` shows full text. An integer from 1 to 20 adds a visual line limit and a Read more button. |
 
 Page code can set `actorFor`, `requireActor`, `bind`, `bindCardAuthor` and `perform` before or after `define()` runs. A value that the page set before the definition of the element stays in effect.

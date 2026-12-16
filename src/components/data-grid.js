@@ -15,7 +15,8 @@ import { checkFollowUp, followUpButton, markFollowUp, pressFollowUp, refText } f
 import { isDate } from '../render/validate.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { REFERENCE_CSS, showReference } from './receipt.js';
-import { PERSON, sendAction } from '../session.js';
+import { PERSON, sendAction, sessionClearing } from '../session.js';
+import { FRESHNESS_CHANGED, heldReason } from '../render/freshness.js';
 
 // The key of the follow-up column. A symbol is never equal to the key of a column of a fill.
 const FOLLOW_UP = Symbol('follow-up');
@@ -869,6 +870,14 @@ export class MuDataGrid extends MuElement {
   // Sends the oldest change that has no request. One request is pending at a time.
   #flush() {
     if (!this.fill || this.#sent || this.#action.state !== 'default') return;
+    // A view that is not current can hold the tool (docs/contracts/freshness.md). The changes stay, and no request goes out.
+    const held = this.#action.tool ? heldReason(this, this.#action.tool) : null;
+    if (held !== null) {
+      if ([...this.#changes.values()].some((change) => change.state === 'changed' && !change.canceled)) {
+        this.#say(t('freshness.not_permitted', { reason: held }));
+      }
+      return;
+    }
     for (const change of this.#changes.values()) {
       if (change.state !== 'changed' || change.canceled) continue;
       const request = this.#action.start({ row: change.row, column: change.column, value: change.value });
@@ -880,6 +889,13 @@ export class MuDataGrid extends MuElement {
       this.#send(request);
       return;
     }
+  }
+
+  // A holder above changed its freshness state. A change that waited can go out now. A session change also
+  // removes the state of a holder, but the reset of the person then drops the change, so nothing goes out.
+  [FRESHNESS_CHANGED]() {
+    if (sessionClearing()) return;
+    this.#flush();
   }
 
   #send(request) {

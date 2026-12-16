@@ -87,6 +87,15 @@
         "$ref": "#/$defs/values"
       }
     },
+    "freshness": {
+      "description": "Optional. The freshness state of each view that has one (docs/contracts/freshness.md). From release 1.5.0.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "$ref": "#/$defs/freshness"
+      }
+    },
     "fixed": {
       "description": "The fills of each fixed region of the page.",
       "type": "array",
@@ -618,6 +627,44 @@
           "description": "The meanings that the region permits for each bound field.",
           "type": "object",
           "maxProperties": 200
+        }
+      }
+    },
+    "freshness": {
+      "type": "object",
+      "required": [
+        "at",
+        "state"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "description": "content for the view of the content, or the path of a card or a citation, for example content.parts[0].fill.",
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^(content|fixed)[a-z0-9.\\[\\]]*$"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "current",
+            "needs_check",
+            "replaced",
+            "unknown"
+          ]
+        },
+        "stated": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "replacement": {
+          "type": "object",
+          "maxProperties": 2
         }
       }
     }

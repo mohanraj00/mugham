@@ -9,6 +9,7 @@ import { correctionText, diagnostic, errorTexts } from './render/diagnostics.js'
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 import { briefText } from './render/brief.js';
 import { LAYOUT_PARTS, areaErrors, composeDiagnostics, fillsIn } from './render/compose.js';
+import { placeFreshness } from './render/freshness.js';
 import { WIDTH_COLUMNS, fillRuleErrors } from './render/rules.js';
 import { keepTree } from './replay/mark.js';
 import { PLACE_ERRORS, SOURCE_LIMITS, sourceAt } from './render/source.js';
@@ -495,6 +496,15 @@ export function surface(root, declaration) {
       // The code of a page component can change the session during the mount or the connect.
       const stays = () => sessionStays(place, session);
       return placeNodes(place, nodes, stays) && stays() ? [] : late();
+    },
+    // Set the freshness state of the page for a region or an area (docs/contracts/freshness.md): a record, or null for
+    // no statement. A fill cannot set it. Throws a TypeError for a record that is not valid, after the place shows the
+    // state unknown.
+    freshness(name, record) {
+      if (!places.has(name)) throw new TypeError(`freshness: the surface has no region or area ${String(name).slice(0, 40)}`);
+      const block = blocked(name, bounds.compose.some((area) => area.name === name) ? 'area' : 'region', 'set a freshness state');
+      if (block) throw new TypeError(`freshness: ${block.detail}`);
+      placeFreshness(places.get(name), record, onSessionChange);
     },
     // Check a compose tree { compose, root } and show it in its area. The kit shows no part of a refused tree. Returns a
     // list of errors { path, code, message }, as validateCompose does. Give options.session as for arrange.

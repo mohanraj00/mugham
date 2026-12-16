@@ -40,6 +40,7 @@ import { arrangeExampleChecks } from '../tests/browser/arrange.js';
 import { serviceStatusChecks } from '../tests/browser/service-status.js';
 import { comparisonChecks } from '../tests/browser/comparison.js';
 import { stepListChecks } from '../tests/browser/step-list.js';
+import { freshnessChecks } from '../tests/browser/freshness.js';
 import { pageWidthChecks } from '../tests/browser/page-width.js';
 import { groupedSourceChecks } from '../tests/browser/grouped-source.js';
 import { tableWidthChecks } from '../tests/browser/table-width.js';
@@ -1274,6 +1275,7 @@ async function main() {
     report.keyboard.push(...await serviceStatusChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
     report.keyboard.push(...await comparisonChecks(session, sessionId, base, MODES, { evaluate, open, pageRules, axErrors }, problems));
     report.keyboard.push(...await stepListChecks(session, sessionId, base, MODES, { evaluate, open, pageRules, axErrors }, problems));
+    report.examples.push(...await freshnessChecks(session, sessionId, base, { evaluate, open, pageRules, axErrors }, problems));
     report.keyboard.push(...await pageWidthChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
     report.keyboard.push(...await (await import('../tests/browser/services.js')).servicesExampleChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
     report.keyboard.push(...await groupedSourceChecks(session, sessionId, base, MODES,

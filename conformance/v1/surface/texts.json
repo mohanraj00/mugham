@@ -782,6 +782,61 @@
    "placeholders": [],
    "plural": false
   },
+  "freshness.current": {
+   "placeholders": [],
+   "plural": false
+  },
+  "freshness.needs_check": {
+   "placeholders": [],
+   "plural": false
+  },
+  "freshness.new_locator": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
+  "freshness.new_result": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
+  "freshness.not_permitted": {
+   "placeholders": [
+    "reason"
+   ],
+   "plural": false
+  },
+  "freshness.open": {
+   "placeholders": [],
+   "plural": false
+  },
+  "freshness.replaced": {
+   "placeholders": [],
+   "plural": false
+  },
+  "freshness.state_reason": {
+   "placeholders": [
+    "reason",
+    "state"
+   ],
+   "plural": false
+  },
+  "freshness.stated": {
+   "placeholders": [
+    "date"
+   ],
+   "plural": false
+  },
+  "freshness.unknown": {
+   "placeholders": [],
+   "plural": false
+  },
+  "freshness.unknown_reason": {
+   "placeholders": [],
+   "plural": false
+  },
   "grid.cell": {
    "placeholders": [],
    "plural": false
