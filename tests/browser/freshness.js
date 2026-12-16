@@ -161,7 +161,68 @@ async function edges() {
   other.place.append(moved.element, moved.cited);
   const afterMove = state(moved);
   for (const item of [changed, ended, moved, other]) item.place.remove();
-  return { off, text, atStart, afterChange, afterEnd, afterMove };
+
+  // A grid in a card holds an edit while the card blocks its tool. A session change or a sign-out removes the state of
+  // the card, and the reset of the person drops the edit, so no request goes out with the new session.
+  // The grid is a test element and not a part of the example, so it stays in a closed shadow root, where the check of
+  // the docs panel does not count it.
+  const grid = async (end) => {
+    const host = document.createElement('div');
+    document.querySelector('main').append(host);
+    const place = document.createElement('div');
+    host.attachShadow({ mode: 'closed' }).append(place);
+    const one = { place: host, session: bindSession(place, { value: 'person-f' }).session };
+    const holder = document.createElement('mu-card');
+    place.append(holder);
+    holder.actor = page.actor;
+    holder.fill = fill;
+    holder.freshness = { ...statement, blocked: ['budget.set_cell'] };
+    const element = document.createElement('mu-data-grid');
+    element.slot = 'actions';
+    holder.append(element);
+    element.actor = page.actor;
+    element.action = { tool: 'budget.set_cell', arguments: {}, title: 'Synthetic budget', rows: { rent: 'Rent' },
+      columns: { jan: { label: 'January', type: 'number' } } };
+    const requests = [];
+    element.addEventListener('mu-action', (event) => requests.push(event.detail));
+    element.fill = { component: 'data-grid', version: '1.0.0', slots: { authorship: page.actor }, data: { label: 'Synthetic budget',
+      columns: [{ component: 'data-grid-column', version: '1.0.0', data: { key: 'jan', label: 'January', type: 'number' } }],
+      rows: [{ component: 'data-grid-row', version: '1.0.0', data: { key: 'rent', label: 'Rent',
+        cells: [{ component: 'number-cell', version: '1.0.0', data: { value: 900 } }] } }] } };
+    const key = (name) => element.shadowRoot.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+    element.shadowRoot.querySelector('tbody td').focus();
+    key('Enter');
+    element.shadowRoot.querySelector('input').value = '950';
+    key('Enter');
+    const heldEdit = requests.length;
+    if (end) one.session.end();
+    else one.session.change('person-g');
+    await new Promise((done) => setTimeout(done, 50));
+    const result = { held: heldEdit, sent: requests.length, card: holder.freshness };
+    one.place.remove();
+    return result;
+  };
+  const gridChange = await grid(false);
+  const gridEnd = await grid(true);
+
+  // A new snapshot that changes the fill of a card gives a new element. The new element keeps the state of the page.
+  const thread = document.createElement('mu-thread');
+  document.querySelector('main').append(thread);
+  const message = (title) => ({ type: 'ACTIVITY_SNAPSHOT', messageId: 'm-card', activityType: 'mugham.fill', replace: true,
+    metadata: { mugham: { actor: page.actor } }, content: { format: 2, fill: { ...fill, data: { ...fill.data, title } } } });
+  thread.push({ type: 'RUN_STARTED', threadId: 'card-copy', runId: 'r-1' });
+  thread.push(message('Cost plan, first copy'));
+  await new Promise((done) => setTimeout(done, 50));
+  const first = thread.shadowRoot.querySelector('mu-card');
+  if (!first) return { off, text, atStart, afterChange, afterEnd, afterMove, gridChange, gridEnd, kept: null };
+  first.freshness = statement;
+  thread.push(message('Cost plan, second copy'));
+  await new Promise((done) => setTimeout(done, 50));
+  const second = thread.shadowRoot.querySelector('mu-card');
+  const kept = { other: second !== first, title: second?.fill?.data.title ?? null, record: second?.freshness ?? null,
+    line: second ? line(second) : null };
+  thread.remove();
+  return { off, text, atStart, afterChange, afterEnd, afterMove, gridChange, gridEnd, kept };
 }
 
 export async function freshnessChecks(session, sessionId, base, { evaluate, open, pageRules, axErrors }, problems) {
@@ -236,6 +297,12 @@ export async function freshnessChecks(session, sessionId, base, { evaluate, open
     ok: edge.atStart.cardLine?.startsWith(NEEDS) && edge.atStart.citationLine?.startsWith(NEEDS)
       && gone(edge.afterChange) && gone(edge.afterEnd) && gone(edge.afterMove),
     detail: JSON.stringify(edge) });
+  steps.push({ page: PAGE, step: 'a session change and a sign-out send no held grid edit of the person before',
+    ok: [edge.gridChange, edge.gridEnd].every((item) => item.held === 0 && item.sent === 0 && item.card === null),
+    detail: JSON.stringify([edge.gridChange, edge.gridEnd]) });
+  steps.push({ page: PAGE, step: 'a new snapshot that changes the fill of a card keeps the state of the page',
+    ok: edge.kept?.other && edge.kept.title === 'Cost plan, second copy' && edge.kept.record?.state === 'needs_check'
+      && edge.kept.line?.startsWith(NEEDS), detail: JSON.stringify(edge.kept) });
 
   const strange = await page(`(${unknown})()`);
   steps.push({ page: PAGE, step: 'an unknown state throws, shows the state unknown and holds each action',

@@ -530,6 +530,8 @@ export class MuThread extends HTMLElement {
       } else if (old) {
         this.#dropText(old);
         old.replaceWith(node);
+        // A new fill or a new snapshot keeps the freshness state of the page (docs/contracts/freshness.md).
+        if (old.localName === node.localName && 'freshness' in node && old.freshness) node.freshness = old.freshness;
       }
       else entry.parts.append(node);
       if (this.isConnected) this.#textParts.get(node)?.control?.connect();

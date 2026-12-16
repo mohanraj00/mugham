@@ -15,7 +15,7 @@ import { checkFollowUp, followUpButton, markFollowUp, pressFollowUp, refText } f
 import { isDate } from '../render/validate.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { REFERENCE_CSS, showReference } from './receipt.js';
-import { PERSON, sendAction } from '../session.js';
+import { PERSON, sendAction, sessionClearing } from '../session.js';
 import { FRESHNESS_CHANGED, heldReason } from '../render/freshness.js';
 
 // The key of the follow-up column. A symbol is never equal to the key of a column of a fill.
@@ -891,8 +891,10 @@ export class MuDataGrid extends MuElement {
     }
   }
 
-  // A holder above changed its freshness state. A change that waited can go out now.
+  // A holder above changed its freshness state. A change that waited can go out now. A session change also
+  // removes the state of a holder, but the reset of the person then drops the change, so nothing goes out.
   [FRESHNESS_CHANGED]() {
+    if (sessionClearing()) return;
     this.#flush();
   }
 
