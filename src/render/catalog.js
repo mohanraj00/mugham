@@ -21,6 +21,9 @@ import button from '../../catalog/button.json' with { type: 'json' };
 import card from '../../catalog/card.json' with { type: 'json' };
 import cardGrid from '../../catalog/card-grid.json' with { type: 'json' };
 import choiceField from '../../catalog/choice-field.json' with { type: 'json' };
+import comparison from '../../catalog/comparison.json' with { type: 'json' };
+import comparisonRow from '../../catalog/comparison-row.json' with { type: 'json' };
+import comparisonCell from '../../catalog/comparison-cell.json' with { type: 'json' };
 import citation from '../../catalog/citation.json' with { type: 'json' };
 import dateField from '../../catalog/date-field.json' with { type: 'json' };
 import dateRangeField from '../../catalog/date-range-field.json' with { type: 'json' };
@@ -82,7 +85,8 @@ import upload from '../../catalog/upload.json' with { type: 'json' };
 import queuedAction from '../../catalog/queued-action.json' with { type: 'json' };
 
 const FILES = {
-  'action-button': actionButton, 'action-queue': actionQueue, 'queued-action': queuedAction, button, card, 'card-grid': cardGrid, 'choice-field': choiceField, citation, 'date-field': dateField,
+  'action-button': actionButton, 'action-queue': actionQueue, 'queued-action': queuedAction, button, card, 'card-grid': cardGrid, 'choice-field': choiceField, citation,
+  comparison, 'comparison-row': comparisonRow, 'comparison-cell': comparisonCell, 'date-field': dateField,
   diff, 'diff-change': diffChange, 'diff-part': diffPart, dialog, drawer, 'editable-form': editableForm, excerpt, fact, field,
   'form-card': formCard, 'form-line': formLine, 'form-section': formSection, grid, image,
   menu, tooltip, toast, tabs, accordion, 'app-shell': appShell, breadcrumbs, pagination, progress, steps,

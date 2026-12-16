@@ -207,6 +207,13 @@ const citation = { source: 'Garden notes, page 2', locator: 'https://example.org
 const passage = 'Keep the tray in shade until the first leaves appear.';
 mount('citation', { quote: passage }, { parent: evidence, slots: { citation } });
 mount('excerpt', { passage, span_start: 17, span_end: 22 }, { parent: evidence, slots: { citation } });
+mount('comparison', { title: 'Tray plans', choices: ['Plan A', 'Plan B', 'Plan C'], base: 'Plan A', pick: 'Plan B',
+  pick_reason: 'Lowest cost for 30 trays', rows: [
+    fill('comparison-row', { label: 'Cost for 30 trays', cells: [fill('comparison-cell', { value: 'EUR 30.00' }),
+      fill('comparison-cell', { value: 'EUR 18.00', difference: 'EUR 12.00 less' }), fill('comparison-cell', { value: 'EUR 45.00', difference: 'EUR 15.00 more' })] }),
+    fill('comparison-row', { label: 'Trays', cells: [fill('comparison-cell', { value: '40' }),
+      fill('comparison-cell', { value: '30', difference: '10 fewer' }), fill('comparison-cell', { missing: 'Not published' })] }),
+  ] }, { parent: evidence });
 mount('diff', { title: 'Tray changes', parts: [fill('diff-part', { title: 'Location',
   changes: [fill('diff-change', { label: 'Shelf', change: 'changed', before: 'B1', after: 'A2' })],
 })] }, { parent: evidence });

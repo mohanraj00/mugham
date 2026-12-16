@@ -321,6 +321,30 @@
    "placeholders": [],
    "plural": false
   },
+  "comparison.base": {
+   "placeholders": [],
+   "plural": false
+  },
+  "comparison.difference": {
+   "placeholders": [
+    "base"
+   ],
+   "plural": false
+  },
+  "comparison.missing": {
+   "placeholders": [
+    "text"
+   ],
+   "plural": false
+  },
+  "comparison.pick": {
+   "placeholders": [],
+   "plural": false
+  },
+  "comparison.reason": {
+   "placeholders": [],
+   "plural": false
+  },
   "copy.code": {
    "placeholders": [],
    "plural": false

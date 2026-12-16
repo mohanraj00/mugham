@@ -1,0 +1,16 @@
+{
+  "name": "comparison-row",
+  "description": "A row of a comparison: a label and one cell for each choice, in the order of the choices.",
+  "parts": [],
+  "data": {
+    "label": {"type": "text", "required": true, "min_length": 1, "size": "short"},
+    "cells": {
+      "type": "list",
+      "required": true,
+      "min_items": 2,
+      "max_items": 4,
+      "items": {"type": "component", "label": "Cell", "name": "comparison-cell"}
+    }
+  },
+  "tokens": ["color.text", "type.body"]
+}

@@ -74,6 +74,11 @@ A control can have a key for its label and a key with the end `_name` for its ac
 | `common.read_more` | `Read more` |
 | `common.separator` | `, ` |
 | `common.yes` | `Yes` |
+| `comparison.base` | `Base` |
+| `comparison.difference` | `Compared with {base}` |
+| `comparison.missing` | `Not known: {text}` |
+| `comparison.pick` | `Recommended` |
+| `comparison.reason` | `Reason` |
 | `copy.code` | `Copy code` |
 | `copy.copied` | `Copied` |
 | `copy.copy` | `Copy` |

@@ -111,6 +111,13 @@ VALID = {
     'diff-change': CHANGE['data'],
     'diff-part': PART['data'],
     'diff': {'title': 'Loan rules, version 3 to version 4', 'before_label': 'Version 3', 'after_label': 'Version 4', 'parts': [PART]},
+    'comparison-cell': {'value': 'EUR 18.00', 'difference': 'EUR 12.00 less', 'difference_label': 'Compared with Plan A'},
+    'comparison-row': {'label': 'Yearly fee', 'cells': [fill('comparison-cell', {'value': 'EUR 30.00'}),
+                                                       fill('comparison-cell', {'missing': 'Not published'})]},
+    'comparison': {'title': 'Membership plans', 'choices': ['Plan A', 'Plan B'], 'base': 'Plan A', 'pick': 'Plan B',
+                   'pick_label': 'Recommended', 'pick_reason': 'Lowest cost for 30 loans', 'pick_reason_label': 'Reason',
+                   'rows': [fill('comparison-row', {'label': 'Yearly fee', 'cells': [
+                       fill('comparison-cell', {'value': 'EUR 30.00'}), fill('comparison-cell', {'value': 'EUR 18.00'})]})]},
     'table': {'label': 'Sample rows', 'columns': ['Name'], 'rows': [fill('table-row', {'cells': ['Plot A']})]},
     'table-row': {'cells': ['Plot A'], 'status': 'Ready'},
     'status': {'state': 'pending', 'text': 'Synthetic check A.'},
@@ -608,6 +615,8 @@ class CatalogContractTest(unittest.TestCase):
                         data = {**VALID[name], key: value}
                         if name == 'select-field' and key == 'value':
                             data['choices'] = [value]
+                        if name == 'comparison-cell' and key == 'missing':
+                            data = {key: value}
                         reason = formats.get(name, {}).get(key)
                         expected = ['data.%s: %s' % (key, reason)] if reason else []
                         self.assertEqual(catalog.fill_errors(outer(name, data), CATALOG), expected)

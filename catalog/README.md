@@ -42,6 +42,9 @@ Each element that refuses a fill shows a short reason and the next step. Open `T
 | `form-card.json` | `mu-form-card` | component | Up to 10 sections of form lines. A person reads the values and edits one field in place. The changes go as one action. |
 | `card-grid.json` | `mu-card-grid` | component | A labeled list of cards, with optional Expand all and Collapse all controls. |
 | `citation.json` | `mu-citation` | component | A source name, a locator as text, an optional quote and an open button. |
+| `comparison.json` | `mu-comparison` | component | Two to four named choices in a table, with the difference of each value from the base choice and an optional mark of the choice of the page. |
+| `comparison-row.json` | in `mu-comparison` | component | A row of a comparison: a label and one cell for each choice. |
+| `comparison-cell.json` | in `mu-comparison` | component | The value of one choice, or the text of a value that is not known, with an optional difference. |
 | `diff-change.json` | in `mu-diff` | component | One change: a label, the kind of the change, and the value before and after. |
 | `diff-part.json` | in `mu-diff` | component | A titled part of a diff with up to 200 changes. A person opens and closes it. |
 | `diff.json` | `mu-diff` | component | The difference between two versions of a text or a list of fields, in up to 20 parts. |
@@ -525,6 +528,17 @@ Use the same id for a new fill of the same proposal. The row keeps its action st
 A pending row keeps its bound values until a receipt or cancel ends the decision. The queue then applies the current values for that id and removes the binding if any value differs. If the list label or actor changes while a decision is pending, the pending row shows its bound label or actor. A fill that omits a pending row keeps it through the end of the decision. The first later fill that omits the row removes it. An omitted row with only an open confirm step closes the step and goes away at once.
 
 A refused fill hides the list and keeps pending rows and their keys. A receipt can still end a kept decision. The next valid fill uses the same row for the same id and applies the same rules for omitted rows. A polite status announces the result of a kept decision with its bound title, also during a refusal. See [Library research](../examples/apps/research.html).
+
+## Comparison
+
+Give `mu-comparison` a `title`, 2 to 4 different `choices`, the `base` choice and 1 to 20 `rows`. Each row has a `label` and one `comparison-cell` for each choice, in the order of the choices. These rules apply:
+
+1. `base` names a choice. The kit marks its column with the text `Base`.
+2. Each cell gives exactly one of `value` and `missing`. `missing` is the text of a value that is not known, for example `Not published`. The kit shows `Not known: <text>`, never zero or an empty cell.
+3. A cell can give a `difference` from the base choice, with an optional `difference_label`. The page gives each difference as text. The kit calculates nothing. The cell of the base choice and a cell with `missing` have no difference.
+4. `pick` can name one choice that the page recommends, with an optional `pick_reason`. The mark is the text `Recommended`, or `pick_label`, in the column heading and above the table. A comparison with no `pick` is also valid.
+5. `value` and `difference` of a cell, `pick` and `pick_reason` can take a value that the page bound, as in [the adaptive screens guide](../docs/guides/adaptive.md#bind-a-checked-value). The kit shows the unit, the subject and the source of a bound value. With the key `bound` of a region, for example `{ "comparison-cell.value": ["plan-cost"] }`, a field takes only a bound value. The label of a cell is optional, and if it is given it is the label of its row. Thus a binding under a different row is refused.
+6. The table has a column heading for each choice and a row heading for each row. When the component is 32rem wide or less, each row is a block and each value shows the name of its choice, with the marks `Base` and `Recommended` of that choice.
 
 ## Service status
 

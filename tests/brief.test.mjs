@@ -396,7 +396,8 @@ function readType(words) {
     const [, item, inner, count, different] = list;
     const { good, bad } = readType(inner ? `${item}, ${inner}` : item);
     const { low, high } = limits([count ?? '']);
-    const repeat = (total) => Array.from({ length: total }, () => good[0]);
+    // The items of a list that must be all different are different texts.
+    const repeat = (total) => Array.from({ length: total }, (_, index) => (different && typeof good[0] === 'string' ? good[0] + 'y'.repeat(index) : good[0]));
     return { good: [repeat(Math.max(low, 1)), ...(different ? [] : [repeat(high)])],
       bad: ['x', ...(low ? [repeat(low - 1)] : []), repeat(high + 1), ...bad.map((value) => [value])] };
   }

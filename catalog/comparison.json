@@ -1,0 +1,61 @@
+{
+  "name": "comparison",
+  "description": "Two to four named choices in a table. Each row gives one value for each choice and the difference from the base choice that the page names. The page can mark one choice with a reason. On a narrow screen, each value shows the name of its choice.",
+  "parts": [
+    {"name": "authorship", "description": "Type and ID of the author, with a name when available.", "guardrail": true},
+    {"name": "base", "description": "Text that marks the base choice.", "guardrail": true},
+    {"name": "bound", "description": "Value that the page bound, with its unit, its subject and its source.", "guardrail": true},
+    {"name": "cell", "description": "Cell with the value of one choice.", "guardrail": false},
+    {"name": "choice", "description": "Column heading with the name of a choice.", "guardrail": false},
+    {"name": "choice-name", "description": "Name of the choice beside a value on a narrow screen.", "guardrail": true},
+    {"name": "citation", "description": "Source of the content.", "guardrail": true},
+    {"name": "copy", "description": "Button that copies text.", "guardrail": true},
+    {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
+    {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
+    {"name": "difference", "description": "Difference of a value from the base choice.", "guardrail": true},
+    {"name": "label", "description": "Label of a row.", "guardrail": false},
+    {"name": "locator", "description": "Location in the source.", "guardrail": true},
+    {"name": "missing", "description": "Text of a value that is not known.", "guardrail": true},
+    {"name": "model-mark", "description": "Caption that marks model text, when the comparison has a value that the page bound.", "guardrail": true},
+    {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
+    {"name": "open", "description": "Button that opens the source.", "guardrail": true},
+    {"name": "pick", "description": "Text that marks the choice of the page.", "guardrail": true},
+    {"name": "pick-reason", "description": "Reason for the choice of the page.", "guardrail": true},
+    {"name": "provenance", "description": "Group that shows the author and the source.", "guardrail": true},
+    {"name": "reason", "description": "Reason for a refusal or an edit error.", "guardrail": true},
+    {"name": "subject", "description": "Subject of a value that the page bound.", "guardrail": true},
+    {"name": "table", "description": "Table of the choices and the rows.", "guardrail": false},
+    {"name": "title", "description": "Title of the comparison.", "guardrail": false},
+    {"name": "unit", "description": "Unit of a value that the page bound.", "guardrail": true},
+    {"name": "value", "description": "Value of one choice.", "guardrail": true}
+  ],
+  "data": {
+    "title": {"type": "text", "required": true, "min_length": 1, "size": "title"},
+    "choices": {
+      "type": "list",
+      "required": true,
+      "min_items": 2,
+      "max_items": 4,
+      "unique_items": true,
+      "items": {"type": "text", "label": "Choice", "min_length": 1, "size": "short"}
+    },
+    "base": {"type": "text", "label": "Base choice", "required": true, "min_length": 1, "size": "short"},
+    "pick": {"type": "text", "label": "Choice of the page", "min_length": 1, "size": "short", "bind": {"label": "pick_label"}},
+    "pick_label": {"type": "text", "label": "Label of the choice of the page", "min_length": 1, "size": "short"},
+    "pick_reason": {"type": "text", "label": "Reason for the choice of the page", "min_length": 1, "size": "summary", "bind": {"label": "pick_reason_label"}},
+    "pick_reason_label": {"type": "text", "label": "Label of the reason", "min_length": 1, "size": "short"},
+    "rows": {
+      "type": "list",
+      "required": true,
+      "min_items": 1,
+      "max_items": 20,
+      "items": {"type": "component", "label": "Row", "name": "comparison-row"}
+    }
+  },
+  "states": ["+refused"],
+  "tokens": [
+    "color.text", "color.text-muted", "color.border", "color.accent", "space.1", "space.2", "space.3", "radius.2",
+    "type.body", "type.caption", "type.weight-strong", "size.control"
+  ],
+  "accessibility": {"role": "group", "name": {"field": "title"}, "keyboard": ["Tab", "Shift+Tab", "Enter", "Space"]}
+}
