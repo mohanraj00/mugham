@@ -748,6 +748,25 @@
    "status": true,
    "text": true
   },
+  "mu-step-list": {
+   "action": true,
+   "actor": true,
+   "announcement": true,
+   "authorship": true,
+   "copy": true,
+   "copy-status": true,
+   "details": true,
+   "due": true,
+   "empty": false,
+   "label": false,
+   "list": true,
+   "next": true,
+   "reason": true,
+   "state": true,
+   "step": false,
+   "step-reason": true,
+   "title": false
+  },
   "mu-steps": {
    "back": true,
    "copy": true,

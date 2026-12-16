@@ -10,6 +10,8 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 - A citation for each cell of a column of a bound data source. The spec of the source maps entry IDs to their citations, and the column key `citation` names a text column with the entry ID of each row. A `table` shows a `Source` button in each cited cell, and the button opens the citation below the table. A sort, a filter, a group and a page keep the citation with its row (#353).
 - The component `comparison` with its parts `comparison-row` and `comparison-cell`: 2 to 4 named choices in a table, the difference of each value from the base choice, and an optional mark of the choice of the page with its reason. A value that is not known is a typed state with a text. A value, a difference and the mark can take a value that the page bound. On a narrow screen, each value shows the name of its choice (#349).
 - The example `examples/tables/plans.html`, three synthetic membership plans with bound values (#349).
+- The component `step-list`: the next steps of a person in the order of the fill. The page declares the title, the state, the reason, the actor, the due date and the action of each step, and a fill names only declared steps. An empty list shows the text of the page. A new fill keeps the focus on the same step, and a polite status gives the changes. The element is in `src/components/step-list.js` (#350).
+- The example `examples/tables/next-steps.html`, the next steps of a synthetic chess club from a plain JSON file (#350).
 
 ## 1.4.0, 2026-12-15
 

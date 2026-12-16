@@ -328,6 +328,7 @@ From release 1.0.0, the declared parts and the exported parts are stable. A mino
 | `mu-source-status` | `checked`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `label`, `next`\*, `reason`\*, `source`\*, `state`\* |
 | `mu-stack` | `caption`\*, `copy`\*, `copy-status`\*, `details`\*, `layout`, `model-mark`\*, `next`\*, `reason`\* |
 | `mu-status` | `authorship`\*, `copy`\*, `copy-status`\*, `details`\*, `label`\*, `next`\*, `reason`\*, `status`\*, `text`\* |
+| `mu-step-list` | `action`\*, `actor`\*, `announcement`\*, `authorship`\*, `copy`\*, `copy-status`\*, `details`\*, `due`\*, `empty`, `label`, `list`\*, `next`\*, `reason`\*, `state`\*, `step`, `step-reason`\*, `title` |
 | `mu-steps` | `back`\*, `copy`\*, `copy-status`\*, `details`\*, `list`\*, `next`\*, `position`\*, `reason`\*, `state`\*, `step`\* |
 | `mu-table` | `authorship`\*, `cite`\*, `cite-close`\*, `cite-panel`\*, `citation`\*, `copy`\*, `copy-status`\*, `details`\*, `empty`, `expand`, `filter`, `follow-up`, `follow-up-cell`, `group`, `group-toggle`, `icon`, `locator`\*, `next`\*, `open`\*, `page-next`, `page-previous`, `reason`\*, `sort`, `sort-mark`, `sort-status`\*, `table`, `view-controls`, `view-status`\* |
 | `mu-tabs` | `caption`\*, `copy`\*, `copy-status`\*, `details`\*, `model-mark`\*, `next`\*, `panel`\*, `reason`\*, `tab`\*, `tablist`\* |

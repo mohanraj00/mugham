@@ -1,0 +1,38 @@
+{
+  "name": "step-list",
+  "description": "A named list of next steps in the order of the fill. The page declares each step in code: its title, its state, and an optional reason, actor, due date and action. A fill names only declared steps, by their IDs. An empty list shows the text of the page.",
+  "parts": [
+    {"name": "action", "description": "Action of a step.", "guardrail": true},
+    {"name": "actor", "description": "Person or group that does the step.", "guardrail": true},
+    {"name": "announcement", "description": "Polite status for changes to the list.", "guardrail": true},
+    {"name": "authorship", "description": "Type and ID of the author, with a name when available.", "guardrail": true},
+    {"name": "copy", "description": "Button that copies text.", "guardrail": true},
+    {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
+    {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
+    {"name": "due", "description": "Due date of a step.", "guardrail": true},
+    {"name": "empty", "description": "Message that shows when there are no steps.", "guardrail": false},
+    {"name": "label", "description": "Name of the list.", "guardrail": false},
+    {"name": "list", "description": "Named list of steps.", "guardrail": true},
+    {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
+    {"name": "reason", "description": "Reason for a refusal.", "guardrail": true},
+    {"name": "state", "description": "State of a step.", "guardrail": true},
+    {"name": "step", "description": "One step in the list.", "guardrail": false},
+    {"name": "step-reason", "description": "Reason for a step.", "guardrail": true},
+    {"name": "title", "description": "Title of a step.", "guardrail": false}
+  ],
+  "data": {
+    "label": {"type": "text", "required": true, "min_length": 1, "size": "line"},
+    "steps": {
+      "type": "list", "required": true, "min_items": 0, "max_items": 20, "unique_items": true,
+      "items": {"type": "text", "label": "Step ID", "min_length": 1, "max_length": 64}
+    }
+  },
+  "states": ["+empty", "+refused"],
+  "tokens": [
+    "color.text", "color.text-muted", "color.border", "color.danger", "color.focus", "space.1", "space.2", "space.3", "radius.2", "type.body",
+    "type.caption", "type.weight-strong"
+  ],
+  "accessibility": {
+    "role": "list", "name": {"field": "label"}, "keyboard": ["Tab", "Shift+Tab", "Enter", "Space", "Escape"]
+  }
+}

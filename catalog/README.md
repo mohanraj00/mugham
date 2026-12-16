@@ -28,6 +28,7 @@ Each element that refuses a fill shows a short reason and the next step. Open `T
 | `card.json` | `mu-card` | component | A title, a summary, a date and up to six facts, with optional collapse. See [Card rules](../src/components/card.md). |
 | `action-button.json` | `mu-action-button` | component | A button for one action. |
 | `approval-queue.json` | `mu-approval-queue` | component | Agent proposals with state labels and actions to approve or reject each item. |
+| `step-list.json` | `mu-step-list` | component | The next steps in the order of the fill. The page declares the title, the state, the reason, the actor, the due date and the action of each step. A fill names only declared steps. |
 | `menu.json` | `mu-menu` | component | A button and a list of named choices. |
 | `tooltip.json` | `mu-tooltip` | primitive | Text that describes a control on hover or focus. |
 | `toast.json` | `mu-toast` | component | A live status message with an optional close button. |
@@ -506,6 +507,60 @@ Give `mu-run-steps` a list name in `label` and an ordered list in `steps`. Each 
 Give `mu-plan` a list name in `label` and a list in `tasks`. Each task has a unique `id`, a `name` and a `state` of `pending`, `in_progress`, `done`, `failed` or `skipped`.
 
 Bind the actor before you set the fill. Keep each step or task id when you set a new fill. A new fill keeps the open disclosure and focus for a step with the same id while it has details. Each list shows states as text. A polite status gives each state change for an existing id after the first fill. See [Library research](../examples/apps/research.html).
+
+## Step list
+
+`mu-step-list` shows the next steps of a person: what to do, why, who does it, when it is due and the action that starts it. It is not a change of `plan`. A task of `plan` comes from a fill, so a model writes its name and its state, and the contract refuses an empty list. A step of `step-list` comes from the page, because a model must not add a step, a date or an action. To give `plan` this rule, each fill of `plan` that a model writes now must change, so `plan` stays as it is.
+
+The element is in `src/components/step-list.js`. Call its `define()`, and also `define()` of `src/components/index.js`, because the action of a step is an `mu-action-button`. Set the actor, then the declaration, then the fill:
+
+```js
+list.actor = { type: 'system', id: 'desk' };
+list.declaration = {
+  empty: 'No step is necessary now.',
+  steps: [
+    { id: 'members', title: 'Give the number of members', state: 'to_do', reason: 'The room size depends on it.',
+      action: { tool: 'club.open_form', label: 'Open the form', arguments: { form: 'members' } } },
+    { id: 'rules', title: 'Approve the house rules', state: 'to_do', actor: 'The club secretary' },
+    { id: 'deposit', title: 'Pay the deposit', state: 'to_do', due: '2028-05-12' },
+  ],
+};
+list.fill = { component: 'step-list', version: '1.0.0', data: { label: 'Next steps', steps: ['members', 'rules', 'deposit'] },
+  slots: { authorship: { type: 'system', id: 'desk' } } };
+```
+
+The declaration has these keys, and no other key:
+
+| Key | Value |
+|---|---|
+| `empty` | Necessary. The text of an empty list, 1 to 200 characters. |
+| `steps` | Necessary. A list of 0 to 50 steps. |
+
+A step has these keys, and no other key:
+
+| Key | Value |
+|---|---|
+| `id` | Necessary. 1 to 64 letters, digits, `.`, `_` or `-` that start with a letter or a digit. Each step has a different ID. |
+| `title` | Necessary. 1 to 120 characters. |
+| `state` | Necessary. `to_do`, `in_progress`, `late`, `done` or `skipped`. The kit shows `To do`, `In progress`, `Late`, `Done` or `Skipped`. |
+| `reason` | Optional. Why the step is necessary, 1 to 200 characters. The kit shows `Reason: <text>`. |
+| `actor` | Optional. The person or the group that does the step, as text of 1 to 80 characters, for example `The club secretary`. The kit shows `Who: <text>`. It is not an actor of the kit, and the kit checks no identity. |
+| `due` | Optional. A date with no time, for example `2028-05-12`, or a date and a time with a time zone, for example `2028-05-12T17:00:00+02:00` or `2028-05-12T15:00:00Z`. The kit shows `Due: <date>` in a `time` element. With a locale, the date has the form of the locale. |
+| `action` | Optional. An [action binding](#actions) of an action button, with a `label`. |
+
+These rules apply:
+
+1. The declaration setter keeps a frozen copy. A declaration that breaks a rule causes a `TypeError` that names the path of each error, and the element keeps the old declaration. A new declaration applies at the next fill.
+2. A fill gives the `label` of the list and 0 to 20 different step IDs in `steps`, in the order to show. The kit does not sort the steps, for example by a score or a date. A fill that names an ID that the declaration does not have is refused with the error `data.steps[<n>]: names no step that the page declared`. A fill before a declaration is refused. Thus a model can only select and order the steps of the page.
+3. The page gives the state `late`, and a late step needs `due`. The kit never reads the clock of the device for a step.
+4. A list with no steps is valid. It shows the `empty` text of the declaration, and the element has the state `empty`.
+5. The action of a step is an `mu-action-button` in the part `action`, with each rule of [Actions](#actions): the confirm step, `Pending`, the receipt, `Retry`, `Cancel` and the [offline queue](../docs/contracts/offline-queue.md). Use `onAction(list, handler)` or `queueActions(list, queue)` on the list or on an ancestor. The state of the step and the state of its action are separate. The button shows `Done` only after its receipt, also when the page gives the step the state `done`. A receipt with `ok: false` shows `Not done` with its message, and the step keeps the state of the page.
+6. A new fill keeps the element of each step with the same ID, with its focus, its action state and its confirm step. The other steps move around a step with the focus. If the step with the focus leaves the list, the focus goes to the name of the list.
+7. While the action of a step is pending, or its confirm step shows, the step keeps its action button. A new action of that step applies at the first fill after the end of the action. A fill that omits the step keeps it after the steps of the fill until the action ends. The first later fill that omits it removes it. The title, the state, the reason, the actor and the due date of a step change at each fill.
+8. After the first fill, a polite status gives the changes of each fill: each new state, each new step, each removed step, a new order and the `empty` text of a list that becomes empty.
+9. A refused fill hides the list. The element keeps the button of each step, so a pending action keeps its key, and a later receipt is still valid. The next valid fill uses the same buttons.
+
+Each text of the declaration and of the fill shows as text. [The step list example](../examples/tables/next-steps.html) reads its list from a JSON file.
 
 ## Document block approval
 
