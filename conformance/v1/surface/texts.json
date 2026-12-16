@@ -1598,6 +1598,67 @@
    "placeholders": [],
    "plural": false
   },
+  "step_list.actor": {
+   "placeholders": [
+    "actor"
+   ],
+   "plural": false
+  },
+  "step_list.added": {
+   "placeholders": [
+    "title"
+   ],
+   "plural": false
+  },
+  "step_list.change": {
+   "placeholders": [
+    "state",
+    "title"
+   ],
+   "plural": false
+  },
+  "step_list.done": {
+   "placeholders": [],
+   "plural": false
+  },
+  "step_list.due": {
+   "placeholders": [
+    "date"
+   ],
+   "plural": false
+  },
+  "step_list.in_progress": {
+   "placeholders": [],
+   "plural": false
+  },
+  "step_list.late": {
+   "placeholders": [],
+   "plural": false
+  },
+  "step_list.order": {
+   "placeholders": [],
+   "plural": false
+  },
+  "step_list.reason": {
+   "placeholders": [
+    "text"
+   ],
+   "plural": false
+  },
+  "step_list.removed": {
+   "placeholders": [
+    "title"
+   ],
+   "plural": false
+  },
+  "step_list.skipped": {
+   "placeholders": [],
+   "plural": false
+  },
+  "step_list.to_do": {
+   "placeholders": [],
+   "plural": false
+  },
   "table.all": {
    "placeholders": [],
    "plural": false

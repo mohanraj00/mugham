@@ -54,6 +54,7 @@ VALID = {
     'run-steps': {'label': 'Research run', 'steps': [{'id': 'search', 'name': 'Search the catalog', 'state': 'done',
                                                    'tool_name': 'catalog.search', 'tool_result': 'One match'}]},
     'plan': {'label': 'Research plan', 'tasks': [{'id': 'search', 'name': 'Find a book', 'state': 'in_progress'}]},
+    'step-list': {'label': 'Next steps', 'steps': ['members', 'rules', 'deposit']},
     'progress': {'label': 'Member progress', 'maximum': 3, 'value': 1.5},
     'empty-state': {'title': 'No loans found', 'text': 'Try another search.'},
     'skeleton': {'label': 'Loading loans', 'lines': 3},
@@ -215,6 +216,28 @@ class CatalogContractTest(unittest.TestCase):
                 field = contract['data'][key]
                 self.assertEqual((field['min_items'], field['max_items']), (1, 20))
                 self.assertEqual(field['items']['fields']['state']['values'], states)
+
+    def test_step_list_names_only_step_ids_and_accepts_an_empty_list(self):
+        name = 'step-list'
+        contract = CATALOG[name]
+        self.assertEqual(catalog.contract_errors(contract, name + '.json'), [])
+        self.assertTrue(contract['ai_content'])
+        self.assertEqual(contract['states'], ['default', 'empty', 'refused'])
+        self.assertEqual(contract['accessibility'], {
+            'role': 'list', 'name': {'field': 'label'}, 'keyboard': ['Tab', 'Shift+Tab', 'Enter', 'Space', 'Escape'],
+            'forced_colors': True, 'reduced_motion': True,
+        })
+        # The fill has only the label and the IDs. The page declares the title, the state, the date and the action.
+        self.assertEqual(sorted(contract['data']), ['label', 'steps'])
+        steps = contract['data']['steps']
+        self.assertEqual((steps['min_items'], steps['max_items'], steps['unique_items']), (0, 20, True))
+        self.assertEqual(steps['items']['type'], 'text')
+        valid = lambda data: catalog.fill_errors(outer(name, {**VALID[name], **data}), CATALOG)
+        self.assertEqual(valid({'steps': []}), [])
+        for data in [{'steps': ['rules', 'rules']}, {'steps': ['s%d' % n for n in range(21)]}, {'steps': ['x' * 65]},
+                     {'steps': [{'id': 'fee', 'title': 'Pay a new fee'}]}, {'due': '2028-05-12'}]:
+            with self.subTest(data=data):
+                self.assertEqual(len(valid(data)), 1)
 
     def test_approval_queue_declares_a_named_list_with_authorship_and_item_text(self):
         name = 'approval-queue'

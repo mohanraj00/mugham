@@ -2,9 +2,11 @@
 import { define, MuImage, MuRichText } from '../../src/components/index.js';
 import { bindSource, createKit, fill, onAction } from '../../src/kit.js';
 import { define as defineThread } from '../../src/thread/index.js';
+import { define as defineStepList } from '../../src/components/step-list.js';
 
 define();
 defineThread();
+defineStepList();
 MuImage.allowedOrigins = [location.origin];
 MuRichText.headingLevel = 3;
 
@@ -69,6 +71,16 @@ mount('plan', { label: 'Tray plan', tasks: [
   { id: 'count', name: 'Count the seedlings', state: 'in_progress' },
   { id: 'water', name: 'Water the tray', state: 'pending' },
 ] }, { parent: shell });
+// The page declares the steps of a step list, then the fill names them in their order.
+const nextSteps = document.createElement('mu-step-list');
+nextSteps.actor = ACTOR;
+nextSteps.declaration = { empty: 'No step is necessary now.', steps: [
+  { id: 'label', title: 'Label the trays', state: 'in_progress', reason: 'Each tray on the east shelf needs a label.',
+    actor: 'The garden helper', action: { tool: 'garden.label_trays', label: 'Mark as labeled' } },
+  { id: 'soil', title: 'Order the soil', state: 'late', due: '2028-05-12' },
+] };
+nextSteps.fill = { ...fill('step-list', { label: 'Tray steps', steps: ['label', 'soil'] }), slots: { authorship: ACTOR } };
+shell.append(nextSteps);
 const approvals = mount('approval-queue', { label: 'Tray approvals', items: [
   { id: 'move', title: 'Move the Glass moss tray', summary: 'Put the tray on the east shelf.' },
 ] }, { parent: shell });

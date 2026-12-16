@@ -44,6 +44,7 @@
       "examples": [
         {"name": "Table", "path": "tables/table.html", "components": ["table"], "text": "A table of plots with keyboard sorting, row status text and an empty table."},
         {"name": "Plan comparison", "path": "tables/plans.html", "components": ["comparison"], "text": "Three synthetic membership plans with checked values, differences from a base plan and a recommended plan."},
+        {"name": "Next steps", "path": "tables/next-steps.html", "components": ["step-list", "action-button"], "text": "The next steps of a synthetic chess club from a plain JSON file, with a reason, an actor, a due date and an action for each step."},
         {"name": "Data grid", "path": "tables/budget.html", "components": ["data-grid"], "text": "An editable grid with a budget, typed cells and a total row that the page computes."},
         {"name": "Density presets", "path": "tables/density.html", "components": ["card-grid", "card", "data-grid"], "text": "A card grid and a data grid in the default and compact densities."},
         {"name": "Review queue", "path": "tables/review-queue.html", "components": ["table", "excerpt", "editable-form", "field", "number-field", "date-field", "action-button", "diff"], "text": "A reviewer accepts, corrects or rejects an extracted value next to its source excerpt, on a fixture API."},
@@ -127,7 +128,7 @@
             "accordion", "action-button", "action-queue", "app-shell", "approval-queue", "avatar", "badge", "breadcrumbs", "button", "card", "card-grid", "chart", "choice-field", "citation", "comparison",
             "data-grid", "date-field", "date-range-field", "date-time-field", "dialog", "diff", "drawer", "editable-form", "empty-state", "excerpt",
             "field", "form-card", "grid", "image", "long-text-field", "menu", "multi-choice-field", "number-field", "quantity-field",
-            "pagination", "plan", "progress", "range-field", "rich-text", "rich-text-field", "run-steps", "select-field", "service-status", "skeleton", "source-status", "stack", "status", "steps", "table", "tabs", "text",
+            "pagination", "plan", "progress", "range-field", "rich-text", "rich-text-field", "run-steps", "select-field", "service-status", "skeleton", "source-status", "stack", "status", "step-list", "steps", "table", "tabs", "text",
             "time-field", "toast", "toggle-field", "tooltip", "upload", "yes-no-field", "field-group", "thread"
           ],
           "text": "Compare each catalog component in the three presets and in light and dark modes."
