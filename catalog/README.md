@@ -512,7 +512,7 @@ Bind the actor before you set the fill. Keep each step or task id when you set a
 
 `mu-step-list` shows the next steps of a person: what to do, why, who does it, when it is due and the action that starts it. It is not a change of `plan`. A task of `plan` comes from a fill, so a model writes its name and its state, and the contract refuses an empty list. A step of `step-list` comes from the page, because a model must not add a step, a date or an action. To give `plan` this rule, each fill of `plan` that a model writes now must change, so `plan` stays as it is.
 
-The element is in `src/components/step-list.js`. Call its `define()`, and also `define()` of `src/components/index.js`, because the action of a step is an `mu-action-button`. Set the actor, then the declaration, then the fill:
+The element is in `src/components/step-list.js`. The `define()` of `src/components/index.js` defines it, and also `mu-action-button`, which shows the action of a step. Set the actor, then the declaration, then the fill:
 
 ```js
 list.actor = { type: 'system', id: 'desk' };

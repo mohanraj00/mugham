@@ -2,11 +2,9 @@
 import { define, MuImage, MuRichText } from '../../src/components/index.js';
 import { bindSource, createKit, fill, onAction } from '../../src/kit.js';
 import { define as defineThread } from '../../src/thread/index.js';
-import { define as defineStepList } from '../../src/components/step-list.js';
 
 define();
 defineThread();
-defineStepList();
 MuImage.allowedOrigins = [location.origin];
 MuRichText.headingLevel = 3;
 

@@ -2,12 +2,10 @@
 // file, so a ranking library or a rule can write it. The page declares each step, and the fill only names the steps
 // in their order. After each receipt, the page sends a new list: the open steps first, then the done steps.
 import { define } from '../../src/components/index.js';
-import { define as defineStepList } from '../../src/components/step-list.js';
 import { fill, onAction } from '../../src/kit.js';
 import STEPS from './next-steps.json' with { type: 'json' };
 
 define();
-defineStepList();
 const ACTOR = { type: 'system', id: 'library-desk', name: 'Library desk' };
 const steps = structuredClone(STEPS.steps);
 const list = document.createElement('mu-step-list');
