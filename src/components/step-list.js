@@ -285,7 +285,8 @@ function changesOf(before, now, emptyText) {
   return changes;
 }
 
-// Defines mu-step-list. The steps with an action also need mu-action-button: call define() of src/components/index.js.
+// Defines only mu-step-list. The define() of src/components/index.js defines it with mu-action-button, which shows the
+// action of a step.
 export function define(registry = customElements) {
   for (const [name, element] of [['mu-step-list', MuStepList]]) {
     if (!registry.get(name)) registry.define(name, watchConnect(element));

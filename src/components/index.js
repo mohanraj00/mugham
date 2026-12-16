@@ -49,11 +49,13 @@ import { MuDataGrid } from './data-grid.js';
 export { MuDataGrid } from './data-grid.js';
 import { MuUpload } from './upload.js';
 import { MuComparison } from './comparison.js';
+import { MuStepList } from './step-list.js';
 import { onSessionChange, PERSON, sendAction, watchConnect } from '../session.js';
 import { FRESHNESS, FRESHNESS_CHANGED, heldReason, NOT_CURRENT_EDGE, setFreshness, stateText } from '../render/freshness.js';
 import { freshnessLine, freshnessSheet } from '../render/freshness-view.js';
 export { MuUpload } from './upload.js';
 export { MuComparison } from './comparison.js';
+export { MuStepList } from './step-list.js';
 
 const FIELD_NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 const boundError = (name) => `data.sections: the read-only field ${name} does not show the bound value`;
@@ -2440,7 +2442,7 @@ export function define(registry = customElements) {
     ['mu-empty-state', MuEmptyState], ['mu-skeleton', MuSkeleton], ['mu-badge', MuBadge], ['mu-avatar', MuAvatar],
     ['mu-service-status', MuServiceStatus],
     ['mu-excerpt', MuExcerpt], ['mu-table', MuTable], ['mu-status', MuStatus], ['mu-source-status', MuSourceStatus], ['mu-action-queue', MuActionQueue], ['mu-image', MuImage], ['mu-chart', MuChart],
-    ['mu-rich-text', MuRichText], ['mu-data-grid', MuDataGrid], ['mu-upload', MuUpload]]) {
+    ['mu-rich-text', MuRichText], ['mu-data-grid', MuDataGrid], ['mu-upload', MuUpload], ['mu-step-list', MuStepList]]) {
     if (!registry.get(name)) registry.define(name, watchConnect(element));
   }
 }
