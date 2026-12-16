@@ -51,7 +51,7 @@ export const COVERAGE = {
   'rich-heading': 'rich-text', 'rich-link': 'rich-text', 'rich-list': 'rich-text', 'rich-paragraph': 'rich-text',
   'rich-quote': 'rich-text', 'rich-span': 'rich-text', 'rich-text-field': 'editable-form', 'rich-text': 'own',
   'run-steps': 'own', 'select-field': 'editable-form', 'service-status': 'own', skeleton: 'own', 'source-status': 'own',
-  stack: 'own', status: 'own', steps: 'own', 'table-row': 'table', table: 'own', tabs: 'own', 'text-cell': 'data-grid',
+  stack: 'own', status: 'own', 'step-list': 'own', steps: 'own', 'table-row': 'table', table: 'own', tabs: 'own', 'text-cell': 'data-grid',
   text: 'own', 'time-field': 'editable-form', 'toggle-field': 'editable-form', toast: 'own', tooltip: 'own', upload: 'own', 'yes-no-field': 'editable-form',
 };
 

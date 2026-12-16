@@ -1,0 +1,25 @@
+{
+  "label": "Next steps for the chess club",
+  "empty": "No step is necessary now.",
+  "steps": [
+    {
+      "id": "members", "title": "Give the number of members", "state": "to_do", "reason": "The room size depends on it.",
+      "action": {"tool": "club.give_members", "label": "Open the form", "arguments": {"club": "C-17"}}
+    },
+    {
+      "id": "rules", "title": "Approve the house rules", "state": "to_do", "actor": "The club secretary",
+      "action": {"tool": "club.approve_rules", "label": "Approve the rules", "arguments": {"club": "C-17"},
+        "confirm": {"message": "Approve the house rules for club C-17?", "label": "Approve"}}
+    },
+    {
+      "id": "deposit", "title": "Pay the deposit", "state": "to_do", "due": "2028-05-12",
+      "action": {"tool": "club.pay_deposit", "label": "Pay the deposit", "arguments": {"club": "C-17"},
+        "confirm": {"message": "Pay the deposit of club C-17?", "label": "Pay"}}
+    },
+    {
+      "id": "key", "title": "Return the room key", "state": "late", "due": "2028-05-01T18:00:00+02:00",
+      "reason": "The next club needs the room.",
+      "action": {"tool": "club.return_key", "label": "Mark the key as returned", "arguments": {"club": "C-17"}}
+    }
+  ]
+}

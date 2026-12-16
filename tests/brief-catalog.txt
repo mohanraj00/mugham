@@ -296,6 +296,12 @@ An ordered list of one agent run. Each step has a unique id and a state in text.
 - steps: required, list of object { id: required, text, 1 to 80 characters; name: required, text, 1 to 120 characters; state: required, one of pending, running, done, failed; detail: optional, text, 1 to 2000 characters; tool_name: optional, text, 1 to 80 characters; tool_arguments: optional, text, at most 2000 characters; tool_result: optional, text, at most 2000 characters }, 1 to 20 items
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 
+step-list 1.0.0
+A named list of next steps in the order of the fill. The page declares each step in code: its title, its state, and an optional reason, actor, due date and action. A fill names only declared steps, by their IDs. An empty list shows the text of the page.
+- label: required, text, 1 to 80 characters
+- steps: required, list of text (1 to 64 characters), at most 20 items, all different
+- slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
+
 plan 1.0.0
 A named list of tasks in an agent plan. Each task has a unique id and shows its state as text. A polite status gives changes to existing tasks after the first fill.
 - label: required, text, 1 to 80 characters
