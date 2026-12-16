@@ -49,7 +49,7 @@ import { MuDataGrid } from './data-grid.js';
 export { MuDataGrid } from './data-grid.js';
 import { MuUpload } from './upload.js';
 import { MuComparison } from './comparison.js';
-import { PERSON, sendAction, watchConnect } from '../session.js';
+import { onSessionChange, PERSON, sendAction, watchConnect } from '../session.js';
 import { FRESHNESS, FRESHNESS_CHANGED, heldReason, NOT_CURRENT_EDGE, setFreshness, stateText } from '../render/freshness.js';
 import { freshnessLine, freshnessSheet } from '../render/freshness-view.js';
 export { MuUpload } from './upload.js';
@@ -161,6 +161,16 @@ export function provenance(slots, author) {
       el('p', { class: 'muted', part: 'locator' }, shown), el('div', {}, open));
   }
   return el('div', { class: 'provenance', part: 'provenance' }, ...parts);
+}
+
+// A change or an end of the session of a holder removes its state: the statement of the page is about a result of the old
+// session (docs/contracts/freshness.md).
+const SESSION_WATCHED = new WeakSet();
+function clearOnSession(holder) {
+  if (SESSION_WATCHED.has(holder)) return;
+  SESSION_WATCHED.add(holder);
+  const clear = () => { holder.freshness = null; };
+  onSessionChange(holder, () => { clear(); return null; }, clear);
 }
 
 // An accessible name with the freshness state of the view at its end.
@@ -1024,8 +1034,10 @@ export class MuCard extends MuElement {
   }
 
   set freshness(value) {
+    if (value !== null) clearOnSession(this);
     setFreshness(this, value, (held) => {
-      if (!this.#anchor?.isConnected) return;
+      // The anchor of the current render. The card can be off the page, for example in a replay before it shows.
+      if (this.#anchor?.getRootNode() !== this.shadowRoot) return;
       this.#freshness?.remove();
       this.#freshness = freshnessLine(held, this);
       if (this.#freshness) this.#anchor.after(this.#freshness);
@@ -2052,6 +2064,7 @@ export class MuCitation extends MuElement {
   }
 
   set freshness(value) {
+    if (value !== null) clearOnSession(this);
     setFreshness(this, value, (held) => {
       const figure = this.shadowRoot?.querySelector('[part="citation"]');
       if (!figure) return;

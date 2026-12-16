@@ -58,8 +58,9 @@ Thus the kit never shows a result as current when the page gave a state that the
 Each state also gives `Stated <date>`. Each value shows as text. The locator opens only after a person clicks the button, with the `mu-open` event of a citation.
 
 - **A message.** The line shows under the header of the message, in the part `freshness`. The name of the article ends with the state text, for example `Message from Desk agent, Agent, Needs a check`.
-- **A card.** The line shows under the title, in the part `freshness`. A collapsed card also shows it. The name of the card ends with the state text.
+- **A card.** The line shows under the title, in the part `freshness`. A collapsed card also shows it. The name of the card ends with the state text. A card that is not on the page also gets the line.
 - **A citation.** The line shows in the citation, in the part `freshness`. The old locator stays visible. The new locator shows as `New locator: <address>` with its own `Open` button.
+- **A session change.** A change or an end of the session of a card, a citation or an area removes its state, because the statement of the page is about a result of the old session.
 - **An area or a region.** The kit owns the content of the area element, so the line goes just before the area element, in a `div` with `data-mu-freshness` and its own shadow root. The line is in the part `freshness`. The page owns the name of the area, so the kit puts the state text at the start of `aria-description` of the area. A session change removes the state.
 
 A message, a card, a citation and an area with the state `needs_check`, `replaced` or `unknown` have `data-freshness` with the state. The message, the card and the citation have a dashed edge. The line of an area has a dashed edge, and the page can style `[data-freshness]` of the area. The text stays at full contrast.
@@ -76,7 +77,7 @@ The state applies only to a new action. A pending action, a confirm step that sh
 
 ## Replay
 
-A record of a replay keeps the state of each view that has one, in the key `freshness`: a list of `{ at, state, stated, reason, replacement }`. `at` is `content` for the view of the content, or the path of a card or a citation. The list has no `blocked` key, because a replay sends no action. A replay shows each state as the page showed it. A kit of release 1.4.0 or earlier refuses a record with this key, so it never shows a result as current that was not current.
+A record of a replay keeps the state of each view that has one, in the key `freshness`: a list of `{ at, state, stated, reason, replacement }`. `at` is `content` for the view of the content, or the path of a card or a citation. The list has no `blocked` key, because a replay sends no action. A replay shows each state as the page showed it. If the replay shows a card or a citation as text, the line of its state shows before the text. A kit of release 1.4.0 or earlier refuses a record with this key, so it never shows a result as current that was not current.
 
 ## Compatibility
 

@@ -262,7 +262,12 @@ export function showReplay(parent, value, { theme = 'default', session, componen
       const entry = entries.get(at) ?? null;
       const box = el('div');
       const bound = valuesAt(record, at);
-      const text = () => fillText(fill, entry, bound?.values);
+      // A fill that shows as text keeps the line of its state before the text.
+      const text = () => {
+        const stored = freshness.get(at);
+        const shownText = fillText(fill, entry, bound?.values);
+        return stored ? el('div', {}, freshnessLine(heldOfEntry(stored), host), shownText) : shownText;
+      };
       if (onlyText) box.append(text());
       else shown.push({ box, entry, fill, bound, text, at });
       if (entry && entry.total > entry.rows.length) {

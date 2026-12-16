@@ -13,7 +13,8 @@ function view() {
   const card = document.querySelector('mu-card');
   const area = document.querySelector('[data-mu-region="plan"]');
   const line = (root) => root?.querySelector('[part="freshness"]:not([hidden])')?.textContent ?? null;
-  const button = (element) => ({ disabled: element.shadowRoot.querySelector('button').getAttribute('aria-disabled'),
+  // A control that is not drawn yet gives null, so a wait can read again.
+  const button = (element) => element && ({ disabled: element.shadowRoot.querySelector('button').getAttribute('aria-disabled'),
     status: element.shadowRoot.querySelector('.status')?.textContent ?? '' });
   const [send, print] = card.querySelectorAll('mu-action-button');
   return {
@@ -99,12 +100,76 @@ async function replays() {
   return result;
 }
 
+// A card off the page, a replay that shows as text, and a session change, a sign-out and a move to another session.
+async function edges() {
+  const { captureReplay } = await import('/src/replay/record.js');
+  const { showReplay } = await import('/src/replay/show.js');
+  const { bindSession } = await import('/src/session.js');
+  const statement = { state: 'needs_check', stated: '2028-05-02', reason: 'The fee schedule changed on 2 May' };
+  const line = (element) => element.shadowRoot.querySelector('[part="freshness"]')?.textContent ?? null;
+  const page = document.querySelector('mu-card');
+  const fill = structuredClone(page.fill);
+  const card = document.createElement('mu-card');
+  card.actor = page.actor;
+  card.fill = fill;
+  card.freshness = statement;
+  const off = { line: line(card), name: card.shadowRoot.querySelector('article').getAttribute('aria-label') };
+
+  const box = document.createElement('div');
+  document.querySelector('main').append(box);
+  const citation = document.querySelector('mu-citation');
+  const before = citation.freshness;
+  citation.freshness = statement;
+  const { record } = captureReplay(citation);
+  citation.freshness = before;
+  const shown = showReplay(box, record, { theme: 'another' });
+  const root = box.lastElementChild.shadowRoot;
+  const text = { state: shown.state, lines: [...root.querySelectorAll('[part="freshness"]')].map((node) => node.textContent),
+    elements: root.querySelectorAll('mu-citation').length };
+  box.remove();
+
+  const session = (value) => {
+    const place = document.createElement('div');
+    document.querySelector('main').append(place);
+    return { place, session: bindSession(place, { value }).session };
+  };
+  const held = (value) => {
+    const one = session(value);
+    const element = document.createElement('mu-card');
+    one.place.append(element);
+    element.actor = page.actor;
+    element.fill = fill;
+    element.freshness = statement;
+    const cited = document.createElement('mu-citation');
+    one.place.append(cited);
+    cited.actor = citation.actor;
+    cited.fill = structuredClone(citation.fill);
+    cited.freshness = statement;
+    return { ...one, element, cited };
+  };
+  const state = ({ element, cited }) => ({ card: element.freshness, cardLine: line(element), cardMark: element.dataset.freshness ?? null,
+    citation: cited.freshness, citationLine: line(cited) });
+  const changed = held('person-a');
+  const atStart = state(changed);
+  changed.session.change('person-b');
+  const afterChange = state(changed);
+  const ended = held('person-c');
+  ended.session.end();
+  const afterEnd = state(ended);
+  const moved = held('person-d');
+  const other = session('person-e');
+  other.place.append(moved.element, moved.cited);
+  const afterMove = state(moved);
+  for (const item of [changed, ended, moved, other]) item.place.remove();
+  return { off, text, atStart, afterChange, afterEnd, afterMove };
+}
+
 export async function freshnessChecks(session, sessionId, base, { evaluate, open, pageRules, axErrors }, problems) {
   const steps = [];
   const page = (code) => evaluate(session, sessionId, code);
   const read = () => page(`(${view})()`);
   await open(session, sessionId, `${base}/${PAGE}`, problems);
-  const start = await waitFor(read, (value) => value.messages.length === 2);
+  const start = await waitFor(read, (value) => value.messages.length === 2 && value.send && value.print && value.areaSend && value.threadSend);
   steps.push({ page: PAGE, step: 'a view with no statement works as before: no line, no mark and no hold',
     ok: start.messages.every((item) => item.line === null && item.freshness === null && item.name === 'Message from Plan helper, Agent')
       && start.card.line === null && start.card.name === 'Cost plan of the chess club' && start.area.line === null
@@ -158,6 +223,19 @@ export async function freshnessChecks(session, sessionId, base, { evaluate, open
     ok: records.length === 3 && records.every((item) => item.state === 'full' && !item.blocked && item.lines.some((text) => text.startsWith('Replaced: ')))
       && records[0].freshness?.[0]?.at === 'content.fill' && records[1].freshness?.[0]?.at === 'content' && records[2].freshness?.[0]?.at === 'content',
     detail: JSON.stringify(records) });
+
+  const edge = await page(`(${edges})()`);
+  steps.push({ page: PAGE, step: 'a card that is not on the page gets the line and the name of its state',
+    ok: edge.off.line?.startsWith(NEEDS) && edge.off.name === 'Cost plan of the chess club, Needs a check', detail: JSON.stringify(edge.off) });
+  steps.push({ page: PAGE, step: 'a replay that shows a citation as text keeps the line of its state',
+    ok: edge.text.state === 'partial' && edge.text.elements === 0 && edge.text.lines.length === 1 && edge.text.lines[0].startsWith(NEEDS),
+    detail: JSON.stringify(edge.text) });
+  const gone = (value) => value.card === null && value.cardLine === null && value.cardMark === null && value.citation === null
+    && value.citationLine === null;
+  steps.push({ page: PAGE, step: 'a session change, a sign-out and a move to another session remove the state of a card and a citation',
+    ok: edge.atStart.cardLine?.startsWith(NEEDS) && edge.atStart.citationLine?.startsWith(NEEDS)
+      && gone(edge.afterChange) && gone(edge.afterEnd) && gone(edge.afterMove),
+    detail: JSON.stringify(edge) });
 
   const strange = await page(`(${unknown})()`);
   steps.push({ page: PAGE, step: 'an unknown state throws, shows the state unknown and holds each action',
