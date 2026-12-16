@@ -23,6 +23,7 @@ A record is JSON data. It has no action binding, no follow-up binding and no fun
 | `sources` | One entry for each component that shows a bound source. See "The sources". |
 | `fixed` | The fills of the fixed regions of the page: a list of `{ name, fills }`. |
 | `values` | Optional. One entry for each component that the page gave bound values. See "The bound values". |
+| `freshness` | Optional. The freshness state of each view that has one, from release 1.5.0. The [freshness contract](freshness.md#replay) gives the entries. |
 
 ### The content
 

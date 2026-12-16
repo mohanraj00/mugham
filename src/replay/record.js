@@ -13,6 +13,7 @@ import { VIEW_OPERATIONS, bindSource, checkView, matches, sourceShapeErrors } fr
 import { authorErrors, fillErrors, schemaErrors, versionProblem } from '../render/validate.js';
 import { GIVEN, sessionClearing, sessionFits, sessionHolds, sessionLeft, sessionOf, sessionSame, sessionShows } from '../session.js';
 import { KIT_VERSION } from '../version.js';
+import { FRESHNESS, FRESHNESS_FOR, freshnessEntry, freshnessEntryErrors } from '../render/freshness.js';
 import { PART_NODES, inReplay, startOf, treeOf } from './mark.js';
 
 const MAX_ERRORS = 20;
@@ -215,6 +216,26 @@ function isTag(text) {
   }
 }
 
+// The views that can have a freshness state (docs/contracts/freshness.md): the content of a message, an arrange region or a
+// compose area, and each card and citation.
+const FRESHNESS_COMPONENTS = new Set(['card', 'citation']);
+
+function freshnessListErrors(record, fills) {
+  const errors = [];
+  const seen = new Set();
+  const content = record.content.kind !== 'fill';
+  (record.freshness ?? []).forEach((entry, index) => {
+    const path = `freshness[${index}]`;
+    const fill = fills.find(({ at }) => at === entry.at)?.fill;
+    if (entry.at === 'content' ? !content : !fill || !FRESHNESS_COMPONENTS.has(fill.component)) {
+      errors.push(`${path}.at: no view with a freshness state is at ${entry.at}`);
+    } else if (seen.has(entry.at)) errors.push(`${path}.at: ${entry.at} has two entries`);
+    else errors.push(...freshnessEntryErrors(entry, path));
+    seen.add(entry.at);
+  });
+  return errors;
+}
+
 function checkRecord(record) {
   const limits = treeLimitErrors(record);
   if (limits.length) return fail(limits);
@@ -239,6 +260,8 @@ function checkRecord(record) {
     paths.add(entry.at);
     for (const [name, binding] of Object.entries(entry.values)) errors.push(...bindingErrors(binding, `${path}.values.${name}`));
   });
+  if (errors.length) return fail(errors);
+  errors.push(...freshnessListErrors(record, fills));
   if (errors.length) return fail(errors);
   for (const { at, fill } of fills) {
     if (asTextReason(record, at, fill)) continue;
@@ -393,6 +416,11 @@ function collect(target, { versions = {}, fixed = [], producer, messageId }) {
     return { at, name, version: versions[name], ...start };
   });
   const values = [...read.elements].map(([at, element]) => valuesOfElement(at, element)).filter(Boolean);
+  // The freshness state of the page, of the content and of each card and citation. The page sets it, not a fill.
+  const held = read.content.kind === 'message' ? target[FRESHNESS_FOR]?.(messageId) : read.content.kind === 'fill' ? null : target[FRESHNESS];
+  const freshness = [freshnessEntry('content', held ?? null),
+    ...[...read.elements].map(([at, element]) => (FRESHNESS_COMPONENTS.has(element.fill.component) ? freshnessEntry(at, element[FRESHNESS] ?? null) : null))]
+    .filter(Boolean);
   const contracts = {};
   for (const element of read.elements.values()) {
     for (const { component } of nested(element.fill)) contracts[component] = CONTRACTS[component].version;
@@ -400,7 +428,7 @@ function collect(target, { versions = {}, fixed = [], producer, messageId }) {
   // A message has its own producer record, or none.
   const made = read.content.kind === 'message' ? read.producer : producer;
   return { elements: [...read.elements], parts: { contracts, ...(made === undefined ? {} : { producer: made }), content: read.content, sources,
-    ...(values.length ? { values } : {}), fixed: regions } };
+    ...(values.length ? { values } : {}), ...(freshness.length ? { freshness } : {}), fixed: regions } };
 }
 
 // A copy of the options. The getters and the toJSON functions of the page run only here, before the kit reads the target.

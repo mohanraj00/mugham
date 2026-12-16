@@ -6,6 +6,7 @@
       "title": "Cards and actions",
       "examples": [
         {"name": "Loans", "path": "cards/loans.html", "components": ["card", "action-button", "card-grid", "editable-form", "field"], "text": "A card, an action button, a card grid with collapse controls and a form."},
+        {"name": "Saved plan", "path": "cards/saved-plan.html", "components": ["card", "citation", "action-button", "dialog", "stack", "thread"], "text": "A saved cost plan that the page marks as current, as needing a check or as replaced, and the hold of a blocked action."},
         {"name": "Primitives", "path": "cards/primitives.html", "components": ["stack", "text", "field", "button", "grid"], "text": "Each primitive: text, a button, the fields, a stack and a grid."},
         {"name": "Approvals", "path": "cards/approval.html", "components": ["card", "action-button"], "text": "Open decisions as cards with their evidence. A person approves or rejects each decision.", "needs": "python3 -B tools/approval_server.py"},
         {"name": "Approval icons", "path": "cards/approval-icons.html", "components": ["card", "action-button"], "text": "A request card with icon buttons to approve or reject the request."},

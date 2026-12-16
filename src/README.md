@@ -17,6 +17,8 @@
 - `session.js`: the session of a page part. `bindSession` binds a session value, and a change or a sign-out discards the late results of the old session. [docs/contracts/session.md](../docs/contracts/session.md) gives the rules.
 - `replay/record.js`: the replay record. `captureReplay` makes it and `validateReplay` checks it. `replay/show.js` shows a record read-only. [docs/contracts/replay.md](../docs/contracts/replay.md) gives the rules. `version.js` has the release of the kit for the record.
 - `render/follow-up-view.js`: the follow-up button of a row of `mu-table` and `mu-data-grid`, and of a `mu-card`. It finds the binding above the element, and only a press of the person sends the event.
+- `render/freshness.js`: the freshness state of a saved result: the check of a record, the hold of a blocked action and the entries of a replay. It loads with no DOM. [docs/contracts/freshness.md](../docs/contracts/freshness.md) gives the rules.
+- `render/freshness-view.js`: the line of a freshness state, and the line of a region or an area of a surface.
 - `render/source-view.js`: the view of a bound source in `mu-table`, `mu-data-grid`, `mu-chart` and `mu-card-grid`. It finds the source above the element, and it makes the sort, filter and page controls.
 - `primitives/`: the custom elements `mu-text`, `mu-button`, `mu-stack` and `mu-grid`. `primitives/fields.js` has the input fields `mu-field`, `mu-long-text-field`, `mu-number-field`, `mu-date-field` and `mu-choice-field`.
 - `components/`: the custom elements `mu-card`, `mu-action-button`, `mu-editable-form`, `mu-form-card`, `mu-card-grid`, `mu-citation`, `mu-excerpt`, `mu-diff`, `mu-source-status` and `mu-action-queue`.

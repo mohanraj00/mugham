@@ -50,6 +50,8 @@ export { MuDataGrid } from './data-grid.js';
 import { MuUpload } from './upload.js';
 import { MuComparison } from './comparison.js';
 import { PERSON, sendAction, watchConnect } from '../session.js';
+import { FRESHNESS, FRESHNESS_CHANGED, heldReason, NOT_CURRENT_EDGE, setFreshness, stateText } from '../render/freshness.js';
+import { freshnessLine, freshnessSheet } from '../render/freshness-view.js';
 export { MuUpload } from './upload.js';
 export { MuComparison } from './comparison.js';
 
@@ -161,6 +163,9 @@ export function provenance(slots, author) {
   return el('div', { class: 'provenance', part: 'provenance' }, ...parts);
 }
 
+// An accessible name with the freshness state of the view at its end.
+const named = (name, held) => (held ? `${name}, ${stateText(held)}` : name);
+
 function fullAuthor({ type, id, name }) {
   const values = { type: authorType(type), id };
   return name ? t('author.full', { ...values, name }) : t('author.short', values);
@@ -194,6 +199,8 @@ class ActionElement extends MuElement {
   #timer = new ReceiptTimer();
   #patience = PATIENCE;
   #blocked = false;
+  // The reason of a view that is not current and holds the tool, or null (docs/contracts/freshness.md).
+  #held = null;
   // The icon controls of the confirm step or the exits, while they show.
   #stepControls = null;
 
@@ -325,6 +332,11 @@ class ActionElement extends MuElement {
     if (this.dataset.state === 'refused' || !this.fill || this.#asking || this.#blocked) return;
     const state = this.#action.state;
     if (state !== 'default' && state !== 'error') return;
+    // A view that is not current can hold the tool (docs/contracts/freshness.md). The kit sends no request.
+    if (this.#heldNow() !== null) {
+      this.#update();
+      return;
+    }
     const confirm = this.#action.confirm;
     if (!confirm) {
       this.#start(extra, started, false, edits);
@@ -458,9 +470,26 @@ class ActionElement extends MuElement {
     this.#stepControls?.dismiss();
   }
 
+  // The reason that a holder above holds the tool of the binding, or null. Only a new action waits: a pending action, its
+  // exits and an open confirm step do not change.
+  #heldNow() {
+    const tool = this.#action.tool;
+    return tool ? heldReason(this, tool) : null;
+  }
+
+  [FRESHNESS_CHANGED]() {
+    this.#update();
+  }
+
+  // An element that connects in a view with a freshness state shows the hold at once.
+  connectedCallback() {
+    this.#update();
+  }
+
   #update() {
     if (!this.fill || !this.#control) return;
     const state = this.#asking ? 'confirm' : this.#action.state;
+    this.#held = state === 'default' || state === 'error' ? this.#heldNow() : null;
     this.dataset.state = state;
     // The detail of a pending action: sent, queued or stalled. A stalled or queued action has an exit.
     const wait = this.#action.wait;
@@ -471,7 +500,9 @@ class ActionElement extends MuElement {
     this.#updateControl(state);
     const label = STATUS[state] ? t(STATUS[state]) : '';
     const message = state === 'confirm' ? [] : this.#action.outcomeParts;
-    const words = label && message.length ? [t('action.status', { state: label, message })] : label ? [label] : message;
+    const shown = label && message.length ? [t('action.status', { state: label, message })] : label ? [label] : message;
+    const held = this.#held === null ? [] : [t('freshness.not_permitted', { reason: this.#held })];
+    const words = shown.length && held.length ? [...shown, ' ', ...held] : [...shown, ...held];
     if (this.#status) {
       this.#status.className = 'status ' + state;
       setText(this.#status, ...words);
@@ -487,8 +518,9 @@ class ActionElement extends MuElement {
 
   #updateControl(state) {
     if (!this.#control) return;
-    const enabled = !this.#blocked && (state === 'default' || state === 'error');
-    this.#control.dataset.state = this.#blocked ? 'disabled' : state;
+    const blocked = this.#blocked || this.#held !== null;
+    const enabled = !blocked && (state === 'default' || state === 'error');
+    this.#control.dataset.state = blocked ? 'disabled' : state;
     this.#control.setAttribute('aria-disabled', enabled ? 'false' : 'true');
     // A pending action is busy until its receipt comes back. The control accepts no second press.
     if (state === 'pending') this.#control.setAttribute('aria-busy', 'true');
@@ -510,6 +542,7 @@ export class MuActionButton extends ActionElement {
   #iconOnly = null;
 
   connectedCallback() {
+    super.connectedCallback();
     this[UPDATE_CONTROL_DISPLAY]();
   }
 
@@ -887,8 +920,9 @@ const cardValueFields = () => Object.entries(CONTRACTS.card?.data ?? {})
 export class MuCard extends MuElement {
   static component = 'card';
   static observedAttributes = [CONTROL_DISPLAY];
-  static styles = [CARD_CSS, COLLAPSE_CSS, COMPACT_CONTROL_CSS, FLOATING_TOOLTIP_CSS, sheet(`
+  static styles = [CARD_CSS, COLLAPSE_CSS, COMPACT_CONTROL_CSS, FLOATING_TOOLTIP_CSS, freshnessSheet(), sheet(`
     .thread-card { background: var(--mu-color-surface-subtle); box-shadow: none; }
+    :host([data-freshness]) article[part="card"] { border: ${NOT_CURRENT_EDGE}; }
     [part="facts"] { align-items: baseline; }
     [part="bound"] { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--mu-space-1); }
     [part="bound"] [part="provenance"] { flex-basis: 100%; }
@@ -913,6 +947,11 @@ export class MuCard extends MuElement {
   }
 
   #collapsed = false;
+  // The freshness line and the article, for a change of the freshness state with no new render.
+  // The line of the freshness state, and the element that it follows.
+  #freshness = null;
+  #anchor = null;
+  #article = null;
   #hasRendered = false;
   #changed = false;
   #toggle = null;
@@ -977,6 +1016,21 @@ export class MuCard extends MuElement {
 
   get collapsed() {
     return this.fill !== null && this.#collapsed;
+  }
+
+  // The freshness state of the page (docs/contracts/freshness.md). A fill cannot set it, and a new fill keeps it.
+  get freshness() {
+    return this[FRESHNESS]?.record ?? null;
+  }
+
+  set freshness(value) {
+    setFreshness(this, value, (held) => {
+      if (!this.#anchor?.isConnected) return;
+      this.#freshness?.remove();
+      this.#freshness = freshnessLine(held, this);
+      if (this.#freshness) this.#anchor.after(this.#freshness);
+      this.#article.setAttribute('aria-label', named(this.fill.data.title, held));
+    });
   }
 
   set collapsed(value) {
@@ -1080,7 +1134,10 @@ export class MuCard extends MuElement {
     const messageActor = this[CARD_MESSAGE_ACTOR];
     const attribution = provenance(this.fill.slots, cardAuthorLine(this.fill.slots.authorship, messageActor));
     const content = [data.summary ? el('p', {}, ...marked(data.summary)) : null, date, facts];
-    let parts = [title, status, ...content, attribution, actions];
+    const freshness = freshnessLine(this[FRESHNESS], this);
+    this.#freshness = freshness;
+    this.#anchor = title;
+    let parts = [title, freshness, status, ...content, attribution, actions];
     if (data.collapsible) {
       this.#body = el('div', { class: 'card-body', part: 'body', id: 'card-body' }, ...content, actions);
       this.#summary = data.collapsed_summary ? el('p', { part: 'collapsed-summary' }, ...marked(data.collapsed_summary)) : null;
@@ -1092,9 +1149,11 @@ export class MuCard extends MuElement {
         graphic: icon('chevron'), keepIcon: true }]);
       this.#toggle.addEventListener('click', () => { this.collapsed = !this.#collapsed; });
       this.#sync();
-      parts = [header, status, this.#summary, attribution, this.#body];
+      parts = [header, freshness, status, this.#summary, attribution, this.#body];
+      this.#anchor = header;
     }
-    const article = el('article', { 'aria-label': data.title, part: 'card', class: messageActor ? 'thread-card' : null }, ...parts);
+    const article = el('article', { 'aria-label': named(data.title, this[FRESHNESS]), part: 'card', class: messageActor ? 'thread-card' : null }, ...parts);
+    this.#article = article;
     this.#changed = this.#hasRendered && before !== this.#collapsed;
     this.#hasRendered = true;
     return [article];
@@ -1354,6 +1413,7 @@ export class MuEditableForm extends ActionElement {
   #tooltip = null;
 
   connectedCallback() {
+    super.connectedCallback();
     this[UPDATE_CONTROL_DISPLAY]();
   }
 
@@ -1964,8 +2024,9 @@ export class MuFormCard extends ActionElement {
 // locator rule of the slot applies. The validator refuses a missing or bad locator, and the refusal tells why.
 export class MuCitation extends MuElement {
   static component = 'citation';
-  static styles = [sheet(`
+  static styles = [freshnessSheet(), sheet(`
     :host { display: block; }
+    :host([data-freshness]) figure { border-inline-start: ${NOT_CURRENT_EDGE}; }
     figure {
       margin: 0; color: var(--mu-color-text); font: var(--mu-type-body); padding: var(--mu-space-2) var(--mu-space-3);
       border-inline-start: 3px solid var(--mu-color-border); border-radius: var(--mu-radius-2);
@@ -1985,6 +2046,27 @@ export class MuCitation extends MuElement {
     }
   `)];
 
+  // The freshness state of the page (docs/contracts/freshness.md). A fill cannot set it, and a new fill keeps it.
+  get freshness() {
+    return this[FRESHNESS]?.record ?? null;
+  }
+
+  set freshness(value) {
+    setFreshness(this, value, (held) => {
+      const figure = this.shadowRoot?.querySelector('[part="citation"]');
+      if (!figure) return;
+      figure.querySelector('[part="freshness"]')?.remove();
+      figure.setAttribute('aria-label', named(t('source.citation'), held));
+      const line = this.#freshnessLine(held);
+      if (line) figure.prepend(line);
+    });
+  }
+
+  // The old locator stays in the provenance. A new locator shows with its own Open button.
+  #freshnessLine(held) {
+    return freshnessLine(held, this, { locatorLabel: 'freshness.new_locator' });
+  }
+
   state() {
     return this.fill.slots?.citation ? 'default' : 'empty';
   }
@@ -1999,7 +2081,8 @@ export class MuCitation extends MuElement {
     const quote = data.quote ? el('blockquote', { part: 'quote' }, data.quote) : null;
     // The authorship slot is required, so the author always shows. With no citation slot, the text tells it.
     const empty = this.fill.slots.citation ? null : el('p', { class: 'muted', part: 'empty' }, t('source.none'));
-    return [el('figure', { role: 'group', 'aria-label': t('source.citation'), part: 'citation' }, quote, empty, provenance(this.fill.slots))];
+    return [el('figure', { role: 'group', 'aria-label': named(t('source.citation'), this[FRESHNESS]), part: 'citation' },
+      this.#freshnessLine(this[FRESHNESS]), quote, empty, provenance(this.fill.slots))];
   }
 }
 

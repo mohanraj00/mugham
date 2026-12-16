@@ -1,11 +1,13 @@
 // The browser owns focus, Escape and the top layer of each modal.
 import { MuElement } from '../primitives/base.js';
 import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, FLOATING_TOOLTIP_CSS, compactControls, el, icon, sheet } from '../render/dom.js';
+import { FRESHNESS_CHANGED, heldAbove } from '../render/freshness.js';
+import { freshnessLine, freshnessSheet } from '../render/freshness-view.js';
 
 export class MuDialog extends MuElement {
   static component = 'dialog';
   static observedAttributes = [CONTROL_DISPLAY];
-  static styles = [COMPACT_CONTROL_CSS, FLOATING_TOOLTIP_CSS, sheet(`
+  static styles = [COMPACT_CONTROL_CSS, FLOATING_TOOLTIP_CSS, freshnessSheet(), sheet(`
     dialog {
       inline-size: min(32rem, calc(100% - 2 * var(--mu-space-4)));
       max-inline-size: 100%;
@@ -27,6 +29,7 @@ export class MuDialog extends MuElement {
       border: 1px solid var(--mu-color-border); border-radius: var(--mu-radius-2);
     }
     .body { margin-block-start: var(--mu-space-3); }
+    [part="freshness"] { margin-block-start: var(--mu-space-2); }
     @media (forced-colors: active) {
       dialog { color: CanvasText; background: Canvas; border-color: CanvasText; }
       dialog::backdrop { background: CanvasText; opacity: 0.48; }
@@ -36,6 +39,30 @@ export class MuDialog extends MuElement {
 
   #dialog = null;
   #controls = null;
+  // The freshness line of the view that holds the modal (docs/contracts/freshness.md). The modal hides that view, so
+  // the line shows again in the modal.
+  #freshness = null;
+  #header = null;
+
+  #showFreshness() {
+    const had = this.#freshness !== null;
+    this.#freshness?.remove();
+    this.#freshness = null;
+    const dialog = this.#dialog;
+    if (!dialog) return;
+    const found = heldAbove(this);
+    const held = found.find((each) => each.state !== 'current') ?? found[0] ?? null;
+    this.#freshness = freshnessLine(held, this);
+    if (this.#freshness) {
+      this.#freshness.id = 'freshness';
+      this.#header.after(this.#freshness);
+      dialog.setAttribute('aria-describedby', 'freshness');
+    } else if (had) dialog.removeAttribute('aria-describedby');
+  }
+
+  [FRESHNESS_CHANGED]() {
+    if (this.#dialog?.open) this.#showFreshness();
+  }
 
   attributeChangedCallback() {
     this.#controls?.render();
@@ -44,6 +71,7 @@ export class MuDialog extends MuElement {
   open() {
     const dialog = this.#dialog;
     if (!this.isConnected || !dialog || dialog.open) return;
+    this.#showFreshness();
     dialog.showModal();
     if (dialog === this.#dialog && dialog.open) this.dataset.state = 'open';
     this.dispatchEvent(new CustomEvent('mu-dialog-open', { bubbles: true, composed: true }));
@@ -95,6 +123,8 @@ export class MuDialog extends MuElement {
       this.dispatchEvent(new CustomEvent('mu-dialog-close', { bubbles: true, composed: true }));
     });
     this.#dialog = dialog;
+    this.#header = header;
+    this.#freshness = null;
     return [dialog];
   }
 }

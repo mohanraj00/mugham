@@ -9,6 +9,8 @@ import { BASE, EDGE, LIFT, between, el, refusalDetails, setText, sheet, showsTex
 import { registeredTag } from '../render/registry.js';
 import { PART_NODES } from '../replay/mark.js';
 import { kitMessage, t } from '../locale.js';
+import { FRESHNESS, FRESHNESS_FOR, freshnessChanged, NOT_CURRENT_EDGE, readFreshness, stateText } from '../render/freshness.js';
+import { freshnessLine, freshnessSheet } from '../render/freshness-view.js';
 import { discardResult, followUpToken, onSessionChange, sessionAccepts, sessionCurrent, sessionSame, sessionShows, sessionStays, sessionToken, watchConnect } from '../session.js';
 import { ReadMore, READ_MORE_CSS, READ_MORE_LABELS, clampErrors } from '../primitives/read-more.js';
 
@@ -43,6 +45,7 @@ const MAX_FOLLOW_UPS = 1000;
 
 const CSS = sheet(`
   :host { display: block; font: var(--mu-type-body); color: var(--mu-color-text); }
+  li[data-freshness] > article { border: ${NOT_CURRENT_EDGE}; }
   ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--mu-space-3); }
   article {
     background: var(--mu-color-surface); border: 1px solid ${EDGE}; border-radius: var(--mu-radius-2);
@@ -167,6 +170,8 @@ export class MuThread extends HTMLElement {
   // The number of the session changes that the thread saw. A read of an earlier number stops (#314).
   #generation = 0;
   #state = 'idle';
+  // The freshness state of the page for each message id (docs/contracts/freshness.md). Only page code sets it.
+  #freshness = new Map();
   #list = el('ol', { 'aria-label': t('thread.thread'), part: 'list' });
   #stream = el('p', { class: 'stream', part: 'stream' });
   #source = el('p', { class: 'source', part: 'source' }, t('thread.source_failed'));
@@ -175,7 +180,7 @@ export class MuThread extends HTMLElement {
   constructor() {
     super();
     const root = this.attachShadow({ mode: 'open' });
-    root.adoptedStyleSheets = [BASE, READ_MORE_CSS, CSS];
+    root.adoptedStyleSheets = [BASE, READ_MORE_CSS, freshnessSheet(), CSS];
     this.#stream.hidden = true;
     this.#source.hidden = true;
     root.append(this.#list, this.#stream, this.#source, this.#live);
@@ -263,6 +268,8 @@ export class MuThread extends HTMLElement {
     this.#textParts.clear();
     this.#reader = createReader();
     this.#items.clear();
+    // A statement of the page is about a result of the old session.
+    this.#freshness.clear();
     this.#notices.clear();
     this.#waiting.clear();
     this.#said = { updates: [], notices: [] };
@@ -389,6 +396,7 @@ export class MuThread extends HTMLElement {
       }
       else this.#list.append(entry.node);
       this.#items.set(message.messageId, entry);
+      if (!refused) this.#showFreshness(entry, message);
       if (refused) said.notices.push(t('refusal.message_said'));
       else if (message.state === 'final') said.updates.push(saidText(message));
       else said.updates.push(t('thread.started', { who: who(message.actor) }));
@@ -408,9 +416,42 @@ export class MuThread extends HTMLElement {
     }
     if (old.state === 'partial' && message.state === 'final') said.updates.push(saidText(message));
     old.state = message.state;
+    old.message = message;
     // The producer record stays with the parts that show. While a pending action or an open confirm step holds
     // a part, the line keeps the record of that part. The new record shows with the new parts.
     if (!this.#parts(old, message, said)) this.#producer(old, message);
+  }
+
+  // Sets the freshness state of a message: a record, or null for no statement. The id can name a message that is not in
+  // the thread yet. A fill, an envelope and a stream cannot set the state. Throws a TypeError for a record that is not
+  // valid, after the message shows the state unknown.
+  freshness(messageId, record) {
+    if (typeof messageId !== 'string' || !messageId.length || [...messageId].length > 128) {
+      throw new TypeError('messageId: must be an id of 1 to 128 characters');
+    }
+    const { held, errors } = readFreshness(record);
+    if (held) this.#freshness.set(messageId, held);
+    else this.#freshness.delete(messageId);
+    const entry = this.#items.get(messageId);
+    if (entry && !entry.refused) this.#showFreshness(entry, entry.message);
+    if (errors.length) throw new TypeError(errors[0]);
+  }
+
+  // The line under the header, the name of the article and the hold of the actions in the message.
+  #showFreshness(entry, message) {
+    entry.message = message;
+    const held = this.#freshness.get(message.messageId) ?? null;
+    // A message with no statement, now and before, keeps the view of release 1.4.0.
+    if (!held && !entry.node[FRESHNESS]) return;
+    entry.node[FRESHNESS] = held;
+    if (held && held.state !== 'current') entry.node.dataset.freshness = held.state;
+    else delete entry.node.dataset.freshness;
+    entry.freshness?.remove();
+    entry.freshness = freshnessLine(held, entry.article);
+    if (entry.freshness) (entry.partial ?? entry.header).after(entry.freshness);
+    const name = t('thread.message_from', { who: who(message.actor) });
+    entry.article.setAttribute('aria-label', held ? `${name}, ${stateText(held)}` : name);
+    freshnessChanged(entry.node);
   }
 
   #messageItem(message) {
@@ -522,6 +563,11 @@ export class MuThread extends HTMLElement {
 
   // The part nodes of one message, for the capture of a replay record (src/replay/record.js). Null if the screen does not
   // show this message yet, if the thread paints now, or if a pending action or an open confirm step holds an old part.
+  // The freshness state of a message, for a replay.
+  [FRESHNESS_FOR](messageId) {
+    return this.#freshness.get(messageId) ?? null;
+  }
+
   [PART_NODES](message) {
     const entry = this.#items.get(message.messageId);
     return !this.#painting && entry?.json === stable(message) ? [...(entry.nodes ?? [])] : null;

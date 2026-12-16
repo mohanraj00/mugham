@@ -14,6 +14,8 @@ The button has `aria-expanded` and `aria-controls`. Enter and Space toggle the c
 
 Page code can read and set the boolean property `card.collapsed`. A card refuses a collapse while an action in the card needs a receipt or shows a confirm step or a failed receipt. This rule applies to the property and to a fill with `collapsed: true`. An action that needs a receipt or shows a failed receipt expands a collapsed card. This rule also applies to nested action controls and actions added after the fill. The card can collapse after the action leaves the error state, if no other action needs it to stay open. A receipt does not collapse the card.
 
+Page code can set the freshness state of a card with `card.freshness`: a record of the [freshness contract](../../docs/contracts/freshness.md), or `null`. The line shows under the title in the part `freshness`, also on a collapsed card, and the name of the card ends with the state. A new fill keeps the state. A fill cannot set it.
+
 Each change sends a bubbling, composed `mu-collapse` event with `detail: { collapsed: boolean }`. Initial rendering sends no event. A new fill resets the start state and sends the event if the state changes. A refused collapse and a request for the current state send no event. The kit uses no browser storage for this state. The application can listen to the event and give the next fill its chosen start state.
 
 The toggle uses the parts `toggle` and `title`. Its controlled area uses `body`, and the short summary uses `collapsed-summary`. The status uses `status`. The toggle has a visible border in forced colors. The card has no height animation, including under reduced motion.

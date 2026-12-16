@@ -10,6 +10,7 @@ import { t } from '../locale.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { ACTION_RESULT_CSS, REFERENCE_CSS, showReference } from './receipt.js';
 import { PERSON, sendAction } from '../session.js';
+import { FRESHNESS_CHANGED, heldReason } from '../render/freshness.js';
 
 const KEYS = new Set(BINDING_KEYS.upload);
 // The values of a file that each request sends. A bound argument cannot have one of these names.
@@ -342,8 +343,21 @@ export class MuUpload extends MuElement {
   }
 
   // Sends one request for each file that waits. The request has the file, and the control reads no content.
+  // The reason that a view that is not current holds the tool of the binding, or null (docs/contracts/freshness.md).
+  #held() {
+    return this.#binding ? heldReason(this, this.#binding.tool) : null;
+  }
+
+  [FRESHNESS_CHANGED]() {
+    if (this.#nodes) this.#refresh();
+  }
+
   #send() {
     if (!this.#binding || this.dataset.state === 'refused') return;
+    if (this.#held() !== null) {
+      this.#refresh();
+      return;
+    }
     const waiting = this.#files.filter(({ action }) => action.state === 'default' || action.state === 'error');
     if (!waiting.length) return;
     const sends = waiting.map((entry) => {
@@ -388,12 +402,14 @@ export class MuUpload extends MuElement {
     }
     const bound = Boolean(this.#binding);
     choose.setAttribute('aria-disabled', bound ? 'false' : 'true');
-    send.setAttribute('aria-disabled', bound && count.pending + count.error > 0 ? 'false' : 'true');
+    const held = this.#held();
+    send.setAttribute('aria-disabled', bound && held === null && count.pending + count.error > 0 ? 'false' : 'true');
     const state = this.state();
     send.dataset.state = state;
     choose.dataset.state = bound ? 'default' : 'disabled';
     summary.classList.toggle('done', state === 'done');
     const words = SUMMARY.filter(([key]) => count[key]).map(([key, words]) => t(words, { count: count[key] }));
+    if (held !== null && count.pending + count.error > 0) words.push(t('freshness.not_permitted', { reason: held }));
     setText(summary, ...between(words, ' '));
     problems.replaceChildren(...this.#problems.map(({ name, reason }) => {
       const item = el('li');
