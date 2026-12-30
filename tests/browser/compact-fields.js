@@ -39,9 +39,13 @@ export async function compactFieldChecks(session, sessionId, base, modes, { eval
   };
   const picture = async (name, width) => {
     if (!process.env.MUGHAM_GALLERY_SHOTS) return;
+    const before = await page('document.documentElement.clientWidth');
     const height = await page('Math.ceil(box(document.querySelector("main")).bottom + scrollY)');
     const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 } });
     writeFileSync(join(process.env.MUGHAM_GALLERY_SHOTS, `${name}.png`), Buffer.from(data, 'base64'));
+    // The picture of the full page changes the width of the page for a moment. The next check needs the usual layout.
+    await waitFor(() => page('document.documentElement.clientWidth'), (value) => value === before);
+    await page('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
   };
   const ready = () => waitFor(() => page('forms.length === 2 && Boolean(field("pickup"))'), Boolean);
   try {
@@ -120,6 +124,7 @@ export async function compactFieldChecks(session, sessionId, base, modes, { eval
     await waitFor(() => page('forms.length === 1 && Boolean(forms[0].fill)'), Boolean);
     await page(`(() => {
       const fill = structuredClone(forms[0].fill);
+      fill.data.compact = true;
       const node = document.createElement('mu-editable-form');
       node.id = 'enter';
       node.action = { tool: 'library.save_count', title: fill.data.title, label: fill.data.submit_label, editable: { count: 'How many books?' } };
