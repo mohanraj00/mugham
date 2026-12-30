@@ -93,6 +93,16 @@ If a snapshot gives a new fill for the same action component and the binding is 
 
 If a refused snapshot replaces a completed action button, the thread keeps its result. The result returns with the button when a valid fill has the same message position and application binding.
 
+## Questions
+
+A component part with an `editable-form` that has `question: true` shows one question ([One question](../../catalog/README.md#one-question)). The application selects the next question and pushes it as a new message.
+
+- `thread.propose(messageId, { value, actor })` shows a proposed answer in the question of that message. `null` removes it. Only page code can give a proposal. It causes a `TypeError` if the message does not show exactly one question, or if the proposal is not valid. A new element for the question has no proposal. With a [session](../../docs/contracts/session.md) bound above the thread, give the session value of the call that made the proposal: `thread.propose(messageId, proposal, { session })`. The thread discards a proposal with a missing or a different value.
+- The question sends `mu-question-skip` and `mu-question-form` with `{ name }`. The thread does not act on them.
+- If the application pushes a new snapshot with the saved answer, `bind` gives the new revision in `arguments` and states `saved: true`.
+
+`examples/thread/questions.html` shows the full flow, next to a form with the same questions.
+
 ## Follow-ups
 
 A follow-up sends a message from the person to the agent (mohanraj00/mugham#279). It is not a tool call and has no receipt. [src/actions/follow-up.js](../actions/follow-up.js) is the engine.
@@ -117,7 +127,7 @@ If the request of a `mu-follow-up` event is not valid, the thread shows a system
 - One polite live region announces each new message, each end of a message, each refusal and each error. The text is short: the actor, the type and the new state. It has 120 characters maximum of the text of a message. If one update has many items, the region gives the refusals and the errors first, 8 maximum, then the last 4 messages, and the count of the others.
 - A refusal is a refused message, a refused part, or a fill that its element refuses. The region also announces a refusal that replaces a part.
 - An error is a `RUN_ERROR`, a failure of the source, or a new count of stream errors. An action element announces its own receipt.
-- Focus does not move when a message arrives or changes.
+- Focus does not move when a message arrives or changes, with one exception. If the focus is in a question that the person answered or skipped, a new open question at the end of the thread takes the focus ([One question](../../catalog/README.md#one-question)). If a new snapshot replaces the question that has the focus, the focus stays in that question.
 - The colors come from the tokens. In forced colors, the borders and the state texts use system colors. Reduced motion removes each transition.
 
 ## Limits

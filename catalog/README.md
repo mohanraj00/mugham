@@ -218,6 +218,7 @@ A binding has these keys. Only `tool` is necessary.
 | `quantities` | Optional. Maps each name of a `quantity-field` in `editable` to its kind: `{ kind, currency, unit, decimals, minimum, maximum }`. See "Typed values". |
 | `unknown` | Optional. Maps names from `editable` to the text of the answer "I do not know", 1 to 80 characters. See "Typed values". |
 | `groups` | Optional. Maps each name of a `field-group` in `editable` to its item label, its limits, the fields of an item and the IDs of the saved items. See "Repeated groups". |
+| `saved` | Optional. `true` if the API saved the value of the fill. Only a form with `question` shows it. See "One question". |
 | `editor` | The person who edits a typed form: `{ type: 'human', id }`. `id` has 1 to 128 characters. It is necessary if `typed` has a name. |
 | `confirm` | Optional. The confirm step: `{ message, label }`. `message` has 1 to 200 characters. `label` has 1 to 40 characters. |
 
@@ -485,6 +486,28 @@ Set `compact` to `true` in an `editable-form` or a `field-group` to make each of
 - **The explanation.** In a compact field, an explanation of more than 200 characters starts closed, behind the control `More about this question`. The description of the control has the full text in the two states.
 
 `examples/forms/library-card.html` shows the two sections.
+
+### One question
+
+Set `question` to `true` in an `editable-form` with exactly one field to show it as one question, for example in a thread. A form with a different count of fields refuses the fill. The binding, the checks, the typed edits, the offline queue and the receipt are those of each form. The field is compact.
+
+| State | The person sees | The API got |
+|---|---|---|
+| Open | The question, its controls, `Skip` and `Show all questions` | Nothing |
+| Proposed | The open question and the proposed answer in its own box | Nothing |
+| Pending | One line with the question and the answer, and the pending state | One request |
+| Refused | The open question with the answer of the person and the reason | A request that it refused |
+| Saved | One line with the question, the answer, `Saved` and `Change` | A request with a good receipt |
+| Skipped | One line with the question, `No answer given` and `Answer` | Nothing |
+
+- **One tap.** A tap on a choice of a yes or no field or a choice field sends the answer, also if the choice is already on. This does not apply to a field with an edit type or a binding with a confirm step. An arrow key only selects a choice, and the save button sends it.
+- **Saved.** The line shows `Saved` only after the receipt, or if the binding key `saved` is `true` and the fill has a value. The start position of a control, for example a toggle, is not a value. With `saved: true`, the application states that its API saved the value of the fill. A fill cannot state it. The key has no effect on a form with no question.
+- **Change.** `Change` opens the question again. If the person saves the same answer, the form shows the line again and sends no request.
+- **A proposal.** Page code sets `element.proposal = { value, actor }`, or calls `thread.propose` in a thread. `value` is a value of the request, and it must agree with the contract of the field. `actor` is an agent or a system. The box gives the name and the type of the actor and says that the person did not confirm the answer. The controls of the person do not change. `Use this answer` puts the value into the controls and sends it as each other answer, with its confirm step and its edit type. `Do not use` removes the box. A direct answer, a request or a new fill also removes it. While an answer is pending, a proposal has no effect. A `field-group`, a `rich-text-field` and a registered field take no proposal.
+- **Skip and form.** `Skip` and `Show all questions` send the events `mu-question-skip` and `mu-question-form` with `{ name }`. They send no request. The application decides what comes next. A question with a saved answer has no `Skip`.
+- **The same question on a form.** Use the same `name` and `label` in the two places. Put the revision of the saved answer into the fixed `arguments` of each binding, so the API can refuse an answer to an old revision. After a receipt, give the new value to the other place.
+
+`examples/thread/questions.html` shows a thread and a form with the same questions.
 
 ### Form card
 

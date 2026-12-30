@@ -254,7 +254,8 @@ A more specific refusal sentence of one component is provisional.
 - The typed edits `judgment`, `correction` and `override`.
 - The [typed values](../catalog/README.md#typed-values) and the edits of a [repeated group](../catalog/README.md#repeated-groups).
 - `data-state="pending"` and `data-wait` with the values `sent`, `queued` and `stalled`.
-- The events `mu-action`, `mu-action-cancel`, `mu-receipt`, `mu-edit`, `mu-open`, `mu-queue-step` and `mu-upload`, with their `detail` keys.
+- The events `mu-action`, `mu-action-cancel`, `mu-receipt`, `mu-edit`, `mu-open`, `mu-queue-step`, `mu-upload`, `mu-question-skip` and `mu-question-form`, with their `detail` keys.
+- `element.proposal` of a form with one question, and `thread.propose(messageId, proposal, options)`.
 - `element.receipt(...)`, `element.hold(...)`, `element.cancel(key)` and `element.patience`. A change of the default of `patience` needs a minor release and a changelog entry.
 
 ### The approval revision

@@ -237,7 +237,7 @@ function isKnownTimeZone(name) {
 const ACTION_KEYS = ['tool', 'arguments', 'label', 'confirm'];
 export const BINDING_KEYS = Object.freeze({
   'action-button': Object.freeze([...ACTION_KEYS, 'description', 'icon', 'display']),
-  'editable-form': Object.freeze([...ACTION_KEYS, 'title', 'icon', 'display', 'editable', 'time_zones', 'typed', 'editor', 'quantities', 'unknown', 'groups']),
+  'editable-form': Object.freeze([...ACTION_KEYS, 'title', 'icon', 'display', 'editable', 'time_zones', 'typed', 'editor', 'quantities', 'unknown', 'groups', 'saved']),
   'form-card': Object.freeze([...ACTION_KEYS, 'title', 'editable', 'typed', 'editor', 'quantities', 'unknown']),
   upload: Object.freeze(['tool', 'arguments', 'label', 'accept', 'max_size', 'max_files']),
   'data-grid': Object.freeze(['tool', 'arguments', 'title', 'rows', 'columns']),
@@ -246,6 +246,7 @@ export const BINDING_KEYS = Object.freeze({
 export function bindingErrors(binding) {
   if (binding === null || typeof binding !== 'object' || Array.isArray(binding)) return ['the action must be an object'];
   const errors = [];
+  if (binding.saved !== undefined && typeof binding.saved !== 'boolean') errors.push('saved must be true or false');
   if (typeof binding.tool !== 'string' || binding.tool.length > 80 || !TOOL.test(binding.tool)) errors.push('the tool name is not valid');
   const args = binding.arguments ?? {};
   if (args === null || typeof args !== 'object' || Array.isArray(args)) errors.push('the arguments must be an object');
@@ -533,6 +534,11 @@ export class ActionState {
     return this.#binding ? this.#binding.groups : null;
   }
 
+  // True if the application says that the value of the fill is an answer that its API saved.
+  get saved() {
+    return this.#binding ? this.#binding.saved : false;
+  }
+
   // The editable names that need an edit type. Without a binding, the value is null.
   get typed() {
     return this.#binding ? this.#binding.typed : null;
@@ -567,6 +573,7 @@ export class ActionState {
             .map(([field, kind]) => [field, Object.freeze({ ...kind })])))),
           unknown: Object.freeze(Object.assign(Object.create(null), group.unknown ?? {})),
           ...(group.items ? { items: Object.freeze([...group.items]) } : {}) })])))),
+      saved: binding.saved === true,
       editor: binding.editor ? Object.freeze({ type: binding.editor.type, id: binding.editor.id }) : null,
       confirm: binding.confirm ? Object.freeze({ message: binding.confirm.message, label: binding.confirm.label }) : null });
     this.renew();

@@ -20,6 +20,8 @@ test('a binding needs a valid tool name and supported arguments', () => {
   assert.deepEqual(bindingErrors({ tool: 'library.renew', arguments: { loan: { id: 1 } } }),
     ['each bound argument must be text, a finite number, true or false, or a list of texts']);
   assert.deepEqual(bindingErrors({ tool: 'library.renew', label: 'Renew' }), []);
+  assert.deepEqual(bindingErrors({ tool: 'library.save', saved: true }), []);
+  assert.deepEqual(bindingErrors({ tool: 'library.save', saved: 'yes' }), ['saved must be true or false']);
   assert.deepEqual(bindingErrors({ tool: 'library.renew', label: '' }), ['the label must be a text of 1 to 80 characters']);
   assert.deepEqual(bindingErrors({ tool: 'library.renew', label: 'R'.repeat(81) }), ['the label must be a text of 1 to 80 characters']);
   const TITLE = ['the title must be a text of 1 to 120 characters'];
