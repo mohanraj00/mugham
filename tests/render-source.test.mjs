@@ -659,7 +659,7 @@ const viewValue = (view) => ({ source: 'loans', columns: ['title', 'status'], vi
 for (const component of ['table', 'data-grid']) {
   const operations = CATALOG[component].data.source.operations;
   test(`${component} accepts the grouped start view and gives one code for each shape refusal`, () => {
-    assert.equal(CATALOG[component].version, '1.2.0');
+    assert.equal(CATALOG[component].version, component === 'table' ? '1.3.0' : '1.2.0');
     assert.deepEqual(new Set(operations), new Set(ALL));
     const columns = component === 'table' ? ['Title', 'Status'] : ['title', 'status'].map((key) => ({
       component: 'data-grid-column', version: '1.0.0', data: { key, label: key, type: 'text' },

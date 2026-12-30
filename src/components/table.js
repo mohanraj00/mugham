@@ -21,6 +21,28 @@ function followUpAt(node, data, key) {
 
 const sorted = (column, order) => (order === 'ascending' ? t('table.sorted_ascending', { column }) : t('table.sorted_descending', { column }));
 
+// The parts of a table. In the row layout, CSS changes the display of the table elements, and a browser can then drop
+// their roles. Thus each element states its role. The first cell names its row, and each value has its column name.
+function tableParts(byRow) {
+  const role = (name) => (byRow ? { role: name } : {});
+  return {
+    table: (label, headers, body) => {
+      if (byRow) body.setAttribute('role', 'rowgroup');
+      return el('table', role('table'), el('caption', {}, label),
+        el('thead', role('rowgroup'), el('tr', role('row'), ...headers)), body);
+    },
+    head: (...content) => el('th', { scope: 'col', ...role('columnheader') }, ...content),
+    row: (name, ...cells) => el('tr', byRow ? { role: 'row', 'aria-label': name || null } : {}, ...cells),
+    cell: (label, first, text, ...more) => {
+      if (!byRow) return el('td', {}, text, ...more);
+      const value = text === '' ? el('span', { class: 'no-value' }, t('common.no_value')) : text;
+      const name = el('span', { part: 'column-name' }, t('table.column_name', { column: label }), ' ');
+      return first ? el('th', { scope: 'row', role: 'rowheader' }, name, value, ...more) : el('td', { role: 'cell' }, name, value, ...more);
+    },
+    control: (attributes, ...content) => el('td', { ...attributes, ...role('cell') }, ...content),
+  };
+}
+
 export class MuTable extends MuElement {
   static component = 'table';
   static styles = [sheet(`
@@ -71,7 +93,28 @@ export class MuTable extends MuElement {
     /* The author stays in view at the bottom of the scroll area. */
     [part="authorship"] { position: sticky; inset-block-end: 0; inset-inline-start: 0; margin: 0;
       padding: var(--mu-space-2) var(--mu-space-3); background: var(--mu-color-surface); }
+    /* The row layout (data.narrow is rows): below 32rem, each row is a group of column names and values. The header row
+       holds the sort controls. A header with no control stays for a screen reader only. */
+    [part="column-name"], .no-value { display: none; }
+    tbody th { font-weight: inherit; }
+    .by-row { container-type: inline-size; }
+    @container (max-width: 32rem) {
+      .by-row table { width: 100%; min-width: 0; }
+      .by-row :is(table, caption, thead, tbody, tr, th, td) { display: block; }
+      .by-row :is(th, td) { min-width: 0; max-width: none; border-bottom: 0; }
+      .by-row thead tr { display: flex; flex-wrap: wrap; padding-inline: var(--mu-space-3); background: var(--mu-color-surface-subtle); }
+      .by-row thead th { position: static; padding: 0 var(--mu-space-2) 0 0; }
+      .by-row thead th:not(:has(button)) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden;
+        clip-path: inset(50%); white-space: nowrap; }
+      .by-row tbody tr { padding-block: var(--mu-space-2); border-bottom: 1px solid ${EDGE}; }
+      .by-row tbody :is(th, td) { padding-block: var(--mu-space-1); }
+      .by-row tbody th { font-weight: var(--mu-type-weight-strong); }
+      .by-row [part="column-name"] { display: inline; font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
+      .by-row .no-value { display: inline; color: var(--mu-color-text-muted); }
+    }
     @media (forced-colors: active) {
+      .by-row tbody tr { border-color: CanvasText; }
+      .by-row [part="column-name"], .by-row .no-value { color: CanvasText; }
       .table, .muted { color: CanvasText; background: Canvas; }
       th, td { border-color: CanvasText; }
       thead th { background: Canvas; }
@@ -188,6 +231,8 @@ export class MuTable extends MuElement {
     let key = data.sort_key;
     let direction = data.sort_direction ?? 'ascending';
     const hasStatus = Boolean(data.status_values?.length);
+    const byRow = data.narrow === 'rows';
+    const parts = tableParts(byRow);
     const body = el('tbody');
     const announcement = el('p', { class: 'muted', role: 'status', 'aria-live': 'polite', part: 'sort-status' });
     const headers = data.columns.map((label, index) => {
@@ -198,7 +243,7 @@ export class MuTable extends MuElement {
         key = index;
         update();
       });
-      return el('th', { scope: 'col' }, button);
+      return parts.head(button);
     });
     // A sort changes only the rows and the sort attributes. The focused header button stays in place.
     const update = () => {
@@ -215,15 +260,14 @@ export class MuTable extends MuElement {
         const order = left < right ? -1 : left > right ? 1 : 0;
         return (direction === 'ascending' ? order : -order) || a.index - b.index;
       });
-      body.replaceChildren(...rows.map(({ row }) => el('tr', {},
-        ...row.data.cells.map((value) => el('td', {}, value)),
-        hasStatus ? el('td', {}, row.data.status ?? '') : null)));
+      body.replaceChildren(...rows.map(({ row }) => parts.row(row.data.cells[0],
+        ...row.data.cells.map((value, index) => parts.cell(data.columns[index], index === 0, value)),
+        hasStatus ? parts.cell(t('table.status'), false, row.data.status ?? '') : null)));
       setText(announcement, key === undefined ? '' : sorted(data.columns[key], direction));
     };
     update();
-    return [el('div', { class: 'table', role: 'group', 'aria-label': data.label, tabindex: '0', part: 'table' },
-      el('table', {}, el('caption', {}, data.label),
-        el('thead', {}, el('tr', {}, ...headers, hasStatus ? el('th', { scope: 'col' }, t('table.status')) : null)), body),
+    return [el('div', { class: byRow ? 'table by-row' : 'table', role: 'group', 'aria-label': data.label, tabindex: '0', part: 'table' },
+      parts.table(data.label, [...headers, hasStatus ? parts.head(t('table.status')) : null], body),
       data.rows.length ? null : el('p', { part: 'empty' }, t('table.none')), announcement,
       el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship)))];
   }
@@ -233,12 +277,14 @@ export class MuTable extends MuElement {
   #renderSource(data) {
     const names = data.source.columns;
     const sorts = this.#source.operations.includes('sort');
+    const byRow = data.narrow === 'rows';
+    const parts = tableParts(byRow);
     const body = el('tbody');
     const empty = el('p', { part: 'empty' }, t('table.none_filter'));
     empty.hidden = true;
     const announcement = el('p', { class: 'muted', role: 'status', 'aria-live': 'polite', part: 'sort-status' });
     const headers = data.columns.map((label, index) => {
-      if (!sorts) return el('th', { scope: 'col' }, label);
+      if (!sorts) return parts.head(label);
       const mark = el('span', { class: 'sort-mark', part: 'sort-mark' });
       const button = el('button', { type: 'button' }, label, mark);
       button.addEventListener('click', () => {
@@ -249,17 +295,17 @@ export class MuTable extends MuElement {
         if (next.page) next.page = { ...next.page, index: 0 };
         this.#source.change(next);
       });
-      return el('th', { scope: 'col' }, button);
+      return parts.head(button);
     });
     const followUp = data.follow_up;
-    const detailsHeader = el('th', { scope: 'col' }, t('table.row_details'));
+    const detailsHeader = parts.head(t('table.row_details'));
     const component = refText(data.label);
     // The citation of one cell (docs/guides/adaptive.md, "Cite a cell of a source"). The page gives the entries, so a
     // fill cannot add one. One citation is open at a time, and it stays open after a view change.
     const panel = el('div', { part: 'cite-panel', role: 'region', tabindex: '-1', id: 'cite-panel' });
     panel.hidden = true;
     let opened = null;
-    const group = el('div', { class: 'table', role: 'group', 'aria-label': data.label, tabindex: '0', part: 'table' });
+    const group = el('div', { class: byRow ? 'table by-row' : 'table', role: 'group', 'aria-label': data.label, tabindex: '0', part: 'table' });
     const closeCitation = (focus) => {
       const button = opened?.button;
       opened = null;
@@ -303,15 +349,15 @@ export class MuTable extends MuElement {
     // A view row has the shown columns. The key of the row comes from the keys of the view.
     const cells = (row, rowKey) => {
       const cites = row[CELL_CITATIONS];
-      const tds = names.map((column) => {
-        const cell = el('td', {}, this.#source.text(column, row[column]));
+      const tds = names.map((column, index) => {
+        const cell = parts.cell(data.columns[index], index === 0, this.#source.text(column, row[column]));
         if (cites?.[column]) cell.append(' ', citeButton(cites[column], column, rowKey));
         return cell;
       });
       if (!followUp) return tds;
       const value = { ...Object.fromEntries(names.map((column) => [column, row[column]])), [this.#key]: rowKey };
       // The event has the raw key, and the name of the button has the key as the row shows it.
-      tds.push(el('td', { part: 'follow-up-cell' }, followUpButton(this, followUp, () => this.#slots, value, { component, row: refText(String(rowKey)) },
+      tds.push(parts.control({ part: 'follow-up-cell' }, followUpButton(this, followUp, () => this.#slots, value, { component, row: refText(String(rowKey)) },
         refText(String(this.#source.text(this.#key, rowKey))))));
       return tds;
     };
@@ -329,21 +375,27 @@ export class MuTable extends MuElement {
         header.querySelector('.sort-mark').replaceChildren(controlIcon(!order ? 'sort-none' : order === 'ascending' ? 'sort-up' : 'sort-down'));
       });
       const canExpand = this.#source.canExpand;
-      if (canExpand) headers[0].before(detailsHeader);
-      else detailsHeader.remove();
+      // In the row layout, the name of the row comes first, so the detail button is the last cell.
+      if (!canExpand) detailsHeader.remove();
+      else if (byRow) headers[0].parentElement.append(detailsHeader);
+      else headers[0].before(detailsHeader);
       const rendered = sourceViewRows(this.#source, result, {
         columns: names.map((name, index) => ({ name, label: data.columns[index] })),
         width: names.length + Number(Boolean(followUp)) + Number(canExpand),
-        row: (values, key) => el('tr', {}, ...cells(values, key)),
-        expandCell: canExpand ? (line, cell) => line.prepend(cell) : null,
+        row: (values, key) => parts.row(this.#source.text(names[0], values[names[0]]), ...cells(values, key)),
+        expandCell: canExpand ? (line, cell) => (byRow ? line.append(cell) : line.prepend(cell)) : null,
       });
+      // The group rows, the detail rows and the detail buttons come from the shared code of a source view.
+      if (byRow) for (const line of rendered.lines) {
+        line.setAttribute('role', 'row');
+        for (const cell of line.querySelectorAll('td:not([role])')) cell.setAttribute('role', 'cell');
+      }
       body.replaceChildren(...rendered.lines);
       rendered.restore();
       empty.hidden = result.page.total > 0 || Boolean(result.groups?.length);
       setText(announcement, sort ? sorted(this.#label(sort.column), sort.order) : '');
     };
-    group.append(el('table', {}, el('caption', {}, data.label),
-      el('thead', {}, el('tr', {}, ...headers, followUp ? el('th', { scope: 'col' }, followUp.label) : null)), body),
+    group.append(parts.table(data.label, [...headers, followUp ? parts.head(followUp.label) : null], body),
     panel, empty, this.#source.status, announcement,
     el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship)));
     return [this.#source.bar, group];

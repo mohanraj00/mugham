@@ -14,6 +14,7 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 - The example `examples/tables/next-steps.html`, the next steps of a synthetic chess club from a plain JSON file (#350).
 - The freshness state of a saved result: `current`, `needs_check` or `replaced`, with a reason, a date and an optional new result. Only page code sets it, with `thread.freshness(messageId, record)`, `card.freshness`, `citation.freshness` and `surface(...).freshness(name, record)`. A fill, an envelope and a stream cannot set it. The state shows as text near the title and in the accessible name, and also in a dialog or a drawer that opens in the view. The kit does not send a new action with a tool that the page blocks, and it shows the reason. A record that is not valid gives the state unknown, which holds each action. A replay keeps the state in the new optional key `freshness`. The [freshness contract](docs/contracts/freshness.md) gives the rules (part 1 of #354).
 - The example `examples/cards/saved-plan.html`, a saved cost plan of a club that the page marks as current, as needing a check or as replaced (part 1 of #354).
+- The optional field `narrow` of a `table`. With `rows`, a table narrower than 32rem shows each row as one group, with the name of the column before each value. The sort, the filter, the pages, the status, the citations and the follow-up work in the two layouts. The default stays the scroll area (#390).
 - The optional field `compact` of `editable-form`, `field-group`, `yes-no-field` and `choice-field`. Two to four short choices show side by side if each one fits on one line, a thin line is between two questions, and a quiet button removes an answer. A fill with no `compact` keeps its look (#385).
 - The optional field `explanation` of each field component, with up to 600 characters. The control refers to it for a screen reader (#384).
 - The example `examples/forms/library-card.html`, a compact form with eight questions and a form with a long question (#384, #385).
@@ -21,6 +22,10 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 ### Changed
 
 - Larger limits: 200 characters for the `label` of each field component and of its binding, and 160 characters for each choice and value of `choice-field`, `select-field` and `multi-choice-field` and for each text in a list of a request. Each changed contract has the version `1.1.0` (#384).
+
+### Fixed
+
+- The offline queue sends a request with a typed value. In release 1.4.0, it kept each such request as stalled and never sent it (#392).
 
 ## 1.4.0, 2026-12-15
 

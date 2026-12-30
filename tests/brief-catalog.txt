@@ -369,7 +369,7 @@ A run of text. The kit always shows the value as text, never as markup.
 - variant: optional, one of body, strong, caption
 - clamp (Initial lines): optional, integer, 1 to 20
 
-table 1.2.0
+table 1.3.0
 Text columns and rows with optional status. Each row has one cell per column. Each status is in status_values. The sort key is a zero-based column index. Equal cells keep their order. A bound source can supply rows to sort, filter, group, page or open, and a citation for each cell of a column.
 - label (Table name): required, text, 1 to 120 characters
 - columns (Column headers): required, list of text (1 to 80 characters), at most 12 items
@@ -379,6 +379,7 @@ Text columns and rows with optional status. Each row has one cell per column. Ea
 - status_values (Allowed row status values): optional, list of text (1 to 80 characters), at most 20 items
 - source (Bound source): optional, bound source { source: required, a name that the page gives; columns: required, list of column names, 1 to 64 items, all different; view: optional, object { sort: optional, { column; order: ascending or descending }; filter: optional, { column; exactly one of equals, not-equals, at-least, at-most, contains with a value, or one-of with a list of 1 to 20 values } or a list of 1 to 8 of them (value: text of at most 200 characters, number, true or false); group: optional, { column; collapsed: optional, list of group values, at most 10000 items, all different (value: text of at most 10000 characters, number, true or false, null) }; page: optional, { size: 1 to 100; index: 0 to 10000 }; expand: optional, { key: the key of a row (value: text of at most 10000 characters, number, true or false) } } }
 - follow_up (Follow-up action): optional, object { followUp: required, an id that the page gives; label: required, text, 1 to 80 characters }
+- narrow (Layout in a narrow space: rows shows each row as column names and values): optional, one of scroll, rows
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 Give exactly one of rows or source.
 

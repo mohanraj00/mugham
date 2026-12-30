@@ -360,6 +360,7 @@ A control can have a key for its label and a key with the end `_name` for its ac
 | `table.cite` | `Source` |
 | `table.cite_close` | `Close source` |
 | `table.cite_name` | `Source of {column}, {row}` |
+| `table.column_name` | `{column}:` |
 | `table.descending` | `{column}, descending` |
 | `table.details` | `Details` |
 | `table.details_empty` | `Details for empty key` |
