@@ -522,7 +522,8 @@ export class MuThread extends HTMLElement {
       }
       const binding = part.type === 'component' ? this.#binding(part.fill, message) : null;
       const bindingKey = stable(binding);
-      const focused = Boolean(old?.[QUESTION_STATE]) && this.shadowRoot.activeElement === old;
+      const known = Boolean(old?.[QUESTION_STATE]);
+      const focused = known && this.shadowRoot.activeElement === old;
       const node = this.#refill(old, part, message, bindingKey)
         ?? this.#refill(entry.completed.get(index), part, message, bindingKey)
         ?? this.#part(part, message, component, binding);
@@ -531,14 +532,11 @@ export class MuThread extends HTMLElement {
       } else if (old) {
         this.#dropText(old);
         old.replaceWith(node);
-        if (!old[QUESTION_STATE]) this.#asked(entry, node);
         // A new fill or a new snapshot keeps the freshness state of the page (docs/contracts/freshness.md).
         if (old.localName === node.localName && 'freshness' in node && old.freshness) node.freshness = old.freshness;
       }
-      else {
-        entry.parts.append(node);
-        this.#asked(entry, node);
-      }
+      else entry.parts.append(node);
+      if (!known) this.#asked(entry, node);
       // A new snapshot builds the content of the question again. The focus of the person stays in that question.
       if (focused && node[QUESTION_STATE] && this.shadowRoot.activeElement !== node) node[FOCUS_QUESTION]();
       if (this.isConnected) this.#textParts.get(node)?.control?.connect();
@@ -582,14 +580,20 @@ export class MuThread extends HTMLElement {
   // or refuses it. Throws a TypeError if the message shows no question, or if the proposal is not valid. With a session bound above
   // the thread, give the session value of the call that made the proposal as options.session, as for push.
   propose(messageId, proposal, options) {
-    if (!sessionAccepts(this, options?.session)) {
+    const late = () => {
+      if (sessionAccepts(this, options?.session)) return false;
       discardResult(this, null, 'proposal');
-      return;
-    }
+      return true;
+    };
+    if (late()) return;
     if (typeof messageId !== 'string' || !messageId.length || [...messageId].length > 128) {
       throw new TypeError('messageId: must be an id of 1 to 128 characters');
     }
-    if (this.#scheduled) this.#flush();
+    if (this.#scheduled) {
+      this.#flush();
+      // The update calls page code, and that code can change the session.
+      if (late()) return;
+    }
     const questions = (this.#items.get(messageId)?.nodes ?? []).filter((node) => node[QUESTION_STATE]);
     if (questions.length !== 1) throw new TypeError('propose: the message must show exactly one question');
     questions[0].proposal = proposal;

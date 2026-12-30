@@ -1666,6 +1666,10 @@ export class MuEditableForm extends ActionElement {
     if (!data) throw new TypeError('proposal: the value does not agree with the kind of the field');
     const errors = [...fillErrors({ component, version: this.fill.data.fields[0].version, data }, CONTRACTS), ...element.rules(data)];
     if (errors.length) throw new TypeError(`proposal: ${errors[0]}`);
+    // A text control removes these characters, so the request would not have the text that the person confirmed.
+    if ((component === 'field' && /[\r\n]/.test(copy)) || (component === 'long-text-field' && copy.includes('\r'))) {
+      throw new TypeError('proposal: the value has a line break that the field cannot keep');
+    }
     // The person already sent an answer, so a late proposal shows nothing.
     if (this.dataset.state === 'pending') return;
     this.#proposal = Object.freeze({ value: copy, data, actor: Object.freeze({ type: actor.type, id: actor.id,
@@ -1726,9 +1730,10 @@ export class MuEditableForm extends ActionElement {
     const skipped = !proposal && this.#skipped && state === 'default';
     const line = state === 'pending' || saved || skipped;
     const active = this.shadowRoot.activeElement;
-    const { label, name } = this.#fields[0].data;
+    const { data: { label: shown, name } } = this.#fields[0];
     const pending = state === 'pending' ? this.#pending : null;
-    setText(parts.name, pending ? pending.label : label);
+    const label = pending ? pending.label : shown;
+    setText(parts.name, label);
     setText(parts.answer, skipped ? t('question.none') : pending ? pending.text : line ? this.#answerText(this.values()[name]) : '');
     setText(parts.state, saved && state !== 'pending' ? t('question.saved') : '');
     setText(parts.change, skipped ? t('question.answer') : t('question.change'));
@@ -1901,7 +1906,7 @@ export class MuEditableForm extends ActionElement {
     const snapshot = this.#snapshot(values);
     this.send(values, () => {
       this.#sent = snapshot;
-      if (this.#question) this.#pending = { label: this.#fields[0].data.label, text: this.#answerText(values[this.#fields[0].data.name]) };
+      if (this.#fields.length === 1) this.#pending = { label: this.#fields[0].data.label, text: this.#answerText(values[this.#fields[0].data.name]) };
     }, edits);
   }
 
@@ -1944,7 +1949,8 @@ export class MuEditableForm extends ActionElement {
     if (data.question) {
       // A control can start with a value of its own, for example a toggle. Only a value in the fill is an answer.
       const [item] = data.fields;
-      this.#given = emptyAnswer(fieldValueOf(item.component, item.data)) ? undefined : this.values()[item.data.name];
+      const given = item.component === 'field-group' ? item.data.items : fieldValueOf(item.component, item.data);
+      this.#given = emptyAnswer(given) ? undefined : this.values()[item.data.name];
       this.#saved = this.#stated();
     } else row.append(result);
     const form = el('form', { 'aria-label': data.title, part: 'form', class: data.question ? 'ask' : null },

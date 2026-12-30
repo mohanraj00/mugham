@@ -283,6 +283,25 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
     const replaced = await waitFor(asked, (value) => value.count === 4 && value.focus === 3);
     check('The focus goes to a question that replaces a text at the end of the thread', replaced.focus === 3, replaced);
 
+    // The same element changes from a form to a question.
+    await page(`(() => {
+      const node = document.getElementById('snapshots');
+      const shown = structuredClone(ask(${JSON.stringify(CITY)}).fill);
+      window.form = (question) => {
+        const next = structuredClone(shown);
+        next.data.question = question;
+        next.data.fields[0].data.name = 'fifth';
+        delete next.data.fields[0].data.value;
+        node.push({ type: 'ACTIVITY_SNAPSHOT', messageId: 'five', activityType: 'mugham.fill', metadata: { mugham: { actor: { type: 'agent', id: 'agent-desk', name: 'Desk helper' } } }, content: { format: 2, fill: next } });
+      };
+      window.form(false);
+      return true;
+    })()`);
+    await waitFor(asked, (value) => value.count === 5);
+    await page(`(window.first.shadowRoot.querySelector('[part~="change"]').focus(), window.form(true), true)`);
+    const turned = await waitFor(asked, (value) => value.focus === 4);
+    check('The focus goes to a form that becomes a question at the end of the thread', turned.focus === 4, turned);
+
     // The states of one question with a proposal, a new fill and a control with a start position.
     const states = await page(`(() => {
       const base = structuredClone(ask(${JSON.stringify(CITY)}).fill);
@@ -327,6 +346,15 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
       const toggle = make({ component: 'toggle-field', version: '1.1.0', data: { name: 'news', label: 'News?' } }, { saved: true });
       result.toggle = [toggle.dataset.state, toggle.dataset.state === 'refused' ? toggle.shadowRoot.textContent.slice(0, 200) : line(toggle), toggle.dataset.state === 'refused' ? '' : at(toggle, 'answer-state').textContent];
 
+      const lines = make(text());
+      try { lines.proposal = { value: 'A\\nB', actor: agent }; result.lines = 'accepted'; } catch (error) { result.lines = error.constructor.name; }
+
+      const plain = make(text('Ann'));
+      plain.fill = { ...plain.fill, data: { ...plain.fill.data, question: false } };
+      plain.shadowRoot.querySelector('form').requestSubmit();
+      plain.fill = { ...plain.fill, data: { ...plain.fill.data, question: true, fields: [text('Bea')] } };
+      result.plain = line(plain);
+
       const icon = make(text('Ann'), { icon: 'check', display: 'icon' });
       const range = make({ component: 'range-field', version: '1.1.0', data: { name: 'span', label: 'Which age?', value: [1, 9], minimum: 0, maximum: 10, step: 1 } });
       range.proposal = { value: [2, 5], actor: { type: 'system', id: 'desk-system' } };
@@ -338,6 +366,8 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
       return result;
     })()`);
     check('A proposed range shows its two values and the type of its actor', states.range.includes('Proposed by desk-system (system).') && states.range.includes('2 to 5'), states);
+    check('A single-line text takes no proposal with a line break', states.lines === 'TypeError', states);
+    check('The pending line keeps the answer that a form with no question sent', states.plain === 'Ann', states);
     check('A formatted text takes no proposal', JSON.stringify(states.rich) === '["default","TypeError"]', states);
     // With a session above the thread, a proposal of an old session does not show.
     const sessions = await page(`import('/src/session.js').then(async ({ bindSession }) => {
