@@ -1,6 +1,39 @@
 # Upgrade guide
 
-This guide has six parts. The first part is for a consumer that uses release 1.3.0. The second part is for a consumer that uses release 1.2.1. The third part is for a consumer that uses release 1.2.0. The fourth part is for a consumer that uses release 1.1.0. The fifth part is for an application, an adapter or a service dashboard that uses release 1.0.0. The sixth part is for a consumer that uses release 0.9.0. Do the parts from your release up. For example, from release 1.2.0, do the third part, then the second part, then the first part. The [compatibility statement](COMPATIBILITY.md) tells which items are stable.
+This guide has seven parts. The first part is for a consumer that uses release 1.4.0. The second part is for a consumer that uses release 1.3.0. The third part is for a consumer that uses release 1.2.1. The fourth part is for a consumer that uses release 1.2.0. The fifth part is for a consumer that uses release 1.1.0. The sixth part is for an application, an adapter or a service dashboard that uses release 1.0.0. The seventh part is for a consumer that uses release 0.9.0. Do the parts from your release up. For example, from release 1.2.0, do the fourth part, then the third part, then the second part, then the first part. The [compatibility statement](COMPATIBILITY.md) tells which items are stable.
+
+## Upgrade from release 1.4.0 to release 1.5.0
+
+Release 1.5.0 is a minor release. It removes no stable item of release 1.4.0, and it changes no stable shape. A page that uses the kit as the docs say needs no change. The steps below tell what to check. Each step says if it is necessary.
+
+### 1. Check the list of files of your service worker
+
+If your service worker has its own list of kit files, add the new files that your modules import: `src/components/comparison.js`, `src/components/step-list.js`, `src/render/freshness.js` and `src/render/freshness-view.js`. Also change `version` in `mughamOffline.serve`, so that the new worker fills a new cache. If you use the one-file kit or have no such list, change only `version`.
+
+### 2. Look for typed actions that wait in the offline queue
+
+This step is necessary only if your page uses the offline queue and a typed field. Release 1.4.0 kept a request with a typed value as stalled and did not send it. After the upgrade, the queue sends such a request when the person or the queue tries it again. Thus make sure that your service still accepts an old request, or set `maxAge` in the queue. The key of a request does not change, so your service can find a request that it did before.
+
+### 3. Check the limits of your service
+
+This step is necessary only if you use the larger limits. A label can have 200 characters, a choice and a text in a list of a request 160, and an explanation 600. Make sure that your service accepts a value of that length. A kit of release 1.4.0 refuses such a fill, so give each page of your origin release 1.5.0 at the same time.
+
+### 4. Make a long form shorter (optional)
+
+Set `compact` to `true` in an editable form. Two to four short choices then show side by side. Put the text that helps the person into `explanation`, and not into the label ([compact questions](../catalog/README.md#compact-questions)).
+
+### 5. Ask one question at a time in a thread (optional)
+
+Set `question` to `true` in an editable form with one field. Use the same field name as in your form, and put the revision of the saved answer into the fixed arguments of the binding. If your application reads an answer from a written message, give it with `thread.propose`. The person must confirm it ([one question](../catalog/README.md#one-question)).
+
+### 6. Show a table in a narrow space (optional)
+
+Set `narrow` to `rows` in a table. In a space below 32rem, each row then shows as column names and values.
+
+### 7. Run the conformance set
+
+The manifest names release `1.5.0`. Update the kit and the conformance set together. The new cases have `since` `1.5.0`. To run only the cases of release 1.4.0 and the earlier releases, give `--since 1.4.0`.
+
 
 ## Upgrade from release 1.3.0 to release 1.4.0
 
