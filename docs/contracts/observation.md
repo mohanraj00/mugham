@@ -1,6 +1,6 @@
 # UI observation (draft for #399)
 
-This is a proposed host contract. The observer is in `src/observation.js`. The source observes fill validation and rendering, and the direct action element receipt path. The grid, upload, field interaction and mounted update paths need further integration with #356, #357 and #359. The local source checks, generated export surface and browser workload have not run.
+This is a proposed host contract. The observer is in `src/observation.js`. The source observes fill validation and rendering, and the direct action element receipt path. The grid, upload, field interaction and mounted update paths need further integration with #356, #357 and #359. The generated export surface and direct action browser cases have checks. The complete paired browser workload and overhead run are pending.
 
 ## Page API
 
@@ -25,14 +25,18 @@ There is no identifier, timestamp, path, error text, component name, URL, refere
 | `render` | `rendered`, `refused`, `failed` | The element showed the content, showed a contract refusal, or its render failed. |
 | `validation` | `valid`, `invalid`, `failed` | The operation passed its check, returned a refusal, or failed during the check. |
 | `action` | `pending`, `stalled`, `blocked`, `canceled`, `failed` | A request waits for a receipt, waits beyond its receipt time, was held before dispatch, was canceled, or failed to send. None of these codes proves a successful action. |
-| `receipt` | `done`, `refused`, `ignored`, `absent` | A matched authoritative receipt has `ok: true` or `ok: false`, an invalid or late receipt has no effect, or no receipt came back in the wait time. |
+| `receipt` | `done`, `refused`, `stale`, `ignored`, `absent` | A matched authoritative receipt shows Done or Not done. A positive receipt confirms an earlier draft but the current draft stays open. An invalid or late receipt has no effect, or no receipt came back in the wait time. |
 | `update` | `applied`, `deferred`, `stale`, `refused`, `failed` | An update applies, waits for a pending receipt, is older than the current update, is refused, or fails. |
 | `interaction` | `base`, `proposed`, `changed`, `invalid`, `pending`, `stalled`, `refused`, `stale`, `base-changed`, `canceled`, `blocked` | A field shows its closed state, the separate base mark changes, or a person cancels or cannot make an interaction. |
 
-The action remains pending without an authoritative receipt. A positive check of a receipt shape or a dispatch without an exception gives no `receipt/done` record. A direct local refusal before dispatch gives `action/blocked`. A matched negative receipt gives `receipt/refused`. A receipt that arrives after cancel or has a wrong key or ID gives `receipt/ignored`. A missing receipt gives `receipt/absent` when the element shows its stalled exits. A valid receipt that arrives after a wait can still give `receipt/done` or `receipt/refused`.
+The action remains pending without an authoritative receipt. A positive check of a receipt shape or a dispatch without an exception gives no `receipt/done` record. A local refusal because a request did not leave the device gives `action/blocked`. A matched negative receipt gives `receipt/refused`. A receipt that arrives after cancel or has a wrong key or ID gives `receipt/ignored`. A missing receipt gives `receipt/absent` when the element shows its stalled exits. A valid receipt that arrives after a wait can still give `receipt/done` or `receipt/refused`. When an accepted positive receipt is for an earlier draft, the action reopens and the observer gives `receipt/stale`. It gives no `receipt/done` for the current draft.
+
+The dispatch observation checks that its same try is still waiting after the dispatch and the microtasks that the dispatch scheduled. A local refusal during those steps gives no `action/pending` for that try. If an immediate receipt already settled the try, the receipt record gives its outcome. The action duration includes this pending check.
 
 ## Limits
 
-Each observer has a buffer of 64 records, one delivery microtask at a time, and no persistent record store. A full buffer drops subsequent records until delivery. Removal or replacement drops undelivered records. A record started before removal or replacement cannot go to the new observer. A lookup inspects at most 128 ancestors. A missing callback or a clock failure gives no record. No operation waits for the callback or its promise. A host selects its own retention policy for delivered records.
+Each observer has a buffer of 64 records, one delivery microtask at a time, and no persistent record store. There are at most 64 deferred dispatch checks and one microtask for those checks per observer. Each deferred check ends on that microtask or is discarded on removal or replacement. A full buffer drops subsequent records until delivery. Removal or replacement drops undelivered records. A record started before removal or replacement cannot go to the new observer. A lookup inspects at most 128 ancestors. A missing callback or a clock failure gives no record. No operation waits for the callback or its promise. A host selects its own retention policy for delivered records.
 
 The duration measures the local operation. A host measures the full UI workload independently for the overhead comparison. A callback has no authority to admit an action, acknowledge a receipt or change the displayed state.
+
+The release distribution is at the published tag. A normal source change does not keep distribution files in the development tree, as [decision 0015](../decisions/0015-one-file.md#release-location) specifies.

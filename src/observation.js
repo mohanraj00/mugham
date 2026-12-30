@@ -3,7 +3,7 @@ const CODES = Object.freeze({
   render: Object.freeze(['rendered', 'refused', 'failed']),
   validation: Object.freeze(['valid', 'invalid', 'failed']),
   action: Object.freeze(['pending', 'stalled', 'blocked', 'canceled', 'failed']),
-  receipt: Object.freeze(['done', 'refused', 'ignored', 'absent']),
+  receipt: Object.freeze(['done', 'refused', 'stale', 'ignored', 'absent']),
   update: Object.freeze(['applied', 'deferred', 'stale', 'refused', 'failed']),
   interaction: Object.freeze(['base', 'proposed', 'changed', 'invalid', 'pending', 'stalled', 'refused', 'stale', 'base-changed', 'canceled', 'blocked']),
 });
@@ -19,6 +19,7 @@ let delivering = false;
 function retire(binding) {
   binding.active = false;
   binding.records = [];
+  binding.dispatchChecks = [];
 }
 
 // Install the observer on a root. The stop function affects this registration only.
@@ -27,7 +28,7 @@ export function observeUI(root, observer) {
   const old = bindings.get(root);
   if (old) retire(old);
   else count += 1;
-  const binding = { observer, active: true, records: [], scheduled: false };
+  const binding = { observer, active: true, records: [], scheduled: false, dispatchChecks: [], dispatchScheduled: false };
   bindings.set(root, binding);
   return () => {
     if (bindings.get(root) !== binding) return;
@@ -88,6 +89,34 @@ function add(binding, record) {
   }
 }
 
+function checkDispatches(binding) {
+  binding.dispatchScheduled = false;
+  const checks = binding.dispatchChecks;
+  binding.dispatchChecks = [];
+  if (!binding.active) return;
+  for (const { finish, waiting } of checks) {
+    if (!binding.active) break;
+    try {
+      if (waiting()) finish('pending');
+    } catch {
+      // A failed observation check has no effect on the action.
+    }
+  }
+}
+
+function afterDispatch(binding, finish, waiting) {
+  if (!binding.active || delivering || binding.dispatchChecks.length >= MAX_RECORDS) return;
+  binding.dispatchChecks.push({ finish, waiting });
+  if (binding.dispatchScheduled) return;
+  binding.dispatchScheduled = true;
+  try {
+    queueMicrotask(() => checkDispatches(binding));
+  } catch {
+    binding.dispatchScheduled = false;
+    binding.dispatchChecks = [];
+  }
+}
+
 // The operation calls the returned function one time, with a closed result code. No callback runs here.
 // With no observer, the operation does not read the clock or allocate a record.
 export function beginUIObservation(place, phase) {
@@ -98,7 +127,7 @@ export function beginUIObservation(place, phase) {
     const start = performance.now();
     if (!Number.isFinite(start)) return undefined;
     let finished = false;
-    return (code) => {
+    const finish = (code) => {
       if (finished) return;
       finished = true;
       if (!binding.active || !CODES[phase].includes(code)) return;
@@ -110,6 +139,8 @@ export function beginUIObservation(place, phase) {
         // A clock or observation failure cannot alter the operation.
       }
     };
+    if (phase === 'action') finish.afterDispatch = (waiting) => afterDispatch(binding, finish, waiting);
+    return finish;
   } catch {
     return undefined;
   }

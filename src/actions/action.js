@@ -447,6 +447,11 @@ export class ActionState {
     return this.#state === 'pending' && this.#request ? this.#request.key : '';
   }
 
+  // A dispatch observation names the current try only while the action still waits for its receipt.
+  isWaitingFor(request) {
+    return this.#state === 'pending' && this.#request === request && this.#wait !== 'stalled';
+  }
+
   // The reference of the last receipt, for example a record id. The element shows it only as text.
   get reference() {
     return this.#reference;

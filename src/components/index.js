@@ -246,13 +246,14 @@ class ActionElement extends MuElement {
     const local = isLocalActionRefusal(value);
     const observation = beginUIObservation(this, local ? 'action' : 'receipt');
     const accepted = this.#action.receipt(value);
-    if (local) {
-      if (accepted) observation?.('blocked');
-    } else observation?.(!accepted ? 'ignored' : this.#action.state === 'done' ? 'done' : 'refused');
     // A receipt confirms only the values of its request. If the data changed after the request, the
     // element does not show done. It asks for a new request.
-    if (accepted && this.#action.state === 'done' && this.stale()) this.#action.reopen(TEXTS['action.saved_before_edit']);
+    const stale = accepted && this.#action.state === 'done' && this.stale();
+    if (stale) this.#action.reopen(TEXTS['action.saved_before_edit']);
     if (accepted) this.#update();
+    if (local) {
+      if (accepted) observation?.('blocked');
+    } else observation?.(!accepted ? 'ignored' : stale ? 'stale' : this.#action.state === 'done' ? 'done' : 'refused');
     return accepted;
   }
 

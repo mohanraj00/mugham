@@ -64,7 +64,7 @@ test('only fixed phase and code pairs pass, with no extra data or markers', asyn
     ['render', 'rendered'], ['render', 'refused'], ['render', 'failed'],
     ['validation', 'valid'], ['validation', 'invalid'], ['validation', 'failed'],
     ['action', 'pending'], ['action', 'stalled'], ['action', 'blocked'], ['action', 'canceled'], ['action', 'failed'],
-    ['receipt', 'done'], ['receipt', 'refused'], ['receipt', 'ignored'], ['receipt', 'absent'],
+    ['receipt', 'done'], ['receipt', 'refused'], ['receipt', 'stale'], ['receipt', 'ignored'], ['receipt', 'absent'],
     ['update', 'applied'], ['update', 'deferred'], ['update', 'stale'], ['update', 'refused'], ['update', 'failed'],
     ['interaction', 'base'], ['interaction', 'proposed'], ['interaction', 'changed'], ['interaction', 'invalid'],
     ['interaction', 'pending'], ['interaction', 'stalled'], ['interaction', 'refused'], ['interaction', 'stale'],
@@ -103,6 +103,36 @@ test('delivery has a fixed buffer and does not observe its synchronous callback'
   assert.deepEqual(batches.map((batch) => batch.length), [64, 1]);
   assert.deepEqual(reentered, [undefined, undefined]);
   stop();
+});
+
+test('deferred pending checks are bounded and cannot affect the next check', async () => {
+  const root = {};
+  const output = [];
+  let checked = 0;
+  const stop = observeUI(root, (batch) => output.push(...batch));
+  for (let i = 0; i < 80; i += 1) {
+    beginUIObservation(root, 'action').afterDispatch(() => {
+      checked += 1;
+      return true;
+    });
+  }
+  await tick();
+  await tick();
+  assert.equal(checked, 64);
+  assert.equal(output.length, 64);
+  assert.ok(output.every(({ phase, code }) => phase === 'action' && code === 'pending'));
+  beginUIObservation(root, 'action').afterDispatch(() => { throw new Error(MARKER); });
+  beginUIObservation(root, 'action').afterDispatch(() => false);
+  beginUIObservation(root, 'action').afterDispatch(() => true);
+  await tick();
+  await tick();
+  assert.equal(output.length, 65);
+  beginUIObservation(root, 'action').afterDispatch(() => { checked += 1; return true; });
+  stop();
+  await tick();
+  await tick();
+  assert.equal(checked, 64);
+  assert.equal(output.length, 65);
 });
 
 test('a failed callback does not affect an operation or later delivery', async () => {

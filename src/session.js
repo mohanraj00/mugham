@@ -87,11 +87,12 @@ export function sendAction(element, event) {
   try {
     starts.set(event.detail, sessionToken(element));
     element.dispatchEvent(event);
-    observation?.('pending');
   } catch (error) {
     observation?.('failed');
     throw error;
   }
+  // A local refusal can run during dispatch or in its microtask. It must not report a pending try.
+  observation?.afterDispatch(() => element.action?.isWaitingFor?.(event.detail));
 }
 
 // False if the session of a request changed or ended after its start, for example in a listener, or does not agree with read.
