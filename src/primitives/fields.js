@@ -386,7 +386,8 @@ export class FieldElement extends MuElement {
     this.#editedAt = null;
     this.#shown = false;
     this.#problem = el('span', { id: id + '-problem', class: 'error', part: 'problem' });
-    this.#fieldStateText = el('span', { id: id + '-field-state', hidden: true });
+    this.#fieldStateText = el('span', { id: id + '-field-state' });
+    this.#fieldStateText.hidden = true;
     const { node, targets, labelled, descriptionIds = [] } = this.control(data, id);
     this.#described = [data.explanation ? id + '-explanation' : '', ...descriptionIds, data.hint ? id + '-hint' : '', data.error ? id + '-error' : ''].filter(Boolean);
     this.#targets = targets;

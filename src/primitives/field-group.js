@@ -276,12 +276,14 @@ export class MuFieldGroup extends MuElement {
     }
     this.#list.append(...this.#items.map((item) => item.node));
     this.#number();
+    const fieldStateText = el('span', { id: 'group-field-state' });
+    fieldStateText.hidden = true;
     return [el('fieldset', { class: this.compact ? 'group compact' : 'group', 'aria-describedby': data.explanation ? 'group-explanation' : null },
       el('legend', { class: 'label', part: 'label' }, data.label),
       data.explanation ? explain(data.explanation, 'group-explanation', this.compact) : null,
       data.hint ? el('span', { class: 'hint' }, data.hint) : null,
       data.error ? el('span', { class: 'error' }, data.error) : null,
-      this.#list, this.#add, this.#problem, this.#status, el('span', { id: 'group-field-state', hidden: true }))];
+      this.#list, this.#add, this.#problem, this.#status, fieldStateText)];
   }
 
   #fieldsOf(item) {
