@@ -132,3 +132,35 @@ test('a receipt list without an authoritative submitted field snapshot stays una
   assert.equal(action.receipt({ id: request.id, ok: true }), true);
   assert.equal(action.state, 'done');
 });
+
+
+test('the field snapshot uses the catalog limit without blocking a lower-level action', () => {
+  const short = 'a'.repeat(40);
+  const long = 'a'.repeat(41);
+  const cases = [
+    { scope: 'form', editable: { [short]: 'Short', [long]: 'Long' }, shortValues: { [short]: 1 },
+      longValues: { [short]: 1, [long]: 2 }, field: short },
+    { scope: 'grid', editable: { row: 'Row', column: 'Column', value: 'Value' },
+      shortValues: { row: 'row-1', column: short, value: 1 }, longValues: { row: 'row-1', column: long, value: 1 },
+      field: { row: 'row-1', column: short } },
+    { scope: 'grid', editable: { row: 'Row', column: 'Column', value: 'Value' },
+      shortValues: { row: short, column: 'count', value: 1 }, longValues: { row: long, column: 'count', value: 1 },
+      field: { row: short, column: 'count' } },
+  ];
+  for (const { scope, editable, shortValues, longValues, field } of cases) {
+    const action = new ActionState();
+    assert.deepEqual(action.bind({ tool: 'library.save', editable }), []);
+    const addressed = action.start(shortValues, false, undefined, scope);
+    assert.ok(addressed);
+    assert.equal(action.receipt({ id: addressed.id, ok: false, fields: [reason(field)] }), true);
+    const ordinary = action.start(longValues, false, undefined, scope);
+    assert.ok(ordinary);
+    assert.deepEqual(ordinary.arguments, longValues);
+    const fieldReceipt = { id: ordinary.id, ok: false, fields: [reason(field)] };
+    assert.equal(receiptOf(fieldReceipt, ordinary), null);
+    assert.equal(action.receipt(fieldReceipt), false);
+    assert.equal(action.state, 'pending');
+    assert.equal(action.receipt({ id: ordinary.id, ok: true }), true);
+    assert.equal(action.state, 'done');
+  }
+});

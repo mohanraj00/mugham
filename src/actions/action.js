@@ -637,7 +637,9 @@ export class ActionState {
       arguments: Object.freeze({ ...values, ...this.#binding.arguments }), ...(typed ? { edits: checked } : {}) });
     const addresses = fieldScope === 'form' ? Object.keys(values)
       : fieldScope === 'grid' ? [{ row: values.row, column: values.column }] : [];
-    if (!bindReceiptFields(request, addresses)) return null;
+    // A lower-level binding can have values outside the mounted field address contract.
+    // Such a request can still use the ordinary receipt rules, with no trusted field snapshot.
+    bindReceiptFields(request, addresses);
     this.#clear();
     this.#request = request;
     this.#ids.add(this.#request.id);

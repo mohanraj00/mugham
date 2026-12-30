@@ -11,6 +11,8 @@ The receipt of a pending request can give an optional `fields` list when `ok` is
 
 Each entry has these three keys. A grid address has exactly `row` and `column`. The kit compares the two values separately. It does not join them with a separator that a key can contain.
 
+The form name and each grid key have the catalog's short text limit of 40 characters. The lower-level action binding can accept a longer name or key. Such a request keeps the ordinary receipt rules with no field snapshot. A receipt with a field list still requires a complete trusted snapshot.
+
 The allowed addresses come from the submitted editable fields that the person saw. The form uses the names of the fields it sent. The grid uses its sent row and column. A fixed argument, an unsent field, another grid cell and a later edit do not add an address to that request.
 
 An invalid list, an unknown address, a repeated address or a list on a positive receipt causes the receipt to be refused in full. The action keeps its pending state. A receipt without `fields` has the current behavior. The validator in `src/field-refusals.js` copies a valid list and freezes its entries. It gives `undefined` for an omitted list and `null` for a refused list. The direct action path checks the list with the sent addresses and the existing receipt match. A retry keeps the same address snapshot. The action state exposes the checked list as `fieldRefusals`. A receipt with a list and no trusted snapshot is refused. The draft queue snapshot persists in the proposed record version 3. The field display integration is pending.

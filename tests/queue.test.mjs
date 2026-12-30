@@ -484,6 +484,29 @@ test('a persisted grid field receipt must match the exact sent cell', async () =
   after.close();
 });
 
+test('a lower-level form name outside the field address limit keeps the ordinary queue record', async () => {
+  const field = 'a'.repeat(41);
+  const action = new ActionState();
+  assert.deepEqual(action.bind({ tool: 'library.save', editable: { [field]: 'Label' } }), []);
+  const request = action.start({ [field]: 1 }, false, undefined, 'form');
+  assert.ok(request);
+  const net = device();
+  net.online = false;
+  const queue = await net.open();
+  const outcome = queue.perform(request);
+  await until(() => queue.entries.length === 1, 'the ordinary record');
+  await queue.flush();
+  const [record] = await net.store.all();
+  assert.equal(record.version, 1);
+  assert.equal(Object.hasOwn(record, 'sent_fields'), false);
+  assert.equal(net.sent.length, 0);
+  net.go(true);
+  assert.equal((await outcome).ok, true);
+  assert.deepEqual(net.sent[0].arguments, request.arguments);
+  assert.equal(net.sent.length, 1);
+  queue.close();
+});
+
 test('a version 3 typed form without a field refusal keeps the ordinary positive receipt', async () => {
   const action = new ActionState();
   action.bind({ tool: 'library.save', editable: { insured: 'Insurance' }, unknown: { insured: 'I do not know' } });
