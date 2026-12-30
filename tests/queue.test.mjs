@@ -434,12 +434,15 @@ test('a form receipt uses its persisted submitted field list after restart', asy
   before.close();
 
   const after = await net.open();
+  await after.flush();
+  assert.equal(net.sent.length, 0);
   net.go(true);
   await until(() => after.entries[0]?.state === 'stalled', 'the unknown field is refused');
+  assert.equal(net.sent.length, 1);
   assert.equal(after.entries[0].fields, undefined);
   assert.equal(net.sent[0].key, request.key);
   assert.equal(Object.hasOwn(net.sent[0], 'sent_fields'), false);
-  after.retry(request.key);
+  assert.equal(after.retry(request.key), true);
   await until(() => after.entries[0]?.state === 'rejected', 'the matching receipt');
   assert.deepEqual(after.entries[0].fields, fields);
   assert.ok(Object.isFrozen(after.entries[0].fields) && after.entries[0].fields.every(Object.isFrozen));
@@ -469,9 +472,12 @@ test('a persisted grid field receipt must match the exact sent cell', async () =
   assert.deepEqual((await net.store.all())[0].sent_fields, [fields[0].field]);
   before.close();
   const after = await net.open();
+  await after.flush();
+  assert.equal(net.sent.length, 0);
   net.go(true);
   await until(() => after.entries[0]?.state === 'stalled', 'the other cell is refused');
-  after.retry(request.key);
+  assert.equal(net.sent.length, 1);
+  assert.equal(after.retry(request.key), true);
   await until(() => after.entries[0]?.state === 'rejected', 'the exact cell is refused');
   assert.deepEqual(after.entries[0].fields, fields);
   assert.equal(net.sent.length, 2);
