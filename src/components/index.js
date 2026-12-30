@@ -1412,7 +1412,7 @@ export class MuEditableForm extends ActionElement {
     }
     /* A compact form has a thin line between two questions in place of a box and a gap. */
     .question { padding-block: var(--mu-space-2); }
-    .question + .question { border-block-start: 1px solid var(--mu-color-border); }
+    .question + .question { border-block-start: 1px solid ${EDGE}; }
     .question > :is(mu-choice-field, mu-yes-no-field) { max-inline-size: none; }
     .field-error { display: block; color: var(--mu-color-danger); overflow-wrap: anywhere; }
     /* An empty confirm area and an empty error take no space, so the card ends below the save row.

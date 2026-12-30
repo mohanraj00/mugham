@@ -95,7 +95,8 @@ export const COMPACT_CSS = sheet(`
   .joined [part="choice"]:first-child { border-radius: 0; border-start-start-radius: var(--mu-radius-1); border-end-start-radius: var(--mu-radius-1); }
   .joined [part="choice"]:last-child { border-radius: 0; border-start-end-radius: var(--mu-radius-1); border-end-end-radius: var(--mu-radius-1); }
   .question.inline { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--mu-space-2); align-items: center; }
-  .inline > .answer { grid-column: 2; grid-row: 1 / span 2; }
+  .inline > .answer { grid-column: 2; grid-row: 1; }
+  .inline:has(> .explanation, > div > details) > .answer { grid-row: 1 / span 2; }
   /* The selected choice has its radio mark, a stronger border and a background, so it is clear without color. */
   [part="choice"]:has(:checked) { position: relative; z-index: 1; border-color: var(--mu-color-accent); box-shadow: inset 0 0 0 1px var(--mu-color-accent);
     background: color-mix(in srgb, var(--mu-color-accent) 10%, var(--mu-color-surface)); }
