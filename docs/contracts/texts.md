@@ -144,6 +144,12 @@ A control can have a key for its label and a key with the end `_name` for its ac
 | `field.start_date` | `Start date` |
 | `field.start_exists` | `Give a start date that exists.` |
 | `field.start_outside` | `The start date is outside the range.` |
+| `field.state_base` | `Base value` |
+| `field.state_base_changed` | `Base changed` |
+| `field.state_invalid` | `Invalid` |
+| `field.state_now` | `Now {value}` |
+| `field.state_proposed` | `Not confirmed` |
+| `field.state_stale` | `Not current` |
 | `field.time` | `Give a time that exists, as HH:MM.` |
 | `field.time_max` | `Give a time at or before {high}.` |
 | `field.time_min` | `Give a time at or after {low}.` |
