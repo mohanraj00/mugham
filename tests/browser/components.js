@@ -2073,23 +2073,30 @@ check('observer: a malformed fill shows refusal and only fixed observations', in
     blocked.remove();
   }
   observationRecords.length = 0;
-  const staleObserved = kitMount('editable-form', FORM, { parent: observationHost,
+  const staleObserved = kitMount('editable-form', FORM, { parent: observationHost, actor: AUTHOR,
     action: { tool: 'library.update_loan', label: 'Save', title: 'Loan details', editable: EDITABLE } });
   const staleRequests = [];
   staleObserved.addEventListener('mu-action', (event) => staleRequests.push(event.detail));
-  const staleInput = staleObserved.shadowRoot.querySelector('mu-field').shadowRoot.querySelector('input');
-  typeIn(staleInput, 'C-2');
-  staleObserved.shadowRoot.querySelector('form').requestSubmit();
-  await observationTick();
-  check('observer: a form waits before a matching receipt', staleObserved.dataset.state === 'pending'
-    && staleRequests.length === 1 && hasObservation('action', 'pending') && !hasObservation('receipt', 'done'));
-  typeIn(staleInput, 'C-3');
-  staleObserved.receipt({ id: staleRequests[0].id, ok: true, reference: 'synthetic-marker-previous-edit' });
-  await observationTick();
-  check('observer: receipt for an earlier edit leaves the new draft open', staleObserved.dataset.state === 'default'
-    && staleInput.value === 'C-3' && staleObserved.shadowRoot.querySelector('[part="status"]').textContent.includes('Save again')
-    && hasObservation('receipt', 'stale') && !hasObservation('receipt', 'done')
-    && !JSON.stringify(observationRecords).includes('synthetic-marker'));
+  const staleInput = staleObserved.shadowRoot.querySelector('mu-field')?.shadowRoot?.querySelector('input');
+  const staleForm = staleObserved.shadowRoot.querySelector('form');
+  if (staleInput && staleForm) {
+    typeIn(staleInput, 'C-2');
+    staleForm.requestSubmit();
+    await observationTick();
+    check('observer: a form waits before a matching receipt', staleObserved.dataset.state === 'pending'
+      && staleRequests.length === 1 && hasObservation('action', 'pending') && !hasObservation('receipt', 'done'));
+    typeIn(staleInput, 'C-3');
+    if (staleRequests[0]) staleObserved.receipt({ id: staleRequests[0].id, ok: true, reference: 'synthetic-marker-previous-edit' });
+    await observationTick();
+    check('observer: receipt for an earlier edit leaves the new draft open', staleObserved.dataset.state === 'default'
+      && staleInput.value === 'C-3' && staleObserved.shadowRoot.querySelector('[part="status"]')?.textContent.includes('Save again')
+      && hasObservation('receipt', 'stale') && !hasObservation('receipt', 'done')
+      && !JSON.stringify(observationRecords).includes('synthetic-marker'));
+  } else {
+    const reason = staleObserved.shadowRoot.textContent;
+    check('observer: a form waits before a matching receipt', false, reason);
+    check('observer: receipt for an earlier edit leaves the new draft open', false, reason);
+  }
 }
 stopObservation();
 observationHost.remove();
