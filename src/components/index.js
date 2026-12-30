@@ -1,12 +1,14 @@
 // The catalog components: card, action button, editable form, form card, card grid, citation and excerpt.
 import { MuElement } from '../primitives/base.js';
-import { COMPACT, DRAFT, FIELD_STATE_DESCRIPTION, FieldElement } from '../primitives/fields.js';
+import { COMPACT, DRAFT, FieldElement } from '../primitives/fields.js';
 import { APPROVAL_MARK_CSS, approvalMark, badgeLabel } from '../primitives/badge.js';
 import { ReadMoreElement, READ_MORE_CSS } from '../primitives/read-more.js';
 import { define as definePrimitives, FIELDS } from '../primitives/index.js';
 import { ActionState, BINDING_KEYS, bindingErrors, copyActionValue, isActionValue, isEditType } from '../actions/action.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
-import { fieldState, fieldStateKey, pageFieldState } from './field-state.js';
+import { fieldState, fieldStateKey, localFieldState, pageFieldState } from './field-state.js';
+import { FIELD_STATE_DESCRIPTION } from '../primitives/fields.js';
+import { lineText, richLines } from '../primitives/rich-text-field-edit.js';
 import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, EDGE, FLOATING_TOOLTIP_CSS, LIFT, authorLine, authorType, between, compactControls, controlIcon,
   textDisplayOf, textNodes, el, floatingTooltip, icon, inText, setDisclosure, setText, sheet } from '../render/dom.js';
 import { ACTION_RESULT_CSS, REFERENCE_CSS, showReference } from './receipt.js';
@@ -1421,6 +1423,52 @@ function answerText(component, value, data, unknown) {
   return String(value);
 }
 
+// The same field contract checks the base value that the page gives with a mark.
+function fieldBaseData(field, element, value) {
+  if (element.dataOf) return element.dataOf(field.data, value);
+  if (field.component === 'field-group') {
+    if (value?.kind !== 'group' || value.items.length < field.data.minimum || value.items.length > field.data.maximum) return null;
+    const items = [];
+    for (const item of value.items) {
+      if (Object.keys(item.fields).length !== field.data.fields.length) return null;
+      const fields = [];
+      for (const member of field.data.fields) {
+        if (!Object.hasOwn(item.fields, member.data.name)) return null;
+        const data = fieldBaseData(member, FIELDS[member.component][1], item.fields[member.data.name]);
+        if (!data) return null;
+        fields.push({ ...member, data });
+      }
+      items.push({ component: 'group-item', version: CONTRACTS['group-item'].version, data: { id: item.id, fields } });
+    }
+    return { ...field.data, items };
+  }
+  const data = { ...field.data };
+  if (value === '') delete data.value;
+  else data.value = value;
+  return data;
+}
+
+function markedBaseValue(field, element, value) {
+  if (!isActionValue(value)) throw new TypeError('mark: the base value is invalid');
+  const copy = copyActionValue(value);
+  const data = fieldBaseData(field, element, copy);
+  if (!data || fillErrors({ ...field, data }, CONTRACTS).length || element.rules?.(data)?.length) {
+    throw new TypeError('mark: the base value is invalid');
+  }
+  return copy;
+}
+
+function markedBaseText(field, element, value, unknown, unknownMembers = {}) {
+  if (element.textOf) return element.textOf(value, field.data, unknown);
+  if (field.component === 'rich-text-field') return (value && richLines(value).map(lineText).join('\n')) || t('question.none');
+  if (field.component === 'field-group') {
+    return value.items.map((item) => field.data.fields.map((member) => member.data.label + ': '
+      + answerText(member.component, item.fields[member.data.name], member.data, unknownMembers[member.data.name] ?? unknown)).join(', ')).join('\n')
+      || t('question.none');
+  }
+  return answerText(field.component, value, field.data, unknown);
+}
+
 // The state of a question for the thread: open, pending, answered or skipped. Null for a form with no question.
 export const QUESTION_STATE = Symbol('state of a question');
 // Moves the focus to the open question, or to the control that changes the answer.
@@ -1461,6 +1509,9 @@ export class MuEditableForm extends ActionElement {
     .ask [hidden] { display: none; }
     .ask .short { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
     .field-error { display: block; color: var(--mu-color-danger); overflow-wrap: anywhere; }
+    .field-mark { font: var(--mu-type-caption); font-weight: var(--mu-type-weight-strong); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .field-mark[hidden] { display: none; }
+    .field-announcement { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
     /* An empty confirm area and an empty error take no space, so the card ends below the save row.
        The empty error stays in the accessibility tree, because it is a live region. */
     .confirm-area:empty { display: none; }
@@ -1471,6 +1522,8 @@ export class MuEditableForm extends ActionElement {
   static observedAttributes = [CONTROL_DISPLAY];
   #fields = [];
   #sent = null;
+  #sentValues = null;
+  #fieldAnnouncement = null;
   #error = null;
   #controls = null;
   #submitButton = null;
@@ -1519,7 +1572,14 @@ export class MuEditableForm extends ActionElement {
   }
 
   rebound() {
+    this.#sentValues = null;
+    for (const field of this.#fields) {
+      field.pageState = 'base';
+      field.baseChanged = undefined;
+      field.refusal = null;
+    }
     super.rebound();
+    this.#paintFields();
     this.#showSubmit();
     if (this.#question) this.#saved = this.#stated();
   }
@@ -1631,12 +1691,111 @@ export class MuEditableForm extends ActionElement {
   }
 
   #showError(message, node, method) {
+    const field = this.#fields.find((item) => item.node === node);
+    if (field) {
+      field.reason = message;
+      this.#paintField(field);
+    }
     this.#error.textContent = '';
     if (method && typeof node[method] === 'function') node[method]();
     else {
       setText(this.#error, message);
       node?.focus();
     }
+  }
+
+  // The page marks a field of this form. The page cannot set a person's draft or a receipt state.
+  mark(name, state, newValue) {
+    pageFieldState(state);
+    const field = this.fill && this.#fields.find((item) => item.data.name === name);
+    if (!field || !fieldEnabled(field) || field.data.read_only) throw new TypeError('mark: the name must be an editable field');
+    const before = field.description;
+    if (state === 'base-changed') {
+      if (sameFieldValue(field.baseValue, field.node.value)) throw new TypeError('mark: base-changed needs a draft');
+      field.baseChanged = markedBaseValue(field.fill, field.node.constructor, newValue);
+    } else if (newValue !== undefined) {
+      throw new TypeError('mark: only base-changed takes a new value');
+    } else {
+      field.pageState = state;
+      if (state === 'base') field.baseChanged = undefined;
+    }
+    this.#paintField(field);
+    if (field.description !== before) setText(this.#fieldAnnouncement, field.data.label, '. ',
+      field.description || t('field.state_base'));
+  }
+
+  #paintField(field) {
+    if (!this.fill || !fieldEnabled(field) || field.data.read_only) return;
+    const { node, data, stateMarker, baseMarker } = field;
+    const value = node.value;
+    const draft = !sameFieldValue(value, field.baseValue);
+    const pending = this.action.state === 'pending' && this.#sentValues && Object.hasOwn(this.#sentValues, data.name)
+      && sameFieldValue(this.#sentValues[data.name], value);
+    const invalid = field.reason || (field.touched && node.validationMessage);
+    const local = localFieldState({ pending, stalled: this.action.wait === 'stalled', invalid,
+      refused: field.refusal !== null, draft });
+    const pageState = this.#question && this.#proposal ? 'proposed' : field.pageState;
+    const state = fieldState(local, pageState);
+    const key = fieldStateKey[state];
+    const label = key ? t(key) : '';
+    const reason = state === 'invalid' ? invalid : state === 'stalled' ? t('action.no_receipt')
+      : state === 'refused' ? field.refusal : '';
+    const base = field.baseChanged === undefined ? '' : t('field.state_now', { value: markedBaseText(field.fill, node.constructor,
+      field.baseChanged, node.unknownLabel || t('field.unknown'), node.unknownLabels) });
+    const baseLabel = base ? t('field.state_base_changed') : '';
+    const description = [label, reason, baseLabel, base].filter(Boolean).join(' ');
+    node.dataset.fieldState = state;
+    field.description = description;
+    if (description) node.setAttribute('aria-description', description);
+    else node.removeAttribute('aria-description');
+    node[FIELD_STATE_DESCRIPTION]?.(description);
+    stateMarker.hidden = !label || Boolean(this.#question && state === 'pending');
+    setText(stateMarker, label, ...(reason ? [': ', reason] : []));
+    baseMarker.hidden = !baseLabel;
+    setText(baseMarker, baseLabel, baseLabel ? ' ' : '', base);
+    if (this.#question) {
+      const change = this.#question.change;
+      const ids = ['question-answer', 'question-state'];
+      if (label) ids.push('question-field-state');
+      if (baseLabel) ids.push('question-base-changed');
+      change.setAttribute('aria-describedby', ids.join(' '));
+      if (description) change.setAttribute('aria-description', description);
+      else change.removeAttribute('aria-description');
+    }
+  }
+
+  #paintFields() {
+    for (const field of this.#fields) this.#paintField(field);
+  }
+
+  receipt(value) {
+    const sent = this.#sentValues;
+    const accepted = super.receipt(value);
+    if (!accepted) return false;
+    this.#sentValues = null;
+    if (sent) for (const field of this.#fields) {
+      if (!Object.hasOwn(sent, field.data.name)) continue;
+      const acknowledged = sent[field.data.name];
+      const current = sameFieldValue(field.node.value, acknowledged);
+      if (this.action.state === 'error') {
+        if (current) field.refusal = this.action.outcome;
+      } else {
+        field.baseValue = acknowledged;
+        if (current) {
+          field.pageState = 'base';
+          field.baseChanged = undefined;
+          field.refusal = null;
+          field.reason = '';
+          field.touched = false;
+        }
+      }
+    }
+    this.#paintFields();
+    return true;
+  }
+
+  canceled() {
+    this.#sentValues = null;
   }
 
   // A proposed answer to the question: { value, actor }, or null. Only page code gives it. The element shows it in its own
@@ -1698,7 +1857,10 @@ export class MuEditableForm extends ActionElement {
 
   // The line shows after a request, after a good receipt and after a skip. An open question shows its controls.
   updated(state, words, message) {
-    if (!this.#question) return;
+    if (!this.#question) {
+      this.#paintFields();
+      return;
+    }
     if (state === 'pending') {
       this.#editing = false;
       this.#skipped = false;
@@ -1750,6 +1912,7 @@ export class MuEditableForm extends ActionElement {
     setText(parts.value, proposal ? this.#answerText(proposal.value) : '');
     // The control with the focus can go. Then the focus moves to the control that takes its place.
     if (active && [parts.line, parts.skip, parts.choices, ...parts.open].some((node) => node.hidden && node.contains(active))) this[FOCUS_QUESTION]();
+    this.#paintFields();
   }
 
   #edited(event) {
@@ -1841,7 +2004,10 @@ export class MuEditableForm extends ActionElement {
     // The row holds the save button and its tooltip.
     row.prepend(line);
     row.append(skip, all, result);
-    return [about, node, proposal, row];
+    const { stateMarker, baseMarker } = this.#fields[0];
+    stateMarker.id = 'question-field-state';
+    baseMarker.id = 'question-base-changed';
+    return [about, node, stateMarker, baseMarker, proposal, row];
   }
 
   #submit() {
@@ -1886,7 +2052,10 @@ export class MuEditableForm extends ActionElement {
       // A repeated group gives its own edits. A changed field of a saved item needs its edit type.
       if (typeof node.groupEdits === 'function') {
         if (node.needType()) {
-          setText(this.#error, t('form.choose_type'));
+          const field = this.#fields.find((item) => item.node === node);
+          field.reason = t('form.choose_type');
+          this.#paintField(field);
+          setText(this.#error, field.reason);
           return;
         }
         edits.push(...node.groupEdits());
@@ -1907,12 +2076,18 @@ export class MuEditableForm extends ActionElement {
     const snapshot = this.#snapshot(values);
     this.send(values, () => {
       this.#sent = snapshot;
+      this.#sentValues = values;
+      for (const field of sent) {
+        field.refusal = null;
+        field.reason = '';
+      }
       if (this.#fields.length === 1) this.#pending = { label: this.#fields[0].data.label, text: this.#answerText(values[this.#fields[0].data.name]) };
     }, edits);
   }
 
   render(data) {
     this.#sent = null;
+    this.#sentValues = null;
     this.#fields = data.fields.map((item) => {
       const node = document.createElement(fieldTag(item.component));
       const declared = CONTRACTS[item.component].slots ?? {};
@@ -1925,7 +2100,14 @@ export class MuEditableForm extends ActionElement {
       if (groups && Object.hasOwn(groups, item.data.name)) node.unknownLabels = groups[item.data.name].unknown;
       if (data.compact || data.question) node[COMPACT] = true;
       node.fill = Object.keys(slots).length ? { ...item, slots } : item;
-      const field = { node, component: item.component, data: item.data, initial: undefined, editedAt: null };
+      const value = node.value;
+      const field = { node, fill: item, component: item.component, data: item.data, initial: undefined, editedAt: null,
+        baseValue: isActionValue(value) ? copyActionValue(value) : value, pageState: 'base', baseChanged: undefined,
+        refusal: null, touched: false, reason: '', description: '',
+        stateMarker: el('span', { class: 'field-mark', part: 'field-state' }),
+        baseMarker: el('span', { class: 'field-mark', part: 'base-changed' }) };
+      field.stateMarker.hidden = field.baseMarker.hidden = true;
+      node.dataset.fieldState = 'base';
       if (item.data.typed) {
         const value = node.value;
         field.initial = isActionValue(value) ? copyActionValue(value) : undefined;
@@ -1934,6 +2116,7 @@ export class MuEditableForm extends ActionElement {
       return field;
     });
     this.#error = el('span', { class: 'field-error', role: 'status', part: 'reason' });
+    this.#fieldAnnouncement = el('span', { class: 'field-announcement', role: 'status' });
     const status = el('span', { class: 'status', role: 'status', 'aria-live': 'polite', part: 'status' });
     const submit = el('button', { type: 'submit', part: 'button' }, data.submit_label);
     const row = el('div', { class: 'submit-row' }, submit);
@@ -1957,14 +2140,23 @@ export class MuEditableForm extends ActionElement {
     const form = el('form', { 'aria-label': data.title, part: 'form', class: data.question ? 'ask' : null },
       ...(data.question ? [provenance(this.fill.slots), ...this.#askParts(data, status, result, submit, row), area, this.#error] : [
         el('p', { class: 'title' }, data.title), provenance(this.fill.slots),
-        ...(data.compact ? [el('div', {}, ...this.#fields.map(({ node }) => el('div', { class: 'question' }, node)))]
-          : this.#fields.map(({ node }) => node)),
-        row, area, this.#error]));
+        ...(data.compact ? [el('div', {}, ...this.#fields.map(({ node, stateMarker, baseMarker }) =>
+          el('div', { class: 'question' }, node, stateMarker, baseMarker)))]
+          : this.#fields.flatMap(({ node, stateMarker, baseMarker }) => [node, stateMarker, baseMarker])),
+        row, area, this.#error]), this.#fieldAnnouncement);
     // An edit after done makes the values new, so the form can save again.
     form.addEventListener('mu-edit', (event) => {
       this.#error.textContent = '';
+      const field = this.#fields.find(({ node }) => event.target === node);
+      if (field) {
+        field.touched = true;
+        field.reason = '';
+        field.refusal = null;
+        if (sameFieldValue(field.node.value, field.baseValue)) field.baseChanged = undefined;
+      }
       this.reopen();
       this.#edited(event);
+      this.#paintFields();
     });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -2158,12 +2350,7 @@ export class MuFormCard extends ActionElement {
         throw new TypeError('mark: base-changed needs a draft and a valid base value');
       }
       const element = FIELDS[line.field.component][1];
-      const value = copyActionValue(newValue);
-      const data = element.dataOf ? element.dataOf(line.field.data, value) : { ...line.field.data, value };
-      if (!data || fillErrors({ ...line.field, data }, CONTRACTS).length || element.rules(data).length) {
-        throw new TypeError('mark: base-changed needs a draft and a valid base value');
-      }
-      line.baseChanged = value;
+      line.baseChanged = markedBaseValue(line.field, element, newValue);
     } else if (newValue !== undefined) {
       throw new TypeError('mark: only base-changed takes a new value');
     } else {
@@ -2253,8 +2440,8 @@ export class MuFormCard extends ActionElement {
     const invalid = editor && (editor.node.changed || editor.checked)
       ? editor.node.validationMessage || editor.typeReason : '';
     const pending = this.action.state === 'pending' && this.#pending && Object.hasOwn(this.#pending, name);
-    const local = pending ? (this.action.wait === 'stalled' ? 'stalled' : 'pending')
-      : invalid ? 'invalid' : line.refusal !== null && !editor?.node.changed ? 'refused' : draft ? 'changed' : 'base';
+    const local = localFieldState({ pending, stalled: this.action.wait === 'stalled', invalid,
+      refused: line.refusal !== null && !editor?.node.changed, draft });
     const state = fieldState(local, line.pageState);
     const key = fieldStateKey[state];
     const label = key ? t(key) : '';

@@ -9,6 +9,14 @@ export function pageFieldState(state) {
   return state;
 }
 
+// The local action and validation states take precedence over the saved draft.
+export function localFieldState({ pending, stalled, invalid, refused, draft }) {
+  if (pending) return stalled ? 'stalled' : 'pending';
+  if (invalid) return 'invalid';
+  if (refused) return 'refused';
+  return draft ? 'changed' : 'base';
+}
+
 export function fieldState(local = 'base', page = 'base') {
   return local === 'base' ? page : local;
 }

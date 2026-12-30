@@ -241,6 +241,7 @@ export class FieldElement extends MuElement {
   #described = [];
   #targets = [];
   #problem = null;
+  #fieldStateText = null;
   #shown = false;
   #group = null;
   #reason = null;
@@ -385,6 +386,7 @@ export class FieldElement extends MuElement {
     this.#editedAt = null;
     this.#shown = false;
     this.#problem = el('span', { id: id + '-problem', class: 'error', part: 'problem' });
+    this.#fieldStateText = el('span', { id: id + '-field-state', hidden: true });
     const { node, targets, labelled, descriptionIds = [] } = this.control(data, id);
     this.#described = [data.explanation ? id + '-explanation' : '', ...descriptionIds, data.hint ? id + '-hint' : '', data.error ? id + '-error' : ''].filter(Boolean);
     this.#targets = targets;
@@ -409,7 +411,7 @@ export class FieldElement extends MuElement {
       labelled && !placed ? explanation : null,
       data.hint ? el('span', { id: id + '-hint', class: 'hint' }, data.hint) : null,
       data.error ? el('span', { id: id + '-error', class: 'error' }, data.error) : null,
-      this.#problem,
+      this.#problem, this.#fieldStateText,
       this.#group)];
   }
 
@@ -424,7 +426,8 @@ export class FieldElement extends MuElement {
   #check() {
     const reason = this.#shown ? this.problemText() : null;
     setText(this.#problem, reason ?? '');
-    const ids = [...this.#described, ...(reason ? [this.#problem.id] : [])].join(' ');
+    const ids = [...this.#described, ...(reason ? [this.#problem.id] : []),
+      ...(this.#fieldStateText?.textContent ? [this.#fieldStateText.id] : [])].join(' ');
     const invalid = Boolean(reason) || Boolean(this.fill?.data.error);
     for (const target of this.#describedTargets()) {
       if (ids) target.setAttribute('aria-describedby', ids);
@@ -435,9 +438,17 @@ export class FieldElement extends MuElement {
   }
 
   [FIELD_STATE_DESCRIPTION](description) {
+    if (!this.#fieldStateText) return;
+    setText(this.#fieldStateText, description);
     for (const target of this.#describedTargets()) {
-      if (description) target.setAttribute('aria-description', description);
-      else target.removeAttribute('aria-description');
+      const ids = (target.getAttribute('aria-describedby') ?? '').split(' ')
+        .filter((id) => id && id !== this.#fieldStateText.id);
+      if (description) {
+        ids.push(this.#fieldStateText.id);
+        target.setAttribute('aria-description', description);
+      } else target.removeAttribute('aria-description');
+      if (ids.length) target.setAttribute('aria-describedby', ids.join(' '));
+      else target.removeAttribute('aria-describedby');
     }
   }
 

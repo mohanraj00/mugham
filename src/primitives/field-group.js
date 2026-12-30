@@ -2,7 +2,7 @@
 // edit names the item and the field, and a removal does not move the edits of the other items. The group sends one
 // value, and it gives the edits of a typed form: an addition, a change of a field and a removal.
 import { MuElement } from './base.js';
-import { COMPACT, explain, FieldElement, MuChoiceField, MuDateField, MuField, MuLongTextField, MuNumberField, MuToggleField } from './fields.js';
+import { COMPACT, explain, FIELD_STATE_DESCRIPTION, FieldElement, MuChoiceField, MuDateField, MuField, MuLongTextField, MuNumberField, MuToggleField } from './fields.js';
 import { MuSelectField } from './select-field.js';
 import { MuQuantityField, MuYesNoField } from './typed-fields.js';
 import { t } from '../locale.js';
@@ -155,6 +155,22 @@ export class MuFieldGroup extends MuElement {
     return false;
   }
 
+  [FIELD_STATE_DESCRIPTION](description) {
+    const group = this.shadowRoot.querySelector('fieldset.group');
+    const state = this.shadowRoot.getElementById('group-field-state');
+    if (state) setText(state, description);
+    if (group) {
+      const ids = (group.getAttribute('aria-describedby') ?? '').split(' ').filter((id) => id && id !== 'group-field-state');
+      if (description) {
+        ids.push('group-field-state');
+        group.setAttribute('aria-description', description);
+      } else group.removeAttribute('aria-description');
+      if (ids.length) group.setAttribute('aria-describedby', ids.join(' '));
+      else group.removeAttribute('aria-describedby');
+    }
+    for (const item of this.#items) for (const { node } of item.members) node[FIELD_STATE_DESCRIPTION]?.(description);
+  }
+
   // True if the fields of each item show the compact layout.
   get compact() {
     return this[COMPACT] === true || this.fill?.data.compact === true;
@@ -265,7 +281,7 @@ export class MuFieldGroup extends MuElement {
       data.explanation ? explain(data.explanation, 'group-explanation', this.compact) : null,
       data.hint ? el('span', { class: 'hint' }, data.hint) : null,
       data.error ? el('span', { class: 'error' }, data.error) : null,
-      this.#list, this.#add, this.#problem, this.#status)];
+      this.#list, this.#add, this.#problem, this.#status, el('span', { id: 'group-field-state', hidden: true }))];
   }
 
   #fieldsOf(item) {

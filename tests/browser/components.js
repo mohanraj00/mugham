@@ -1163,6 +1163,63 @@ function typedForm(binding = TYPED_BINDING, data = TYPED_FORM) {
     JSON.stringify(sent));
 }
 
+{
+  const { node, sent, input, radios } = typedForm();
+  const fieldNode = node.shadowRoot.querySelector('mu-field');
+  const state = () => fieldNode.dataset.fieldState;
+  const submit = () => node.shadowRoot.querySelector('form').requestSubmit();
+  const refusesMark = (...args) => {
+    try { node.mark(...args); return false; } catch (error) { return error instanceof TypeError; }
+  };
+  check('editable form field state: initial base', state() === 'base');
+  node.mark('shelf', 'proposed');
+  check('editable form field state: proposed and its description', state() === 'proposed'
+    && input.getAttribute('aria-description') === 'Not confirmed'
+    && input.getAttribute('aria-describedby').split(' ').some((id) => input.getRootNode().getElementById(id)?.textContent === 'Not confirmed'));
+  node.mark('shelf', 'stale');
+  check('editable form field state: stale preserves the shown value', state() === 'stale'
+    && input.value === 'B-14' && input.getAttribute('aria-description') === 'Not current');
+  check('editable form field state: page cannot set a receipt state', refusesMark('shelf', 'pending')
+    && refusesMark('shelf', 'unknown') && refusesMark('missing', 'stale') && state() === 'stale');
+  node.mark('shelf', 'base');
+  typeIn(input, 'C-2');
+  check('editable form field state: an edited draft is changed', state() === 'changed');
+  submit();
+  check('editable form field state: missing type is invalid with the reason', state() === 'invalid'
+    && input.getAttribute('aria-description').includes('Choose an edit type') && sent.length === 0);
+  choose(radios[0]);
+  node.mark('shelf', 'base-changed', 'D-3');
+  check('editable form field state: both values stay, with the new base description', input.value === 'C-2'
+    && input.getAttribute('aria-description').includes('Now D-3') && state() === 'changed');
+  check('editable form field state: wrong base type is refused', refusesMark('shelf', 'base-changed', 3));
+  submit();
+  check('editable form field state: pending only on a request', state() === 'pending' && sent.length === 1);
+  node.hold({ key: sent[0].key, wait: 'stalled' });
+  check('editable form field state: absent receipt remains stalled', state() === 'stalled'
+    && input.getAttribute('aria-description').includes('No receipt came back') && Boolean(node.shadowRoot.querySelector('[part="retry"]')));
+  node.receipt({ id: sent[0].id, ok: false, message: 'The shelf is closed.' });
+  check('editable form field state: refusal keeps the reason and draft', state() === 'refused'
+    && input.value === 'C-2' && input.getAttribute('aria-description').includes('The shelf is closed.'));
+  typeIn(input, 'C-3');
+  choose(radios[1]);
+  submit();
+  node.hold({ key: sent[1].key, wait: 'stalled' });
+  node.cancel(sent[1].key);
+  check('editable form field state: cancel preserves the changed field', state() === 'changed');
+  submit();
+  typeIn(input, 'C-4');
+  node.receipt({ id: sent[2].id, ok: true });
+  check('editable form field state: an earlier receipt leaves the newer draft changed', state() === 'changed' && input.value === 'C-4');
+  choose(radios[2]);
+  submit();
+  node.receipt({ id: sent[3].id, ok: true });
+  check('editable form field state: matching receipt clears the state', state() === 'base' && !input.hasAttribute('aria-description'));
+  const invalid = structuredClone(TYPED_FORM);
+  invalid.fields[0].data.state = 'proposed';
+  check('editable form field state: a model fill cannot set the field state', mount('editable-form', invalid).dataset.state === 'refused');
+  node.remove();
+}
+
 // Each edit type goes in the request with the old value, the new value, the actor id and the time.
 for (const [index, type] of ['judgment', 'correction', 'override'].entries()) {
   const { node, sent, input, radios } = typedForm();

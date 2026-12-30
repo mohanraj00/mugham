@@ -43,6 +43,7 @@ const STATE_SETS = [
     'rich_text.quote', 'rich_text.code_block', 'rich_text.strong', 'rich_text.emphasis', 'rich_text.code', 'rich_text.link'],
   ['grid.changed', 'action.pending', 'action.not_done'],
   ['grid.changed', 'action.pending', 'action.not_done', 'field.state_invalid', 'field.state_proposed', 'field.state_stale'],
+  ['form.changed', 'action.pending', 'action.not_done', 'field.state_invalid', 'field.state_proposed', 'field.state_stale'],
   ['action.pending', 'upload.uploading', 'action.done', 'action.not_done'],
   ['source.ready', 'source.stale', 'source.empty', 'source.error'],
   ['check.pending', 'check.passed', 'check.failed', 'check.unknown'],
