@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { receiptFieldRefusals } from '../src/field-refusals.js';
+import { receiptFieldRefusals } from './fixtures/field-refusals.mjs';
 
 const FORM = ['due_date', 'shelf'];
 const GRID = [{ row: 'shelf-1', column: 'count' }];

@@ -13,7 +13,7 @@ Each entry has these three keys. A grid address has exactly `row` and `column`. 
 
 The allowed addresses come from the submitted editable fields that the person saw. The form uses the names of the fields it sent. The grid uses its sent row and column. A fixed argument, an unsent field, another grid cell and a later edit do not add an address to that request.
 
-An invalid list, an unknown address, a repeated address or a list on a positive receipt causes the receipt to be refused in full. The action keeps its pending state. A receipt without `fields` has the current behavior. The fixture validator copies a valid list and freezes its entries. It gives `undefined` for an omitted list and `null` for a refused list. The pending action path must still perform its existing receipt check.
+An invalid list, an unknown address, a repeated address or a list on a positive receipt causes the receipt to be refused in full. The action keeps its pending state. A receipt without `fields` has the current behavior. The standalone validator in `tests/fixtures/field-refusals.mjs` copies a valid list and freezes its entries. It gives `undefined` for an omitted list and `null` for a refused list. The pending action path must still perform its existing receipt check. When the implementation moves into the kit, the queue example must also list its module.
 
 The field shows `Not done` and the message as text. Its accessible description includes the reason, and the first refused field in the form order gets the focus. Its code shows in technical details. A field reason applies to the sent draft. An edit after the send keeps its own state. The full form status keeps the receipt message.
 
