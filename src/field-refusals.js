@@ -32,12 +32,37 @@ function addressKey(address) {
   return typeof address === 'string' ? JSON.stringify(address) : JSON.stringify([address.row, address.column]);
 }
 
+function copyAddresses(addresses, max) {
+  if (!Array.isArray(addresses) || addresses.length > max || Reflect.ownKeys(addresses).length !== addresses.length + 1) return null;
+  const copy = [];
+  const seen = new Set();
+  for (let index = 0; index < addresses.length; index += 1) {
+    const entry = Object.getOwnPropertyDescriptor(addresses, index);
+    const address = entry && Object.hasOwn(entry, 'value') ? addressOf(entry.value) : null;
+    if (address === null || seen.has(addressKey(address))) return null;
+    seen.add(addressKey(address));
+    copy.push(address);
+  }
+  return Object.freeze(copy);
+}
+
+// A durable snapshot has the addresses of one form or one cell and must agree with the saved arguments.
+export function checkedSentFieldAddresses(addresses, args) {
+  const copy = copyAddresses(addresses, MAX_FIELDS);
+  if (!copy?.length || !isPlain(args)) return null;
+  if (typeof copy[0] === 'string') {
+    return copy.every((field) => typeof field === 'string' && Object.hasOwn(args, field)) ? copy : null;
+  }
+  const [cell] = copy;
+  return copy.length === 1 && Object.hasOwn(args, 'row') && Object.hasOwn(args, 'column') && Object.hasOwn(args, 'value')
+    && cell.row === args.row && cell.column === args.column ? copy : null;
+}
+
 // Store only addresses derived from the field values of a request. This is local kit metadata, not wire data.
 export function bindReceiptFields(request, addresses) {
-  if (!Array.isArray(addresses) || addresses.length > MAX_SENT) return false;
-  const copy = addresses.map(addressOf);
-  if (copy.includes(null) || new Set(copy.map(addressKey)).size !== copy.length) return false;
-  sentByRequest.set(request, Object.freeze(copy));
+  const copy = copyAddresses(addresses, MAX_SENT);
+  if (!copy || !isPlain(request)) return false;
+  sentByRequest.set(request, copy);
   return true;
 }
 
@@ -54,7 +79,7 @@ export function receiptFieldRefusals(receipt, sentAddresses) {
   const ok = Object.getOwnPropertyDescriptor(receipt, 'ok');
   if (!Object.hasOwn(property, 'value') || ok?.value !== false) return null;
   const list = property.value;
-  if (!Array.isArray(list) || list.length < 1 || list.length > MAX_FIELDS) return null;
+  if (!Array.isArray(list) || list.length < 1 || list.length > MAX_FIELDS || Reflect.ownKeys(list).length !== list.length + 1) return null;
   const sent = new Set();
   for (const value of sentAddresses) {
     const address = addressOf(value);

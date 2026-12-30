@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { ActionQueue, indexedDbStore, memoryStore, openQueue, queueFill } from '../src/offline/queue.js';
 import { richTextLinkSchemes, setRichTextLinkSchemes } from '../src/render/rich-text.js';
 import { ActionState } from '../src/actions/action.js';
+import FIELD_REFUSAL_RECORDS from './vectors/field-refusal-records-v3.json' with { type: 'json' };
 
 const RECORD_KEYS = ['arguments', 'key', 'label', 'message', 'order', 'owner', 'principal', 'queued', 'state', 'tool', 'tries'];
 const UNREADABLE = 'A saved action that this version cannot read';
@@ -364,6 +365,81 @@ test('a rejection of a queued action shows on that action', async () => {
   assert.deepEqual([rejected.ok, rejected.message], [false, 'The tool T-02 is already reserved.']);
   assert.deepEqual(queue.entries, []);
   queue.close();
+});
+
+test('the proposed version 3 record cases have their expected entry states', async () => {
+  for (const { name, record, state } of FIELD_REFUSAL_RECORDS.cases) {
+    const store = memoryStore();
+    await store.put(record);
+    const queue = await openQueue({ send: async () => assert.fail('the offline fixture sent a request'), principal: record.principal,
+      store, online: () => false, events: new EventTarget(), locks: null });
+    assert.deepEqual(queue.entries.map((entry) => entry.state), [state], name);
+    if (state === 'rejected') assert.deepEqual(queue.entries[0].fields, record.fields, name);
+    queue.close();
+  }
+});
+
+test('a form receipt uses its persisted submitted field list after restart', async () => {
+  const action = new ActionState();
+  action.bind({ tool: 'library.save', arguments: { loan_id: 'L-1' }, editable: { shelf: 'Shelf', due_date: 'Due date' } });
+  const request = action.start({ shelf: 'C-2', due_date: '2026-12-31' }, false, undefined, 'form');
+  const fields = [{ field: 'shelf', code: 'range', message: 'Use shelf A1 to F9.' },
+    { field: 'due_date', code: 'date-range', message: 'Give a later date.' }];
+  const net = device({ answer: (_request, _context, count) => ({ ok: false, message: 'Review the fields.',
+    fields: count === 1 ? [{ field: 'loan_id', code: 'range', message: 'Wrong address.' }] : fields }) });
+  net.online = false;
+  const before = await net.open();
+  before.perform(request);
+  await until(() => before.entries.length === 1, 'the form record');
+  const [stored] = await net.store.all();
+  assert.equal(stored.version, 3);
+  assert.deepEqual(stored.sent_fields, ['shelf', 'due_date']);
+  assert.equal(Object.hasOwn(request, 'sent_fields'), false);
+  before.close();
+
+  const after = await net.open();
+  net.go(true);
+  await until(() => after.entries[0]?.state === 'stalled', 'the unknown field is refused');
+  assert.equal(after.entries[0].fields, undefined);
+  assert.equal(net.sent[0].key, request.key);
+  assert.equal(Object.hasOwn(net.sent[0], 'sent_fields'), false);
+  after.retry(request.key);
+  await until(() => after.entries[0]?.state === 'rejected', 'the matching receipt');
+  assert.deepEqual(after.entries[0].fields, fields);
+  assert.ok(Object.isFrozen(after.entries[0].fields) && after.entries[0].fields.every(Object.isFrozen));
+  assert.deepEqual((await net.store.all())[0].fields, fields);
+  assert.equal(net.sent[1].key, request.key);
+  after.close();
+
+  const again = await net.open();
+  assert.equal(again.entries[0].state, 'rejected');
+  assert.equal(again.entries[0].message, 'Review the fields.');
+  assert.deepEqual(again.entries[0].fields, fields);
+  assert.equal(net.sent.length, 2);
+  again.close();
+});
+
+test('a persisted grid field receipt must match the exact sent cell', async () => {
+  const action = new ActionState();
+  action.bind({ tool: 'shelf.set', editable: { row: 'Row', column: 'Column', value: 'Value' } });
+  const request = action.start({ row: 'shelf-1', column: 'count', value: 12 }, false, undefined, 'grid');
+  const fields = [{ field: { row: 'shelf-1', column: 'count' }, code: 'range', message: 'Use a count from 1 to 20.' }];
+  const net = device({ answer: (_request, _context, count) => ({ ok: false,
+    fields: count === 1 ? [{ ...fields[0], field: { row: 'shelf-2', column: 'count' } }] : fields }) });
+  net.online = false;
+  const before = await net.open();
+  before.perform(request);
+  await until(() => before.entries.length === 1, 'the grid record');
+  assert.deepEqual((await net.store.all())[0].sent_fields, [fields[0].field]);
+  before.close();
+  const after = await net.open();
+  net.go(true);
+  await until(() => after.entries[0]?.state === 'stalled', 'the other cell is refused');
+  after.retry(request.key);
+  await until(() => after.entries[0]?.state === 'rejected', 'the exact cell is refused');
+  assert.deepEqual(after.entries[0].fields, fields);
+  assert.equal(net.sent.length, 2);
+  after.close();
 });
 
 test('after a reload, the queue takes the stored actions and sends them with the same key', async () => {

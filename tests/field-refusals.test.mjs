@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { receiptFieldRefusals } from '../src/field-refusals.js';
+import { checkedSentFieldAddresses, receiptFieldRefusals } from '../src/field-refusals.js';
 import { ActionState } from '../src/actions/action.js';
 import { receiptOf } from '../src/offline/queue.js';
 
@@ -69,6 +69,21 @@ test('code and message are copied as data, and accessor members are refused', ()
   assert.equal(reads, 0);
 });
 
+
+test('persisted field addresses have the exact shape of one form or one grid cell', () => {
+  assert.deepEqual(checkedSentFieldAddresses(FORM, { due_date: '2026-12-31', shelf: 'C-2' }), FORM);
+  assert.equal(checkedSentFieldAddresses(['shelf', 'missing'], { shelf: 'C-2' }), null);
+  assert.equal(checkedSentFieldAddresses(['shelf', 'shelf'], { shelf: 'C-2' }), null);
+  const gridArgs = { row: 'shelf-1', column: 'count', value: 12 };
+  assert.deepEqual(checkedSentFieldAddresses(GRID, gridArgs), GRID);
+  assert.equal(checkedSentFieldAddresses([{ row: 'shelf-2', column: 'count' }], gridArgs), null);
+  assert.equal(checkedSentFieldAddresses(GRID, { row: 'shelf-1', column: 'count' }), null);
+  assert.equal(checkedSentFieldAddresses([...GRID, 'row'], gridArgs), null);
+  let reads = 0;
+  const accessor = Object.defineProperty([], 0, { get() { reads += 1; return 'shelf'; } });
+  assert.equal(checkedSentFieldAddresses(accessor, { shelf: 'C-2' }), null);
+  assert.equal(reads, 0);
+});
 
 test('the direct receipt path checks the addresses of the sent form, not its fixed arguments', () => {
   const action = new ActionState();

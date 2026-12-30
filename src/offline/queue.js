@@ -5,7 +5,7 @@
 // Each record belongs to one principal, the signed-in person that the application names. A queue takes and sends
 // only the records of its principal. The application checks the credentials in the send function.
 import { RICH_TEXT_SCHEMES, richTextValueErrors } from '../render/rich-text-value.js';
-import { receiptFieldRefusals, sentFieldAddresses } from '../field-refusals.js';
+import { bindReceiptFields, checkedSentFieldAddresses, receiptFieldRefusals, sentFieldAddresses } from '../field-refusals.js';
 import { copyMembers, copyTypedValue, isMemberMap, isMemberValue, isTypedValue, ITEM_ID } from './typed-value.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
@@ -18,12 +18,16 @@ const STATES = ['queued', 'sent', 'stalled', 'rejected'];
 // it only for a request with a typed value (docs/contracts/offline-queue.md, "What the queue stores").
 const RECORD_VERSION = 1;
 const TYPED_VERSION = 2;
+// A version 3 record adds the submitted field snapshot and can keep a checked negative receipt list.
+const FIELD_VERSION = 3;
 const REQUIRED_KEYS = ['key', 'principal', 'owner', 'order', 'tool', 'arguments', 'label', 'queued', 'tries', 'state', 'message'];
-const RECORD_KEYS = new Set([...REQUIRED_KEYS, 'version', 'edits']);
+const RECORD_KEYS = new Set([...REQUIRED_KEYS, 'version', 'edits', 'sent_fields', 'fields']);
 const MAX_ACTIONS = 100;
 const MAX_ITEMS = 500;
 const MAX_TEXT = 160;
 const MAX_RECORD = 200000;
+// The address and receipt-list bounds are smaller than this even with JSON escaping. They are apart from the request limit.
+const MAX_FIELD_METADATA = 30000;
 const MAX_LABEL = 120;
 const MAX_PRINCIPAL = 128;
 const MAX_MESSAGE = 200;
@@ -286,10 +290,12 @@ export function copyEdit(edit) {
 function checkedRecord(record) {
   if (!isPlain(record) || !REQUIRED_KEYS.every((key) => Object.hasOwn(record, key))
     || !Reflect.ownKeys(record).every((key) => RECORD_KEYS.has(key) && Object.prototype.propertyIsEnumerable.call(record, key))
-    || (Object.hasOwn(record, 'version') && record.version !== RECORD_VERSION && record.version !== TYPED_VERSION)) {
+    || (Object.hasOwn(record, 'version') && ![RECORD_VERSION, TYPED_VERSION, FIELD_VERSION].includes(record.version))) {
     return { error: 'The record is not valid.' };
   }
-  const typed = record.version === TYPED_VERSION;
+  const fieldVersion = record.version === FIELD_VERSION;
+  const typed = record.version === TYPED_VERSION || fieldVersion;
+  if (!fieldVersion && (Object.hasOwn(record, 'sent_fields') || Object.hasOwn(record, 'fields'))) return { error: 'The record is not valid.' };
   const { key, principal, owner, order, tool, arguments: args, label, queued, tries, state, message } = record;
   if (!isKey(key)) return { error: 'The request has no valid key.' };
   if (typeof tool !== 'string' || tool.length > 80 || !TOOL.test(tool)) return { error: 'The tool name is not valid.' };
@@ -302,14 +308,30 @@ function checkedRecord(record) {
   const nested = groupCredential(args, edits);
   if (nested) return { error: `The queue does not keep the field ${nested.member.slice(0, 40)} of the argument ${nested.field.slice(0, 40)}. Its name looks like a credential.` };
   // The queue writes a version 2 record only for a typed value, so a version 2 record with none is not valid.
-  if ((typed && !hasTypedValue(args, edits)) || !isPrincipal(principal)
+  if ((record.version === TYPED_VERSION && !hasTypedValue(args, edits)) || !isPrincipal(principal)
     || typeof owner !== 'string' || !ID.test(owner) || !isCount(order) || !isCount(tries)
     || typeof label !== 'string' || label.length < 1 || label.length > MAX_LABEL
     || typeof queued !== 'string' || !ISO_TIME.test(queued) || !Number.isFinite(Date.parse(queued))
     || !STATES.includes(state) || !shortText(message, MAX_MESSAGE)) return { error: 'The record is not valid.' };
   const copy = { ...record, arguments: copyArgs(args), ...(hasEdits ? { edits } : {}) };
-  if (JSON.stringify(copy).length > MAX_RECORD) return { error: 'The action is too large for the queue.' };
-  return { record: copy };
+  if (!fieldVersion) {
+    if (JSON.stringify(copy).length > MAX_RECORD) return { error: 'The action is too large for the queue.' };
+    return { record: copy };
+  }
+  const sent = checkedSentFieldAddresses(record.sent_fields, args);
+  if (!sent) return { error: 'The record is not valid.' };
+  const hasFields = Object.hasOwn(record, 'fields');
+  const fields = hasFields ? receiptFieldRefusals({ ok: false, fields: record.fields }, sent) : undefined;
+  if (hasFields && (state !== 'rejected' || fields === null)) return { error: 'The record is not valid.' };
+  delete copy.sent_fields;
+  delete copy.fields;
+  // The same request limit applies before the device adds a try or a receipt. The two bounded lists have their own limit.
+  if (JSON.stringify({ ...copy, state: 'queued', tries: 0, message: '' }).length > MAX_RECORD) {
+    return { error: 'The action is too large for the queue.' };
+  }
+  const metadata = { sent_fields: sent, ...(fields === undefined ? {} : { fields }) };
+  if (JSON.stringify(metadata).length > MAX_FIELD_METADATA) return { error: 'The record is not valid.' };
+  return { record: { ...copy, ...metadata } };
 }
 
 // Returns the first field of a repeated group whose name looks like a credential, in an argument or in an edit, or
@@ -343,10 +365,13 @@ function recordOf(request, label, { principal, owner, order, queued }) {
   if (!isPlain(request)) return { error: 'The request is not valid.' };
   const { id, key, tool, arguments: args = {}, edits } = request;
   if (typeof id !== 'string' || !ID.test(id)) return { error: 'The request has no valid id.' };
-  const version = isPlain(args) && hasTypedValue(args, Array.isArray(edits) ? edits.filter(isPlain) : []) ? TYPED_VERSION : RECORD_VERSION;
+  const sent = sentFieldAddresses(request);
+  const version = sent.length ? FIELD_VERSION
+    : isPlain(args) && hasTypedValue(args, Array.isArray(edits) ? edits.filter(isPlain) : []) ? TYPED_VERSION : RECORD_VERSION;
   const record = { version, key, principal, owner, order, tool, arguments: args,
     label: (typeof label === 'string' && label ? label : typeof tool === 'string' ? tool : '').slice(0, MAX_LABEL),
-    queued, tries: 0, state: 'queued', message: '', ...(edits === undefined ? {} : { edits }) };
+    queued, tries: 0, state: 'queued', message: '', ...(edits === undefined ? {} : { edits }),
+    ...(sent.length ? { sent_fields: sent } : {}) };
   return checkedRecord(record);
 }
 
@@ -721,7 +746,8 @@ export class ActionQueue {
   // a running flush sends the first action next, and each other action waits for the action before it. With no
   // running flush, the first action waits too, so the page never shows a try that is not in flight.
   #shown(record) {
-    if (record.state === 'rejected') return { state: 'rejected', message: record.message };
+    if (record.state === 'rejected') return { state: 'rejected', message: record.message,
+      ...(record.fields === undefined ? {} : { fields: record.fields }) };
     if (record.state === 'sent') return { state: 'sent', message: '' };
     // The store did not remove this action after a cancel, so it still waits. The message tells the person.
     const stuck = this.#stuck.has(record.key);
@@ -966,11 +992,12 @@ export class ActionQueue {
         continue;
       }
       // Keep the link schemes that passed the check when the queue took the record.
-      const typed = record.version === TYPED_VERSION;
+      const typed = record.version === TYPED_VERSION || record.version === FIELD_VERSION;
       const edits = record.edits ? editsOf(record.edits, record.arguments, typed) : undefined;
       const request = Object.freeze({ id: crypto.randomUUID(), key: record.key, tool: record.tool,
         arguments: copyArgs(record.arguments), ...(edits ? { edits: Object.freeze(edits) } : {}) });
-      const receipt = edits === null || !validArguments(record.arguments, typed) ? null : await this.#try(request, record.queued);
+      const snapshot = record.version !== FIELD_VERSION || bindReceiptFields(request, record.sent_fields);
+      const receipt = edits === null || !validArguments(record.arguments, typed) || !snapshot ? null : await this.#try(request, record.queued);
       if (receipt === UNSENT) {
         // The queue closed or waits, so the request did not leave the device. The record stays for
         // its principal as it was before this try.
@@ -1001,6 +1028,7 @@ export class ActionQueue {
       // The page has no element for this action. The rejection stays until a person dismisses it.
       record.state = 'rejected';
       record.message = receipt.message || REJECTED;
+      if (receipt.fields !== undefined) record.fields = receipt.fields;
       await this.#keep(record);
       // A clear can remove the record while this write waits. Then the write must not bring the record back.
       if (!this.#list.includes(record)) await this.#store.remove(record.key).catch(() => {});
@@ -1056,9 +1084,9 @@ export class ActionQueue {
         const receipt = receiptOf(value, request);
         if (!receipt) return null;
         const { ok, message = '', reference = '' } = receipt;
-        // Keep the checked service name and reason code, so that the element can show which service refused
-        // and why (#243). A receipt with no service or no code gets no such key.
-        const source = Object.fromEntries(['service', 'code'].filter((name) => Object.hasOwn(receipt, name))
+        // Keep the checked service name, code and field list, so that the element can show the refusal.
+        // A receipt that omits any of these has no such key.
+        const source = Object.fromEntries(['service', 'code', 'fields'].filter((name) => Object.hasOwn(receipt, name))
           .map((name) => [name, receipt[name]]));
         return Object.freeze({ id: request.id, key: request.key, ok, message, reference, ...source });
       }
