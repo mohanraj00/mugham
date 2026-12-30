@@ -1742,6 +1742,12 @@
    ],
    "plural": false
   },
+  "table.column_name": {
+   "placeholders": [
+    "column"
+   ],
+   "plural": false
+  },
   "table.descending": {
    "placeholders": [
     "column"

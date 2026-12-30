@@ -834,6 +834,7 @@
    "cite-close": true,
    "cite-panel": true,
    "citation": true,
+   "column-name": true,
    "copy": true,
    "copy-status": true,
    "details": true,
