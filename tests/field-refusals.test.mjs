@@ -74,6 +74,10 @@ test('persisted field addresses have the exact shape of one form or one grid cel
   assert.deepEqual(checkedSentFieldAddresses(FORM, { due_date: '2026-12-31', shelf: 'C-2' }), FORM);
   assert.equal(checkedSentFieldAddresses(['shelf', 'missing'], { shelf: 'C-2' }), null);
   assert.equal(checkedSentFieldAddresses(['shelf', 'shelf'], { shelf: 'C-2' }), null);
+  const names = Array.from({ length: 401 }, (_, index) => 'field_' + index);
+  const args = Object.fromEntries(names.map((name) => [name, 1]));
+  assert.deepEqual(checkedSentFieldAddresses(names.slice(0, 400), args), names.slice(0, 400));
+  assert.equal(checkedSentFieldAddresses(names, args), null);
   const gridArgs = { row: 'shelf-1', column: 'count', value: 12 };
   assert.deepEqual(checkedSentFieldAddresses(GRID, gridArgs), GRID);
   assert.equal(checkedSentFieldAddresses([{ row: 'shelf-2', column: 'count' }], gridArgs), null);

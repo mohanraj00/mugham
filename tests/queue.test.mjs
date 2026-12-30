@@ -395,6 +395,26 @@ test('the queue refuses stored address accessors without reading them', async ()
   queue.close();
 });
 
+test('a queued form card can retain all 400 sent field names', async () => {
+  const names = Array.from({ length: 400 }, (_, index) => 'field_' + index);
+  const editable = Object.fromEntries(names.map((name) => [name, name]));
+  const values = Object.fromEntries(names.map((name) => [name, 1]));
+  const action = new ActionState();
+  assert.deepEqual(action.bind({ tool: 'library.save', editable }), []);
+  const request = action.start(values, false, undefined, 'form');
+  assert.ok(request);
+  const net = device();
+  net.online = false;
+  const queue = await net.open();
+  queue.perform(request);
+  await until(() => queue.entries.length === 1, 'the large form card record');
+  const [record] = await net.store.all();
+  assert.equal(record.version, 3);
+  assert.deepEqual(record.sent_fields, names);
+  assert.equal(net.sent.length, 0);
+  queue.close();
+});
+
 test('a form receipt uses its persisted submitted field list after restart', async () => {
   const action = new ActionState();
   action.bind({ tool: 'library.save', arguments: { loan_id: 'L-1' }, editable: { shelf: 'Shelf', due_date: 'Due date' } });

@@ -48,7 +48,7 @@ function copyAddresses(addresses, max) {
 
 // A durable snapshot has the addresses of one form or one cell and must agree with the saved arguments.
 export function checkedSentFieldAddresses(addresses, args) {
-  const copy = copyAddresses(addresses, MAX_FIELDS);
+  const copy = copyAddresses(addresses, MAX_SENT);
   if (!copy?.length || !isPlain(args)) return null;
   if (typeof copy[0] === 'string') {
     return copy.every((field) => typeof field === 'string' && Object.hasOwn(args, field)) ? copy : null;

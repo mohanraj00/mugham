@@ -26,8 +26,9 @@ const MAX_ACTIONS = 100;
 const MAX_ITEMS = 500;
 const MAX_TEXT = 160;
 const MAX_RECORD = 200000;
-// The address and receipt-list bounds are smaller than this even with JSON escaping. They are apart from the request limit.
-const MAX_FIELD_METADATA = 30000;
+// At most 400 address names of 40 characters and 20 reasons of 200 characters stay below this with JSON escaping.
+// The two lists have this limit apart from the existing request limit.
+const MAX_FIELD_METADATA = 45000;
 const MAX_LABEL = 120;
 const MAX_PRINCIPAL = 128;
 const MAX_MESSAGE = 200;
