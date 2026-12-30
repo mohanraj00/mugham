@@ -1,4 +1,4 @@
-// Draft observer core for #399. The UI seams are added after the field and receipt contracts.
+// Bounded observer core for #399 (docs/contracts/observation.md).
 const CODES = Object.freeze({
   render: Object.freeze(['rendered', 'refused', 'failed']),
   validation: Object.freeze(['valid', 'invalid', 'failed']),
@@ -12,6 +12,7 @@ const MAX_RECORDS = 64;
 const MAX_ANCESTORS = 128;
 const MAX_DURATION = 60000;
 const bindings = new WeakMap();
+const observationParents = new WeakMap();
 let count = 0;
 let delivering = false;
 
@@ -37,11 +38,24 @@ export function observeUI(root, observer) {
 }
 
 function observerOf(place) {
-  for (let at = place, level = 0; at && level < MAX_ANCESTORS; level += 1, at = at.parentNode ?? at.host ?? null) {
+  for (let at = place, level = 0; at && level < MAX_ANCESTORS; level += 1, at = at.parentNode ?? at.host ?? observationParents.get(at) ?? null) {
     const binding = bindings.get(at);
     if (binding) return binding;
   }
   return null;
+}
+
+// A kit mount can fill its element before it connects. Use its intended place only for this call.
+export function withUIObservationParent(place, parent, work) {
+  if (count === 0 || !parent || delivering) return work();
+  const previous = observationParents.get(place);
+  observationParents.set(place, parent);
+  try {
+    return work();
+  } finally {
+    if (previous) observationParents.set(place, previous);
+    else observationParents.delete(place);
+  }
 }
 
 function deliver(binding) {

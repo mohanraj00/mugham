@@ -32,7 +32,7 @@ const SRC = [
   'render/freshness-view.js',
   'session.js',
   'format.js', 'locale.js', 'locale/texts.json',
-  'mugham.js', 'version.js', 'replay/mark.js', 'replay/record.js', 'replay/record-v1.schema.json', 'replay/show.js',
+  'mugham.js', 'observation.js', 'version.js', 'replay/mark.js', 'replay/record.js', 'replay/record-v1.schema.json', 'replay/show.js',
 ];
 const CATALOG = [
   'accordion.json', 'action-button.json', 'action-queue.json', 'app-shell.json', 'approval-queue.json', 'avatar.json', 'badge.json', 'breadcrumbs.json', 'button.json', 'card-grid.json', 'card.json', 'chart-series.json',

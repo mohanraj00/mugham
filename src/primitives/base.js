@@ -7,6 +7,7 @@ import { GIVEN, PERSON, onSessionChange, sessionClearing, sessionGiven, sessionT
 import { BASE, el, refusalDetails } from '../render/dom.js';
 import { inReplay } from '../replay/mark.js';
 import { t } from '../locale.js';
+import { beginUIObservation } from '../observation.js';
 
 export class MuElement extends HTMLElement {
   // register (src/render/registry.js) reads this key to accept only a subclass of MuElement.
@@ -88,32 +89,45 @@ export class MuElement extends HTMLElement {
 
   // A fill is data only. If it has an error, the element shows a refusal as text and keeps no data.
   set fill(value) {
-    if (this.#early) delete this.#early.fill;
-    if (this.#stale) this.#clean();
-    const name = this.constructor.component;
-    // A fill of a different component is refused for that reason first.
-    const other = value !== null && typeof value === 'object' && !Array.isArray(value) && value.component !== name;
-    // With bound values, the element checks and shows the fill with the value and the label of each binding. fill
-    // keeps the name of each binding, so the element can check it again.
-    const context = this[BOUND_CONTEXT];
-    const found = context && !other ? boundDiagnostics(value, CONTRACTS, context) : null;
-    const errors = other ? [`component: must be ${name}`] : found ? errorTexts(found.errors) : fillErrors(value, CONTRACTS);
-    const shown = found ? found.fill : value;
-    if (errors.length === 0) errors.push(...authorErrors(value, this.#actor), ...this.check(shown.data));
-    if (errors.length) {
-      this.refuse(errors);
-      return;
+    const render = beginUIObservation(this, 'render');
+    let validation;
+    try {
+      if (this.#early) delete this.#early.fill;
+      if (this.#stale) this.#clean();
+      validation = beginUIObservation(this, 'validation');
+      const name = this.constructor.component;
+      // A fill of a different component is refused for that reason first.
+      const other = value !== null && typeof value === 'object' && !Array.isArray(value) && value.component !== name;
+      // With bound values, the element checks and shows the fill with the value and the label of each binding. fill
+      // keeps the name of each binding, so the element can check it again.
+      const context = this[BOUND_CONTEXT];
+      const found = context && !other ? boundDiagnostics(value, CONTRACTS, context) : null;
+      const errors = other ? [`component: must be ${name}`] : found ? errorTexts(found.errors) : fillErrors(value, CONTRACTS);
+      const shown = found ? found.fill : value;
+      if (errors.length === 0) errors.push(...authorErrors(value, this.#actor), ...this.check(shown.data));
+      validation?.(errors.length ? 'invalid' : 'valid');
+      validation = undefined;
+      if (errors.length) {
+        this.refuse(errors);
+        render?.('refused');
+        return;
+      }
+      if (value !== this.#fill) this[GIVEN] = sessionGiven(this);
+      this.#fill = structuredClone(value);
+      const data = found ? structuredClone(shown.data) : this.#fill.data;
+      if (found) this[BOUND_VALUES] = found.bound;
+      this.dataset.state = this.state(data);
+      // A render can give null for an optional part. Such a part shows nothing.
+      // A render can give null instead of a list when it updates the existing DOM.
+      const parts = this.render(data);
+      if (parts !== null) this.shadowRoot.replaceChildren(...parts.filter((part) => part !== null && part !== undefined));
+      this.rendered();
+      render?.(this.#fill === null ? 'refused' : 'rendered');
+    } catch (error) {
+      validation?.('failed');
+      render?.('failed');
+      throw error;
     }
-    if (value !== this.#fill) this[GIVEN] = sessionGiven(this);
-    this.#fill = structuredClone(value);
-    const data = found ? structuredClone(shown.data) : this.#fill.data;
-    if (found) this[BOUND_VALUES] = found.bound;
-    this.dataset.state = this.state(data);
-    // A render can give null for an optional part. Such a part shows nothing.
-    // A render can give null instead of a list when it updates the existing DOM.
-    const parts = this.render(data);
-    if (parts !== null) this.shadowRoot.replaceChildren(...parts.filter((part) => part !== null && part !== undefined));
-    this.rendered();
   }
 
   // The element keeps no data and shows the refusal as text. A subclass also calls it when its shown data stops

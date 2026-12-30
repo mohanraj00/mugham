@@ -67,9 +67,14 @@ export function outcomeParts(message, service = '', code = '') {
 
 // The arguments of each action that a person tried again. All tries of an action have the same arguments object.
 const repeats = new WeakSet();
+const localRefusals = new WeakSet();
+export const isLocalActionRefusal = (receipt) => localRefusals.has(receipt);
 // The request did not go out. After an earlier try, the outcome is unknown, so the action keeps its key and stays pending.
 export function refuseAction(element, { id, arguments: args }) {
-  return repeats.has(args) ? element.noReceipt?.(id) : element.receipt?.({ id, ok: false, message: TEXTS['action.not_sent'] });
+  if (repeats.has(args)) return element.noReceipt?.(id);
+  const receipt = { id, ok: false, message: TEXTS['action.not_sent'] };
+  localRefusals.add(receipt);
+  return element.receipt?.(receipt);
 }
 
 // A failed call or an invalid or refused result leaves the outcome unknown.

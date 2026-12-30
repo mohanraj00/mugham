@@ -1,10 +1,11 @@
 // The catalog components: card, action button, editable form, form card, card grid, citation and excerpt.
 import { MuElement } from '../primitives/base.js';
+import { beginUIObservation } from '../observation.js';
 import { COMPACT, DRAFT, FieldElement } from '../primitives/fields.js';
 import { APPROVAL_MARK_CSS, approvalMark, badgeLabel } from '../primitives/badge.js';
 import { ReadMoreElement, READ_MORE_CSS } from '../primitives/read-more.js';
 import { define as definePrimitives, FIELDS } from '../primitives/index.js';
-import { ActionState, BINDING_KEYS, bindingErrors, copyActionValue, isActionValue, isEditType } from '../actions/action.js';
+import { ActionState, BINDING_KEYS, bindingErrors, copyActionValue, isActionValue, isEditType, isLocalActionRefusal } from '../actions/action.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, EDGE, FLOATING_TOOLTIP_CSS, LIFT, authorLine, authorType, between, compactControls, controlIcon,
   textDisplayOf, textNodes, el, floatingTooltip, icon, inText, setDisclosure, setText, sheet } from '../render/dom.js';
@@ -242,7 +243,12 @@ class ActionElement extends MuElement {
   }
 
   receipt(value) {
+    const local = isLocalActionRefusal(value);
+    const observation = beginUIObservation(this, local ? 'action' : 'receipt');
     const accepted = this.#action.receipt(value);
+    if (local) {
+      if (accepted) observation?.('blocked');
+    } else observation?.(!accepted ? 'ignored' : this.#action.state === 'done' ? 'done' : 'refused');
     // A receipt confirms only the values of its request. If the data changed after the request, the
     // element does not show done. It asks for a new request.
     if (accepted && this.#action.state === 'done' && this.stale()) this.#action.reopen(TEXTS['action.saved_before_edit']);
@@ -251,7 +257,13 @@ class ActionElement extends MuElement {
   }
 
   noReceipt(id) {
-    if (this.#action.noReceipt(id)) this.#update();
+    const action = beginUIObservation(this, 'action');
+    const receipt = beginUIObservation(this, 'receipt');
+    if (this.#action.noReceipt(id)) {
+      action?.('stalled');
+      receipt?.('absent');
+      this.#update();
+    }
   }
 
   // The time in milliseconds that a try waits for its receipt. After that time the action is stalled, and the
@@ -267,8 +279,15 @@ class ActionElement extends MuElement {
   // Sets the detail of the pending action: { key, wait, tries, message }, where wait is sent, queued or stalled
   // (docs/contracts/offline-queue.md). The offline queue calls it. The state stays pending.
   hold(update) {
-    const before = this.#action.wait + this.#action.message;
+    const action = beginUIObservation(this, 'action');
+    const receipt = beginUIObservation(this, 'receipt');
+    const waiting = this.#action.wait;
+    const before = waiting + this.#action.message;
     const accepted = this.#action.hold(update);
+    if (accepted && waiting !== 'stalled' && this.#action.wait === 'stalled') {
+      action?.('stalled');
+      receipt?.('absent');
+    }
     // The same detail again changes nothing, so the status does not say its text a second time.
     if (accepted && this.#action.wait + this.#action.message !== before) this.#update();
     return accepted;
@@ -277,7 +296,9 @@ class ActionElement extends MuElement {
   // Cancels the pending action with this key, if it waits for a connection or got no receipt. The owner of the
   // request calls it, for example the offline queue. Returns true if the action is not pending now.
   cancel(key) {
+    const observation = beginUIObservation(this, 'action');
     if (!key || key !== this.#action.key || !this.#action.cancel()) return false;
+    observation?.('canceled');
     this.canceled();
     this.#update();
     return true;
@@ -346,7 +367,9 @@ class ActionElement extends MuElement {
     const state = this.#action.state;
     if (state !== 'default' && state !== 'error') return;
     // A view that is not current can hold the tool (docs/contracts/freshness.md). The kit sends no request.
+    const observation = beginUIObservation(this, 'action');
     if (this.#heldNow() !== null) {
+      observation?.('blocked');
       this.#update();
       return;
     }

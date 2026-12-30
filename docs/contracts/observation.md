@@ -1,6 +1,6 @@
 # UI observation (draft for #399)
 
-This is a proposed host contract. The standalone observer in `tests/fixtures/observation.mjs` does not yet observe a kit element. The integration needs the field, receipt and update contracts of #356, #357 and #359. When the implementation moves into the kit, the queue example must also list its module.
+This is a proposed host contract. The observer is in `src/observation.js`. The source observes fill validation and rendering, and the direct action element receipt path. The grid, upload, field interaction and mounted update paths need further integration with #356, #357 and #359. The local source checks, generated export surface and browser workload have not run.
 
 ## Page API
 
@@ -29,7 +29,7 @@ There is no identifier, timestamp, path, error text, component name, URL, refere
 | `update` | `applied`, `deferred`, `stale`, `refused`, `failed` | An update applies, waits for a pending receipt, is older than the current update, is refused, or fails. |
 | `interaction` | `base`, `proposed`, `changed`, `invalid`, `pending`, `stalled`, `refused`, `stale`, `base-changed`, `canceled`, `blocked` | A field shows its closed state, the separate base mark changes, or a person cancels or cannot make an interaction. |
 
-The action remains pending without an authoritative receipt. A positive check of a receipt shape or a dispatch without an exception gives no `receipt/done` record. A matched negative receipt gives `receipt/refused`. A receipt that arrives after cancel or has a wrong key or ID gives `receipt/ignored`. A missing receipt gives `receipt/absent` when the element shows its stalled exits. A valid receipt that arrives after a wait can still give `receipt/done` or `receipt/refused`.
+The action remains pending without an authoritative receipt. A positive check of a receipt shape or a dispatch without an exception gives no `receipt/done` record. A direct local refusal before dispatch gives `action/blocked`. A matched negative receipt gives `receipt/refused`. A receipt that arrives after cancel or has a wrong key or ID gives `receipt/ignored`. A missing receipt gives `receipt/absent` when the element shows its stalled exits. A valid receipt that arrives after a wait can still give `receipt/done` or `receipt/refused`.
 
 ## Limits
 

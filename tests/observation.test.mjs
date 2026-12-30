@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { beginUIObservation, observeUI } from './fixtures/observation.mjs';
+import { beginUIObservation, observeUI, withUIObservationParent } from '../src/observation.js';
 
 const tick = () => new Promise((resolve) => queueMicrotask(resolve));
 const MARKER = 'synthetic-private-marker-812';
@@ -136,5 +136,22 @@ test('a cyclic or over-deep place cannot extend the lookup without a limit', () 
   const cyclic = {};
   cyclic.parentNode = cyclic;
   assert.equal(beginUIObservation(cyclic, 'render'), undefined);
+  stop();
+});
+
+
+test('a detached mount observes through its declared place only during the mount', async () => {
+  const root = {};
+  const detached = {};
+  const child = { parentNode: { host: detached } };
+  const output = [];
+  const stop = observeUI(root, (batch) => output.push(...batch));
+  assert.equal(beginUIObservation(child, 'render'), undefined);
+  withUIObservationParent(detached, root, () => beginUIObservation(child, 'render')('rendered'));
+  assert.equal(beginUIObservation(child, 'render'), undefined);
+  assert.throws(() => withUIObservationParent(detached, root, () => { throw new Error(MARKER); }));
+  assert.equal(beginUIObservation(child, 'render'), undefined);
+  await tick();
+  assert.deepEqual(output.map(({ phase, code }) => [phase, code]), [['render', 'rendered']]);
   stop();
 });

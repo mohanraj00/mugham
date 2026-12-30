@@ -1,6 +1,8 @@
 import FILL_SCHEMA from '../catalog/schema/fill.schema.json' with { type: 'json' };
 import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type: 'json' };
 import { deliverReceipt, refuseAction } from './actions/action.js';
+import { withUIObservationParent } from './observation.js';
+export { observeUI } from './observation.js';
 import { formatWords } from './format.js';
 import { BRAND, CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/validate.js';
@@ -68,7 +70,7 @@ function mountFill(name, data, { actor = null, parent, slot, action, ...options 
     element.action = action;
   }
   if (context) element[BOUND_CONTEXT] = context;
-  element.fill = value;
+  withUIObservationParent(element, parent, () => { element.fill = value; });
   parent?.append(element);
   return element;
 }
@@ -476,8 +478,8 @@ export function surface(root, declaration) {
       try {
         value.items.forEach(({ action, component, version, data, slots }, index) => {
           if (nodes[index]) return;
-          const element = mountFill(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
-            ...(action === undefined ? {} : { action: bounds.actions[action] }) }, context);
+          const element = withUIObservationParent(holder, place, () => mountFill(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
+            ...(action === undefined ? {} : { action: bounds.actions[action] }) }, context));
           arranged.set(element, { owner, key: keys[index] });
           nodes[index] = element;
           // An element can also refuse a fill for a rule of its own, for example a description that is not the
@@ -565,8 +567,8 @@ export function surface(root, declaration) {
         for (const entry of entries) {
           if (entry.element) continue;
           const { action, component, version, data, slots } = entry.item;
-          const element = mountFill(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
-            ...(action === undefined ? {} : { action: bounds.actions[action] }) }, context);
+          const element = withUIObservationParent(holder, place, () => mountFill(component, data, { version, slots, actor: bounds.actor ?? null, parent: holder,
+            ...(action === undefined ? {} : { action: bounds.actions[action] }) }, context));
           arranged.set(element, { owner, key: entry.key });
           entry.element = element;
           if (element.dataset.state !== 'refused') continue;

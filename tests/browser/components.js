@@ -1,6 +1,7 @@
 // In-page checks of the catalog components. Each expected result comes from the contracts in catalog/
 // and from the constitution: an action shows as done only after its receipt comes back.
 import { define } from '../../src/components/index.js';
+import { mount as kitMount, observeUI } from '../../src/kit.js';
 import { indexedDbStore, openQueue, queueFill } from '../../src/offline/queue.js';
 import { CATALOG } from '../../src/render/catalog.js';
 import { showsRefusal } from './refusal.js';
@@ -2015,4 +2016,43 @@ keyboard.append(keyboardDiff);
 window.muFocusDiff = () => { keyboardDiff.shadowRoot.querySelector('summary').focus(); return true; };
 window.muDiffOpen = () => keyboardDiff.shadowRoot.querySelector('details').open;
 window.muPresses = () => presses;
+// A scoped observer sees a real render and actual action outcomes. Each assertion has an observer-off or
+// a positive counterpart in the existing action and refusal checks. This is not the paired latency run.
+const observationHost = document.createElement('div');
+stage.append(observationHost);
+const observationRecords = [];
+const stopObservation = observeUI(observationHost, (batch) => observationRecords.push(...batch));
+const observed = kitMount('action-button', { label: 'Save sample' }, { parent: observationHost,
+  action: { tool: 'library.save', label: 'Save sample' } });
+const observationRequests = [];
+observed.addEventListener('mu-action', (event) => observationRequests.push(event.detail));
+const observationTick = () => new Promise((done) => queueMicrotask(done));
+const hasObservation = (phase, code) => observationRecords.some((record) => record.phase === phase && record.code === code);
+await observationTick();
+check('observer: a detached mount reports validation and render', hasObservation('validation', 'valid') && hasObservation('render', 'rendered'));
+observed.shadowRoot.querySelector('button').click();
+await observationTick();
+check('observer: a request is pending and has no success without its receipt', observed.dataset.state === 'pending'
+  && hasObservation('action', 'pending') && !hasObservation('receipt', 'done'));
+const firstObservationRequest = observationRequests[0];
+observed.receipt({ id: 'synthetic-marker-wrong-id', ok: true });
+observed.hold({ key: firstObservationRequest.key, wait: 'stalled' });
+await observationTick();
+check('observer: wrong receipt and wait stay pending', observed.dataset.state === 'pending'
+  && hasObservation('receipt', 'ignored') && hasObservation('receipt', 'absent') && !hasObservation('receipt', 'done'));
+observed.receipt({ id: firstObservationRequest.id, ok: false, message: MARKUP });
+await observationTick();
+check('observer: only the matched negative receipt shows refused', observed.dataset.state === 'error'
+  && hasObservation('receipt', 'refused') && !hasObservation('receipt', 'done'));
+observed.shadowRoot.querySelector('button').click();
+observed.receipt({ id: observationRequests[1].id, ok: true, reference: 'synthetic-marker-reference' });
+await observationTick();
+check('observer: the matched success shows done', observed.dataset.state === 'done' && hasObservation('receipt', 'done'));
+const invalidObserved = kitMount('action-button', { label: 'Refused sample', 'synthetic-marker-path': MARKUP }, { parent: observationHost });
+await observationTick();
+check('observer: a malformed fill shows refusal and only fixed observations', invalidObserved.dataset.state === 'refused'
+  && hasObservation('validation', 'invalid') && hasObservation('render', 'refused')
+  && !JSON.stringify(observationRecords).includes('synthetic-marker') && !JSON.stringify(observationRecords).includes(MARKUP));
+stopObservation();
+observationHost.remove();
 window.muChecks = { mode, results };
