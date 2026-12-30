@@ -57,6 +57,22 @@ A major release is necessary for these changes:
 
 A security fix can refuse an input that the kit accepted before. It can come in a patch release or a minor release. The changelog lists it under `Security`, with the steps for a consumer.
 
+## Release 1.5.0
+
+Release 1.5.0 is a minor release. It removes no stable item and gives no stable item a new name. It changes no value of `catalog/schema/defaults.json`, no `guardrail` value of an earlier part and no refusal text of a page with no locale. This list gives each change of the release.
+
+- **The form fields.** The optional fields `compact` and `explanation`, their parts and the larger limits of a label, a choice and a text in a list of a request are stable ([catalog rules](../catalog/README.md#compact-questions)). Compatible: a minor release can add an optional field and can make a limit larger. A fill with no new field gives the same view and the same request as in release 1.4.0. A kit of release 1.4.0 refuses a fill that is longer than its limits.
+- **One question.** The field `question` of `editable-form`, its parts, the binding key `saved`, `element.proposal`, `thread.propose` with its option `session`, the discard kind `proposal` and the events `mu-question-skip` and `mu-question-form` are stable ([catalog rules](../catalog/README.md#one-question)). Compatible: these items are new. The thread moves the focus to a new question only from a question that the person answered or skipped. A thread with no question moves no focus, as in release 1.4.0.
+- **The table.** The field `narrow` of `table` and the part `column-name` are stable. Compatible: the default keeps the scroll area. The citation of a cell, with the column key `citation` and the citations of a bound data source, is also stable.
+- **The comparison and the step list.** The components `comparison`, `comparison-row`, `comparison-cell` and `step-list` and their parts are stable. Compatible: a minor release can add a component.
+- **The freshness state.** `thread.freshness`, `card.freshness`, `citation.freshness` and the function `freshness` of a surface are stable ([freshness contract](contracts/freshness.md)). A replay record can have the optional key `freshness`. Compatible: a page that sets no state does not change.
+- **The repeated group.** The key `items` of the binding `groups` is stable. Compatible: a binding with no `items` keeps the behavior of release 1.4.0.
+- **The offline queue.** The queue sends a request with a typed value. Release 1.4.0 kept such a request as stalled. The record versions and their fields do not change. A text in a list of a request can have 160 characters, so a kit of release 1.4.0 does not read a record with a longer text than its limit.
+- **The kit texts.** The release adds keys for the new items. Compatible: a minor release can add a key. No earlier key, placeholder or plural type changes.
+- **The conformance set.** The manifest names release `1.5.0`. The release adds 2 cases of the kind `record` and 2 envelope cases, each with `since` `1.5.0`. They check the new limits. Compatible: a minor release adds cases, and it does not change the expected result of an earlier case.
+
+The new examples are not stable items.
+
 ## Release 1.4.0
 
 Release 1.4.0 is a minor release. It removes no stable item and gives no stable item a new name. It changes no value of `catalog/schema/defaults.json`, no `guardrail` value of an earlier part and no refusal text of a page with no locale. This list gives each change of the release.
