@@ -442,6 +442,55 @@ test('a persisted grid field receipt must match the exact sent cell', async () =
   after.close();
 });
 
+test('a version 3 typed form without a field refusal keeps the ordinary positive receipt', async () => {
+  const action = new ActionState();
+  action.bind({ tool: 'library.save', editable: { insured: 'Insurance' }, unknown: { insured: 'I do not know' } });
+  const request = action.start({ insured: { state: 'unknown' } }, false, undefined, 'form');
+  const net = device();
+  net.online = false;
+  const before = await net.open();
+  before.perform(request);
+  await until(() => before.entries.length === 1, 'the typed form record');
+  const [record] = await net.store.all();
+  assert.equal(record.version, 3);
+  assert.deepEqual(record.arguments.insured, { state: 'unknown' });
+  assert.deepEqual(record.sent_fields, ['insured']);
+  before.close();
+
+  const after = await net.open();
+  const receipts = [];
+  after.watch((_entries, change) => { if (change) receipts.push(change.receipt); });
+  net.go(true);
+  await until(() => receipts.length === 1 && after.entries.length === 0, 'the ordinary receipt');
+  assert.equal(net.sent.length, 1);
+  assert.equal(net.sent[0].key, request.key);
+  assert.deepEqual(net.sent[0].arguments.insured, { state: 'unknown' });
+  assert.equal(Object.hasOwn(net.sent[0], 'sent_fields'), false);
+  assert.equal(receipts[0].ok, true);
+  assert.equal(Object.hasOwn(receipts[0], 'fields'), false);
+  await until(async () => (await net.store.all()).length === 0, 'the removed record');
+  after.close();
+});
+
+test('a legacy queued request cannot acquire a sent field address from its receipt', async () => {
+  const net = device({ answer: (_request, _context, count) => count === 1
+    ? { ok: false, fields: [{ field: 'tool_id', code: 'range', message: 'Wrong field.' }] }
+    : { ok: false, message: 'The tool is unavailable.' } });
+  const queue = await net.open();
+  const sent = request();
+  const pending = queue.perform(sent);
+  await until(() => queue.entries[0]?.state === 'stalled', 'the untrusted field list is refused');
+  const [record] = await net.store.all();
+  assert.equal(record.version, 1);
+  assert.equal(Object.hasOwn(record, 'sent_fields'), false);
+  queue.retry(sent.key);
+  const receipt = await pending;
+  assert.equal(receipt.ok, false);
+  assert.equal(receipt.message, 'The tool is unavailable.');
+  assert.equal(Object.hasOwn(receipt, 'fields'), false);
+  queue.close();
+});
+
 test('after a reload, the queue takes the stored actions and sends them with the same key', async () => {
   const net = device();
   net.online = false;
