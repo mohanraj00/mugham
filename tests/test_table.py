@@ -31,6 +31,12 @@ class TableContractTest(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertEqual(catalog.fill_errors(outer('table', {**DATA, **change}), CATALOG), [error])
 
+    def test_the_layout_in_a_narrow_element(self):
+        for narrow in ['scroll', 'rows']:
+            self.assertEqual(catalog.fill_errors(outer('table', {**DATA, 'narrow': narrow}), CATALOG), [])
+        self.assertEqual(len(catalog.fill_errors(outer('table', {**DATA, 'narrow': 'cards'}), CATALOG)), 1)
+        self.assertEqual(CATALOG['table']['version'], '1.3.0')
+
     def test_row_limits_and_nested_slots(self):
         for data, error in [({'cells': ['x'] * 13}, 'data.cells: more than 12 items'),
                             ({'cells': ['x' * 501]}, 'data.cells[0]: more than 500 characters'),
