@@ -87,7 +87,8 @@ export const COMPACT_CSS = sheet(`
   [part="choice"] + [part="choice"] { margin-block-start: -1px; }
   [part="choice"]:first-child { border-start-start-radius: var(--mu-radius-1); border-start-end-radius: var(--mu-radius-1); }
   [part="choice"]:last-child { border-end-start-radius: var(--mu-radius-1); border-end-end-radius: var(--mu-radius-1); }
-  .joined .answer { grid-template-columns: auto auto; justify-content: start; }
+  /* The row keeps its natural width, so fitChoices can see that it is wider than the question. */
+  .joined .answer { grid-template-columns: max-content auto; justify-content: start; }
   .joined [part="choices"] { flex-direction: row; }
   .joined [part="choice"] { justify-content: center; white-space: nowrap; }
   .joined [part="choice"] + [part="choice"] { margin-block-start: 0; margin-inline-start: -1px; }
@@ -99,8 +100,7 @@ export const COMPACT_CSS = sheet(`
   [part="choice"]:has(:checked) { position: relative; z-index: 1; border-color: var(--mu-color-accent); box-shadow: inset 0 0 0 1px var(--mu-color-accent);
     background: color-mix(in srgb, var(--mu-color-accent) 10%, var(--mu-color-surface)); }
   [part="choice"]:hover:not(:has(:disabled), :has(:checked)) { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 8%, transparent); }
-  [part="choice"]:has(:focus-visible) { position: relative; z-index: 2; outline: 2px solid var(--mu-color-focus); outline-offset: 2px; }
-  [part="choice"] input:focus-visible { outline: none; }
+  [part="choice"]:has(:focus-visible) { position: relative; z-index: 2; }
   [part="choice"]:has(:disabled) { cursor: not-allowed; }
   [part="choice"]:has(:disabled) > span { opacity: 0.6; }
   [part="clear"] {
@@ -113,6 +113,7 @@ export const COMPACT_CSS = sheet(`
   @media (forced-colors: active) {
     [part="choice"] { border-color: ButtonText; }
     [part="choice"]:has(:checked) { border-color: Highlight; box-shadow: none; background: Highlight; color: HighlightText; forced-color-adjust: none; }
+    [part="choice"]:has(:checked) input:focus-visible { outline-color: HighlightText; }
     [part="choice"]:hover:not(:has(:disabled), :has(:checked), :has(:focus-visible)) { outline: 1px solid Highlight; }
     [part="choice"]:has(:disabled) > span { color: GrayText; opacity: 1; }
     [part="clear"] { color: ButtonText; }
@@ -133,7 +134,6 @@ function fitChoices(node, answer, many) {
   set(true, false);
   const row = answer.lastElementChild.getBoundingClientRect();
   const first = answer.firstElementChild.getBoundingClientRect();
-  // The grid gives the row its natural width, so the row can be wider than the question.
   const width = Math.max(row.right, first.right) - Math.min(row.left, first.left);
   if (width > room) {
     set(false, false);
