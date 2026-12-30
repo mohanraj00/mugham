@@ -22,6 +22,7 @@ const SRC = [
   'render/arrange.js', 'render/bind.js', 'render/brief.js', 'render/catalog.js', 'render/compose.js', 'render/diagnostics.js', 'render/dom.js', 'render/error-codes.json',
   'render/locator.js', 'render/range.js', 'render/registry.js', 'render/resolve.js',
   'render/rich-text-value.js', 'render/rich-text.js', 'render/rules.js', 'render/validate.js', 'styles/page.css', 'thread/index.js', 'tokens/tokens.css',
+  'observation.js',
   'render/source.js',
   'render/source-view.js',
   'render/group.js',
@@ -32,7 +33,7 @@ const SRC = [
   'render/freshness-view.js',
   'session.js',
   'format.js', 'locale.js', 'locale/texts.json',
-  'mugham.js', 'observation.js', 'version.js', 'replay/mark.js', 'replay/record.js', 'replay/record-v1.schema.json', 'replay/show.js',
+  'mugham.js', 'version.js', 'replay/mark.js', 'replay/record.js', 'replay/record-v1.schema.json', 'replay/show.js',
 ];
 const CATALOG = [
   'accordion.json', 'action-button.json', 'action-queue.json', 'app-shell.json', 'approval-queue.json', 'avatar.json', 'badge.json', 'breadcrumbs.json', 'button.json', 'card-grid.json', 'card.json', 'chart-series.json',
