@@ -2,6 +2,9 @@
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const FIELD_NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 const MAX_FIELDS = 20;
+const MAX_SENT = 400;
+const EMPTY = Object.freeze([]);
+const sentByRequest = new WeakMap();
 
 const isPlain = (value) => value !== null && typeof value === 'object' &&
   [Object.prototype, null].includes(Object.getPrototypeOf(value));
@@ -27,6 +30,19 @@ function addressOf(value) {
 
 function addressKey(address) {
   return typeof address === 'string' ? JSON.stringify(address) : JSON.stringify([address.row, address.column]);
+}
+
+// Store only addresses derived from the field values of a request. This is local kit metadata, not wire data.
+export function bindReceiptFields(request, addresses) {
+  if (!Array.isArray(addresses) || addresses.length > MAX_SENT) return false;
+  const copy = addresses.map(addressOf);
+  if (copy.includes(null) || new Set(copy.map(addressKey)).size !== copy.length) return false;
+  sentByRequest.set(request, Object.freeze(copy));
+  return true;
+}
+
+export function sentFieldAddresses(request) {
+  return sentByRequest.get(request) ?? EMPTY;
 }
 
 // Undefined means no list. Null means the receipt must stay pending. The addresses come from the sent

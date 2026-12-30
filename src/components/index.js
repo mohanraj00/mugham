@@ -403,7 +403,8 @@ class ActionElement extends MuElement {
   }
 
   #start(extra, started, confirmed, edits) {
-    const request = this.#action.start(extra, confirmed, edits);
+    const fieldScope = ['editable-form', 'form-card'].includes(this.constructor.component) ? 'form' : undefined;
+    const request = this.#action.start(extra, confirmed, edits, fieldScope);
     if (!request) {
       this.#update();
       return;

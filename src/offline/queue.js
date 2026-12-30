@@ -5,6 +5,7 @@
 // Each record belongs to one principal, the signed-in person that the application names. A queue takes and sends
 // only the records of its principal. The application checks the credentials in the send function.
 import { RICH_TEXT_SCHEMES, richTextValueErrors } from '../render/rich-text-value.js';
+import { receiptFieldRefusals, sentFieldAddresses } from '../field-refusals.js';
 import { copyMembers, copyTypedValue, isMemberMap, isMemberValue, isTypedValue, ITEM_ID } from './typed-value.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
@@ -81,6 +82,9 @@ export function receiptOf(value, request, ids) {
     if (!shortText(content, limit)) return null;
     receipt[field] = content;
   }
+  const fields = receiptFieldRefusals(value, sentFieldAddresses(request));
+  if (fields === null) return null;
+  if (fields !== undefined) receipt.fields = fields;
   return receipt;
 }
 

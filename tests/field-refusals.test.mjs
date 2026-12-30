@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { receiptFieldRefusals } from './fixtures/field-refusals.mjs';
+import { receiptFieldRefusals } from '../src/field-refusals.js';
+import { ActionState } from '../src/actions/action.js';
+import { receiptOf } from '../src/offline/queue.js';
 
 const FORM = ['due_date', 'shelf'];
 const GRID = [{ row: 'shelf-1', column: 'count' }];
@@ -65,4 +67,49 @@ test('code and message are copied as data, and accessor members are refused', ()
   assert.equal(receiptFieldRefusals(refused([value]), FORM), null);
   assert.equal(receiptFieldRefusals({ ok: false, get fields() { reads += 1; return [reason('shelf')]; } }, FORM), null);
   assert.equal(reads, 0);
+});
+
+
+test('the direct receipt path checks the addresses of the sent form, not its fixed arguments', () => {
+  const action = new ActionState();
+  assert.deepEqual(action.bind({ tool: 'library.update_loan', arguments: { loan_id: 'L-1' }, editable: { shelf: 'Shelf', due_date: 'Due date' } }), []);
+  const request = action.start({ shelf: 'C-2' }, false, undefined, 'form');
+  const invalid = (field) => ({ id: request.id, ok: false, fields: [reason(field)] });
+  assert.equal(receiptOf(invalid('loan_id'), request), null);
+  assert.equal(action.receipt(invalid('due_date')), false);
+  assert.equal(action.state, 'pending');
+  assert.equal(action.receipt({ id: request.id, ok: true, fields: [reason('shelf')] }), false);
+  assert.equal(action.state, 'pending');
+  const valid = invalid('shelf');
+  assert.deepEqual(receiptOf(valid, request).fields, valid.fields);
+  assert.equal(action.receipt(valid), true);
+  assert.equal(action.state, 'error');
+  assert.deepEqual(action.fieldRefusals, valid.fields);
+  action.reopen();
+  assert.equal(action.fieldRefusals, undefined);
+});
+
+test('a retried grid request keeps its exact submitted cell and its receipt needs a match', () => {
+  const action = new ActionState();
+  action.bind({ tool: 'shelf.set', editable: { row: 'Row', column: 'Column', value: 'Value' } });
+  const request = action.start({ row: 'shelf-1', column: 'count', value: 12 }, false, undefined, 'grid');
+  assert.equal(action.noReceipt(request.id), true);
+  const retry = action.retry();
+  assert.equal(retry.key, request.key);
+  const fields = [reason({ row: 'shelf-1', column: 'count' })];
+  assert.equal(action.receipt({ id: 'wrong', key: retry.key, ok: false, fields }), false);
+  assert.equal(action.receipt({ id: retry.id, ok: false, fields: [reason({ row: 'shelf-2', column: 'count' })] }), false);
+  assert.equal(action.state, 'pending');
+  assert.equal(action.receipt({ id: request.id, key: retry.key, ok: false, fields }), true);
+  assert.deepEqual(action.fieldRefusals, fields);
+});
+
+test('a receipt list without an authoritative submitted field snapshot stays unaccepted', () => {
+  const action = new ActionState();
+  action.bind({ tool: 'library.save' });
+  const request = action.start();
+  assert.equal(action.receipt({ id: request.id, ok: false, fields: [reason('shelf')] }), false);
+  assert.equal(action.state, 'pending');
+  assert.equal(action.receipt({ id: request.id, ok: true }), true);
+  assert.equal(action.state, 'done');
 });

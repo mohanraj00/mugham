@@ -880,7 +880,7 @@ export class MuDataGrid extends MuElement {
     }
     for (const change of this.#changes.values()) {
       if (change.state !== 'changed' || change.canceled) continue;
-      const request = this.#action.start({ row: change.row, column: change.column, value: change.value });
+      const request = this.#action.start({ row: change.row, column: change.column, value: change.value }, false, undefined, 'grid');
       if (!request) return;
       change.state = 'pending';
       this.#sent = change;

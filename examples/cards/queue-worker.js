@@ -31,7 +31,7 @@ const SRC = [
   'render/freshness.js',
   'render/freshness-view.js',
   'session.js',
-  'format.js', 'locale.js', 'locale/texts.json',
+  'format.js', 'field-refusals.js', 'locale.js', 'locale/texts.json',
   'mugham.js', 'version.js', 'replay/mark.js', 'replay/record.js', 'replay/record-v1.schema.json', 'replay/show.js',
 ];
 const CATALOG = [
