@@ -15,6 +15,10 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 - The freshness state of a saved result: `current`, `needs_check` or `replaced`, with a reason, a date and an optional new result. Only page code sets it, with `thread.freshness(messageId, record)`, `card.freshness`, `citation.freshness` and `surface(...).freshness(name, record)`. A fill, an envelope and a stream cannot set it. The state shows as text near the title and in the accessible name, and also in a dialog or a drawer that opens in the view. The kit does not send a new action with a tool that the page blocks, and it shows the reason. A record that is not valid gives the state unknown, which holds each action. A replay keeps the state in the new optional key `freshness`. The [freshness contract](docs/contracts/freshness.md) gives the rules (part 1 of #354).
 - The example `examples/cards/saved-plan.html`, a saved cost plan of a club that the page marks as current, as needing a check or as replaced (part 1 of #354).
 
+### Fixed
+
+- The offline queue sends a request with a typed value. In release 1.4.0, it kept each such request as stalled and never sent it (#392).
+
 ## 1.4.0, 2026-12-15
 
 The [upgrade guide](docs/UPGRADE.md) gives each step of the upgrade from 1.3.0. Release 1.4.0 removes no stable item, and it needs no change in a page that uses the kit as the docs say. Each change is compatible under the [compatibility statement](docs/COMPATIBILITY.md). Each new feature is optional. A kit of release 1.3.0 cannot send a queued action with a typed value, so do not go back to release 1.3.0 while such an action waits in the queue.

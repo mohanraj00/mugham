@@ -962,10 +962,11 @@ export class ActionQueue {
         continue;
       }
       // Keep the link schemes that passed the check when the queue took the record.
-      const edits = record.edits ? editsOf(record.edits, record.arguments) : undefined;
+      const typed = record.version === TYPED_VERSION;
+      const edits = record.edits ? editsOf(record.edits, record.arguments, typed) : undefined;
       const request = Object.freeze({ id: crypto.randomUUID(), key: record.key, tool: record.tool,
         arguments: copyArgs(record.arguments), ...(edits ? { edits: Object.freeze(edits) } : {}) });
-      const receipt = edits === null || !validArguments(record.arguments) ? null : await this.#try(request, record.queued);
+      const receipt = edits === null || !validArguments(record.arguments, typed) ? null : await this.#try(request, record.queued);
       if (receipt === UNSENT) {
         // The queue closed or waits, so the request did not leave the device. The record stays for
         // its principal as it was before this try.
