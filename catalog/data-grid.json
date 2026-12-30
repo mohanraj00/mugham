@@ -7,7 +7,7 @@
     {"name": "base-changed", "description": "Marker and new base value next to the draft.", "guardrail": true},
     {"name": "cancel", "description": "Button that cancels a pending edit.", "guardrail": true},
     {"name": "cell", "description": "One grid cell.", "guardrail": false},
-    {"name": "changed", "description": "Marker for the closed field state of a cell.", "guardrail": true},
+    {"name": "changed", "description": "Marker for a cell that is proposed, changed, invalid, pending, stalled, refused or stale. Base has no marker.", "guardrail": true},
     {"name": "copy", "description": "Button that copies text.", "guardrail": true},
     {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
     {"name": "data-grid", "description": "Group that contains the grid.", "guardrail": false},

@@ -17,7 +17,7 @@
     {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
     {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
     {"name": "exit", "description": "Controls for a pending action.", "guardrail": true},
-    {"name": "field-state", "description": "Marker and reason for the closed state of a field.", "guardrail": true},
+    {"name": "field-state", "description": "Marker and reason for a field that is proposed, changed, invalid, pending, stalled, refused or stale. Base has no marker.", "guardrail": true},
     {"name": "form", "description": "Form that contains the fields and the submit button.", "guardrail": false},
     {"name": "icon", "description": "Icon of the save control in icon display.", "guardrail": true},
     {"name": "locator", "description": "Location in the source.", "guardrail": true},
