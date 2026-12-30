@@ -84,7 +84,7 @@ export async function tableRowsChecks(session, id, base, modes, { open, evaluate
           : ['Kite', 'Wooden train', 'Puzzle']), sorted.rows.map((cells) => cells[0]));
       const first = start.source[0];
       check('A cited cell and the follow-up button stay with their row', same(first, narrow
-        ? ['Name: Toy 01', 'Shelf: B2', 'Count: 0 Source', 'Explain'] : ['Toy 01', 'B2', '0 Source', 'Explain']), first);
+        ? ['Name: Toy 01', 'Shelf: B2', 'Count: 0 Source', 'Explain', 'Details'] : ['Toy 01', 'B2', '0 Source', 'Explain', 'Details']), first);
       await press('source', '[part="cite"]');
       const cited = await read();
       check('The citation of a cell opens', cited.panel.includes('Stock list'), cited.panel);

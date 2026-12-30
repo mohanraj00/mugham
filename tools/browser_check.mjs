@@ -631,7 +631,7 @@ export async function pageRules(session, sessionId, where) {
   const markup = await evaluate(session, sessionId, `(() => {
     const ROLES = new Set(['alert', 'article', 'button', 'checkbox', 'combobox', 'dialog', 'form', 'grid', 'group', 'heading', 'img', 'link', 'list',
       'listbox', 'listitem', 'log', 'main', 'menu', 'menuitem', 'navigation', 'none', 'option', 'presentation', 'progressbar', 'radio', 'radiogroup', 'region', 'slider', 'status', 'switch',
-      'tab', 'tablist', 'tabpanel', 'textbox', 'toolbar', 'tooltip']);
+      'tab', 'tablist', 'tabpanel', 'textbox', 'toolbar', 'tooltip', 'cell', 'columnheader', 'row', 'rowgroup', 'rowheader', 'table']);
     const BOOLEAN = ['true', 'false'];
     const VALUES = { 'aria-invalid': BOOLEAN, 'aria-live': ['off', 'polite', 'assertive'], 'aria-disabled': BOOLEAN,
       'aria-expanded': BOOLEAN, 'aria-haspopup': [...BOOLEAN, 'menu', 'listbox', 'tree', 'grid', 'dialog'],

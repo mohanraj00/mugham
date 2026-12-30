@@ -375,13 +375,15 @@ export class MuTable extends MuElement {
         header.querySelector('.sort-mark').replaceChildren(controlIcon(!order ? 'sort-none' : order === 'ascending' ? 'sort-up' : 'sort-down'));
       });
       const canExpand = this.#source.canExpand;
-      if (canExpand) headers[0].before(detailsHeader);
-      else detailsHeader.remove();
+      // In the row layout, the name of the row comes first, so the detail button is the last cell.
+      if (!canExpand) detailsHeader.remove();
+      else if (byRow) headers[0].parentElement.append(detailsHeader);
+      else headers[0].before(detailsHeader);
       const rendered = sourceViewRows(this.#source, result, {
         columns: names.map((name, index) => ({ name, label: data.columns[index] })),
         width: names.length + Number(Boolean(followUp)) + Number(canExpand),
         row: (values, key) => parts.row(this.#source.text(names[0], values[names[0]]), ...cells(values, key)),
-        expandCell: canExpand ? (line, cell) => line.prepend(cell) : null,
+        expandCell: canExpand ? (line, cell) => (byRow ? line.append(cell) : line.prepend(cell)) : null,
       });
       // The group rows, the detail rows and the detail buttons come from the shared code of a source view.
       if (byRow) for (const line of rendered.lines) {
