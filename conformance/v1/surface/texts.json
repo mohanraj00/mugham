@@ -1026,6 +1026,12 @@
    "placeholders": [],
    "plural": false
   },
+  "question.answer_name": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
   "question.answered": {
    "placeholders": [],
    "plural": false
@@ -1046,7 +1052,15 @@
   },
   "question.proposed": {
    "placeholders": [
-    "name"
+    "name",
+    "type"
+   ],
+   "plural": false
+  },
+  "question.range": {
+   "placeholders": [
+    "high",
+    "low"
    ],
    "plural": false
   },

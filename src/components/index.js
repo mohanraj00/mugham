@@ -1414,6 +1414,7 @@ function answerText(component, value, data, unknown) {
   const element = FIELDS[component]?.[1];
   if (element?.textOf) return element.textOf(value, data, unknown);
   if (typeof value === 'boolean') return value ? t('field.on') : t('field.off');
+  if (['range-field', 'date-range-field'].includes(component) && Array.isArray(value)) return t('question.range', { low: value[0], high: value[1] });
   if (Array.isArray(value) && value.every((item) => typeof item === 'string')) return value.join(', ');
   if (typeof value === 'object') return t('question.answered');
   return String(value);
@@ -1483,6 +1484,8 @@ export class MuEditableForm extends ActionElement {
   // True after the person opens the question again, until the next request.
   #editing = false;
   #skipped = false;
+  // The label and the text of the answer in the pending request, or null. A new fill can show a different value.
+  #pending = null;
   // The proposed answer that the page gave: { value, actor, data }, or null.
   #proposal = null;
 
@@ -1656,12 +1659,15 @@ export class MuEditableForm extends ActionElement {
     if (!isActionValue(value) || emptyAnswer(value)) throw new TypeError('proposal: the value is not an answer');
     const [{ component, data: field }] = this.fill.data.fields;
     const element = FIELDS[component]?.[1];
-    if (!element || !(element.prototype instanceof FieldElement)) throw new TypeError(`proposal: a question with ${component} takes no proposal`);
+    // The person must read the whole answer before the confirmation. A formatted text has no short text to show.
+    if (!element || !(element.prototype instanceof FieldElement) || component === 'rich-text-field') throw new TypeError(`proposal: a question with ${component} takes no proposal`);
     const copy = copyActionValue(value);
     const data = element.dataOf ? element.dataOf(field, copy) : { ...field, value: copy };
     if (!data) throw new TypeError('proposal: the value does not agree with the kind of the field');
     const errors = [...fillErrors({ component, version: this.fill.data.fields[0].version, data }, CONTRACTS), ...element.rules(data)];
     if (errors.length) throw new TypeError(`proposal: ${errors[0]}`);
+    // The person already sent an answer, so a late proposal shows nothing.
+    if (this.dataset.state === 'pending') return;
     this.#proposal = Object.freeze({ value: copy, data, actor: Object.freeze({ type: actor.type, id: actor.id,
       ...(Object.hasOwn(actor, 'name') ? { name: actor.name } : {}) }) });
     this.#showQuestion();
@@ -1692,7 +1698,7 @@ export class MuEditableForm extends ActionElement {
       this.#editing = false;
       this.#skipped = false;
       this.#proposal = null;
-    }
+    } else this.#pending = null;
     if (state === 'done') this.#saved = this.values()[this.#fields[0].data.name];
     // The line says that the answer is saved, so the same state shows only to a screen reader.
     this.#question.status.classList.toggle('short', state === 'done' && !message.length);
@@ -1706,9 +1712,9 @@ export class MuEditableForm extends ActionElement {
 
   #answerText(value) {
     const { component } = this.fill.data.fields[0];
-    const { data } = this.#fields[0];
-    const unknown = this.action.unknown;
-    return answerText(component, value, data, unknown && Object.hasOwn(unknown, data.name) ? unknown[data.name] : t('field.unknown'));
+    const { data, node } = this.#fields[0];
+    // The same words for "I do not know" as in the control.
+    return answerText(component, value, data, typeof node.unknownLabel === 'string' && node.unknownLabel ? node.unknownLabel : t('field.unknown'));
   }
 
   #showQuestion() {
@@ -1720,10 +1726,13 @@ export class MuEditableForm extends ActionElement {
     const skipped = !proposal && this.#skipped && state === 'default';
     const line = state === 'pending' || saved || skipped;
     const active = this.shadowRoot.activeElement;
-    const moved = parts.line.hidden === line && Boolean(active) && (parts.line.contains(active) || [...parts.open, parts.skip].some((node) => node.contains(active)));
-    setText(parts.answer, skipped ? t('question.none') : line ? this.#answerText(this.values()[this.#fields[0].data.name]) : '');
+    const { label, name } = this.#fields[0].data;
+    const pending = state === 'pending' ? this.#pending : null;
+    setText(parts.name, pending ? pending.label : label);
+    setText(parts.answer, skipped ? t('question.none') : pending ? pending.text : line ? this.#answerText(this.values()[name]) : '');
     setText(parts.state, saved && state !== 'pending' ? t('question.saved') : '');
     setText(parts.change, skipped ? t('question.answer') : t('question.change'));
+    parts.change.setAttribute('aria-label', skipped ? t('question.answer_name', { label }) : t('question.change_name', { label }));
     parts.change.setAttribute('aria-disabled', state === 'pending' ? 'true' : 'false');
     parts.line.hidden = !line;
     for (const node of parts.open) node.hidden = line;
@@ -1731,9 +1740,10 @@ export class MuEditableForm extends ActionElement {
     parts.skip.hidden = line || this.#saved !== undefined;
     parts.proposal.dataset.state = proposal ? 'shown' : 'none';
     parts.choices.hidden = !proposal;
-    setText(parts.by, proposal ? t('question.proposed', { name: proposal.actor.name ?? proposal.actor.id }) : '');
+    setText(parts.by, proposal ? t('question.proposed', { name: proposal.actor.name ?? proposal.actor.id, type: t(`author.${proposal.actor.type}`) }) : '');
     setText(parts.value, proposal ? this.#answerText(proposal.value) : '');
-    if (moved) this[FOCUS_QUESTION]();
+    // The control with the focus can go. Then the focus moves to the control that takes its place.
+    if (active && [parts.line, parts.skip, parts.choices, ...parts.open].some((node) => node.hidden && node.contains(active))) this[FOCUS_QUESTION]();
   }
 
   #edited(event) {
@@ -1778,13 +1788,14 @@ export class MuEditableForm extends ActionElement {
   }
 
   // The parts of one question: the question with its controls, and the line with the answer.
-  #askParts(data, status, result, submit) {
+  #askParts(data, status, result, submit, row) {
     const [{ node, data: field }] = this.#fields;
-    const answer = el('strong', {});
-    const state = el('span', { part: 'answer-state' });
-    const change = el('button', { type: 'button', class: 'quiet', part: 'change',
-      'aria-label': t('question.change_name', { label: field.label }) }, t('question.change'));
-    const line = el('p', { part: 'answer' }, el('span', {}, field.label), ' ', answer, ' ', state, ' ', change);
+    const name = el('span', {}, field.label);
+    const answer = el('strong', { id: 'question-answer' });
+    const state = el('span', { id: 'question-state', part: 'answer-state' });
+    // The focus comes to this button after an answer or a skip, so its description tells the answer.
+    const change = el('button', { type: 'button', class: 'quiet', part: 'change', 'aria-describedby': 'question-answer question-state' });
+    const line = el('p', { part: 'answer' }, name, ' ', answer, ' ', state, ' ', change);
     line.hidden = true;
     const by = el('p', { class: 'by', role: 'status' });
     const value = el('p', {});
@@ -1795,7 +1806,7 @@ export class MuEditableForm extends ActionElement {
     const skip = el('button', { type: 'button', class: 'quiet', part: 'skip' }, t('question.skip'));
     const all = el('button', { type: 'button', class: 'quiet', part: 'show-form' }, t('question.show_form'));
     const about = el('p', { class: 'about' }, data.title);
-    this.#question = { line, answer, state, change, by, value, choices, proposal, skip, status, tap: false, held: null,
+    this.#question = { line, name, answer, state, change, by, value, choices, proposal, skip, status, tap: false, held: null,
       open: [about, node, proposal, submit, all] };
     change.addEventListener('click', () => {
       if (change.getAttribute('aria-disabled') === 'true') return;
@@ -1821,7 +1832,10 @@ export class MuEditableForm extends ActionElement {
       this.#edited({ detail: { field: 'value', value: node.value } });
     });
     node.addEventListener('keydown', () => { if (this.#question) this.#question.tap = false; });
-    return [about, node, proposal, el('div', { class: 'submit-row' }, line, submit, skip, all, result)];
+    // The row holds the save button and its tooltip.
+    row.prepend(line);
+    row.append(skip, all, result);
+    return [about, node, proposal, row];
   }
 
   #submit() {
@@ -1830,6 +1844,7 @@ export class MuEditableForm extends ActionElement {
       // The person keeps the saved answer, so there is no request.
       if (this.#unchanged()) {
         this.#editing = false;
+        this.#proposal = null;
         this.#showQuestion();
         return;
       }
@@ -1884,7 +1899,10 @@ export class MuEditableForm extends ActionElement {
     }
     this.#error.textContent = '';
     const snapshot = this.#snapshot(values);
-    this.send(values, () => { this.#sent = snapshot; }, edits);
+    this.send(values, () => {
+      this.#sent = snapshot;
+      if (this.#question) this.#pending = { label: this.#fields[0].data.label, text: this.#answerText(values[this.#fields[0].data.name]) };
+    }, edits);
   }
 
   render(data) {
@@ -1924,11 +1942,13 @@ export class MuEditableForm extends ActionElement {
     this.#saved = undefined;
     const [area, result] = this.attach(submit, status);
     if (data.question) {
-      this.#given = this.values()[data.fields[0].data.name];
+      // A control can start with a value of its own, for example a toggle. Only a value in the fill is an answer.
+      const [item] = data.fields;
+      this.#given = emptyAnswer(fieldValueOf(item.component, item.data)) ? undefined : this.values()[item.data.name];
       this.#saved = this.#stated();
     } else row.append(result);
     const form = el('form', { 'aria-label': data.title, part: 'form', class: data.question ? 'ask' : null },
-      ...(data.question ? [provenance(this.fill.slots), ...this.#askParts(data, status, result, submit), area, this.#error] : [
+      ...(data.question ? [provenance(this.fill.slots), ...this.#askParts(data, status, result, submit, row), area, this.#error] : [
         el('p', { class: 'title' }, data.title), provenance(this.fill.slots),
         ...(data.compact ? [el('div', {}, ...this.#fields.map(({ node }) => el('div', { class: 'question' }, node)))]
           : this.#fields.map(({ node }) => node)),

@@ -531,6 +531,7 @@ export class MuThread extends HTMLElement {
       } else if (old) {
         this.#dropText(old);
         old.replaceWith(node);
+        if (!old[QUESTION_STATE]) this.#asked(entry, node);
         // A new fill or a new snapshot keeps the freshness state of the page (docs/contracts/freshness.md).
         if (old.localName === node.localName && 'freshness' in node && old.freshness) node.freshness = old.freshness;
       }
@@ -578,8 +579,13 @@ export class MuThread extends HTMLElement {
 
   // Shows a proposed answer in the question of a message: { value, actor }, or null to remove it (catalog/README.md, "One
   // question"). Only page code gives a proposal. A fill, an envelope and a stream cannot give one. The person confirms it, changes it
-  // or refuses it. Throws a TypeError if the message shows no question, or if the proposal is not valid.
-  propose(messageId, proposal) {
+  // or refuses it. Throws a TypeError if the message shows no question, or if the proposal is not valid. With a session bound above
+  // the thread, give the session value of the call that made the proposal as options.session, as for push.
+  propose(messageId, proposal, options) {
+    if (!sessionAccepts(this, options?.session)) {
+      discardResult(this, null, 'proposal');
+      return;
+    }
     if (typeof messageId !== 'string' || !messageId.length || [...messageId].length > 128) {
       throw new TypeError('messageId: must be an id of 1 to 128 characters');
     }

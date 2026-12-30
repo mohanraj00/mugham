@@ -27,6 +27,7 @@ const HELPERS = `
     text: part(label, 'answer').querySelector('strong').textContent, saved: part(label, 'answer-state').textContent, change: part(label, 'change').textContent,
     proposal: shows(part(label, 'proposal-use')) ? part(label, 'proposal').innerText : '', value: field(label).value, status: part(label, 'status').textContent,
     skip: shows(part(label, 'skip')), focus: focused().includes(ask(label)), control: focused().at(-1)?.getAttribute('part') ?? '' } : null;
+  const described = (node) => node.getAttribute('aria-describedby').split(' ').map((id) => node.getRootNode().getElementById(id).textContent).join(' ');
   const requests = () => JSON.parse(document.getElementById('requests').textContent || '[]');
   const form = () => document.querySelector('main section mu-editable-form');
   const onForm = (name) => [...form().shadowRoot.querySelectorAll('mu-yes-no-field, mu-number-field, mu-choice-field')].find((node) => node.fill.data.name === name);
@@ -98,7 +99,7 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
       // A written answer gives a proposal. It never shows as the answer of the person.
       await message('three or four');
       const proposed = await until(BOOKS, (value) => value.proposal !== '');
-      check('The proposal names its actor, and the answer of the person stays empty', proposed.proposal.includes('Proposed by Desk helper. You did not confirm this answer.')
+      check('The proposal names its actor, and the answer of the person stays empty', proposed.proposal.includes('Proposed by Desk helper (agent). You did not confirm this answer.')
         && proposed.proposal.includes('4') && proposed.value === '' && !proposed.line && proposed.saved === '' && (await requests()).length === 1, proposed);
       check('A written message keeps the focus', await page("document.activeElement.id === 'message'"), await page('document.activeElement.id'));
       steps.push(...await pageRules(session, sessionId, where));
@@ -152,6 +153,8 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
       const skipped = await read(PICKUP);
       check('A skipped question shows that it has no answer', skipped.line && skipped.text === 'No answer given' && skipped.saved === '' && skipped.change === 'Answer'
         && skipped.control === 'change' && (await requests()).length === sent, skipped);
+      check('The control of a skipped question has the name and the description of its state', await page(`(() => { const node = part(${JSON.stringify(PICKUP)}, 'change');
+        return node.getAttribute('aria-label') === 'Answer the question: ' + ${JSON.stringify(PICKUP)} && described(node).startsWith('No answer given'); })()`));
       await press(PICKUP, 'change');
       await press(PICKUP, 'show-form');
       check('The control for all the questions lets the page show the form', await page("document.activeElement.textContent === 'Answer on the form'"));
@@ -266,6 +269,108 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
     await page(`(document.getElementById('message').focus(), window.show('one', 'city', true), true)`);
     const outside = await waitFor(asked, (value) => value.text === 'Yes');
     check('A new snapshot does not take the focus from a different place', outside.focus === -1 && await page("document.activeElement.id === 'message'"), outside);
+    // The last message shows a card first, and then a question in the place of the card.
+    await page(`(() => {
+      window.show('three', 'third');
+      const { slots } = ask(${JSON.stringify(CITY)}).fill;
+      document.getElementById('snapshots').push({ type: 'ACTIVITY_SNAPSHOT', messageId: 'four', activityType: 'mugham.fill',
+        metadata: { mugham: { actor: { type: 'agent', id: 'agent-desk', name: 'Desk helper' } } }, content: { format: 2, fill: { component: 'card', version: '1.1.0', data: { title: 'One moment' }, slots } } });
+      return true;
+    })()`);
+    await waitFor(() => page("Boolean(document.getElementById('snapshots').shadowRoot.querySelector('mu-card')?.fill)"), Boolean);
+    await page(`(() => { const change = window.first.shadowRoot.querySelector('[part~="change"]'); change.focus(); return focused().includes(change); })()`);
+    await page("(window.show('four', 'fourth'), true)");
+    const replaced = await waitFor(asked, (value) => value.count === 4 && value.focus === 3);
+    check('The focus goes to a question that replaces a text at the end of the thread', replaced.focus === 3, replaced);
+
+    // The states of one question with a proposal, a new fill and a control with a start position.
+    const states = await page(`(() => {
+      const base = structuredClone(ask(${JSON.stringify(CITY)}).fill);
+      const agent = { type: 'agent', id: 'agent-desk', name: 'Desk helper' };
+      const make = (field, binding = {}) => {
+        const node = document.createElement('mu-editable-form');
+        node.action = { tool: 'desk.save', title: base.data.title, label: 'Save', editable: { [field.data.name]: field.data.label }, ...binding };
+        node.actor = agent;
+        node.fill = { ...base, data: { ...base.data, fields: [field] } };
+        node.requests = [];
+        node.addEventListener('mu-action', (event) => { event.stopPropagation(); node.requests.push(event.detail); });
+        document.getElementById('main').append(node);
+        return node;
+      };
+      const at = (node, name) => node.shadowRoot.querySelector('[part~="' + name + '"]');
+      const line = (node) => at(node, 'answer').hidden ? '' : at(node, 'answer').querySelector('strong').textContent;
+      const box = (node) => at(node, 'proposal').dataset.state;
+      const text = (value) => ({ component: 'field', version: '1.1.0', data: { name: 'nick', label: 'Which name?', ...(value === undefined ? {} : { value }) } });
+      const result = {};
+
+      const first = make(text('Ann'));
+      first.shadowRoot.querySelector('form').requestSubmit();
+      first.fill = { ...first.fill, data: { ...first.fill.data, fields: [text('Bea')] } };
+      result.sentLine = line(first);
+      first.proposal = { value: 'Cid', actor: agent };
+      result.latePending = [box(first), first.proposal];
+      first.receipt({ ok: true, id: first.requests[0].id, key: first.requests[0].key });
+      result.afterReceipt = [line(first), at(first, 'answer-state').textContent, box(first)];
+
+      const kept = make(text('Ann'), { saved: true });
+      kept.proposal = { value: 'Cid', actor: agent };
+      result.offered = box(kept);
+      kept.shadowRoot.querySelector('form').requestSubmit();
+      result.kept = [box(kept), line(kept), kept.requests.length];
+
+      const taken = make(text());
+      taken.proposal = { value: 'Cid', actor: agent };
+      at(taken, 'proposal-use').focus();
+      taken.proposal = null;
+      result.focus = focused().at(-1)?.localName;
+
+      const toggle = make({ component: 'toggle-field', version: '1.1.0', data: { name: 'news', label: 'News?' } }, { saved: true });
+      result.toggle = [toggle.dataset.state, toggle.dataset.state === 'refused' ? toggle.shadowRoot.textContent.slice(0, 200) : line(toggle), toggle.dataset.state === 'refused' ? '' : at(toggle, 'answer-state').textContent];
+
+      const icon = make(text('Ann'), { icon: 'check', display: 'icon' });
+      const range = make({ component: 'range-field', version: '1.1.0', data: { name: 'span', label: 'Which age?', value: [1, 9], minimum: 0, maximum: 10, step: 1 } });
+      range.proposal = { value: [2, 5], actor: { type: 'system', id: 'desk-system' } };
+      result.range = at(range, 'proposal').textContent;
+      const rich = make({ component: 'rich-text-field', version: '1.1.0', data: { name: 'note', label: 'A note?' } });
+      result.rich = [rich.dataset.state];
+      try { rich.proposal = { value: { component: 'rich-text', data: { blocks: [] } }, actor: agent }; result.rich.push('accepted'); } catch (error) { result.rich.push(error.constructor.name); }
+      result.tooltip = at(icon, 'button').parentElement.querySelector('[part="tooltip"]') !== null;
+      return result;
+    })()`);
+    check('A proposed range shows its two values and the type of its actor', states.range.includes('Proposed by desk-system (system).') && states.range.includes('2 to 5'), states);
+    check('A formatted text takes no proposal', JSON.stringify(states.rich) === '["default","TypeError"]', states);
+    // With a session above the thread, a proposal of an old session does not show.
+    const sessions = await page(`import('/src/session.js').then(async ({ bindSession }) => {
+      const root = document.createElement('section');
+      const node = document.createElement('mu-thread');
+      const kinds = [];
+      root.addEventListener('mu-session-discard', (event) => kinds.push(event.detail.kind));
+      root.append(node);
+      document.getElementById('main').append(root);
+      const shown = structuredClone(ask(${JSON.stringify(CITY)}).fill);
+      node.bind = (given) => ({ tool: 'desk.save', title: given.data.title, label: 'Save', editable: { city: given.data.fields[0].data.label } });
+      const say = (session) => node.push({ type: 'ACTIVITY_SNAPSHOT', messageId: 'one', activityType: 'mugham.fill',
+        metadata: { mugham: { actor: { type: 'agent', id: 'agent-desk', name: 'Desk helper' } } }, content: { format: 2, fill: shown } }, { session });
+      const box = () => node.shadowRoot.querySelector('mu-editable-form')?.shadowRoot.querySelector('[part="proposal"]').dataset.state;
+      const offer = (session) => { node.propose('one', { value: true, actor: { type: 'agent', id: 'agent-desk' } }, session && { session }); return box(); };
+      const { session } = bindSession(root, { value: 'robin' });
+      say('robin');
+      await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+      if (box() === undefined) return { text: node.shadowRoot.textContent.slice(0, 300), kinds };
+      const before = offer('robin');
+      session.change('kim');
+      say('kim');
+      return { before, old: offer('robin'), none: offer(), current: offer('kim'), kinds };
+    })`);
+    check('A proposal of an old session does not show in the new session', sessions.before === 'shown' && sessions.old !== 'shown' && sessions.none !== 'shown'
+      && sessions.current === 'shown' && JSON.stringify(sessions.kinds) === '["proposal","proposal"]', sessions);
+    check('The pending line keeps the answer of the request after a new fill', states.sentLine === 'Ann', states);
+    check('A proposal during a pending answer has no effect', states.latePending[0] === 'none' && states.latePending[1] === null && states.afterReceipt[2] === 'none', states);
+    check('A receipt of an old answer does not make the new value saved', states.afterReceipt[0] === '' && states.afterReceipt[1] === '', states);
+    check('Save with the saved answer removes the proposal and sends nothing', states.offered === 'shown' && JSON.stringify(states.kept) === '["none","Ann",0]', states);
+    check('The focus goes to the field if the page removes the proposal', states.focus === 'input', states);
+    check('The start position of a toggle does not show as a saved answer', states.toggle[0] === 'default' && states.toggle[1] === '' && states.toggle[2] === '', states);
+    check('An icon display of the save button keeps its tooltip', states.tooltip, states);
     check('An offline answer shows as pending with a cancel, and not as saved', held.queued.state === 'pending' && held.queued.line && held.queued.saved === ''
       && held.queued.exits.length === 1, held.queued);
     check('The receipt makes the answer saved', held.done.line && held.done.saved === 'Saved', held.done);

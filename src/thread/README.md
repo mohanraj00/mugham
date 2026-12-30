@@ -97,7 +97,7 @@ If a refused snapshot replaces a completed action button, the thread keeps its r
 
 A component part with an `editable-form` that has `question: true` shows one question ([One question](../../catalog/README.md#one-question)). The application selects the next question and pushes it as a new message.
 
-- `thread.propose(messageId, { value, actor })` shows a proposed answer in the question of that message. `null` removes it. Only page code can give a proposal. It causes a `TypeError` if the message does not show exactly one question, or if the proposal is not valid. A new element for the question has no proposal.
+- `thread.propose(messageId, { value, actor })` shows a proposed answer in the question of that message. `null` removes it. Only page code can give a proposal. It causes a `TypeError` if the message does not show exactly one question, or if the proposal is not valid. A new element for the question has no proposal. With a [session](../../docs/contracts/session.md) bound above the thread, give the session value of the call that made the proposal: `thread.propose(messageId, proposal, { session })`. The thread discards a proposal with a missing or a different value.
 - The question sends `mu-question-skip` and `mu-question-form` with `{ name }`. The thread does not act on them.
 - If the application pushes a new snapshot with the saved answer, `bind` gives the new revision in `arguments` and states `saved: true`.
 
