@@ -2054,41 +2054,43 @@ await observationTick();
 check('observer: a malformed fill shows refusal and only fixed observations', invalidObserved.dataset.state === 'refused'
   && hasObservation('validation', 'invalid') && hasObservation('render', 'refused')
   && !JSON.stringify(observationRecords).includes('synthetic-marker') && !JSON.stringify(observationRecords).includes(MARKUP));
-// Review regressions. These are direct browser cases apart from the fixed paired workload.
-for (const deferred of [false, true]) {
+{
+  // Review regressions. These are direct browser cases apart from the fixed paired workload.
+  for (const deferred of [false, true]) {
+    observationRecords.length = 0;
+    const blocked = kitMount('action-button', { label: 'Blocked sample' }, { parent: observationHost,
+      action: { tool: 'library.save', label: 'Blocked sample' } });
+    blocked.addEventListener('mu-action', (event) => {
+      if (deferred) queueMicrotask(() => refuseAction(blocked, event.detail));
+      else refuseAction(blocked, event.detail);
+    });
+    blocked.shadowRoot.querySelector('button').click();
+    await observationTick();
+    await observationTick();
+    check('observer: a ' + (deferred ? 'deferred' : 'synchronous') + ' local refusal gives blocked only',
+      blocked.dataset.state === 'error' && hasObservation('action', 'blocked')
+      && !hasObservation('action', 'pending') && !hasObservation('receipt', 'done') && !hasObservation('receipt', 'refused'));
+    blocked.remove();
+  }
   observationRecords.length = 0;
-  const blocked = kitMount('action-button', { label: 'Blocked sample' }, { parent: observationHost,
-    action: { tool: 'library.save', label: 'Blocked sample' } });
-  blocked.addEventListener('mu-action', (event) => {
-    if (deferred) queueMicrotask(() => refuseAction(blocked, event.detail));
-    else refuseAction(blocked, event.detail);
-  });
-  blocked.shadowRoot.querySelector('button').click();
+  const staleObserved = kitMount('editable-form', FORM, { parent: observationHost,
+    action: { tool: 'library.update_loan', label: 'Save', title: 'Loan details', editable: EDITABLE } });
+  const staleRequests = [];
+  staleObserved.addEventListener('mu-action', (event) => staleRequests.push(event.detail));
+  const staleInput = staleObserved.shadowRoot.querySelector('mu-field').shadowRoot.querySelector('input');
+  typeIn(staleInput, 'C-2');
+  staleObserved.shadowRoot.querySelector('form').requestSubmit();
   await observationTick();
+  check('observer: a form waits before a matching receipt', staleObserved.dataset.state === 'pending'
+    && staleRequests.length === 1 && hasObservation('action', 'pending') && !hasObservation('receipt', 'done'));
+  typeIn(staleInput, 'C-3');
+  staleObserved.receipt({ id: staleRequests[0].id, ok: true, reference: 'synthetic-marker-previous-edit' });
   await observationTick();
-  check('observer: a ' + (deferred ? 'deferred' : 'synchronous') + ' local refusal gives blocked only',
-    blocked.dataset.state === 'error' && hasObservation('action', 'blocked')
-    && !hasObservation('action', 'pending') && !hasObservation('receipt', 'done') && !hasObservation('receipt', 'refused'));
-  blocked.remove();
+  check('observer: receipt for an earlier edit leaves the new draft open', staleObserved.dataset.state === 'default'
+    && staleInput.value === 'C-3' && staleObserved.shadowRoot.querySelector('[part="status"]').textContent.includes('Save again')
+    && hasObservation('receipt', 'stale') && !hasObservation('receipt', 'done')
+    && !JSON.stringify(observationRecords).includes('synthetic-marker'));
 }
-observationRecords.length = 0;
-const staleObserved = kitMount('editable-form', FORM, { parent: observationHost,
-  action: { tool: 'library.update_loan', label: 'Save', title: 'Loan details', editable: EDITABLE } });
-const staleRequests = [];
-staleObserved.addEventListener('mu-action', (event) => staleRequests.push(event.detail));
-const staleInput = staleObserved.shadowRoot.querySelector('mu-field').shadowRoot.querySelector('input');
-typeIn(staleInput, 'C-2');
-staleObserved.shadowRoot.querySelector('form').requestSubmit();
-await observationTick();
-check('observer: a form waits before a matching receipt', staleObserved.dataset.state === 'pending'
-  && staleRequests.length === 1 && hasObservation('action', 'pending') && !hasObservation('receipt', 'done'));
-typeIn(staleInput, 'C-3');
-staleObserved.receipt({ id: staleRequests[0].id, ok: true, reference: 'synthetic-marker-previous-edit' });
-await observationTick();
-check('observer: receipt for an earlier edit leaves the new draft open', staleObserved.dataset.state === 'default'
-  && staleInput.value === 'C-3' && staleObserved.shadowRoot.querySelector('[part="status"]').textContent.includes('Save again')
-  && hasObservation('receipt', 'stale') && !hasObservation('receipt', 'done')
-  && !JSON.stringify(observationRecords).includes('synthetic-marker'));
 stopObservation();
 observationHost.remove();
 window.muChecks = { mode, results };
