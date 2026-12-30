@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { waitFor } from './wait.js';
 
 export const QUESTIONS_PAGE = 'examples/thread/questions.html';
+// The same script on a page with no docs panel. The checks below the page flow add components that the example does not have.
+const CASES_PAGE = 'tests/browser/questions.html';
 const CITY = 'Do you live in this city?';
 const BOOKS = 'How many books do you want to borrow?';
 const PICKUP = 'Where do you want to get the books?';
@@ -69,8 +71,8 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
     await waitFor(() => page('document.documentElement.clientWidth'), (value) => value === before);
     await page('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
   };
-  const start = async () => {
-    await open(session, sessionId, `${base}/${QUESTIONS_PAGE}`, problems);
+  const start = async (path = QUESTIONS_PAGE) => {
+    await open(session, sessionId, `${base}/${path}`, problems);
     await until(CITY, (value) => value.open);
   };
   try {
@@ -175,9 +177,11 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
     }
 
     // Outside the page flow: a pending answer, a fill that states nothing, and a question that the kit refuses.
-    where = `${QUESTIONS_PAGE}, one form`;
+    where = CASES_PAGE;
+    await start(CASES_PAGE);
     const held = await page(`(() => {
       const item = structuredClone(ask(${JSON.stringify(CITY)}).fill.data.fields[0]);
+      item.data.value = true;
       const make = (fields, binding = {}) => {
         const node = document.createElement('mu-editable-form');
         node.action = { tool: 'desk.save', title: 'Your library card', label: 'Save', editable: { city: item.data.label, other: item.data.label }, ...binding };
