@@ -1,6 +1,17 @@
 # Status
 
-2026-12-15. Release 1.4.0 is tagged as `v1.4.0`, and its GitHub release is published. The v1.4 scope is complete. Release 1.4.0 is a minor release. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 1.3.0 to release 1.4.0, from release 1.2.1 to release 1.3.0, from release 1.2.0 to release 1.2.1, from release 1.1.0 to release 1.2.0, from release 1.0.0 to release 1.1.0 and from release 0.9.0 to release 1.0.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
+2026-12-30. Release 1.5.0 is ready for the owner to tag. Release 1.5.0 is a minor release. Release 1.0.0 is the first stable release. The [compatibility statement](COMPATIBILITY.md) gives the stable items, and the [upgrade guide](UPGRADE.md) gives the steps from release 1.4.0 to release 1.5.0, from release 1.3.0 to release 1.4.0, from release 1.2.1 to release 1.3.0, from release 1.2.0 to release 1.2.1, from release 1.1.0 to release 1.2.0, from release 1.0.0 to release 1.1.0 and from release 0.9.0 to release 1.0.0. The kit has contract format 2, the tokens, the primitives, the catalog components, the message envelope and the thread for people and agents. An application can register its own contract and element. The kit has no workbench shell and no panels. [Decision 0001](decisions/0001-build-tools.md) gives the build tools and the dependency rule.
+
+## In release 1.5.0
+
+- Compact questions, long questions and explanations in the form fields (#384, #385).
+- One question at a time in a thread, with a proposed answer that the person confirms (#386).
+- A table that shows each row as column names and values in a narrow space (#390).
+- The components `comparison` (#349) and `step-list` (#350).
+- A citation for each cell of a bound data source (#353).
+- The freshness state of a saved result (part 1 of #354).
+- The bound item IDs of a repeated group (#374).
+- The offline queue sends a request with a typed value (#392).
 
 ## In release 1.4.0
 
@@ -137,7 +148,8 @@ The GitHub milestones hold the issues of each release.
 | v1.2.1 | Host options for the cited answer example. Complete, in release 1.2.1 |
 | v1.3 | The one-file kit, error codes, bound values, Compose, a model brief, a session change, a replay record, group and expand, a locale, and the book, the tutorial and the prompt cookbook. Complete, in release 1.3.0 |
 | v1.4 | Form fields for money, percent and units, an answer for an unknown value, a group of fields that repeats and the parsed view of an amount. Complete, in release 1.4.0 |
+| v1.5 | Compact and long questions, one question at a time in a thread, a comparison, a step list, cited table cells, a narrow table and the freshness state of a saved result. In release 1.5.0. Part 2 of #354 is open |
 
 ## Next
 
-1. The v1.5 issues. The owner gives their order.
+1. The owner tags release 1.5.0.
