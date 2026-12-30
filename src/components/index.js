@@ -1437,7 +1437,7 @@ export class MuEditableForm extends ActionElement {
     }
     /* A compact form has a thin line between two questions in place of a box and a gap. */
     .question { padding-block: var(--mu-space-2); }
-    .question + .question { border-block-start: 1px solid var(--mu-color-border); }
+    .question + .question { border-block-start: 1px solid ${EDGE}; }
     .question > :is(mu-choice-field, mu-yes-no-field) { max-inline-size: none; }
     /* One question: the question with its controls, or one line with the answer. */
     .ask [part="answer"] { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mu-space-1) var(--mu-space-2); margin: 0; overflow-wrap: anywhere; }
