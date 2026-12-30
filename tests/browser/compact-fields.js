@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { waitFor } from './wait.js';
 
 export const CARD_PAGE = 'examples/forms/library-card.html';
+const INPUTS_PAGE = 'examples/forms/inputs.html';
 const NAMES = ['city', 'earlier_card', 'school', 'children', 'reminders', 'large_print', 'other_branch', 'newsletter'];
 const LONG_CHOICE = 'No, but a person in my home used a card that the library gave to the full family for the reading program';
 
@@ -113,7 +114,10 @@ export async function compactFieldChecks(session, sessionId, base, modes, { eval
       }
     }
     // Enter on the control of the explanation opens it. Enter in the number input sends the form (review of PR 394).
-    where = `${CARD_PAGE}, a number with a long explanation`;
+    // The page has a number field, so its docs panel has a part for each component of this check.
+    where = `${INPUTS_PAGE}, a number with a long explanation`;
+    await open(session, sessionId, `${base}/${INPUTS_PAGE}`, problems);
+    await waitFor(() => page('forms.length === 1 && Boolean(forms[0].fill)'), Boolean);
     await page(`(() => {
       const fill = structuredClone(forms[0].fill);
       const node = document.createElement('mu-editable-form');
