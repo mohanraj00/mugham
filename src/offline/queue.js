@@ -41,6 +41,7 @@ const REJECTED = 'The service rejected the action.';
 const UNREADABLE = 'A saved action that this version cannot read';
 const FULL = 'The device holds 100 pending actions. Wait until the device sends them.';
 const NOT_KEPT = 'The device cannot keep the action.';
+const INVALID_RECORD = 'The record is not valid.';
 const CLOSED = 'The queue is closed.';
 const NO_CONNECTION = 'Waiting for a connection.';
 const EARLIER = 'Waiting for an earlier action.';
@@ -292,7 +293,7 @@ function checkedRecord(record) {
   if (!isPlain(record) || !REQUIRED_KEYS.every((key) => Object.hasOwn(record, key))
     || !Reflect.ownKeys(record).every((key) => RECORD_KEYS.has(key) && Object.prototype.propertyIsEnumerable.call(record, key))
     || (Object.hasOwn(record, 'version') && ![RECORD_VERSION, TYPED_VERSION, FIELD_VERSION].includes(record.version))) {
-    return { error: 'The record is not valid.' };
+    return { error: INVALID_RECORD };
   }
   const fieldVersion = record.version === FIELD_VERSION;
   const typed = record.version === TYPED_VERSION || fieldVersion;
@@ -300,9 +301,9 @@ function checkedRecord(record) {
   const fieldsProperty = Object.getOwnPropertyDescriptor(record, 'fields');
   if (fieldVersion) {
     if (!sentProperty || !Object.hasOwn(sentProperty, 'value') || (fieldsProperty && !Object.hasOwn(fieldsProperty, 'value'))) {
-      return { error: 'The record is not valid.' };
+      return { error: INVALID_RECORD };
     }
-  } else if (sentProperty || fieldsProperty) return { error: 'The record is not valid.' };
+  } else if (sentProperty || fieldsProperty) return { error: INVALID_RECORD };
   const { key, principal, owner, order, tool, arguments: args, label, queued, tries, state, message } = record;
   if (!isKey(key)) return { error: 'The request has no valid key.' };
   if (typeof tool !== 'string' || tool.length > 80 || !TOOL.test(tool)) return { error: 'The tool name is not valid.' };
@@ -319,16 +320,16 @@ function checkedRecord(record) {
     || typeof owner !== 'string' || !ID.test(owner) || !isCount(order) || !isCount(tries)
     || typeof label !== 'string' || label.length < 1 || label.length > MAX_LABEL
     || typeof queued !== 'string' || !ISO_TIME.test(queued) || !Number.isFinite(Date.parse(queued))
-    || !STATES.includes(state) || !shortText(message, MAX_MESSAGE)) return { error: 'The record is not valid.' };
+    || !STATES.includes(state) || !shortText(message, MAX_MESSAGE)) return { error: INVALID_RECORD };
   const copy = { ...record, arguments: copyArgs(args), ...(hasEdits ? { edits } : {}) };
   if (!fieldVersion) {
     if (JSON.stringify(copy).length > MAX_RECORD) return { error: 'The action is too large for the queue.' };
     return { record: copy };
   }
   const sent = checkedSentFieldAddresses(sentProperty.value, args);
-  if (!sent) return { error: 'The record is not valid.' };
+  if (!sent) return { error: INVALID_RECORD };
   const fields = fieldsProperty ? receiptFieldRefusals({ ok: false, fields: fieldsProperty.value }, sent) : undefined;
-  if (fieldsProperty && (state !== 'rejected' || fields === null)) return { error: 'The record is not valid.' };
+  if (fieldsProperty && (state !== 'rejected' || fields === null)) return { error: INVALID_RECORD };
   delete copy.sent_fields;
   delete copy.fields;
   // The same request limit applies before the device adds a try or a receipt. The two bounded lists have their own limit.
@@ -336,7 +337,7 @@ function checkedRecord(record) {
     return { error: 'The action is too large for the queue.' };
   }
   const metadata = { sent_fields: sent, ...(fields === undefined ? {} : { fields }) };
-  if (JSON.stringify(metadata).length > MAX_FIELD_METADATA) return { error: 'The record is not valid.' };
+  if (JSON.stringify(metadata).length > MAX_FIELD_METADATA) return { error: INVALID_RECORD };
   return { record: { ...copy, ...metadata } };
 }
 
