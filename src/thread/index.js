@@ -522,6 +522,7 @@ export class MuThread extends HTMLElement {
       }
       const binding = part.type === 'component' ? this.#binding(part.fill, message) : null;
       const bindingKey = stable(binding);
+      const focused = Boolean(old?.[QUESTION_STATE]) && this.shadowRoot.activeElement === old;
       const node = this.#refill(old, part, message, bindingKey)
         ?? this.#refill(entry.completed.get(index), part, message, bindingKey)
         ?? this.#part(part, message, component, binding);
@@ -529,10 +530,7 @@ export class MuThread extends HTMLElement {
         // The same element shows the new fill.
       } else if (old) {
         this.#dropText(old);
-        const focused = this.shadowRoot.activeElement === old && Boolean(old[QUESTION_STATE]);
         old.replaceWith(node);
-        // A new snapshot of an answered question keeps the focus of the person in that question.
-        if (focused && node[QUESTION_STATE]) node[FOCUS_QUESTION]();
         // A new fill or a new snapshot keeps the freshness state of the page (docs/contracts/freshness.md).
         if (old.localName === node.localName && 'freshness' in node && old.freshness) node.freshness = old.freshness;
       }
@@ -540,6 +538,8 @@ export class MuThread extends HTMLElement {
         entry.parts.append(node);
         this.#asked(entry, node);
       }
+      // A new snapshot builds the content of the question again. The focus of the person stays in that question.
+      if (focused && node[QUESTION_STATE] && this.shadowRoot.activeElement !== node) node[FOCUS_QUESTION]();
       if (this.isConnected) this.#textParts.get(node)?.control?.connect();
       // A refusal is new for the person, so the live region tells it. An element can also refuse its fill.
       const refused = part.type === 'refusal' || node.dataset.state === 'refused' || node.classList.contains('refusal');

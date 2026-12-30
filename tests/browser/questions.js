@@ -234,6 +234,38 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
     await tap(yes);
     const kept = await waitFor(sent, (value) => value.line);
     check('A tap on the saved choice shows the line again and sends nothing', kept.line && kept.values.length === 2, kept);
+    // A new snapshot with the same binding keeps the element and builds its content again.
+    await page(`(() => {
+      const node = document.createElement('mu-thread');
+      node.id = 'snapshots';
+      const shown = structuredClone(ask(${JSON.stringify(CITY)}).fill);
+      node.bind = (given) => ({ tool: 'desk.save', title: given.data.title, label: 'Save', editable: { [given.data.fields[0].data.name]: given.data.fields[0].data.label },
+        saved: given.data.fields[0].data.name === 'city' });
+      window.show = (messageId, name, value) => {
+        const next = structuredClone(shown);
+        Object.assign(next.data.fields[0].data, { name });
+        if (value === undefined) delete next.data.fields[0].data.value;
+        else next.data.fields[0].data.value = value;
+        node.push({ type: 'ACTIVITY_SNAPSHOT', messageId, activityType: 'mugham.fill', metadata: { mugham: { actor: { type: 'agent', id: 'agent-desk', name: 'Desk helper' } } }, content: { format: 2, fill: next } });
+      };
+      document.getElementById('main').append(node);
+      window.show('one', 'city', true);
+      return true;
+    })()`);
+    const asked = () => page(`(() => { const nodes = [...document.getElementById('snapshots').shadowRoot.querySelectorAll('mu-editable-form')];
+      return { count: nodes.length, kept: nodes[0] === window.first, text: nodes[0]?.shadowRoot.querySelector('[part="answer"] strong')?.textContent,
+        focus: nodes.findIndex((node) => focused().includes(node)), control: focused().at(-1)?.getAttribute('part') ?? '' }; })()`);
+    await waitFor(asked, (value) => value.count === 1 && value.text === 'Yes');
+    await page(`(() => { window.first = document.getElementById('snapshots').shadowRoot.querySelector('mu-editable-form');
+      window.first.shadowRoot.querySelector('[part~="change"]').focus(); window.show('one', 'city', false); return true; })()`);
+    const again = await waitFor(asked, (value) => value.text === 'No');
+    check('A new snapshot in the same element keeps the focus in the question', again.kept && again.focus === 0 && again.control === 'change', again);
+    await page("(window.show('two', 'other'), true)");
+    const second = await waitFor(asked, (value) => value.count === 2 && value.focus === 1);
+    check('The focus then goes to the next question', second.focus === 1, second);
+    await page(`(document.getElementById('message').focus(), window.show('one', 'city', true), true)`);
+    const outside = await waitFor(asked, (value) => value.text === 'Yes');
+    check('A new snapshot does not take the focus from a different place', outside.focus === -1 && await page("document.activeElement.id === 'message'"), outside);
     check('An offline answer shows as pending with a cancel, and not as saved', held.queued.state === 'pending' && held.queued.line && held.queued.saved === ''
       && held.queued.exits.length === 1, held.queued);
     check('The receipt makes the answer saved', held.done.line && held.done.saved === 'Saved', held.done);
