@@ -1723,3 +1723,42 @@ test('queueFill gives a fill of the action-queue component', async () => {
   assert.deepEqual(queueFill('Pending actions', []), { component: 'action-queue', version: '1.0.0', data: { label: 'Pending actions', actions: [] } });
   queue.close();
 });
+
+// #392: a version 2 record holds typed values. The check before the send uses the version of the record.
+const TYPED_SENDS = [
+  ['no answer', { state: 'unanswered' }, true],
+  ['an unknown answer', { state: 'unknown' }, { state: 'unanswered' }],
+  ['an amount', { kind: 'money', currency: 'EUR', amount: '1.50' }, { state: 'unanswered' }],
+  ['a removed amount', '', { kind: 'money', currency: 'EUR', amount: '1.50' }],
+  ['a group', { kind: 'group', items: [{ id: 'm-1', fields: { active: true } }] }, null],
+];
+for (const [name, value, old] of TYPED_SENDS) {
+  const args = { answer: value };
+  const edits = old === null ? [{ field: 'answer', item: 'm-1', member: 'active', op: 'set', type: 'correction', old_value: false,
+    new_value: true, actor: { type: 'human', id: 'editor' }, time: '2026-12-29T12:00:00.000Z' }] : [{ ...edit(old, value), field: 'answer' }];
+
+  test(`the queue sends ${name} of a typed form one time (#392)`, async () => {
+    const net = device();
+    const queue = await net.open();
+    assert.equal((await queue.perform(request('T-01', { arguments: args, edits }), element())).ok, true);
+    assert.deepEqual(net.sent.map((sent) => [sent.arguments, sent.edits]), [[args, edits]]);
+    assert.deepEqual(queue.entries, []);
+    queue.close();
+  });
+
+  test(`the queue sends ${name} from a stored record after a restart (#392)`, async () => {
+    const net = device();
+    net.online = false;
+    const before = await net.open();
+    const first = request('T-01', { arguments: args, edits });
+    before.perform(first, element());
+    await until(() => before.entries.length === 1, 'the stored action');
+    before.close();
+    assert.equal((await net.store.all())[0].version, 2);
+    const after = await net.open({ online: () => true });
+    await after.flush();
+    assert.deepEqual(net.sent.map((sent) => [sent.key, sent.arguments, sent.edits]), [[first.key, args, edits]]);
+    assert.deepEqual(await net.store.all(), []);
+    after.close();
+  });
+}
