@@ -37,11 +37,14 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
   const send = (method, params = {}) => session.send(method, params, sessionId);
   const page = (expression) => evaluate(session, sessionId, `(() => { ${HELPERS} return (${expression}); })()`);
   let where = QUESTIONS_PAGE;
-  const check = (step, ok, detail) => steps.push({ page: where, step, ok: Boolean(ok), detail: JSON.stringify(detail)?.slice(0, 800) });
+  const check = (step, ok, detail) => steps.push({ page: where, step, ok: Boolean(ok), detail: JSON.stringify(detail)?.slice(0, 1200) });
   const read = (label) => page(`read(${JSON.stringify(label)})`);
   const until = (label, ready) => waitFor(() => read(label), (value) => value !== null && ready(value), { retries: 60 });
+  // The scroll and each layout of the page are complete before the check reads the point of the tap.
   const tap = async (expression) => {
-    const point = await page(`(() => { const node = ${expression}; node.scrollIntoView({ block: 'center' }); const rect = node.getBoundingClientRect(); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }; })()`);
+    await page(`(${expression}).scrollIntoView({ block: 'center' })`);
+    await page('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
+    const point = await page(`(() => { const node = ${expression}; const rect = node.getBoundingClientRect(); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }; })()`);
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
   };
   const press = (label, name) => tap(`part(${JSON.stringify(label)}, '${name}')`);
@@ -151,10 +154,12 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
 
       // The form answers a question of the thread.
       await tap("[...onForm('pickup').shadowRoot.querySelectorAll('[part=\"choice\"]')].find((node) => node.textContent === 'Book bus')");
-      check('A tap in a form with more fields sends nothing', (await requests()).length === sent, await requests());
+      const chosen = await waitFor(() => page("onForm('pickup').value"), (value) => value === 'Book bus');
+      check('A tap in a form with more fields selects the choice and sends nothing', chosen === 'Book bus' && (await requests()).length === sent, { chosen, requests: await requests() });
       await tap("form().shadowRoot.querySelector('button[type=\"submit\"]')");
       const bus = await until(PICKUP, (value) => value.saved !== '');
-      check('The thread shows the answer of the form', bus.line && bus.text === 'Book bus' && bus.saved === 'Saved', bus);
+      check('The thread shows the answer of the form', bus.line && bus.text === 'Book bus' && bus.saved === 'Saved',
+        { ...bus, requests: await requests(), form: await page("({ state: form().dataset.state, text: form().shadowRoot.textContent.slice(-160) })") });
       steps.push(...await pageRules(session, sessionId, where));
       for (const item of await axErrors(session, sessionId, [['button', `Change the answer: ${CITY}`], ['button', `Change the answer: ${PICKUP}`]], where)) {
         check(`The accessibility tree has ${item.role} ${item.name}`, item.ok, item.name);
@@ -168,7 +173,7 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
       const item = structuredClone(ask(${JSON.stringify(CITY)}).fill.data.fields[0]);
       const make = (fields, binding = {}) => {
         const node = document.createElement('mu-editable-form');
-        node.action = { tool: 'desk.save', editable: { city: item.data.label, other: item.data.label }, ...binding };
+        node.action = { tool: 'desk.save', title: 'Your library card', label: 'Save', editable: { city: item.data.label, other: item.data.label }, ...binding };
         node.actor = { type: 'agent', id: 'agent-desk', name: 'Desk helper' };
         node.fill = { ...structuredClone(ask(${JSON.stringify(CITY)}).fill), data: { ...structuredClone(ask(${JSON.stringify(CITY)}).fill.data), fields } };
         document.getElementById('main').append(node);
