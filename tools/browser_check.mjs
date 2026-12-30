@@ -44,6 +44,7 @@ import { freshnessChecks } from '../tests/browser/freshness.js';
 import { pageWidthChecks } from '../tests/browser/page-width.js';
 import { groupedSourceChecks } from '../tests/browser/grouped-source.js';
 import { tableWidthChecks } from '../tests/browser/table-width.js';
+import { tableRowsChecks } from '../tests/browser/table-rows.js';
 import { waitFor } from '../tests/browser/wait.js';
 
 export const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -1281,6 +1282,7 @@ async function main() {
     report.keyboard.push(...await groupedSourceChecks(session, sessionId, base, MODES,
       { evaluate, open, key, axErrors }, problems));
     report.keyboard.push(...await tableWidthChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
+    report.keyboard.push(...await tableRowsChecks(session, sessionId, base, MODES, { evaluate, open, pageRules, axErrors }, problems));
     report.examples.push(...await newsletterExampleChecks(session, sessionId, base, MODES, { evaluate, open, pageRules }, problems));
     report.keyboard.push(...await rangeExampleChecks(session, sessionId, base, MODES, { evaluate, open, key }, problems));
     report.keyboard.push(...await typedFieldChecks(session, sessionId, base, MODES, { evaluate, open, key }, problems));
