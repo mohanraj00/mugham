@@ -60,9 +60,13 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
   const requests = () => page('requests()');
   const picture = async (name, width) => {
     if (!process.env.MUGHAM_GALLERY_SHOTS) return;
+    const before = await page('document.documentElement.clientWidth');
     const height = await page('Math.ceil(document.querySelector("main").getBoundingClientRect().bottom + scrollY)');
     const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 } });
     writeFileSync(join(process.env.MUGHAM_GALLERY_SHOTS, `${name}.png`), Buffer.from(data, 'base64'));
+    // The picture of the full page changes the width of the page for a moment. The next check needs the usual layout.
+    await waitFor(() => page('document.documentElement.clientWidth'), (value) => value === before);
+    await page('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
   };
   const start = async () => {
     await open(session, sessionId, `${base}/${QUESTIONS_PAGE}`, problems);
