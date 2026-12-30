@@ -256,6 +256,7 @@
   },
   "mu-data-grid": {
    "authorship": true,
+   "base-changed": true,
    "cancel": true,
    "cell": false,
    "changed": true,

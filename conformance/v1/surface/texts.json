@@ -662,6 +662,32 @@
    "placeholders": [],
    "plural": false
   },
+  "field.state_base": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.state_base_changed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.state_invalid": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.state_now": {
+   "placeholders": [
+    "value"
+   ],
+   "plural": false
+  },
+  "field.state_proposed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.state_stale": {
+   "placeholders": [],
+   "plural": false
+  },
   "field.time": {
    "placeholders": [],
    "plural": false
