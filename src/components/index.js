@@ -368,9 +368,8 @@ class ActionElement extends MuElement {
     const state = this.#action.state;
     if (state !== 'default' && state !== 'error') return;
     // A view that is not current can hold the tool (docs/contracts/freshness.md). The kit sends no request.
-    const observation = beginUIObservation(this, 'action');
     if (this.#heldNow() !== null) {
-      observation?.('blocked');
+      beginUIObservation(this, 'action')?.('blocked');
       this.#update();
       return;
     }
