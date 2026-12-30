@@ -1,7 +1,7 @@
 // In-page checks of the catalog components. Each expected result comes from the contracts in catalog/
 // and from the constitution: an action shows as done only after its receipt comes back.
 import { define } from '../../src/components/index.js';
-import { mount as kitMount, observeUI } from '../../src/kit.js';
+import { mount as kitMount, observeUI, onAction } from '../../src/kit.js';
 import { refuseAction } from '../../src/actions/action.js';
 import { indexedDbStore, openQueue, queueFill } from '../../src/offline/queue.js';
 import { CATALOG } from '../../src/render/catalog.js';
@@ -2071,6 +2071,27 @@ check('observer: a malformed fill shows refusal and only fixed observations', in
       blocked.dataset.state === 'error' && hasObservation('action', 'blocked')
       && !hasObservation('action', 'pending') && !hasObservation('receipt', 'done') && !hasObservation('receipt', 'refused'));
     blocked.remove();
+  }
+  for (const fails of [true, false]) {
+    observationRecords.length = 0;
+    const service = document.createElement('div');
+    observationHost.append(service);
+    const stopService = onAction(service, () => {
+      if (fails) throw new Error(MARKUP);
+      return { id: 'synthetic-marker-wrong-receipt', ok: true };
+    });
+    const rejected = kitMount('action-button', { label: 'Service sample' }, { parent: service,
+      action: { tool: 'library.save', label: 'Service sample' } });
+    rejected.shadowRoot.querySelector('button').click();
+    await observationTick();
+    await observationTick();
+    check('observer: a ' + (fails ? 'failed call reports failure and absent receipt' : 'wrong response reports absent receipt'),
+      rejected.dataset.state === 'pending' && rejected.dataset.wait === 'stalled'
+      && hasObservation('action', 'failed') === fails && hasObservation('receipt', 'absent')
+      && !hasObservation('action', 'blocked') && !hasObservation('receipt', 'done')
+      && !JSON.stringify(observationRecords).includes(MARKUP) && !JSON.stringify(observationRecords).includes('synthetic-marker'));
+    stopService();
+    service.remove();
   }
   observationRecords.length = 0;
   const staleObserved = kitMount('editable-form', FORM, { parent: observationHost, actor: AUTHOR,

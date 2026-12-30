@@ -12,6 +12,7 @@ import { RICH_TEXT_SCHEMES, richTextValueErrors, sameRichTextValue } from '../re
 import { hasTimeZoneForm } from '../render/validate.js';
 import { compareAmounts, isAmount, isTypedValue, ITEM_ID, KIT_ITEM_ID, MAX_GROUP_FIELDS, MAX_GROUP_ITEMS, sameTypedData } from '../offline/typed-value.js';
 import { actionStays, discardResult, sessionCurrent, sessionToken } from '../session.js';
+import { beginUIObservation } from '../observation.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 const MAX_MESSAGE = 200;
@@ -82,8 +83,11 @@ export async function deliverReceipt(element, request, send) {
   // A receipt of an old session never shows, and the element gets no state from it (src/session.js).
   const session = sessionToken(element);
   if (!actionStays(request)) return refuseAction(element, request);
+  const call = beginUIObservation(element, 'action');
+  let completed = false;
   try {
     const result = await send();
+    completed = true;
     if (!sessionCurrent(element, session)) {
       discardResult(element, session, 'receipt');
       return;
@@ -99,6 +103,7 @@ export async function deliverReceipt(element, request, send) {
     // No receipt came back that the element could accept.
   }
   if (!sessionCurrent(element, session)) return;
+  if (!completed) call?.('failed');
   element.noReceipt?.(request.id);
 }
 
