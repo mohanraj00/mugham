@@ -19,6 +19,8 @@ const FIELD_NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 // A form card has up to 10 sections of 40 fields. The binding accepts an editable name for each of them.
 const MAX_EDITABLE = 400;
 const MAX_LABEL = 80;
+// The question of a form field, the same limit as the label in its contract.
+const MAX_FIELD_LABEL = 200;
 // The editable-form contract gives a title of 120 characters at most.
 const MAX_TITLE = 120;
 // The action-button contract gives a description of 200 characters at most.
@@ -164,7 +166,7 @@ function groupError(group) {
     return `maximum must be an integer from the minimum and 1 to ${MAX_GROUP_ITEMS}`;
   }
   const fields = isPlainMap(group.fields) ? Object.entries(group.fields) : [];
-  if (fields.length < 1 || fields.length > MAX_GROUP_FIELDS || !fields.every(([name, label]) => FIELD_NAME.test(name) && text(label, MAX_LABEL))) {
+  if (fields.length < 1 || fields.length > MAX_GROUP_FIELDS || !fields.every(([name, label]) => FIELD_NAME.test(name) && text(label, MAX_FIELD_LABEL))) {
     return `fields must map 1 to ${MAX_GROUP_FIELDS} field names to their labels`;
   }
   const quantities = group.quantities ?? {};
@@ -278,7 +280,7 @@ export function bindingErrors(binding) {
   const editable = binding.editable ?? {};
   const entries = editable !== null && typeof editable === 'object' && !Array.isArray(editable) ? Object.entries(editable) : null;
   if (!entries || entries.length > MAX_EDITABLE || !entries.every(([name, label]) => FIELD_NAME.test(name)
-    && typeof label === 'string' && label.length > 0 && !longer(label, MAX_LABEL))) errors.push('editable must map each field name to its label');
+    && typeof label === 'string' && label.length > 0 && !longer(label, MAX_FIELD_LABEL))) errors.push('editable must map each field name to its label');
   // A form shows the editable value, so a bound value for the same name would go in the request unseen.
   const overlap = entries && args !== null && typeof args === 'object' ? entries.find(([name]) => Object.hasOwn(args, name)) : null;
   if (overlap) errors.push(`a bound argument cannot be editable: ${overlap[0]}`);

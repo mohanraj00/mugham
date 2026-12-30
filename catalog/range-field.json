@@ -1,5 +1,6 @@
 {
   "name": "range-field",
+  "version": "1.1.0",
   "kind": "primitive",
   "description": "One or two named sliders each have a named number box. A native label names the first slider. A pair has a named group. Values use steps from the minimum and stay in range and in order. An invalid edit keeps the last value and shows the reason, with the limits for a number outside the range.",
   "ai_content": false,
@@ -12,6 +13,8 @@
     {"name": "edit-type", "description": "Choices for the type of edit.", "guardrail": true},
     {"name": "group", "description": "Group for a range with two handles.", "guardrail": true},
     {"name": "handle-label", "description": "Label of one range handle.", "guardrail": true},
+    {"name": "explanation", "description": "Longer text that explains the question.", "guardrail": true},
+    {"name": "explanation-toggle", "description": "Control that opens and closes a long explanation in a compact field.", "guardrail": true},
     {"name": "label", "description": "Label of the field.", "guardrail": true},
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
     {"name": "number", "description": "Number box for a slider value.", "guardrail": true},
@@ -21,12 +24,13 @@
   ],
   "data": {
     "name": {"type": "text", "size": "short"},
-    "label": {"type": "text", "required": true, "min_length": 1, "size": "line"},
+    "label": {"type": "text", "required": true, "min_length": 1, "size": "summary"},
     "value": {"type": "number-or-pair", "required": true, "editable": true},
     "minimum": {"type": "number", "required": true},
     "maximum": {"type": "number", "required": true},
     "step": {"type": "number", "required": true},
     "hint": {"type": "text", "size": "summary"},
+    "explanation": {"type": "text", "max_length": 600},
     "error": {"type": "text", "size": "summary"},
     "disabled": {"type": "boolean"},
     "typed": {"type": "boolean"}

@@ -57,16 +57,18 @@ A labeled list of cards with optional Expand all and Collapse all controls. The 
 Give exactly one of cards or source.
 With source, labels is required: one item for each of its columns. Without source, do not give labels.
 
-choice-field 1.0.0
-A labeled group of choices. A person selects one choice. The value must be one of the choices.
+choice-field 1.1.0
+A labeled group of choices. A person selects one choice. The value must be one of the choices. A compact field shows two to four short choices side by side.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
-- value: optional, text, at most 80 characters
-- choices: required, list of text (1 to 80 characters), at most 20 items
+- label: required, text, 1 to 200 characters
+- value: optional, text, at most 160 characters
+- choices: required, list of text (1 to 160 characters), at most 20 items
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
+- compact: optional, true or false
 
 citation 1.0.0
 The source of a claim: a source name, a locator as text, an optional quote and an open button.
@@ -102,14 +104,15 @@ The value of one choice in a row of a comparison, or the text of a value that is
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 Give exactly one of value or missing.
 
-date-field 1.0.0
+date-field 1.1.0
 A labeled date input as YYYY-MM-DD. A person edits the date. The input refuses a date that does not exist or that is outside the range.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
+- label: required, text, 1 to 200 characters
 - value: optional, date as YYYY-MM-DD
 - earliest: optional, date as YYYY-MM-DD
 - latest: optional, date as YYYY-MM-DD
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
@@ -144,11 +147,12 @@ A modal dialog at the inline end of the page, with a title, a close button and a
 - title: required, text, 1 to 120 characters
 - close_label: required, text, 1 to 40 characters
 
-editable-form 1.0.0
+editable-form 1.1.0
 A form with up to 20 kit or registered fields. The form sends the values and the edit types as one action. A pending action offers retry and cancel. The binding can ask for an icon display of the save control. The submit label stays the name of the control and shows as its tooltip.
 - title: required, text, 1 to 120 characters
 - fields: required, list of fills of choice-field, date-field, field, long-text-field, number-field, toggle-field, range-field, multi-choice-field, date-range-field, time-field, date-time-field, select-field, quantity-field, yes-no-field, field-group or rich-text-field, at most 20 items
 - submit_label: required, text, 1 to 40 characters
+- compact: optional, true or false
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 The submit_label must be equal to the label that the page gives for the action.
 
@@ -167,12 +171,13 @@ A label and a value in a card.
 - value: required, text, at most 200 characters
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 
-field 1.0.0
+field 1.1.0
 A labeled text input. A person edits the value. If the field is typed, the person also gives the type of each edit.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
+- label: required, text, 1 to 200 characters
 - value: optional, text, at most 2000 characters
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
@@ -314,24 +319,26 @@ A named list of proposals with unique ids. A change to a proposal or its actor r
 - items: required, list of object { id: required, text, 1 to 80 characters; title: required, text, 1 to 120 characters; summary: required, text, 1 to 200 characters }, at most 20 items
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 
-long-text-field 1.0.0
+long-text-field 1.1.0
 A labeled input for long text in more than one line. A person edits the text.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
+- label: required, text, 1 to 200 characters
 - value: optional, text, at most 10000 characters
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
 
-number-field 1.0.0
+number-field 1.1.0
 A labeled number input. A person edits the number. The input refuses a value that is not a number or that is outside the range.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
+- label: required, text, 1 to 200 characters
 - value: optional, number
 - minimum: optional, number
 - maximum: optional, number
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
@@ -386,94 +393,101 @@ service-status 1.0.0
 A strip that shows service states from the application. Hover or focus shows optional details. A polite status announces each change to a service in the previous fill once. The label, group and order of items with the same label and group identify a service.
 - services: required, list of object { label: required, text, 1 to 80 characters; state: required, one of up, refused, unreachable; reason: optional, text, 1 to 200 characters; checked: optional, text, 1 to 40 characters; group: optional, text, 1 to 80 characters; version: optional, text, 1 to 40 characters }, at most 24 items
 
-toggle-field 1.0.0
+toggle-field 1.1.0
 A labeled yes or no field. The switch display adds role="switch" to the same native checkbox and shows On or Off. The value is false if the fill does not give it.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
+- label: required, text, 1 to 200 characters
 - value: optional, true or false
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
 - display: optional, one of checkbox, switch
 
-range-field 1.0.0
+range-field 1.1.0
 One or two named sliders each have a named number box. A native label names the first slider. A pair has a named group. Values use steps from the minimum and stay in range and in order. An invalid edit keeps the last value and shows the reason, with the limits for a number outside the range.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
+- label: required, text, 1 to 200 characters
 - value: required, number or list of 2 numbers
 - minimum: required, number
 - maximum: required, number
 - step: required, number
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
 
-multi-choice-field 1.0.0
+multi-choice-field 1.1.0
 A labeled field for more than one choice. Up to seven choices show as checkboxes. Longer lists use removable tags and a search box. Give unique values in choice order within the optional count limits. An omitted value gives an empty list.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
-- value: optional, list of text (1 to 80 characters), at most 500 items, all different
-- choices: required, list of text (1 to 80 characters), 1 to 500 items, all different
+- label: required, text, 1 to 200 characters
+- value: optional, list of text (1 to 160 characters), at most 500 items, all different
+- choices: required, list of text (1 to 160 characters), 1 to 500 items, all different
 - min_items: optional, integer, 0 to 500
 - max_items: optional, integer, 0 to 500
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
 
-date-range-field 1.0.0
+date-range-field 1.1.0
 Two native date inputs in a named group. The required value is a pair of dates as YYYY-MM-DD, start then end. Both dates must exist and stay within the optional limits. The end date can equal the start date or come after it.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
+- label: required, text, 1 to 200 characters
 - value: required, list of date as YYYY-MM-DD, exactly 2 items
 - earliest: optional, date as YYYY-MM-DD
 - latest: optional, date as YYYY-MM-DD
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
 
-time-field 1.0.0
+time-field 1.1.0
 A labeled native time input with a required value as HH:MM in 24-hour form. The time must exist and stay within the optional limits. The optional step is in minutes from the earliest time, or from 00:00 when there is no earliest time. The default step is one minute.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
+- label: required, text, 1 to 200 characters
 - value: required, text, exactly 5 characters
 - earliest: optional, text, exactly 5 characters
 - latest: optional, text, exactly 5 characters
 - step: optional, integer, at least 1
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
 
-date-time-field 1.0.0
+date-time-field 1.1.0
 A labeled native input with a required date and time as YYYY-MM-DDTHH:MM. The calendar date and clock time must exist. The required time zone name has the form Area/Location and shows as fixed text. The value has no offset.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
+- label: required, text, 1 to 200 characters
 - value: required, text, exactly 16 characters
 - time_zone: required, text, at most 80 characters
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
 
-select-field 1.0.0
+select-field 1.1.0
 A labeled combobox for one choice. Each choice is unique, and a given value must be one of the choices. A list of more than seven choices has a search box. The search matches text in any part of a choice and ignores case. The field announces when there is no match.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
-- value: optional, text, at most 80 characters
-- choices: required, list of text (1 to 80 characters), at most 500 items
+- label: required, text, 1 to 200 characters
+- value: optional, text, at most 160 characters
+- choices: required, list of text (1 to 160 characters), at most 500 items
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
 
-quantity-field 1.0.0
+quantity-field 1.1.0
 A labeled amount of money, a percent or an amount in a unit. The value is an exact decimal text. The field can permit the answer "I do not know".
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
+- label: required, text, 1 to 200 characters
 - kind: required, one of money, percent, unit
 - currency: optional, text, exactly 3 characters
 - unit: optional, text, 1 to 16 characters
@@ -485,35 +499,40 @@ A labeled amount of money, a percent or an amount in a unit. The value is an exa
 - required: optional, true or false
 - unknown: optional, true or false
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
 
-yes-no-field 1.0.0
-A labeled yes or no question with the radios Yes and No. No radio is selected until a person answers. The field can permit the answer "I do not know".
+yes-no-field 1.1.0
+A labeled yes or no question with the radios Yes and No. No radio is selected until a person answers. The field can permit the answer "I do not know". A compact field shows the choices side by side if they fit.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
+- label: required, text, 1 to 200 characters
 - value: optional, true or false
 - answer: optional, one of unknown
 - required: optional, true or false
 - unknown: optional, true or false
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - disabled: optional, true or false
 - typed: optional, true or false
+- compact: optional, true or false
 
-field-group 1.0.0
+field-group 1.1.0
 A labeled group of fields that a person can repeat: up to 20 items with up to 8 fields each. A person adds an item, changes it and removes it. Each item keeps its ID.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
+- label: required, text, 1 to 200 characters
 - item_label: required, text, 1 to 40 characters
 - minimum: required, integer, 0 to 20
 - maximum: required, integer, 1 to 20
 - fields: required, list of fills of field, long-text-field, number-field, date-field, choice-field, select-field, toggle-field, quantity-field or yes-no-field, 1 to 8 items
 - items: optional, list of fills of group-item, at most 20 items
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - typed: optional, true or false
+- compact: optional, true or false
 
 group-item 1.0.0
 One item of a repeated group: its ID and its fields with their values.
@@ -548,12 +567,13 @@ Rich text as a tree of typed nodes. Page code sets the link schemes and first he
 - clamp (Initial lines): optional, integer, 1 to 20
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 
-rich-text-field 1.0.0
+rich-text-field 1.1.0
 A labeled editor that gives rich text as a tree of typed nodes.
 - name: optional, text, at most 40 characters
-- label: required, text, 1 to 80 characters
+- label: required, text, 1 to 200 characters
 - value: optional, a fill of rich-text
 - hint: optional, text, at most 200 characters
+- explanation: optional, text, at most 600 characters
 - error: optional, text, at most 200 characters
 - required: optional, true or false
 - read_only: optional, true or false

@@ -544,6 +544,33 @@ class CatalogContractTest(unittest.TestCase):
         self.assertEqual(catalog.fill_errors(outer('editable-form', form), CATALOG),
                          ['data.fields[0].data.value: fewer than 2 items'])
 
+    def test_the_limits_of_a_question_its_explanation_and_its_choices(self):
+        # The limits are in catalog/README.md, "Long questions". 😀 is one character with two UTF-16 units.
+        fields = [name for name, contract in CATALOG.items() if contract.get('field')]
+        self.assertEqual(len(fields), 16)
+        for name in fields:
+            for key, limit in [('label', 200), ('hint', 200), ('error', 200), ('explanation', 600)]:
+                for size, errors in [(limit, 0), (limit + 1, 1)]:
+                    with self.subTest(name=name, key=key, size=size):
+                        found = [error for error in catalog.fill_errors(fill(name, {key: '\U0001F600' * size}), CATALOG) if error.startswith(f'data.{key}: more')]
+                        self.assertEqual(found, [f'data.{key}: more than {limit} characters'] * errors)
+        for name in ['choice-field', 'select-field', 'multi-choice-field']:
+            listed = name == 'multi-choice-field'
+            for size, errors in [(160, []), (161, ['data.value%s: more than 160 characters' % ('[0]' if listed else ''),
+                                                   'data.choices[0]: more than 160 characters'])]:
+                choice = 'x' * size
+                with self.subTest(name=name, size=size):
+                    data = {'name': 'answer', 'label': 'Question', 'choices': [choice, 'No'], 'value': [choice] if listed else choice}
+                    self.assertEqual(sorted(catalog.fill_errors(fill(name, data), CATALOG)), sorted(errors))
+
+    def test_a_compact_question_and_a_fill_of_the_earlier_version(self):
+        for name in ['choice-field', 'yes-no-field', 'field-group', 'editable-form']:
+            self.assertEqual(CATALOG[name]['data']['compact']['type'], 'boolean')
+        question = {'component': 'yes-no-field', 'version': '1.0.0', 'data': {'name': 'city', 'label': 'Do you live in this city?'}}
+        self.assertEqual(catalog.fill_errors(question, CATALOG), [])
+        question['data']['compact'] = True
+        self.assertEqual(catalog.fill_errors({**question, 'version': '1.1.0'}, CATALOG), [])
+
     def test_the_select_field_requires_distinct_choices_and_a_matching_value(self):
         name = 'select-field'
         contract = CATALOG[name]
@@ -552,7 +579,7 @@ class CatalogContractTest(unittest.TestCase):
         self.assertEqual(contract['accessibility']['name'], {'field': 'label'})
         self.assertEqual(contract['accessibility']['keyboard'],
                          ['Tab', 'Shift+Tab', 'Enter', 'Space', 'Escape', 'ArrowUp', 'ArrowDown', 'Home', 'End'])
-        self.assertEqual(set(contract['data']), set(CATALOG['choice-field']['data']))
+        self.assertEqual(set(contract['data']) | {'compact'}, set(CATALOG['choice-field']['data']))
         self.assertTrue(contract['data']['value']['editable'])
         choices = ['Branch %d' % index for index in range(500)]
         base = {'name': 'branch', 'label': 'Pickup branch', 'choices': choices}

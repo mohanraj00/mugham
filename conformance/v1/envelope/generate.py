@@ -30,6 +30,14 @@ def env(**k):
     e=dict(H); e.update(k); return e
 FALLBACK='The kit does not know this part type, so it does not show the part.'
 # The contract of fact has ai_content, so its fill names the actor that wrote it (catalog/schema/README.md).
+def long_form(label=200, choice=160, explanation=600):
+    choices = ['Y' * choice, 'No']
+    question = {'component': 'choice-field', 'version': '1.1.0', 'data': {'name': 'borrowed', 'label': 'Q' * label,
+                'explanation': 'E' * explanation, 'choices': choices, 'value': choices[0], 'compact': True}}
+    return {'component': 'editable-form', 'version': '1.1.0', 'data': {'title': 'Summer reading program', 'compact': True, 'fields': [question],
+            'submit_label': 'Save'}, 'slots': {'authorship': {'type': 'agent', 'id': 'agent-check'}}}
+
+
 fact=lambda v:{'component':'fact','version':'1.0.0','data':{'label':'Due','value':v},'slots':{'authorship':{'type':'agent','id':'agent-check'}}}
 PA=actor('human','person-a','Person A'); PB=actor('human','person-b','Person B')
 AP=actor('agent','agent-plan','Planner'); AC=actor('agent','agent-check','Checker')
@@ -63,6 +71,14 @@ envelopes=[
  dict(name='a declared component', schema=True,
    envelope=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'component','format':2,'fill':fact('2026-11-20')}]),
    result=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'component','format':2,'fill':fact('2026-11-20')}])),
+ dict(name='a form with a long question, a long choice and a long explanation', since='1.5.0', schema=True,
+   envelope=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'component','format':2,'fill':long_form()}]),
+   result=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'component','format':2,'fill':long_form()}])),
+ dict(name='a form with each text one character above its limit shows as a refusal', since='1.5.0', schema=True,
+   envelope=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'component','format':2,'fill':long_form(201,161,601)}]),
+   result=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'refusal','errors':[
+     'data.fields[0].data.label: more than 200 characters', 'data.fields[0].data.value: more than 160 characters',
+     'data.fields[0].data.choices[0]: more than 160 characters', 'data.fields[0].data.explanation: more than 600 characters']}])),
  dict(name='an undeclared component shows as a refusal', schema=True,
    envelope=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'component','format':2,'fill':{'component':'unknown-chart','version':'1.0.0','data':{}}}]),
    result=env(messageId='m-1',actor=AC,state='final',parts=[{'type':'refusal','errors':['component: no contract has the name unknown-chart']}])),

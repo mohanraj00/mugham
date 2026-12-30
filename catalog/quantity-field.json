@@ -1,5 +1,6 @@
 {
   "name": "quantity-field",
+  "version": "1.1.0",
   "kind": "primitive",
   "description": "A labeled amount of money, a percent or an amount in a unit. The value is an exact decimal text. The field can permit the answer \"I do not know\".",
   "ai_content": false,
@@ -9,6 +10,8 @@
     {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
     {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
     {"name": "edit-type", "description": "Choices for the type of edit.", "guardrail": true},
+    {"name": "explanation", "description": "Longer text that explains the question.", "guardrail": true},
+    {"name": "explanation-toggle", "description": "Control that opens and closes a long explanation in a compact field.", "guardrail": true},
     {"name": "input", "description": "Input for the amount.", "guardrail": true},
     {"name": "kind", "description": "Fixed text of the currency code, the percent sign or the unit.", "guardrail": true},
     {"name": "label", "description": "Label of the field.", "guardrail": true},
@@ -20,7 +23,7 @@
   ],
   "data": {
     "name": {"type": "text", "size": "short"},
-    "label": {"type": "text", "required": true, "min_length": 1, "size": "line"},
+    "label": {"type": "text", "required": true, "min_length": 1, "size": "summary"},
     "kind": {"type": "enum", "required": true, "values": ["money", "percent", "unit"]},
     "currency": {"type": "text", "min_length": 3, "max_length": 3},
     "unit": {"type": "text", "min_length": 1, "max_length": 16},
@@ -32,6 +35,7 @@
     "required": {"type": "boolean"},
     "unknown": {"type": "boolean"},
     "hint": {"type": "text", "size": "summary"},
+    "explanation": {"type": "text", "max_length": 600},
     "error": {"type": "text", "size": "summary"},
     "disabled": {"type": "boolean"},
     "typed": {"type": "boolean"}

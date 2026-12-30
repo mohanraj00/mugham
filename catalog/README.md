@@ -206,13 +206,13 @@ A binding has these keys. Only `tool` is necessary.
 | Key | Content |
 |---|---|
 | `tool` | The tool name, for example `library.renew`. |
-| `arguments` | The fixed arguments. Each value is text, a finite number, `true` or `false`, or a list of up to 500 texts. Each text in a list has at most 80 characters. |
+| `arguments` | The fixed arguments. Each value is text, a finite number, `true` or `false`, or a list of up to 500 texts. Each text in a list has at most 160 characters. |
 | `label` | The label of the action, 1 to 80 characters. |
 | `description` | The description of an action button, 1 to 200 characters. |
 | `icon` | The icon of an action button. Use `check`, `cross`, `edit`, `delete`, `send` or `retry`. |
 | `display` | The display of an action button. Use `text`, `icon` or `both`. |
 | `title` | The title of an editable form, 1 to 120 characters. |
-| `editable` | The names that an editable form or a form card can send, each with its label. Up to 400 names, because a form card has up to 10 sections of 40 fields. |
+| `editable` | The names that an editable form or a form card can send, each with its label of 1 to 200 characters. Up to 400 names, because a form card has up to 10 sections of 40 fields. |
 | `time_zones` | Optional. Maps names from `editable` to IANA time zone names, with one entry that matches the `time_zone` of each `date-time-field` in the fill. |
 | `typed` | Optional. The editable names that need an edit type. See "Typed edits". |
 | `quantities` | Optional. Maps each name of a `quantity-field` in `editable` to its kind: `{ kind, currency, unit, decimals, minimum, maximum }`. See "Typed values". |
@@ -400,7 +400,7 @@ The group shows its label, then each item as a group with the label of the item 
 
 ### Input types
 
-An editable form accepts the fifteen kit field contracts below and each registered contract with `field: true`. Each kit field has the data fields `name`, `label`, `hint`, `error`, `disabled` and `typed`. A `field-group` has no `disabled` key. The [field protocol](../docs/guides/contracts.md#field-protocol) gives the rules for registered fields.
+An editable form accepts the fifteen kit field contracts below and each registered contract with `field: true`. Each kit field has the data fields `name`, `label`, `hint`, `explanation`, `error`, `disabled` and `typed`. A `field-group` has no `disabled` key. The [field protocol](../docs/guides/contracts.md#field-protocol) gives the rules for registered fields.
 
 | Contract | Value | Other data | The request sends |
 |---|---|---|---|
@@ -411,13 +411,13 @@ An editable form accepts the fifteen kit field contracts below and each register
 | `date-range-field` | Two dates as `YYYY-MM-DD`, with the start date first. | `earliest` and `latest`, both optional. | A list of two texts in start to end order. |
 | `time-field` | A 24-hour time as `HH:MM`. | `earliest`, `latest` and `step`, all optional. | A string, for example `09:15`. |
 | `date-time-field` | A local date and time as `YYYY-MM-DDTHH:MM`. | A required `time_zone` in `Area/Location` form, for example `Europe/Oslo`. | A string, for example `2028-04-12T09:30`. |
-| `choice-field` | One of the choices. | `choices`: 1 to 20 unique texts. | The text of the choice. |
+| `choice-field` | One of the choices. | `choices`: 1 to 20 unique texts. `compact` is optional. | The text of the choice, or empty text if there is no selection. |
 | `toggle-field` | A boolean. The default is `false`. | `display` can be `checkbox` (the default) or `switch`. | `true` or `false`. |
 | `range-field` | A number for one handle, or a pair of numbers for two handles. | `minimum`, `maximum` and a positive `step`, all required. | A number or a pair in low to high order. |
 | `select-field` | One of the choices. | `choices`: 1 to 500 unique texts. | The text of the choice, or empty text if there is no selection. |
 | `multi-choice-field` | A list of unique choices in choice order. The default is an empty list. | `choices` has 1 to 500 unique texts. The optional `min_items` and `max_items` limit the number of selections. | A list of texts in choice order. |
 | `quantity-field` | An amount of money, a percent or an amount in a unit, as an exact decimal text. | `kind`, `decimals` and the optional `currency`, `unit`, `minimum`, `maximum`, `required`, `unknown` and `answer`. | A typed value, for example `{"kind":"money","currency":"EUR","amount":"120.50"}`. See "Typed values". |
-| `yes-no-field` | Yes or no. No radio is selected until a person answers. | The optional `required`, `unknown` and `answer`. | `true`, `false`, `{"state":"unanswered"}` or `{"state":"unknown"}`. |
+| `yes-no-field` | Yes or no. No radio is selected until a person answers. | The optional `required`, `unknown`, `answer` and `compact`. | `true`, `false`, `{"state":"unanswered"}` or `{"state":"unknown"}`. |
 | `field-group` | Up to 20 items, each with up to 8 fields. | `item_label`, `minimum`, `maximum`, `fields` and `items`, all required apart from `items`. | `{"kind":"group","items":[...]}`. See "Repeated groups". |
 
 Omit the value of a select field to start with no selection. Space, Enter, Up or Down opens the list. A list of more than seven choices has a search box that takes focus when the list opens. Search matches text in any part of a choice and ignores case. The field announces `No match` when the search has no result.
@@ -455,6 +455,36 @@ A quantity field shows the currency code, the percent sign or the unit as fixed 
 A yes or no field is a group of radios, named by the label: `Yes`, `No` and, if the page permits it, the text of the page for "I do not know". At the start, no radio is selected, unless the fill gives the saved answer. Tab moves the focus into and out of the group. The arrow keys select the next or the previous radio. A person cannot clear an answer, because an answer is a decision. A new fill with no answer shows the question again.
 
 A form card shows a typed value as text. An amount uses the number format of the locale with its decimals, for example `EUR 120.50` in `en-US` and `120,50 EUR` in `de-DE`. A percent shows `12.5 %`, and a unit shows `1.25 kg`, with the decimal mark of the locale. "Not answered" shows `Not answered`, "I do not know" shows the text of the page, and the answers of a yes or no field show `Yes` and `No`. The shown text is only for the display. The request has the typed value.
+
+### Long questions
+
+These limits apply to each field component of the kit. The limits count characters, not bytes. A text above its limit gives a refusal with the path of the field, and the kit never cuts it.
+
+| Text | Limit |
+|---|---:|
+| `label`, the question | 200 |
+| `hint` and `error` | 200 |
+| `explanation`, optional | 600 |
+| A choice and a value of a `choice-field`, a `select-field` and a `multi-choice-field` | 160 |
+
+The label of the binding, in `editable` or in the `fields` of a group, has the same limit of 200 characters. The label of a column and each choice of a data grid keep the limit of 80 characters.
+
+The `explanation` shows as text between the question and the controls. The label of a toggle is a part of its target, so its explanation is after the control. The control or its group refers to the explanation, the hint and the error, in this order, for a screen reader. A form card shows the explanation in the read view too. A registered field shows it if its contract declares the field `explanation` and its element extends `FieldElement`.
+
+A fill with a contract version `1.0.0` stays valid. A kit of release 1.4.0 refuses a fill with the version `1.1.0`.
+
+### Compact questions
+
+Set `compact` to `true` in an `editable-form` or a `field-group` to make each of its fields compact. A `choice-field` and a `yes-no-field` can also have `compact` alone. The default is `false`, and it keeps the look of release 1.4.0.
+
+- **The row of choices.** A compact yes or no field or choice field with two to four choices shows them side by side as joined radios, if each choice fits on one line. If not, all the choices go below each other. The kit never cuts a choice and never shows a part of the choices in a second row. The width of the element and the size of its text select the layout, not the width of the window.
+- **One line.** The row goes to the end of the question line if that makes the question shorter and leaves at least 8rem for the text of the question.
+- **No answer.** With no answer, no radio is selected. A screen reader gets the text `Not answered`.
+- **Remove an answer.** The button `×` after the choices removes the answer. Its name is `Remove the answer: <question>`. With no answer, the button is not visible and gets no focus, but it keeps its place. The value is then `{"state":"unanswered"}` for a yes or no field and empty text for a choice field. The request sends that value, a typed field asks for the edit type, and a `required` field asks for an answer.
+- **The space.** A thin line is between two questions, and the space is smaller. The target size does not change. `data-mu-density="compact"` is a different option: it makes the size tokens smaller. The two work together.
+- **The explanation.** In a compact field, an explanation of more than 200 characters starts closed, behind the control `More about this question`. The description of the control has the full text in the two states.
+
+`examples/forms/library-card.html` shows the two sections.
 
 ### Form card
 

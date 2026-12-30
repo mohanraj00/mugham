@@ -1,5 +1,6 @@
 {
   "name": "date-range-field",
+  "version": "1.1.0",
   "kind": "primitive",
   "description": "Two native date inputs in a named group. The required value is a pair of dates as YYYY-MM-DD, start then end. Both dates must exist and stay within the optional limits. The end date can equal the start date or come after it.",
   "ai_content": false,
@@ -12,6 +13,8 @@
     {"name": "edit-type", "description": "Choices for the type of edit.", "guardrail": true},
     {"name": "end", "description": "Input for the end date.", "guardrail": true},
     {"name": "group", "description": "Group that contains the date inputs.", "guardrail": true},
+    {"name": "explanation", "description": "Longer text that explains the question.", "guardrail": true},
+    {"name": "explanation-toggle", "description": "Control that opens and closes a long explanation in a compact field.", "guardrail": true},
     {"name": "label", "description": "Label of the field.", "guardrail": true},
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
     {"name": "problem", "description": "Reason that a field value is invalid.", "guardrail": true},
@@ -20,7 +23,7 @@
   ],
   "data": {
     "name": {"type": "text", "size": "short"},
-    "label": {"type": "text", "required": true, "min_length": 1, "size": "line"},
+    "label": {"type": "text", "required": true, "min_length": 1, "size": "summary"},
     "value": {
       "type": "list", "required": true, "editable": true, "min_items": 2, "max_items": 2,
       "items": {"type": "date", "label": "Date"}
@@ -28,6 +31,7 @@
     "earliest": {"type": "date"},
     "latest": {"type": "date"},
     "hint": {"type": "text", "size": "summary"},
+    "explanation": {"type": "text", "max_length": 600},
     "error": {"type": "text", "size": "summary"},
     "disabled": {"type": "boolean"},
     "typed": {"type": "boolean"}

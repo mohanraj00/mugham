@@ -21,6 +21,12 @@ const TYPES = [
 // A decimal number with an optional exponent, as String() writes a number.
 const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 
+// The form and the field group set this property to true on each field of a compact group (catalog/README.md, "Compact
+// questions"). A fill of a choice field or of a yes or no field can also ask for it with data.compact.
+export const COMPACT = Symbol('compact field');
+// In a compact field, an explanation with more characters than this starts closed.
+const SHORT_EXPLANATION = 200;
+
 const FIELD_CSS = sheet(`
   :host { display: block; color: var(--mu-color-text); font: var(--mu-type-body); }
   .box { display: flex; flex-direction: column; gap: var(--mu-space-1); }
@@ -33,6 +39,12 @@ const FIELD_CSS = sheet(`
   [aria-invalid="true"] { border-color: var(--mu-color-danger); border-width: 2px; }
   .hint { font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
   .error { font: var(--mu-type-caption); color: var(--mu-color-danger); }
+  .label, [part="label"], .option label { overflow-wrap: anywhere; }
+  /* A long choice wraps beside its radio, not below it. */
+  [part="choices"] > .option { flex-wrap: nowrap; }
+  .explanation { display: block; margin: 0; font: var(--mu-type-caption); overflow-wrap: anywhere; }
+  summary.explanation { color: var(--mu-color-text-muted); cursor: pointer; min-block-size: var(--mu-size-control);
+    align-content: center; border-radius: var(--mu-radius-1); }
   fieldset {
     margin: 0; padding: var(--mu-space-2); border: 1px solid var(--mu-color-border); border-radius: var(--mu-radius-1);
     display: flex; flex-direction: column; gap: var(--mu-space-1);
@@ -52,12 +64,127 @@ const FIELD_CSS = sheet(`
   .option:has(:disabled) :is(input, label) { cursor: not-allowed; }
   .option:has(:disabled) label { opacity: 0.6; }
   @media (forced-colors: active) {
+    .explanation { color: CanvasText; }
     input, textarea, fieldset { border-color: FieldText; }
     .option:hover:not(:has(:disabled)) { outline: 1px solid Highlight; }
     .option:has(:disabled) label { color: GrayText; opacity: 1; }
     .hint, .error { color: CanvasText; }
   }
 `);
+
+// The radios of a compact question. The classes joined and inline come from fitChoices below.
+export const COMPACT_CSS = sheet(`
+  .question { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mu-space-1); }
+  .room { position: absolute; inset-inline: 0; inset-block-start: 0; block-size: 1em; visibility: hidden; pointer-events: none; }
+  .answer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--mu-space-1); align-items: start; }
+  .answer [part="choices"] { display: flex; flex-direction: column; min-inline-size: 0; }
+  [part="choice"] {
+    display: flex; align-items: center; gap: var(--mu-space-2); min-inline-size: var(--mu-size-control); min-block-size: var(--mu-size-control);
+    padding: var(--mu-space-1) var(--mu-space-2); border: 1px solid var(--mu-color-border); background: var(--mu-color-surface);
+    overflow-wrap: anywhere; cursor: pointer; transition: box-shadow var(--mu-motion-fast);
+  }
+  [part="choice"] input { flex: none; margin: 0; min-height: 0; inline-size: 1rem; block-size: 1rem; accent-color: var(--mu-color-accent); cursor: inherit; }
+  [part="choice"] + [part="choice"] { margin-block-start: -1px; }
+  [part="choice"]:first-child { border-start-start-radius: var(--mu-radius-1); border-start-end-radius: var(--mu-radius-1); }
+  [part="choice"]:last-child { border-end-start-radius: var(--mu-radius-1); border-end-end-radius: var(--mu-radius-1); }
+  /* The row keeps its natural width, so fitChoices can see that it is wider than the question. */
+  .joined .answer { grid-template-columns: max-content auto; justify-content: start; }
+  .joined [part="choices"] { flex-direction: row; }
+  .joined [part="choice"] { justify-content: center; white-space: nowrap; }
+  .joined [part="choice"] + [part="choice"] { margin-block-start: 0; margin-inline-start: -1px; }
+  .joined [part="choice"]:first-child { border-radius: 0; border-start-start-radius: var(--mu-radius-1); border-end-start-radius: var(--mu-radius-1); }
+  .joined [part="choice"]:last-child { border-radius: 0; border-start-end-radius: var(--mu-radius-1); border-end-end-radius: var(--mu-radius-1); }
+  .question.inline { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--mu-space-2); align-items: center; }
+  .inline > .answer { grid-column: 2; grid-row: 1; }
+  .inline:has(> .explanation, > div > details) > .answer { grid-row: 1 / span 2; }
+  /* The selected choice has its radio mark, a stronger border and a background, so it is clear without color. */
+  [part="choice"]:has(:checked) { position: relative; z-index: 1; border-color: var(--mu-color-accent); box-shadow: inset 0 0 0 1px var(--mu-color-accent);
+    background: color-mix(in srgb, var(--mu-color-accent) 10%, var(--mu-color-surface)); }
+  [part="choice"]:hover:not(:has(:disabled), :has(:checked)) { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 8%, transparent); }
+  [part="choice"]:has(:focus-visible) { position: relative; z-index: 2; }
+  [part="choice"]:has(:disabled) { cursor: not-allowed; }
+  [part="choice"]:has(:disabled) > span { opacity: 0.6; }
+  [part="clear"] {
+    inline-size: var(--mu-size-control); block-size: var(--mu-size-control); padding: 0; border: 0; border-radius: var(--mu-radius-1);
+    font: var(--mu-type-body); color: var(--mu-color-text-muted); background: transparent; cursor: pointer;
+  }
+  /* With no answer, the button keeps its place, so the choices do not move. */
+  [part="clear"]:disabled { visibility: hidden; }
+  .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (forced-colors: active) {
+    [part="choice"] { border-color: ButtonText; }
+    [part="choice"]:has(:checked) { border-color: Highlight; box-shadow: none; background: Highlight; color: HighlightText; forced-color-adjust: none; }
+    [part="choice"]:has(:checked) input:focus-visible { outline-color: HighlightText; }
+    [part="choice"]:hover:not(:has(:disabled), :has(:checked), :has(:focus-visible)) { outline: 1px solid Highlight; }
+    [part="choice"]:has(:disabled) > span { color: GrayText; opacity: 1; }
+    [part="clear"] { color: ButtonText; }
+  }
+`);
+
+// Selects the layout of a compact question. The choices join in one row only if each one fits on its line. The row goes
+// to the end of the question line if that makes the question shorter and leaves 8rem for its text.
+function fitChoices(node, answer, many) {
+  const set = (joined, inline) => {
+    node.classList.toggle('joined', joined);
+    node.classList.toggle('inline', inline);
+  };
+  set(false, false);
+  if (many) return;
+  const room = node.getBoundingClientRect().width;
+  if (!room) return;
+  set(true, false);
+  const row = answer.lastElementChild.getBoundingClientRect();
+  const first = answer.firstElementChild.getBoundingClientRect();
+  const width = Math.max(row.right, first.right) - Math.min(row.left, first.left);
+  if (width > room) {
+    set(false, false);
+    return;
+  }
+  const below = node.getBoundingClientRect().height;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  if (room - width < 8 * rem) return;
+  set(true, true);
+  if (node.getBoundingClientRect().height > below) set(true, false);
+}
+
+// The radios of a compact question, with the button that removes the answer. choices is a list of { value, text }.
+// Returns { node, group, radios, descriptionId }.
+export function compactChoices(element, data, id, choices, start) {
+  const label = el('span', { id: id + '-label', class: 'label', part: 'label' }, data.label);
+  const status = el('span', { id: id + '-answer', class: 'sr-only', role: 'status', part: 'answer-status' });
+  const radios = choices.map(({ value }, index) => {
+    const radio = el('input', { type: 'radio', id: `${id}-${index}`, name: id });
+    radio.value = value;
+    radio.checked = value === start;
+    return radio;
+  });
+  const group = el('div', { id, role: 'radiogroup', 'aria-labelledby': label.id, part: 'choices' },
+    ...radios.map((radio, index) => el('label', { part: 'choice', for: radio.id }, radio, el('span', {}, choices[index].text))));
+  const clear = el('button', { type: 'button', part: 'clear', 'aria-label': t('field.clear', { label: data.label }) }, el('span', { 'aria-hidden': 'true' }, '×'));
+  const show = () => {
+    const answered = radios.some((radio) => radio.checked);
+    clear.disabled = !answered || Boolean(data.disabled);
+    setText(status, answered ? '' : t('field.unanswered'));
+  };
+  for (const radio of radios) radio.addEventListener('change', () => { show(); element.changedValue(); });
+  clear.addEventListener('click', () => {
+    if (clear.disabled) return;
+    for (const radio of radios) radio.checked = false;
+    // The focus moves before the button goes, so it stays in the field.
+    radios[0].focus();
+    show();
+    element.showProblem();
+    element.changedValue();
+  });
+  show();
+  const answer = el('div', { class: 'answer' }, group, clear);
+  // The room has the width of the question and the height of one line of text. Its size does not depend on the layout, so
+  // the observer sees a new width and a new text size, and a change of the layout never starts it again.
+  const room = el('span', { class: 'room', 'aria-hidden': 'true' });
+  const node = el('div', { class: 'question' }, room, label, answer, status);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => fitChoices(node, answer, choices.length < 2 || choices.length > 4)).observe(room);
+  return { node, group, radios, descriptionId: status.id };
+}
 
 const TOGGLE_CSS = sheet(`
   .toggle {
@@ -117,6 +244,11 @@ export class FieldElement extends MuElement {
   // With no control, the value is null. The next render makes a new control with the value of the fill.
   [PERSON]() {
     this.#targets = [];
+  }
+
+  // True if the field shows the compact layout.
+  get compact() {
+    return this[COMPACT] === true || this.fill?.data.compact === true;
   }
 
   // The value of the fill. A typed edit compares the value with it.
@@ -242,7 +374,7 @@ export class FieldElement extends MuElement {
     this.#shown = false;
     this.#problem = el('span', { id: id + '-problem', class: 'error', part: 'problem' });
     const { node, targets, labelled, descriptionIds = [] } = this.control(data, id);
-    this.#described = [...descriptionIds, data.hint ? id + '-hint' : '', data.error ? id + '-error' : ''].filter(Boolean);
+    this.#described = [data.explanation ? id + '-explanation' : '', ...descriptionIds, data.hint ? id + '-hint' : '', data.error ? id + '-error' : ''].filter(Boolean);
     this.#targets = targets;
     // The browser can change the value when the control shows it, for example CRLF to LF in a text area.
     // The old value is the value that the control shows, so such a change is not an edit.
@@ -255,13 +387,25 @@ export class FieldElement extends MuElement {
     this.#check();
     // A typed field asks for the edit type after a change. A disabled field has no edit.
     this.#group = data.typed && !data.disabled ? this.#typeGroup(id) : null;
+    // The explanation is between the question and the controls. A control with its own label gets it after that label.
+    const explanation = data.explanation ? explain(data.explanation, id + '-explanation', this.compact) : null;
+    const placed = labelled && explanation !== null && this.placeExplanation(node, explanation);
     return [el('div', { class: 'box' },
       labelled ? null : el('label', { for: targets[0].id, part: 'label' }, data.label),
+      labelled ? null : explanation,
       node,
+      labelled && !placed ? explanation : null,
       data.hint ? el('span', { id: id + '-hint', class: 'hint' }, data.hint) : null,
       data.error ? el('span', { id: id + '-error', class: 'error' }, data.error) : null,
       this.#problem,
       this.#group)];
+  }
+
+  // Puts the explanation into a control that has its own label. Returns false if it goes after the control.
+  placeExplanation(node, explanation) {
+    const label = node.querySelector('[part="label"]');
+    label?.after(explanation);
+    return Boolean(label);
   }
 
   // A description names a hidden element too, so the reason and its description exist only while they apply.
@@ -319,6 +463,18 @@ export class FieldElement extends MuElement {
     this.#reason = reason;
     return group;
   }
+}
+
+// The explanation of a question, as text. In a compact field, a long one starts closed. The element with the id always holds
+// the full text, so the description of the control does not change with the state of the disclosure.
+export function explain(text, id, compact) {
+  if (!compact || [...text].length <= SHORT_EXPLANATION) return el('span', { id, class: 'explanation', part: 'explanation' }, text);
+  const full = el('span', { id }, text);
+  full.hidden = true;
+  const toggle = el('summary', { class: 'explanation', part: 'explanation-toggle' }, t('field.more'));
+  // Enter opens the explanation. A form takes Enter in a field as its submit, so the key stops here.
+  toggle.addEventListener('keydown', (event) => { if (event.key === 'Enter') event.stopPropagation(); });
+  return el('div', {}, el('details', {}, toggle, el('p', { class: 'explanation', part: 'explanation' }, text)), full);
 }
 
 // A text input that cuts a pasted or scripted text to the limit of the contract. maxLength counts UTF-16
@@ -461,6 +617,7 @@ export class MuDateField extends FieldElement {
 
 export class MuChoiceField extends FieldElement {
   static component = 'choice-field';
+  static styles = [...FieldElement.styles, COMPACT_CSS];
   static submitOnEnter = false;
   #group = null;
 
@@ -483,6 +640,11 @@ export class MuChoiceField extends FieldElement {
   }
 
   control(data, id) {
+    if (this.compact) {
+      const { node, group, radios, descriptionId } = compactChoices(this, data, id, data.choices.map((choice) => ({ value: choice, text: choice })), data.value);
+      this.#group = group;
+      return { node, targets: radios, labelled: true, descriptionIds: [descriptionId] };
+    }
     const radios = data.choices.map((choice, index) => {
       const radio = el('input', { type: 'radio', id: `${id}-${index}`, name: id });
       radio.value = choice;
@@ -522,5 +684,10 @@ export class MuToggleField extends FieldElement {
       this.changedValue();
     });
     return { node: label, targets: [input], labelled: true };
+  }
+
+  // The label of a toggle is a part of its target, so the explanation is after the target.
+  placeExplanation() {
+    return false;
   }
 }

@@ -204,13 +204,13 @@ Expected result:
 
 Set `"field": true` in the contract and use `register(contract, Element)`. The editable form accepts each kit or registered component with this flag. Call `toolSchema('editable-form')` after registration to include the field in the tool schema.
 
-Declare `name` and `label` in the field data. Use the action binding to give the form title, the editable names and their labels. If the field has typed edits, declare `typed` and agree with the binding. To show a local date and time with a fixed zone, declare `time_zone` and give the same zone in the binding. A nested fill takes the slots that it declares from the form. For example, a field that requires authorship receives the author of the form.
+Declare `name` and `label` in the field data. Declare `explanation` too if the field can have a longer explanation. An element that extends `FieldElement` shows it. Use the action binding to give the form title, the editable names and their labels. If the field has typed edits, declare `typed` and agree with the binding. To show a local date and time with a fixed zone, declare `time_zone` and give the same zone in the binding. A nested fill takes the slots that it declares from the form. For example, a field that requires authorship receives the author of the form.
 
 The element supplies these properties:
 
 | Property | Value |
 |---|---|
-| `value` | The current value. Use text, a finite number, a boolean, a list of up to 500 texts of up to 80 characters each, a pair of finite numbers in low to high order, or a [rich text value](../../src/primitives/rich-text-field.md). Use empty text for an empty text value. |
+| `value` | The current value. Use text, a finite number, a boolean, a list of up to 500 texts of up to 160 characters each, a pair of finite numbers in low to high order, or a [rich text value](../../src/primitives/rich-text-field.md). Use empty text for an empty text value. |
 | `validationMessage` | Empty text for a valid value. For an invalid value, give a short error message. |
 | `disabled` | A boolean. Use `true` when the person cannot edit the field. The form leaves a disabled field out of the request. |
 | `editType` | `judgment`, `correction` or `override` when a person chooses the type of a changed typed edit. Use `null` when there is no type. |
