@@ -224,7 +224,7 @@ class OtherRuleTest(unittest.TestCase):
         self.assertEqual(snapshot['experimental'], {'src/kit.js': names, 'src/mugham.js': ['observeUI']})
         for module, exports in snapshot['experimental'].items():
             self.assertFalse(set(exports) & set(snapshot['functions'][module]))
-            self.assertLessEqual(set(exports), surface.exports_of(module))
+            self.assertLessEqual(set(exports), set(surface.exports_of(module)))
         snapshot['experimental']['src/kit.js'] += ['removedTrial', 'describe']
         self.assertEqual(surface.export_errors(snapshot),
                          ['exports.json: src/kit.js does not export the experimental name removedTrial. Remove it from the snapshot.',
