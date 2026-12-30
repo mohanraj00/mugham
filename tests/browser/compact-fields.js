@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { waitFor } from './wait.js';
 
 export const CARD_PAGE = 'examples/forms/library-card.html';
+const INPUTS_PAGE = 'examples/forms/inputs.html';
 const NAMES = ['city', 'earlier_card', 'school', 'children', 'reminders', 'large_print', 'other_branch', 'newsletter'];
 const LONG_CHOICE = 'No, but a person in my home used a card that the library gave to the full family for the reading program';
 
@@ -38,9 +39,13 @@ export async function compactFieldChecks(session, sessionId, base, modes, { eval
   };
   const picture = async (name, width) => {
     if (!process.env.MUGHAM_GALLERY_SHOTS) return;
+    const before = await page('document.documentElement.clientWidth');
     const height = await page('Math.ceil(box(document.querySelector("main")).bottom + scrollY)');
     const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 } });
     writeFileSync(join(process.env.MUGHAM_GALLERY_SHOTS, `${name}.png`), Buffer.from(data, 'base64'));
+    // The picture of the full page changes the width of the page for a moment. The next check needs the usual layout.
+    await waitFor(() => page('document.documentElement.clientWidth'), (value) => value === before);
+    await page('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
   };
   const ready = () => waitFor(() => page('forms.length === 2 && Boolean(field("pickup"))'), Boolean);
   try {
@@ -112,6 +117,35 @@ export async function compactFieldChecks(session, sessionId, base, modes, { eval
         check('In forced colors, a system color shows the selected choice', colors.selected !== colors.other, colors);
       }
     }
+    // Enter on the control of the explanation opens it. Enter in the number input sends the form (review of PR 394).
+    // The page has a number field, so its docs panel has a part for each component of this check.
+    where = `${INPUTS_PAGE}, a number with a long explanation`;
+    await open(session, sessionId, `${base}/${INPUTS_PAGE}`, problems);
+    await waitFor(() => page('forms.length === 1 && Boolean(forms[0].fill)'), Boolean);
+    await page(`(() => {
+      const fill = structuredClone(forms[0].fill);
+      fill.data.compact = true;
+      const node = document.createElement('mu-editable-form');
+      node.id = 'enter';
+      node.action = { tool: 'library.save_count', title: fill.data.title, label: fill.data.submit_label, editable: { count: 'How many books?' } };
+      node.actor = forms[0].actor;
+      fill.data.fields = [{ component: 'number-field', version: '1.1.0', data: { name: 'count', label: 'How many books?', value: 3, explanation: 'Count each book. '.repeat(20).trim() } }];
+      node.fill = fill;
+      window.sent = 0;
+      node.addEventListener('mu-action', (event) => { event.stopPropagation(); window.sent += 1; });
+      document.getElementById('main').append(node);
+      node.shadowRoot.querySelector('mu-number-field').shadowRoot.querySelector('summary').focus();
+      return true;
+    })()`);
+    const number = () => page(`(() => { const root = document.getElementById('enter').shadowRoot.querySelector('mu-number-field').shadowRoot;
+      return { open: root.querySelector('details').open, sent: window.sent, focus: root.activeElement?.localName ?? '' }; })()`);
+    await key(session, sessionId, 'Enter', 'Enter', 13, '\r');
+    const opened = await waitFor(number, (value) => value.open);
+    check('Enter on the control of the explanation opens it and sends nothing', opened.open && opened.sent === 0 && opened.focus === 'summary', opened);
+    await page("(document.getElementById('enter').shadowRoot.querySelector('mu-number-field').shadowRoot.querySelector('input').focus(), true)");
+    await key(session, sessionId, 'Enter', 'Enter', 13, '\r');
+    const sent = await waitFor(number, (value) => value.sent > 0);
+    check('Enter in the number input sends the form one time', sent.sent === 1, sent);
   } catch (error) {
     check('Read the compact question checks', false, String(error));
   } finally {
