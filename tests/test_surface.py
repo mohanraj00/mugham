@@ -217,12 +217,14 @@ class OtherRuleTest(unittest.TestCase):
         self.assertEqual(surface.export_errors(snapshot), ['exports.json: the export describe of src/kit.js is new. ' + surface.ADD])
 
     def test_an_experimental_export_is_not_stable(self):
-        # docs/COMPATIBILITY.md names these exports of src/kit.js as experimental or as not stable.
+        # docs/COMPATIBILITY.md and the observer draft name these exports as experimental.
         snapshot = surface.read('exports.json')
-        names = ['bindFollowUp', 'bindSession', 'brief', 'captureReplay', 'formatValue', 'kitTexts', 'setLocale',
-                 'validateCompose', 'validateFollowUp', 'validateReplay']
-        self.assertEqual(snapshot['experimental'], {'src/kit.js': names})
-        self.assertFalse(set(names) & set(snapshot['functions']['src/kit.js']))
+        names = ['bindFollowUp', 'bindSession', 'brief', 'captureReplay', 'formatValue', 'kitTexts', 'observeUI',
+                 'setLocale', 'validateCompose', 'validateFollowUp', 'validateReplay']
+        self.assertEqual(snapshot['experimental'], {'src/kit.js': names, 'src/mugham.js': ['observeUI']})
+        for module, exports in snapshot['experimental'].items():
+            self.assertFalse(set(exports) & set(snapshot['functions'][module]))
+            self.assertLessEqual(set(exports), surface.exports_of(module))
         snapshot['experimental']['src/kit.js'] += ['removedTrial', 'describe']
         self.assertEqual(surface.export_errors(snapshot),
                          ['exports.json: src/kit.js does not export the experimental name removedTrial. Remove it from the snapshot.',
