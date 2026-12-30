@@ -24,7 +24,7 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
       - id: classify
-        uses: mohanraj00/.github/gates@c45435adf7e54b2116260c8bc490626a097c1bcd # v2026.12.1
+        uses: mohanraj00/.github/gates@078470b3135111b4fbeb4c902c9a928db63b0dcd # v2026.12.2
         with:
           check: classify
   # The project check always runs. Add a suite job for the kit when it has source code.
@@ -255,7 +255,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: mohanraj00/.github
-          ref: c45435adf7e54b2116260c8bc490626a097c1bcd
+          ref: 078470b3135111b4fbeb4c902c9a928db63b0dcd
           persist-credentials: false
       - name: Run the gate regression tests of the pinned gates action
         run: python3 -B -I -m unittest discover -s tests -p test_gate.py

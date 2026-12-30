@@ -47,7 +47,7 @@ jobs:
       merge_base: ${{ steps.gate.outputs.merge_base }}
     steps:
       - id: gate
-        uses: mohanraj00/.github/gates@c45435adf7e54b2116260c8bc490626a097c1bcd # v2026.12.1
+        uses: mohanraj00/.github/gates@078470b3135111b4fbeb4c902c9a928db63b0dcd # v2026.12.2
         with:
           check: claude-review
   review:
