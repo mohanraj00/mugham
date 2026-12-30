@@ -133,7 +133,9 @@ class InteractionTest(unittest.TestCase):
         other_checks = base.index(
             'if (errors.length === 0) errors.push(...authorErrors(value, this.#actor), ...this.check(shown.data));'
         )
-        refusal = base.index('if (errors.length) {\n      this.refuse(errors);\n      return;\n    }')
+        refusal = base.index(
+            "if (errors.length) {\n        this.refuse(errors);\n        render?.('refused');\n        return;\n      }"
+        )
         self.assertLess(fill_check, other_checks)
         self.assertLess(base.index('boundDiagnostics(value, CONTRACTS, context)'), other_checks)
         self.assertLess(other_checks, refusal)
