@@ -1,5 +1,6 @@
 {
   "name": "date-field",
+  "version": "1.1.0",
   "kind": "primitive",
   "description": "A labeled date input as YYYY-MM-DD. A person edits the date. The input refuses a date that does not exist or that is outside the range.",
   "ai_content": false,
@@ -9,6 +10,8 @@
     {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
     {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
     {"name": "edit-type", "description": "Choices for the type of edit.", "guardrail": true},
+    {"name": "explanation", "description": "Longer text that explains the question.", "guardrail": true},
+    {"name": "explanation-toggle", "description": "Control that opens and closes a long explanation in a compact field.", "guardrail": true},
     {"name": "input", "description": "Input for the field value.", "guardrail": true},
     {"name": "label", "description": "Label of the field.", "guardrail": true},
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
@@ -17,11 +20,12 @@
   ],
   "data": {
     "name": {"type": "text", "size": "short"},
-    "label": {"type": "text", "required": true, "min_length": 1, "size": "line"},
+    "label": {"type": "text", "required": true, "min_length": 1, "size": "summary"},
     "value": {"type": "date", "editable": true},
     "earliest": {"type": "date"},
     "latest": {"type": "date"},
     "hint": {"type": "text", "size": "summary"},
+    "explanation": {"type": "text", "max_length": 600},
     "error": {"type": "text", "size": "summary"},
     "disabled": {"type": "boolean"},
     "typed": {"type": "boolean"}

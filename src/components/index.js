@@ -1,5 +1,6 @@
 // The catalog components: card, action button, editable form, form card, card grid, citation and excerpt.
 import { MuElement } from '../primitives/base.js';
+import { COMPACT } from '../primitives/fields.js';
 import { APPROVAL_MARK_CSS, approvalMark, badgeLabel } from '../primitives/badge.js';
 import { ReadMoreElement, READ_MORE_CSS } from '../primitives/read-more.js';
 import { define as definePrimitives, FIELDS } from '../primitives/index.js';
@@ -1405,10 +1406,14 @@ export class MuEditableForm extends ActionElement {
     :host { display: block; }
     form { display: flex; flex-direction: column; gap: var(--mu-space-3); }
     /* A single-line field takes the width of its value, not the width of the form. */
-    form > :is(mu-field, mu-select-field, mu-number-field, mu-date-field, mu-time-field, mu-date-time-field,
+    :is(form, .question) > :is(mu-field, mu-select-field, mu-number-field, mu-date-field, mu-time-field, mu-date-time-field,
       mu-date-range-field, mu-choice-field, mu-multi-choice-field, mu-range-field, mu-quantity-field, mu-yes-no-field) {
       max-inline-size: var(--mu-size-field);
     }
+    /* A compact form has a thin line between two questions in place of a box and a gap. */
+    .question { padding-block: var(--mu-space-2); }
+    .question + .question { border-block-start: 1px solid var(--mu-color-border); }
+    .question > :is(mu-choice-field, mu-yes-no-field) { max-inline-size: none; }
     .field-error { display: block; color: var(--mu-color-danger); overflow-wrap: anywhere; }
     /* An empty confirm area and an empty error take no space, so the card ends below the save row.
        The empty error stays in the accessibility tree, because it is a live region. */
@@ -1627,6 +1632,7 @@ export class MuEditableForm extends ActionElement {
       if (unknown && Object.hasOwn(unknown, item.data.name)) node.unknownLabel = unknown[item.data.name];
       const groups = this.action.groups;
       if (groups && Object.hasOwn(groups, item.data.name)) node.unknownLabels = groups[item.data.name].unknown;
+      if (data.compact) node[COMPACT] = true;
       node.fill = Object.keys(slots).length ? { ...item, slots } : item;
       const field = { node, data: item.data, initial: undefined, editedAt: null };
       if (item.data.typed) {
@@ -1647,7 +1653,9 @@ export class MuEditableForm extends ActionElement {
     const [area, result] = this.attach(submit, status);
     row.append(result);
     const form = el('form', { 'aria-label': data.title, part: 'form' },
-      el('p', { class: 'title' }, data.title), provenance(this.fill.slots), ...this.#fields.map(({ node }) => node),
+      el('p', { class: 'title' }, data.title), provenance(this.fill.slots),
+      ...(data.compact ? [el('div', {}, ...this.#fields.map(({ node }) => el('div', { class: 'question' }, node)))]
+        : this.#fields.map(({ node }) => node)),
       row, area, this.#error);
     // An edit after done makes the values new, so the form can save again.
     form.addEventListener('mu-edit', () => {
@@ -1903,6 +1911,7 @@ export class MuFormCard extends ActionElement {
       parts.push(value);
       if (change) parts.push(el('span', { class: 'changed', part: 'changed' }, t('form.changed')));
     }
+    if (line.field.data.explanation) parts.push(el('span', { class: 'hint' }, line.field.data.explanation));
     if (line.field.data.hint) parts.push(el('span', { class: 'hint' }, line.field.data.hint));
     line.value = value;
     line.slot.replaceChildren(...parts);

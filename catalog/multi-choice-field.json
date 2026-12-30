@@ -1,5 +1,6 @@
 {
   "name": "multi-choice-field",
+  "version": "1.1.0",
   "kind": "primitive",
   "description": "A labeled field for more than one choice. Up to seven choices show as checkboxes. Longer lists use removable tags and a search box. Give unique values in choice order within the optional count limits. An omitted value gives an empty list.",
   "ai_content": false,
@@ -12,6 +13,8 @@
     {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
     {"name": "edit-type", "description": "Choices for the type of edit.", "guardrail": true},
     {"name": "group", "description": "Group of controls for the choices.", "guardrail": true},
+    {"name": "explanation", "description": "Longer text that explains the question.", "guardrail": true},
+    {"name": "explanation-toggle", "description": "Control that opens and closes a long explanation in a compact field.", "guardrail": true},
     {"name": "label", "description": "Label of the field.", "guardrail": true},
     {"name": "listbox", "description": "List of available choices.", "guardrail": true},
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
@@ -28,13 +31,13 @@
   ],
   "data": {
     "name": {"type": "text", "size": "short"},
-    "label": {"type": "text", "required": true, "min_length": 1, "size": "line"},
+    "label": {"type": "text", "required": true, "min_length": 1, "size": "summary"},
     "value": {
       "type": "list",
       "editable": true,
       "max_items": 500,
       "unique_items": true,
-      "items": {"type": "text", "label": "Choice", "min_length": 1, "size": "line"}
+      "items": {"type": "text", "label": "Choice", "min_length": 1, "max_length": 160}
     },
     "choices": {
       "type": "list",
@@ -42,11 +45,12 @@
       "min_items": 1,
       "max_items": 500,
       "unique_items": true,
-      "items": {"type": "text", "label": "Choice", "min_length": 1, "size": "line"}
+      "items": {"type": "text", "label": "Choice", "min_length": 1, "max_length": 160}
     },
     "min_items": {"type": "integer", "minimum": 0, "maximum": 500},
     "max_items": {"type": "integer", "minimum": 0, "maximum": 500},
     "hint": {"type": "text", "size": "summary"},
+    "explanation": {"type": "text", "max_length": 600},
     "error": {"type": "text", "size": "summary"},
     "disabled": {"type": "boolean"},
     "typed": {"type": "boolean"}

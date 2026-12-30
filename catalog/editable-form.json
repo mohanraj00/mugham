@@ -1,5 +1,6 @@
 {
   "name": "editable-form",
+  "version": "1.1.0",
   "description": "A form with up to 20 kit or registered fields. The form sends the values and the edit types as one action. A pending action offers retry and cancel. The binding can ask for an icon display of the save control. The submit label stays the name of the control and shows as its tooltip.",
   "parts": [
     {"name": "accept", "description": "Button that confirms the action.", "guardrail": true},
@@ -36,7 +37,8 @@
         "field": true
       }
     },
-    "submit_label": {"type": "text", "required": true, "min_length": 1, "size": "short"}
+    "submit_label": {"type": "text", "required": true, "min_length": 1, "size": "short"},
+    "compact": {"type": "boolean"}
   },
   "states": ["+disabled", "+confirm", "+pending", "+done", "+error"],
   "tokens": [

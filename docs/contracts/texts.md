@@ -110,6 +110,7 @@ A control can have a key for its label and a key with the end `_name` for its ac
 | `field.choices_max` | `one: Select at most {count} choice.`<br>`other: Select at most {count} choices.` |
 | `field.choices_min` | `one: Select at least {count} choice.`<br>`other: Select at least {count} choices.` |
 | `field.choose` | `Choose an option` |
+| `field.clear` | `Remove the answer: {label}` |
 | `field.date` | `Give a date that exists, as YYYY-MM-DD, for example 2026-12-01.` |
 | `field.date_between` | `Give a date from {low} to {high}.` |
 | `field.date_max` | `Give a date on or before {high}.` |
@@ -123,6 +124,7 @@ A control can have a key for its label and a key with the end `_name` for its ac
 | `field.maximum_name` | `{label} Maximum number` |
 | `field.minimum` | `Minimum` |
 | `field.minimum_name` | `{label} Minimum number` |
+| `field.more` | `More about this question` |
 | `field.need_answer` | `Give an answer.` |
 | `field.no` | `No` |
 | `field.no_match` | `No match` |

@@ -40,7 +40,8 @@ test('a binding needs a valid tool name and supported arguments', () => {
   assert.deepEqual(bindingErrors({ tool: 'library.renew', editable: ['shelf'] }), LIST);
   assert.deepEqual(bindingErrors({ tool: 'library.renew', editable: { 'Shelf Code': 'Shelf code' } }), LIST);
   assert.deepEqual(bindingErrors({ tool: 'library.renew', editable: { shelf: '' } }), LIST);
-  assert.deepEqual(bindingErrors({ tool: 'library.renew', editable: { shelf: 'S'.repeat(81) } }), LIST);
+  assert.deepEqual(bindingErrors({ tool: 'library.renew', editable: { shelf: 'S'.repeat(201) } }), LIST);
+  assert.deepEqual(bindingErrors({ tool: 'library.renew', editable: { shelf: 'S'.repeat(200) } }), []);
   // A form card has up to 10 sections of 40 fields, so the binding accepts 400 editable names and no more.
   const names = (count) => Object.fromEntries(Array.from({ length: count }, (_, index) => [`field_${index}`, `Field ${index}`]));
   assert.deepEqual(bindingErrors({ tool: 'library.renew', editable: names(400) }), []);
@@ -482,7 +483,7 @@ test('an action keeps copies of bounded text lists and their typed edits', () =>
   assert.deepEqual(action.bind({ tool: 'garden.save', arguments: { beds: fixed }, editable: { plants: 'Plants' },
     typed: ['plants'], editor: { type: 'human', id: 'gardener' } }), []);
   fixed.push('South bed');
-  for (const value of [[1, 'plant'], Array(1), Array(501).fill('Plant'), ['x'.repeat(81)]]) {
+  for (const value of [[1, 'plant'], Array(1), Array(501).fill('Plant'), ['x'.repeat(161)]]) {
     assert.notDeepEqual(bindingErrors({ tool: 'garden.save', arguments: { plants: value } }), []);
     assert.equal(action.start({ plants: value }), null);
   }

@@ -2,7 +2,7 @@
 // edit names the item and the field, and a removal does not move the edits of the other items. The group sends one
 // value, and it gives the edits of a typed form: an addition, a change of a field and a removal.
 import { MuElement } from './base.js';
-import { FieldElement, MuChoiceField, MuDateField, MuField, MuLongTextField, MuNumberField, MuToggleField } from './fields.js';
+import { COMPACT, explain, FieldElement, MuChoiceField, MuDateField, MuField, MuLongTextField, MuNumberField, MuToggleField } from './fields.js';
 import { MuSelectField } from './select-field.js';
 import { MuQuantityField, MuYesNoField } from './typed-fields.js';
 import { t } from '../locale.js';
@@ -34,8 +34,13 @@ const GROUP_CSS = sheet(`
   .items { display: flex; flex-direction: column; gap: var(--mu-space-3); }
   [part="item"] { gap: var(--mu-space-2); }
   [part="item-label"] { font: var(--mu-type-body); font-weight: var(--mu-type-weight-strong); }
-  [part="item"] > :is(mu-field, mu-number-field, mu-date-field, mu-choice-field, mu-select-field,
+  :is([part="item"], .member) > :is(mu-field, mu-number-field, mu-date-field, mu-choice-field, mu-select-field,
     mu-quantity-field, mu-yes-no-field) { max-inline-size: var(--mu-size-field); }
+  /* In a compact group, the questions of an item have no gap, and a thin line is between two of them. */
+  .compact [part="item"] { gap: 0; }
+  .compact .member > :is(mu-choice-field, mu-yes-no-field) { max-inline-size: none; }
+  .compact .member { padding-block: var(--mu-space-2); }
+  .compact .member + .member { border-block-start: 1px solid var(--mu-color-border); }
   button {
     align-self: flex-start; font: var(--mu-type-body); min-height: var(--mu-size-control); min-width: var(--mu-size-control);
     padding: var(--mu-space-2) var(--mu-space-3); border-radius: var(--mu-radius-1); cursor: pointer;
@@ -150,6 +155,11 @@ export class MuFieldGroup extends MuElement {
     return false;
   }
 
+  // True if the fields of each item show the compact layout.
+  get compact() {
+    return this[COMPACT] === true || this.fill?.data.compact === true;
+  }
+
   // A group has no edit type. Each changed field of an item has its own type.
   get editType() {
     return null;
@@ -250,8 +260,9 @@ export class MuFieldGroup extends MuElement {
     }
     this.#list.append(...this.#items.map((item) => item.node));
     this.#number();
-    return [el('fieldset', { class: 'group' },
+    return [el('fieldset', { class: this.compact ? 'group compact' : 'group', 'aria-describedby': data.explanation ? 'group-explanation' : null },
       el('legend', { class: 'label', part: 'label' }, data.label),
+      data.explanation ? explain(data.explanation, 'group-explanation', this.compact) : null,
       data.hint ? el('span', { class: 'hint' }, data.hint) : null,
       data.error ? el('span', { class: 'error' }, data.error) : null,
       this.#list, this.#add, this.#problem, this.#status)];
@@ -269,12 +280,14 @@ export class MuFieldGroup extends MuElement {
     const members = fields.map((field) => {
       const node = document.createElement(MEMBERS[field.component][0]);
       node.actor = this.actor;
+      if (this.compact) node[COMPACT] = true;
       const label = this.unknownLabels?.[field.data.name];
       if (typeof label === 'string') node.unknownLabel = label;
       node.fill = { ...field, data: { ...field.data, ...(typed ? { typed: true } : {}) } };
       return { name: field.data.name, node };
     });
-    const node = el('fieldset', { part: 'item' }, legend, ...members.map((member) => member.node), remove);
+    const node = el('fieldset', { part: 'item' }, legend,
+      ...members.map((member) => (this.compact ? el('div', { class: 'member' }, member.node) : member.node)), remove);
     const item = { id, node, legend, remove, members, addedAt: null };
     remove.addEventListener('click', () => this.#removeItem(item));
     return item;

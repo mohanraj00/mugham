@@ -494,6 +494,12 @@
    "placeholders": [],
    "plural": false
   },
+  "field.clear": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
   "field.date": {
    "placeholders": [],
    "plural": false
@@ -555,6 +561,10 @@
    "placeholders": [
     "label"
    ],
+   "plural": false
+  },
+  "field.more": {
+   "placeholders": [],
    "plural": false
   },
   "field.need_answer": {

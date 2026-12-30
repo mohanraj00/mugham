@@ -1,7 +1,7 @@
 // The fields that send a typed value (catalog/README.md, "Typed values"): a quantity field and a yes or no field.
 // Each one keeps "not answered" and "I do not know" apart from each other answer. The field shows each text of
 // the fill and of the page as text.
-import { FieldElement } from './fields.js';
+import { COMPACT_CSS, compactChoices, FieldElement } from './fields.js';
 import { amountMarks, readAmount } from './amount.js';
 import { localeTag, t } from '../locale.js';
 import { el, setText, sheet } from '../render/dom.js';
@@ -190,6 +190,7 @@ export class MuQuantityField extends FieldElement {
 
 export class MuYesNoField extends FieldElement {
   static component = 'yes-no-field';
+  static styles = [...FieldElement.styles, COMPACT_CSS];
   static submitOnEnter = false;
   #group = null;
 
@@ -241,6 +242,11 @@ export class MuYesNoField extends FieldElement {
   control(data, id) {
     const choices = [['yes', t('field.yes')], ['no', t('field.no')], ...(data.unknown ? [['unknown', unknownText(this)]] : [])];
     const start = data.answer === 'unknown' ? 'unknown' : data.value === true ? 'yes' : data.value === false ? 'no' : null;
+    if (this.compact) {
+      const { node, group, radios, descriptionId } = compactChoices(this, data, id, choices.map(([value, text]) => ({ value, text })), start);
+      this.#group = group;
+      return { node, targets: radios, labelled: true, descriptionIds: [descriptionId] };
+    }
     const radios = choices.map(([value]) => {
       const radio = el('input', { type: 'radio', id: `${id}-${value}`, name: id });
       radio.value = value;

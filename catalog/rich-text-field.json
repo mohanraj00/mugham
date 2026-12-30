@@ -1,5 +1,6 @@
 {
   "name": "rich-text-field",
+  "version": "1.1.0",
   "kind": "primitive",
   "description": "A labeled editor that gives rich text as a tree of typed nodes.",
   "ai_content": false,
@@ -11,6 +12,8 @@
     {"name": "edit-type", "description": "Choices for the type of edit.", "guardrail": true},
     {"name": "format", "description": "Format button and its pressed state. Each button has the target size of a control (size.control). Each heading button name starts with its visible glyph.", "guardrail": true},
     {"name": "icon", "description": "Symbol on a format button or link control.", "guardrail": true},
+    {"name": "explanation", "description": "Longer text that explains the question.", "guardrail": true},
+    {"name": "explanation-toggle", "description": "Control that opens and closes a long explanation in a compact field.", "guardrail": true},
     {"name": "input", "description": "Editable text and its focus ring.", "guardrail": true},
     {"name": "label", "description": "Label of the field.", "guardrail": true},
     {"name": "link-apply", "description": "Button that applies the link. It shows a check by default.", "guardrail": true},
@@ -26,9 +29,10 @@
   ],
   "data": {
     "name": {"type": "text", "size": "short"},
-    "label": {"type": "text", "required": true, "min_length": 1, "size": "line"},
+    "label": {"type": "text", "required": true, "min_length": 1, "size": "summary"},
     "value": {"type": "component", "name": "rich-text"},
     "hint": {"type": "text", "size": "summary"},
+    "explanation": {"type": "text", "max_length": 600},
     "error": {"type": "text", "size": "summary"},
     "required": {"type": "boolean"},
     "read_only": {"type": "boolean"},
