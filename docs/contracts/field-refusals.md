@@ -1,0 +1,22 @@
+# Field refusals (draft for #357)
+
+The receipt of a pending request can give an optional `fields` list when `ok` is `false`. This adds the reason at the field to the existing status of the action. It gives no new receipt success rule. The current key and ID match rules apply before the receipt changes state.
+
+| Member | Rule |
+| --- | --- |
+| `fields` | A list of 1 to 20 entries, with no repeated field address |
+| `field` | The name of a form field of the sent request, or `{ row, column }` for the cell of a grid request |
+| `code` | A text in the contract `name` format, with 1 to 40 characters |
+| `message` | A text of 1 to 200 code points |
+
+Each entry has these three keys. A grid address has exactly `row` and `column`. The kit compares the two values separately. It does not join them with a separator that a key can contain.
+
+The allowed addresses come from the submitted editable fields that the person saw. The form uses the names of the fields it sent. The grid uses its sent row and column. A fixed argument, an unsent field, another grid cell and a later edit do not add an address to that request.
+
+An invalid list, an unknown address, a repeated address or a list on a positive receipt causes the receipt to be refused in full. The action keeps its pending state. A receipt without `fields` has the current behavior. The fixture validator copies a valid list and freezes its entries. It gives `undefined` for an omitted list and `null` for a refused list. The pending action path must still perform its existing receipt check.
+
+The field shows `Not done` and the message as text. Its accessible description includes the reason, and the first refused field in the form order gets the focus. Its code shows in technical details. A field reason applies to the sent draft. An edit after the send keeps its own state. The full form status keeps the receipt message.
+
+The transport and queue must carry the list without changing it. A rejected record after a restart must have the same validated list. The queue must validate it against the sent addresses before it accepts the receipt. The queued request currently has arguments but no distinction between the editable fields and the fixed arguments. The integration needs an authoritative address snapshot that survives a retry and a restart. A queue record version and the retention option for stored field reasons need to agree with the existing offline contract. These are integration decisions, pending the release handoff. A receipt body still has the existing transport byte limit until its contract changes.
+
+Each message and code stays data. The UI observer of #399 can give only its fixed result code, no field address, reason code or message from this list.
