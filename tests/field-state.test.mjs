@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fieldState, fieldStateKey, pageFieldState } from './fixtures/field-state.mjs';
+import { fieldState, fieldStateKey, pageFieldState } from '../src/components/field-state.js';
 
 test('the field state has eight closed codes and fixed display keys', () => {
   assert.deepEqual(fieldStateKey, {

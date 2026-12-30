@@ -17,6 +17,7 @@ import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { REFERENCE_CSS, showReference } from './receipt.js';
 import { PERSON, sendAction, sessionClearing } from '../session.js';
 import { FRESHNESS_CHANGED, heldReason } from '../render/freshness.js';
+import { fieldState, fieldStateKey, pageFieldState } from './field-state.js';
 
 // The key of the follow-up column. A symbol is never equal to the key of a column of a fill.
 const FOLLOW_UP = Symbol('follow-up');
@@ -25,8 +26,6 @@ const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 const MAX_TEXT = 500;
 // The maximum number of UTF-16 units that a person can type in an editor.
 const MAX_INPUT = 1000;
-// The text marker of a changed cell. A pending change never shows as done.
-const MARKERS = Object.freeze({ changed: 'grid.changed', pending: 'action.pending', error: 'action.not_done' });
 // The names of the values that a request sends for one change. A binding needs the labels, and no person sees them.
 const SENT = Object.freeze({ row: 'Row', column: 'Column', value: 'Value' });
 const TYPES = Object.freeze(['text', 'number', 'date', 'choice']);
@@ -153,6 +152,7 @@ export class MuDataGrid extends MuElement {
     td[aria-readonly="true"] { color: var(--mu-color-text-muted); }
     td:focus-visible, .editor:focus-visible { outline-offset: -2px; }
     .marker { display: block; font: var(--mu-type-caption); font-weight: var(--mu-type-weight-strong); }
+    .field-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     td[data-state="error"] .marker, .status.error { color: var(--mu-color-danger); }
     .editor {
       font: inherit; color: var(--mu-color-text); background: var(--mu-color-surface); width: 100%; min-width: 4rem;
@@ -197,6 +197,9 @@ export class MuDataGrid extends MuElement {
   #sent = null;
   // The values that a receipt confirmed, by cell id, until the application sends new data.
   #confirmed = new Map();
+  #marks = new Map();
+  #baseChanges = new Map();
+  #announcement = null;
   #seen = '';
   // The keys of the cell that has the Tab stop, and the open editor.
   #current = null;
@@ -264,6 +267,8 @@ export class MuDataGrid extends MuElement {
   #forget() {
     this.#changes.clear();
     this.#confirmed.clear();
+    this.#marks.clear();
+    this.#baseChanges.clear();
     this.#sent = null;
     this.#success = null;
   }
@@ -329,15 +334,24 @@ export class MuDataGrid extends MuElement {
     const latest = this.#changes.get(change.id) === change;
     if (ok) {
       this.#confirmed.set(change.id, change.value);
-      if (latest) this.#changes.delete(change.id);
+      if (latest) {
+        this.#changes.delete(change.id);
+        this.#marks.delete(change.id);
+        this.#baseChanges.delete(change.id);
+      }
       // The follow-up of the row reads the confirmed values, so its button can change from disabled.
       for (const each of cell?.row.cells ?? []) if (each.button) markFollowUp(each.button);
     } else if (latest) {
       change.state = 'error';
+      change.reason = message.join('');
     }
     // A newer change with the value that is now confirmed needs no request.
     const newer = this.#changes.get(change.id);
-    if (cell && newer && newer !== change && newer.value === this.#base(cell)) this.#changes.delete(change.id);
+    if (cell && newer && newer !== change && newer.value === this.#base(cell)) {
+      this.#changes.delete(change.id);
+      this.#baseChanges.delete(change.id);
+      this.#marks.delete(change.id);
+    }
     if (cell) this.#paint(cell);
     const name = cell ? `${cell.row.label}, ${cell.column.label}.` : [t('grid.cell'), '.'];
     // If a newer change of this cell stays, its marker shows the current state.
@@ -460,7 +474,11 @@ export class MuDataGrid extends MuElement {
     this.#editing = null;
     const json = JSON.stringify(data);
     const fresh = json !== this.#seen;
-    if (fresh) this.#confirmed.clear();
+    if (fresh) {
+      this.#confirmed.clear();
+      this.#marks.clear();
+      this.#baseChanges.clear();
+    }
     this.#seen = json;
     this.#rowsHost = null;
     if (data.source) return this.#renderSource(data);
@@ -477,6 +495,7 @@ export class MuDataGrid extends MuElement {
     this.dataset.state = this.state(data);
     for (const row of this.#rows) for (const cell of row.cells) this.#paint(cell);
     this.#status = el('p', { class: 'status', id: 'status', role: 'status', 'aria-live': 'polite', part: 'status' });
+    this.#announcement = el('span', { class: 'field-announcement', role: 'status' });
     this.#reference = el('div', { class: 'reference-row' });
     const detail = el('p', { class: 'muted', role: 'status', part: 'pending' });
     const retry = el('button', { type: 'button', part: 'retry' }, t('action.retry'));
@@ -505,7 +524,7 @@ export class MuDataGrid extends MuElement {
     return [el('div', { class: 'grid', role: 'group', 'aria-label': data.label, part: 'data-grid' },
       el('p', { class: 'title', part: 'title' }, data.label), this.#scroll,
       data.rows.length ? null : el('p', { part: 'empty' }, t('table.none')),
-      this.#status, this.#reference, detail, exits,
+      this.#status, this.#reference, detail, exits, this.#announcement,
       el('p', { class: 'muted', part: 'authorship' }, authorLine(this.fill.slots.authorship)))];
   }
 
@@ -584,6 +603,7 @@ export class MuDataGrid extends MuElement {
   // The rows of a bound source. The grid is read-only, so it has no pending part and no action.
   #renderSource(data) {
     this.#pending = null;
+    this.#announcement = null;
     this.#scroll = null;
     this.#rows = [];
     this.#columns = [];
@@ -672,6 +692,32 @@ export class MuDataGrid extends MuElement {
     return change ? change.value : this.#base(cell);
   }
 
+  // A page can mark an existing editable cell, but cannot set a person's edit or a receipt state.
+  mark(address, state, newValue) {
+    pageFieldState(state);
+    const cell = this.fill && this.#find(address?.row, address?.column);
+    if (!cell?.editable) throw new TypeError('mark: the address must name an editable cell');
+    const before = cell.td.getAttribute('aria-description');
+    if (state === 'base-changed') {
+      const change = this.#changes.get(cell.id);
+      const draft = this.#editing?.cell === cell && this.#editing.input.value !== String(this.#shown(cell));
+      if (!(change || draft) || !['string', 'number'].includes(typeof newValue) || parse(cell.column, String(newValue)).value !== newValue) {
+        throw new TypeError('mark: base-changed needs a draft and a valid base value');
+      }
+      this.#baseChanges.set(cell.id, newValue);
+    } else if (newValue !== undefined) {
+      throw new TypeError('mark: only base-changed takes a new value');
+    } else if (state === 'base') {
+      this.#marks.delete(cell.id);
+      this.#baseChanges.delete(cell.id);
+    } else {
+      this.#marks.set(cell.id, state);
+    }
+    this.#paint(cell);
+    const after = cell.td.getAttribute('aria-description');
+    if (after !== before) setText(this.#announcement, `${cell.row.label}, ${cell.column.label}. `, after ?? t('field.state_base'));
+  }
+
   // The shown text of a cell. A source column can have a format of the page. The editor and each event have the raw value.
   #text(cell) {
     const { key, type } = cell.column;
@@ -680,11 +726,40 @@ export class MuDataGrid extends MuElement {
 
   // Each value and each marker goes into a text node.
   #paint(cell) {
-    if (cell.column.followUp || this.#editing?.cell === cell) return;
+    if (cell.column.followUp) return;
     const change = this.#changes.get(cell.id);
+    const input = this.#editing?.cell === cell ? this.#editing.input : null;
+    const draft = input ? parse(cell.column, input.value) : null;
     cell.td.dataset.state = change ? change.state : 'default';
-    cell.td.replaceChildren(el('span', { part: 'value' }, this.#text(cell)),
-      change ? el('span', { class: 'marker', part: 'changed' }, t(MARKERS[change.state])) : '');
+    const saved = change?.state === 'error' ? 'refused'
+      : change === this.#sent && this.#action.wait === 'stalled' ? 'stalled' : change?.state ?? 'base';
+    const local = draft?.reason ? 'invalid' : draft && draft.value !== this.#shown(cell) ? 'changed' : saved;
+    const state = fieldState(local, this.#marks.get(cell.id));
+    const key = state === 'changed' ? 'grid.changed' : fieldStateKey[state];
+    const marker = key ? t(key) : '';
+    const base = this.#baseChanges.has(cell.id) ? [t('field.state_base_changed'), ' ',
+      t('field.state_now', { value: valueText(this.#baseChanges.get(cell.id), { type: cell.column.type }) })] : [];
+    const reason = state === 'stalled' ? t('action.no_receipt') : state === 'invalid' ? draft.reason : state === 'refused' ? change.reason : '';
+    this.#describe(cell, state, [marker, reason, ...base]);
+    const markers = [marker ? el('span', { class: 'marker', part: 'changed' }, marker) : null,
+      base.length ? el('span', { class: 'marker', part: 'base-changed' }, ...base) : null].filter(Boolean);
+    if (input) {
+      // Preserve the focused editor when a page mark or wait changes.
+      for (const old of cell.td.querySelectorAll('.marker')) old.remove();
+      cell.td.append(...markers);
+      input.toggleAttribute('aria-invalid', state === 'invalid');
+      if (state === 'invalid') input.setAttribute('aria-invalid', 'true');
+    } else cell.td.replaceChildren(el('span', { part: 'value' }, this.#text(cell)), ...markers);
+  }
+
+  #describe(cell, state, texts) {
+    cell.td.dataset.fieldState = state;
+    const description = texts.filter((text) => text && text !== ' ').join(' ');
+    if (description) cell.td.setAttribute('aria-description', description);
+    else cell.td.removeAttribute('aria-description');
+    const input = this.#editing?.cell === cell ? this.#editing.input : null;
+    if (input && description) input.setAttribute('aria-description', description);
+    else input?.removeAttribute('aria-description');
   }
 
   // words is a text or a list of texts.
@@ -708,6 +783,7 @@ export class MuDataGrid extends MuElement {
     const { detail, retry, cancel, exits } = this.#pending;
     const active = this.shadowRoot.activeElement;
     const cell = change && this.#find(change.row, change.column);
+    if (cell && this.#changes.get(cell.id) === change) this.#paint(cell);
     const name = cell ? `${cell.row.label}, ${cell.column.label}` : this.fill.data.label;
     const state = t('action.pending');
     const words = wait ? (message.length ? t('action.status', { state, message }) : state) : '';
@@ -798,6 +874,7 @@ export class MuDataGrid extends MuElement {
       event.preventDefault();
       event.stopPropagation();
       this.#editing = null;
+      if (!this.#changes.has(cell.id)) this.#baseChanges.delete(cell.id);
       this.#paint(cell);
       this.#say('');
       cell.td.focus();
@@ -809,6 +886,7 @@ export class MuDataGrid extends MuElement {
       const index = choices.indexOf(parse(cell.column, input.value).value);
       const step = event.key === 'ArrowDown' ? 1 : -1;
       input.value = choices[index < 0 ? (step > 0 ? 0 : choices.length - 1) : (index + step + choices.length) % choices.length];
+      this.#paint(cell);
     }
   }
 
@@ -824,6 +902,8 @@ export class MuDataGrid extends MuElement {
     input.value = text ?? String(this.#shown(cell));
     this.#editing = { cell, input };
     cell.td.replaceChildren(input);
+    input.addEventListener('input', () => this.#paint(cell));
+    this.#paint(cell);
     this.#say(cell.column.type === 'choice' ? t('grid.choices', { choices: between(cell.column.choices, t('common.separator')) }) : '');
     input.focus();
     if (text === undefined) input.select();
@@ -835,12 +915,13 @@ export class MuDataGrid extends MuElement {
     const { cell, input } = this.#editing;
     const result = parse(cell.column, input.value);
     if (result.reason !== undefined && stay) {
-      input.setAttribute('aria-invalid', 'true');
+      this.#paint(cell);
       this.#say(result.reason, 'error');
       return;
     }
     this.#editing = null;
     if (result.reason !== undefined) {
+      if (!this.#changes.has(cell.id)) this.#baseChanges.delete(cell.id);
       this.#paint(cell);
       this.#say(t('grid.not_saved', { reason: result.reason }), 'error');
       return;
@@ -862,6 +943,7 @@ export class MuDataGrid extends MuElement {
     // its receipt can confirm a different value. Then the change stays until that receipt comes back.
     if (value === base && this.#sent?.id !== cell.id) {
       this.#changes.delete(cell.id);
+      this.#baseChanges.delete(cell.id);
       return;
     }
     this.#changes.set(cell.id, { id: cell.id, row: cell.row.key, column: cell.column.key, type: cell.column.type, value, state: 'changed' });

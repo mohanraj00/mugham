@@ -1,6 +1,6 @@
 # Field state
 
-Draft contract for #356. The standalone state fixture in `tests/fixtures/field-state.mjs` checks the closed codes. Component integration waits for the release handoff. When the implementation moves into the kit, the queue example must also list its module.
+Contract draft for #356. The shared state logic is in `src/components/field-state.js`. The data grid uses it, and the form integration is in preparation. The source checks and generated catalog are pending.
 
 The field state of an editable value is one of these eight states. It is different from the state of its enclosing action. A receipt that applies to an earlier draft does not confirm a newer draft.
 
