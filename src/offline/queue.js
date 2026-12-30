@@ -295,7 +295,13 @@ function checkedRecord(record) {
   }
   const fieldVersion = record.version === FIELD_VERSION;
   const typed = record.version === TYPED_VERSION || fieldVersion;
-  if (!fieldVersion && (Object.hasOwn(record, 'sent_fields') || Object.hasOwn(record, 'fields'))) return { error: 'The record is not valid.' };
+  const sentProperty = Object.getOwnPropertyDescriptor(record, 'sent_fields');
+  const fieldsProperty = Object.getOwnPropertyDescriptor(record, 'fields');
+  if (fieldVersion) {
+    if (!sentProperty || !Object.hasOwn(sentProperty, 'value') || (fieldsProperty && !Object.hasOwn(fieldsProperty, 'value'))) {
+      return { error: 'The record is not valid.' };
+    }
+  } else if (sentProperty || fieldsProperty) return { error: 'The record is not valid.' };
   const { key, principal, owner, order, tool, arguments: args, label, queued, tries, state, message } = record;
   if (!isKey(key)) return { error: 'The request has no valid key.' };
   if (typeof tool !== 'string' || tool.length > 80 || !TOOL.test(tool)) return { error: 'The tool name is not valid.' };
@@ -318,11 +324,10 @@ function checkedRecord(record) {
     if (JSON.stringify(copy).length > MAX_RECORD) return { error: 'The action is too large for the queue.' };
     return { record: copy };
   }
-  const sent = checkedSentFieldAddresses(record.sent_fields, args);
+  const sent = checkedSentFieldAddresses(sentProperty.value, args);
   if (!sent) return { error: 'The record is not valid.' };
-  const hasFields = Object.hasOwn(record, 'fields');
-  const fields = hasFields ? receiptFieldRefusals({ ok: false, fields: record.fields }, sent) : undefined;
-  if (hasFields && (state !== 'rejected' || fields === null)) return { error: 'The record is not valid.' };
+  const fields = fieldsProperty ? receiptFieldRefusals({ ok: false, fields: fieldsProperty.value }, sent) : undefined;
+  if (fieldsProperty && (state !== 'rejected' || fields === null)) return { error: 'The record is not valid.' };
   delete copy.sent_fields;
   delete copy.fields;
   // The same request limit applies before the device adds a try or a receipt. The two bounded lists have their own limit.

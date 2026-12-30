@@ -379,6 +379,22 @@ test('the proposed version 3 record cases have their expected entry states', asy
   }
 });
 
+test('the queue refuses stored address accessors without reading them', async () => {
+  const record = structuredClone(FIELD_REFUSAL_RECORDS.cases[0].record);
+  let reads = 0;
+  Object.defineProperty(record, 'sent_fields', { enumerable: true, get() { reads += 1; return ['shelf']; } });
+  const store = {
+    all: async () => [record],
+    put: async () => assert.fail('the invalid record was adopted'),
+    remove: async () => assert.fail('the invalid record was removed'),
+  };
+  const queue = await openQueue({ send: async () => assert.fail('the invalid record was sent'), principal: record.principal,
+    store, online: () => false, events: new EventTarget(), locks: null });
+  assert.deepEqual(queue.entries.map((entry) => entry.state), ['unreadable']);
+  assert.equal(reads, 0);
+  queue.close();
+});
+
 test('a form receipt uses its persisted submitted field list after restart', async () => {
   const action = new ActionState();
   action.bind({ tool: 'library.save', arguments: { loan_id: 'L-1' }, editable: { shelf: 'Shelf', due_date: 'Due date' } });
