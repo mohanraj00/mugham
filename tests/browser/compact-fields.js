@@ -112,6 +112,31 @@ export async function compactFieldChecks(session, sessionId, base, modes, { eval
         check('In forced colors, a system color shows the selected choice', colors.selected !== colors.other, colors);
       }
     }
+    // Enter on the control of the explanation opens it. Enter in the number input sends the form (review of PR 394).
+    where = `${CARD_PAGE}, a number with a long explanation`;
+    await page(`(() => {
+      const fill = structuredClone(forms[0].fill);
+      const node = document.createElement('mu-editable-form');
+      node.id = 'enter';
+      node.action = { tool: 'library.save_count', title: fill.data.title, label: fill.data.submit_label, editable: { count: 'How many books?' } };
+      node.actor = forms[0].actor;
+      fill.data.fields = [{ component: 'number-field', version: '1.1.0', data: { name: 'count', label: 'How many books?', value: 3, explanation: 'Count each book. '.repeat(20).trim() } }];
+      node.fill = fill;
+      window.sent = 0;
+      node.addEventListener('mu-action', (event) => { event.stopPropagation(); window.sent += 1; });
+      document.getElementById('main').append(node);
+      node.shadowRoot.querySelector('mu-number-field').shadowRoot.querySelector('summary').focus();
+      return true;
+    })()`);
+    const number = () => page(`(() => { const root = document.getElementById('enter').shadowRoot.querySelector('mu-number-field').shadowRoot;
+      return { open: root.querySelector('details').open, sent: window.sent, focus: root.activeElement?.localName ?? '' }; })()`);
+    await key(session, sessionId, 'Enter', 'Enter', 13, '\r');
+    const opened = await waitFor(number, (value) => value.open);
+    check('Enter on the control of the explanation opens it and sends nothing', opened.open && opened.sent === 0 && opened.focus === 'summary', opened);
+    await page("(document.getElementById('enter').shadowRoot.querySelector('mu-number-field').shadowRoot.querySelector('input').focus(), true)");
+    await key(session, sessionId, 'Enter', 'Enter', 13, '\r');
+    const sent = await waitFor(number, (value) => value.sent > 0);
+    check('Enter in the number input sends the form one time', sent.sent === 1, sent);
   } catch (error) {
     check('Read the compact question checks', false, String(error));
   } finally {

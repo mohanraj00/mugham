@@ -471,8 +471,10 @@ export function explain(text, id, compact) {
   if (!compact || [...text].length <= SHORT_EXPLANATION) return el('span', { id, class: 'explanation', part: 'explanation' }, text);
   const full = el('span', { id }, text);
   full.hidden = true;
-  return el('div', {}, el('details', {}, el('summary', { class: 'explanation', part: 'explanation-toggle' }, t('field.more')),
-    el('p', { class: 'explanation', part: 'explanation' }, text)), full);
+  const toggle = el('summary', { class: 'explanation', part: 'explanation-toggle' }, t('field.more'));
+  // Enter opens the explanation. A form takes Enter in a field as its submit, so the key stops here.
+  toggle.addEventListener('keydown', (event) => { if (event.key === 'Enter') event.stopPropagation(); });
+  return el('div', {}, el('details', {}, toggle, el('p', { class: 'explanation', part: 'explanation' }, text)), full);
 }
 
 // A text input that cuts a pasted or scripted text to the limit of the contract. maxLength counts UTF-16
