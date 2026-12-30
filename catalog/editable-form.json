@@ -1,12 +1,15 @@
 {
   "name": "editable-form",
   "version": "1.1.0",
-  "description": "A form with up to 20 kit or registered fields. The form sends the values and the edit types as one action. A pending action offers retry and cancel. The binding can ask for an icon display of the save control. The submit label stays the name of the control and shows as its tooltip.",
+  "description": "A form with up to 20 kit or registered fields. The form sends the values and the edit types as one action. A pending action offers retry and cancel. The binding can ask for an icon save control, with the submit label as its name and tooltip. A form can show one field as a question.",
   "parts": [
     {"name": "accept", "description": "Button that confirms the action.", "guardrail": true},
+    {"name": "answer", "description": "The question and the answer of the person in one line.", "guardrail": true},
+    {"name": "answer-state", "description": "State of the answer in the line: saved or no answer given.", "guardrail": true},
     {"name": "authorship", "description": "Type and ID of the author, with a name when available.", "guardrail": true},
     {"name": "button", "description": "Button that starts the action.", "guardrail": false},
     {"name": "cancel", "description": "Button that cancels a confirmation or an action.", "guardrail": true},
+    {"name": "change", "description": "Button that opens the question again.", "guardrail": true},
     {"name": "citation", "description": "Source of the content.", "guardrail": true},
     {"name": "confirm", "description": "Question and controls for confirmation.", "guardrail": true},
     {"name": "copy", "description": "Button that copies text.", "guardrail": true},
@@ -19,9 +22,14 @@
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
     {"name": "open", "description": "Button that opens the source.", "guardrail": true},
     {"name": "provenance", "description": "Group that shows the author and the source.", "guardrail": true},
+    {"name": "proposal", "description": "A proposed answer that the person did not confirm, with its actor.", "guardrail": true},
+    {"name": "proposal-refuse", "description": "Button that removes the proposed answer.", "guardrail": true},
+    {"name": "proposal-use", "description": "Button that takes the proposed answer.", "guardrail": true},
     {"name": "reason", "description": "Reason for a refusal or an edit error.", "guardrail": true},
     {"name": "reference", "description": "Reference from the receipt.", "guardrail": true},
     {"name": "retry", "description": "Button that tries the pending action again.", "guardrail": true},
+    {"name": "show-form", "description": "Button that asks the page for all the questions as a form.", "guardrail": true},
+    {"name": "skip", "description": "Button that leaves the question with no answer.", "guardrail": true},
     {"name": "status", "description": "State of the action.", "guardrail": true},
     {"name": "tooltip", "description": "Submit label on hover or focus in icon display. Escape closes it.", "guardrail": true}
   ],
@@ -38,7 +46,8 @@
       }
     },
     "submit_label": {"type": "text", "required": true, "min_length": 1, "size": "short"},
-    "compact": {"type": "boolean"}
+    "compact": {"type": "boolean"},
+    "question": {"type": "boolean"}
   },
   "states": ["+disabled", "+confirm", "+pending", "+done", "+error"],
   "tokens": [

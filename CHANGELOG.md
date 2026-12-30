@@ -16,6 +16,9 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 - The example `examples/cards/saved-plan.html`, a saved cost plan of a club that the page marks as current, as needing a check or as replaced (part 1 of #354).
 - The optional field `compact` of `editable-form`, `field-group`, `yes-no-field` and `choice-field`. Two to four short choices show side by side if each one fits on one line, a thin line is between two questions, and a quiet button removes an answer. A fill with no `compact` keeps its look (#385).
 - The optional field `explanation` of each field component, with up to 600 characters. The control refers to it for a screen reader (#384).
+- One question at a time: the optional field `question` of `editable-form` shows one field as a question, and then as one line with the answer. A tap on a short choice sends it. The line shows `Saved` only after the receipt, or if the new binding key `saved` states it. The person can skip a question or ask for all the questions as a form, with the events `mu-question-skip` and `mu-question-form` (#386).
+- `thread.propose(messageId, { value, actor })` and `element.proposal`: a proposed answer from page code. It shows apart from the answer of the person, and the kit sends it only after the person confirms it (#386).
+- The example `examples/thread/questions.html`, a thread and a form with the same three questions (#386).
 - The example `examples/forms/library-card.html`, a compact form with eight questions and a form with a long question (#384, #385).
 
 ### Changed

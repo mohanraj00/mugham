@@ -217,6 +217,17 @@ A control can have a key for its label and a key with the end `_name` for its ac
 | `nav.step` | `Step {step} of {steps}` |
 | `progress.unknown` | `Unknown` |
 | `progress.value` | `{value} of {maximum}` |
+| `question.answer` | `Answer` |
+| `question.answered` | `Answered` |
+| `question.change` | `Change` |
+| `question.change_name` | `Change the answer: {label}` |
+| `question.none` | `No answer given` |
+| `question.proposed` | `Proposed by {name}. You did not confirm this answer.` |
+| `question.refuse` | `Do not use` |
+| `question.saved` | `Saved` |
+| `question.show_form` | `Show all questions` |
+| `question.skip` | `Skip` |
+| `question.use` | `Use this answer` |
 | `queue.actions` | `Actions` |
 | `queue.closed` | `The queue is closed.` |
 | `queue.count_not_done` | `other: {count} not done` |

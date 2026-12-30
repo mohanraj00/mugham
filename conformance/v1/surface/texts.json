@@ -1022,6 +1022,54 @@
    ],
    "plural": false
   },
+  "question.answer": {
+   "placeholders": [],
+   "plural": false
+  },
+  "question.answered": {
+   "placeholders": [],
+   "plural": false
+  },
+  "question.change": {
+   "placeholders": [],
+   "plural": false
+  },
+  "question.change_name": {
+   "placeholders": [
+    "label"
+   ],
+   "plural": false
+  },
+  "question.none": {
+   "placeholders": [],
+   "plural": false
+  },
+  "question.proposed": {
+   "placeholders": [
+    "name"
+   ],
+   "plural": false
+  },
+  "question.refuse": {
+   "placeholders": [],
+   "plural": false
+  },
+  "question.saved": {
+   "placeholders": [],
+   "plural": false
+  },
+  "question.show_form": {
+   "placeholders": [],
+   "plural": false
+  },
+  "question.skip": {
+   "placeholders": [],
+   "plural": false
+  },
+  "question.use": {
+   "placeholders": [],
+   "plural": false
+  },
   "queue.actions": {
    "placeholders": [],
    "plural": false

@@ -29,6 +29,7 @@ import { compactControlChecks } from '../tests/browser/compact-controls.js';
 import { NEWSLETTER_PAGE, newsletterExampleChecks } from '../tests/browser/newsletter.js';
 import { RANGE_PAGE, rangeExampleChecks } from '../tests/browser/range-field.js';
 import { CARD_PAGE, compactFieldChecks } from '../tests/browser/compact-fields.js';
+import { QUESTIONS_PAGE, questionChecks } from '../tests/browser/questions.js';
 import { ROOM_PAGE, typedFieldChecks } from '../tests/browser/typed-fields.js';
 import { CLUB_PAGE, fieldGroupChecks } from '../tests/browser/field-group.js';
 import { MULTI_CHOICE_PAGE, multiChoiceExampleChecks } from '../tests/browser/multi-choice-field.js';
@@ -107,6 +108,8 @@ const EXAMPLES = {
   'examples/tables/table.html': [2, 0, [['table', 'Synthetic plots'], ['columnheader', 'Plot'], ['cell', 'Ready']]],
   'examples/cards/status.html': [5, 1, [['group', 'Synthetic check A.'], ['group', 'Synthetic check B.'], ['group', 'Synthetic check C.'], ['group', 'Synthetic check D.']]],
   'examples/media/image.html': [4, 1, [['group', 'Image'], ['article', 'Synthetic floor plan'], ['article', 'Message from agent-plan']]],
+  [QUESTIONS_PAGE]: [7, 0, [['list', 'Thread'], ['article', 'Message from Desk helper, Agent'], ['radiogroup', 'Do you live in this city?'],
+    ['button', 'Skip'], ['button', 'Show all questions'], ['textbox', 'Write a message'], ['button', 'Save all']]],
   'examples/thread/rich-text.html': [6, 1, [['list', 'Thread'], ['article', 'Message from Garden helper, Agent'], ['heading', 'Plant out tray B2'],
     ['button', 'synthetic planting guide'], ['article', 'Tray B2']]],
   'examples/tables/budget.html': [1, 0, [['group', 'Synthetic budget 2027'], ['grid', 'Synthetic budget 2027'], ['columnheader', 'January'], ['rowheader', 'Total'],
@@ -1288,6 +1291,7 @@ async function main() {
     report.keyboard.push(...await rangeExampleChecks(session, sessionId, base, MODES, { evaluate, open, key }, problems));
     report.keyboard.push(...await typedFieldChecks(session, sessionId, base, MODES, { evaluate, open, key }, problems));
     report.keyboard.push(...await compactFieldChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
+    report.keyboard.push(...await questionChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules, axErrors }, problems));
     report.keyboard.push(...await fieldGroupChecks(session, sessionId, base, MODES, { evaluate, open, key }, problems));
     report.keyboard.push(...await selectExampleChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules }, problems));
     report.keyboard.push(...await multiChoiceExampleChecks(session, sessionId, base, MODES, { evaluate, open, key, pageRules }, problems));

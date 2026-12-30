@@ -24,6 +24,8 @@ const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 // The form and the field group set this property to true on each field of a compact group (catalog/README.md, "Compact
 // questions"). A fill of a choice field or of a yes or no field can also ask for it with data.compact.
 export const COMPACT = Symbol('compact field');
+// Shows the value of data as an edit of the person. The value of the fill stays the old value of the edit.
+export const DRAFT = Symbol('draft of a field');
 // In a compact field, an explanation with more characters than this starts closed.
 const SHORT_EXPLANATION = 200;
 
@@ -364,6 +366,14 @@ export class FieldElement extends MuElement {
     this.#check();
     this.#sync();
     this.dispatchEvent(new CustomEvent('mu-edit', { bubbles: true, composed: true, detail: { field: 'value', value: this.value } }));
+  }
+
+  [DRAFT](data) {
+    const initial = this.#initial;
+    this.shadowRoot.replaceChildren(...this.render(data).filter(Boolean));
+    this.#initial = initial;
+    this.rendered();
+    this.changedValue();
   }
 
   render(data) {

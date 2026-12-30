@@ -571,6 +571,17 @@ class CatalogContractTest(unittest.TestCase):
         question['data']['compact'] = True
         self.assertEqual(catalog.fill_errors({**question, 'version': '1.1.0'}, CATALOG), [])
 
+    def test_a_form_can_show_one_field_as_a_question(self):
+        # The issue is mohanraj00/mugham#386. A fill has no key that states a saved or a proposed answer.
+        field = fill('yes-no-field', {'name': 'city', 'label': 'Do you live in this city?'})
+        data = {'title': 'Your library card', 'submit_label': 'Save', 'question': True, 'fields': [field]}
+        self.assertEqual(catalog.fill_errors(outer('editable-form', data), CATALOG), [])
+        self.assertTrue(catalog.fill_errors(outer('editable-form', {**data, 'question': 'yes'}), CATALOG))
+        for key in ('saved', 'proposal'):
+            self.assertTrue(catalog.fill_errors(outer('editable-form', {**data, key: True}), CATALOG), key)
+        unknown = {**data, 'fields': [{'component': 'signature-field', 'version': '1.0.0', 'data': {'name': 'city'}}]}
+        self.assertTrue(catalog.fill_errors(outer('editable-form', unknown), CATALOG))
+
     def test_the_select_field_requires_distinct_choices_and_a_matching_value(self):
         name = 'select-field'
         contract = CATALOG[name]

@@ -4,7 +4,7 @@
 import { createReader } from '../envelope/envelope.js';
 import { deliverReceipt } from '../actions/action.js';
 import { followUpBinding, followUpMessage, validateFollowUp } from '../actions/follow-up.js';
-import { CARD_MESSAGE_ACTOR, define as defineComponents } from '../components/index.js';
+import { CARD_MESSAGE_ACTOR, define as defineComponents, FOCUS_QUESTION, QUESTION_STATE } from '../components/index.js';
 import { BASE, EDGE, LIFT, between, el, refusalDetails, setText, sheet, showsText } from '../render/dom.js';
 import { registeredTag } from '../render/registry.js';
 import { PART_NODES } from '../replay/mark.js';
@@ -369,7 +369,7 @@ export class MuThread extends HTMLElement {
       if (errors.length !== this.#errors) said.notices.push(words);
       this.#errors = errors.length;
     }
-    // The live region tells what is new. The focus does not move.
+    // The live region tells what is new. The focus moves only in a question (#asked).
     // Refusals and errors come first, and the count of each list has a limit. Thus many messages in one
     // update cannot remove a refusal or an error.
     const { updates, notices } = said;
@@ -529,11 +529,17 @@ export class MuThread extends HTMLElement {
         // The same element shows the new fill.
       } else if (old) {
         this.#dropText(old);
+        const focused = this.shadowRoot.activeElement === old && Boolean(old[QUESTION_STATE]);
         old.replaceWith(node);
+        // A new snapshot of an answered question keeps the focus of the person in that question.
+        if (focused && node[QUESTION_STATE]) node[FOCUS_QUESTION]();
         // A new fill or a new snapshot keeps the freshness state of the page (docs/contracts/freshness.md).
         if (old.localName === node.localName && 'freshness' in node && old.freshness) node.freshness = old.freshness;
       }
-      else entry.parts.append(node);
+      else {
+        entry.parts.append(node);
+        this.#asked(entry, node);
+      }
       if (this.isConnected) this.#textParts.get(node)?.control?.connect();
       // A refusal is new for the person, so the live region tells it. An element can also refuse its fill.
       const refused = part.type === 'refusal' || node.dataset.state === 'refused' || node.classList.contains('refusal');
@@ -561,6 +567,26 @@ export class MuThread extends HTMLElement {
       entry.completed.delete(index);
     }
     return held;
+  }
+
+  // The focus moves to a new question at the end of the thread only if it is still in a question that the person answered or
+  // skipped. A person who writes or reads in a different place keeps the focus.
+  #asked(entry, node) {
+    if (node[QUESTION_STATE] !== 'open' || this.#list.lastElementChild !== entry.node) return;
+    if (['answered', 'skipped'].includes(this.shadowRoot.activeElement?.[QUESTION_STATE])) node[FOCUS_QUESTION]();
+  }
+
+  // Shows a proposed answer in the question of a message: { value, actor }, or null to remove it (catalog/README.md, "One
+  // question"). Only page code gives a proposal. A fill, an envelope and a stream cannot give one. The person confirms it, changes it
+  // or refuses it. Throws a TypeError if the message shows no question, or if the proposal is not valid.
+  propose(messageId, proposal) {
+    if (typeof messageId !== 'string' || !messageId.length || [...messageId].length > 128) {
+      throw new TypeError('messageId: must be an id of 1 to 128 characters');
+    }
+    if (this.#scheduled) this.#flush();
+    const questions = (this.#items.get(messageId)?.nodes ?? []).filter((node) => node[QUESTION_STATE]);
+    if (questions.length !== 1) throw new TypeError('propose: the message must show exactly one question');
+    questions[0].proposal = proposal;
   }
 
   // The part nodes of one message, for the capture of a replay record (src/replay/record.js). Null if the screen does not
