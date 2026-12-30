@@ -39,13 +39,20 @@ export async function compactFieldChecks(session, sessionId, base, modes, { eval
   };
   const picture = async (name, width) => {
     if (!process.env.MUGHAM_GALLERY_SHOTS) return;
-    const before = await page('document.documentElement.clientWidth');
+    const snapshot = () => page(`({ width: document.documentElement.clientWidth,
+      questions: ${JSON.stringify([...NAMES, 'borrowed', 'pickup'])}.map((name) =>
+        [name, layout(name), Math.round(box(question(name)).width), Math.round(box(question(name)).height)]) })`);
+    const before = await snapshot();
     const height = await page('Math.ceil(box(document.querySelector("main")).bottom + scrollY)');
     const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 } });
     writeFileSync(join(process.env.MUGHAM_GALLERY_SHOTS, `${name}.png`), Buffer.from(data, 'base64'));
-    // The picture of the full page changes the width of the page for a moment. The next check needs the usual layout.
-    await waitFor(() => page('document.documentElement.clientWidth'), (value) => value === before);
-    await page('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
+    // The viewport can recover before the ResizeObserver restores the layout of the questions.
+    const restored = (value) => JSON.stringify(value) === JSON.stringify(before);
+    const after = await waitFor(async () => {
+      await page('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
+      return snapshot();
+    }, restored);
+    check('The full-page screenshot restores the compact question layouts before interaction', restored(after), { before, after });
   };
   const ready = () => waitFor(() => page('forms.length === 2 && Boolean(field("pickup"))'), Boolean);
   try {
