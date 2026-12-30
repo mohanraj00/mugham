@@ -123,7 +123,10 @@ Object.assign(input, { id: 'message', name: 'message', autocomplete: 'off', maxL
 const send = document.createElement('button');
 send.textContent = 'Send';
 writer.className = 'snap-controls';
-writer.append(label, input, send);
+const entry = document.createElement('div');
+entry.className = 'filter';
+entry.append(label, input);
+writer.append(entry, send);
 let count = 0;
 writer.addEventListener('submit', (submitted) => {
   submitted.preventDefault();

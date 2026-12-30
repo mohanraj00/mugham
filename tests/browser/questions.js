@@ -165,17 +165,17 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
     // Outside the page flow: a pending answer, a fill that states nothing, and a question that the kit refuses.
     where = `${QUESTIONS_PAGE}, one form`;
     const held = await page(`(() => {
+      const item = structuredClone(ask(${JSON.stringify(CITY)}).fill.data.fields[0]);
       const make = (fields, binding = {}) => {
         const node = document.createElement('mu-editable-form');
-        node.action = { tool: 'desk.save', ...binding };
+        node.action = { tool: 'desk.save', editable: { city: item.data.label, other: item.data.label }, ...binding };
         node.actor = { type: 'agent', id: 'agent-desk', name: 'Desk helper' };
         node.fill = { ...structuredClone(ask(${JSON.stringify(CITY)}).fill), data: { ...structuredClone(ask(${JSON.stringify(CITY)}).fill.data), fields } };
         document.getElementById('main').append(node);
         return node;
       };
-      const item = structuredClone(ask(${JSON.stringify(CITY)}).fill.data.fields[0]);
       const line = (node) => ({ state: node.dataset.state, line: !node.shadowRoot.querySelector('[part="answer"]')?.hidden,
-        saved: node.shadowRoot.querySelector('[part="answer-state"]')?.textContent, exits: [...node.shadowRoot.querySelectorAll('[part="exit"] button')].map((button) => button.textContent) });
+        saved: node.shadowRoot.querySelector('[part="answer-state"]')?.textContent, text: node.shadowRoot.textContent.slice(0, 400), exits: [...node.shadowRoot.querySelectorAll('[part="exit"] button')].map((button) => button.textContent) });
       const filled = make([item]);
       const plain = line(filled);
       const two = line(make([item, { ...item, data: { ...item.data, name: 'other' } }]));
@@ -190,7 +190,7 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
     })()`);
     check('A fill with a value does not state that the answer is saved', !held.plain.line && held.plain.saved === '', held.plain);
     check('The binding can state that the value is a saved answer', held.stated.line && held.stated.saved === 'Saved', held.stated);
-    check('A question with two fields is refused', held.two.state === 'refused', held.two);
+    check('A question with two fields is refused, and the refusal tells the reason', held.two.state === 'refused' && held.two.text.includes('a question shows exactly one field'), held.two);
     check('An offline answer shows as pending with a cancel, and not as saved', held.queued.state === 'pending' && held.queued.line && held.queued.saved === ''
       && held.queued.exits.length === 1, held.queued);
     check('The receipt makes the answer saved', held.done.line && held.done.saved === 'Saved', held.done);
