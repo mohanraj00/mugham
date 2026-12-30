@@ -2208,4 +2208,9 @@ check('observer: a malformed fill shows refusal and only fixed observations', in
 }
 stopObservation();
 observationHost.remove();
+// The approval confirm and cancel checks moved the focus. Put the Tab start point before the keyboard target.
+const keyboardStart = document.createElement('span');
+keyboardStart.tabIndex = -1;
+target.before(keyboardStart);
+keyboardStart.focus();
 window.muChecks = { mode, results };
