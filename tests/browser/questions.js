@@ -200,6 +200,40 @@ export async function questionChecks(session, sessionId, base, modes, { evaluate
     check('A fill with a value does not state that the answer is saved', !held.plain.line && held.plain.saved === '', held.plain);
     check('The binding can state that the value is a saved answer', held.stated.line && held.stated.saved === 'Saved', held.stated);
     check('A question with two fields is refused, and the refusal tells the reason', held.two.state === 'refused' && held.two.text.includes('a question shows exactly one field'), held.two);
+    // A tap on the choice that is already on: a value of the fill, the choice of an arrow key, and a retry after a refusal.
+    await page(`(() => {
+      const node = document.createElement('mu-editable-form');
+      const fill = structuredClone(ask(${JSON.stringify(CITY)}).fill);
+      node.id = 'same';
+      node.action = { tool: 'desk.save', title: 'Your library card', label: 'Save', editable: { city: ${JSON.stringify(CITY)} } };
+      node.actor = { type: 'agent', id: 'agent-desk', name: 'Desk helper' };
+      fill.data.fields[0].data.value = true;
+      node.fill = fill;
+      window.same = [];
+      node.addEventListener('mu-action', (event) => { event.stopPropagation(); window.same.push(event.detail); });
+      document.getElementById('main').append(node);
+      return true;
+    })()`);
+    const same = "document.getElementById('same')";
+    const yes = `[...${same}.shadowRoot.querySelector('mu-yes-no-field').shadowRoot.querySelectorAll('[part="choice"]')].find((node) => node.textContent === 'Yes')`;
+    const sent = () => page(`({ state: ${same}.dataset.state, values: window.same.map((detail) => detail.arguments.city), line: !${same}.shadowRoot.querySelector('[part="answer"]').hidden })`);
+    await page(`(${yes}.querySelector('input').focus(), true)`);
+    await key(session, sessionId, ' ', 'Space', 32, ' ');
+    const space = await sent();
+    check('A key on the choice that is already on sends nothing', space.values.length === 0 && space.state === 'default', space);
+    await tap(yes);
+    const tapped = await waitFor(sent, (value) => value.values.length > 0);
+    check('A tap on the choice that is already on sends it one time', JSON.stringify(tapped.values) === '[true]' && tapped.state === 'pending' && tapped.line, tapped);
+    await page(`(() => { const detail = window.same[0]; ${same}.receipt({ ok: false, id: detail.id, key: detail.key, message: 'Try again' }); return true; })()`);
+    const no = await sent();
+    check('A refused answer opens the question again', no.state === 'error' && !no.line, no);
+    await tap(yes);
+    const retried = await waitFor(sent, (value) => value.values.length > 1);
+    check('A tap on the same choice after a refusal sends it again', JSON.stringify(retried.values) === '[true,true]' && retried.state === 'pending', retried);
+    await page(`(() => { const detail = window.same[1]; ${same}.receipt({ ok: true, id: detail.id, key: detail.key }); ${same}.shadowRoot.querySelector('[part~="change"]').click(); return true; })()`);
+    await tap(yes);
+    const kept = await waitFor(sent, (value) => value.line);
+    check('A tap on the saved choice shows the line again and sends nothing', kept.line && kept.values.length === 2, kept);
     check('An offline answer shows as pending with a cancel, and not as saved', held.queued.state === 'pending' && held.queued.line && held.queued.saved === ''
       && held.queued.exits.length === 1, held.queued);
     check('The receipt makes the answer saved', held.done.line && held.done.saved === 'Saved', held.done);

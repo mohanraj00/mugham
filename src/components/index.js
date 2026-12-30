@@ -1795,7 +1795,7 @@ export class MuEditableForm extends ActionElement {
     const skip = el('button', { type: 'button', class: 'quiet', part: 'skip' }, t('question.skip'));
     const all = el('button', { type: 'button', class: 'quiet', part: 'show-form' }, t('question.show_form'));
     const about = el('p', { class: 'about' }, data.title);
-    this.#question = { line, answer, state, change, by, value, choices, proposal, skip, status, tap: false,
+    this.#question = { line, answer, state, change, by, value, choices, proposal, skip, status, tap: false, held: null,
       open: [about, node, proposal, submit, all] };
     change.addEventListener('click', () => {
       if (change.getAttribute('aria-disabled') === 'true') return;
@@ -1810,7 +1810,16 @@ export class MuEditableForm extends ActionElement {
     });
     skip.addEventListener('click', () => this.#skip());
     all.addEventListener('click', () => this.#tell('mu-question-form'));
-    node.addEventListener('pointerdown', () => { if (this.#question) this.#question.tap = true; });
+    node.addEventListener('pointerdown', () => {
+      if (!this.#question) return;
+      this.#question.tap = true;
+      this.#question.held = node.shadowRoot.querySelector('input[type="radio"]:checked');
+    });
+    // A tap on the choice that is already on gives no change event, and it is also an answer.
+    node.addEventListener('click', (event) => {
+      if (!this.#question?.tap || !this.#question.held || event.composedPath()[0] !== this.#question.held) return;
+      this.#edited({ detail: { field: 'value', value: node.value } });
+    });
     node.addEventListener('keydown', () => { if (this.#question) this.#question.tap = false; });
     return [about, node, proposal, el('div', { class: 'submit-row' }, line, submit, skip, all, result)];
   }
