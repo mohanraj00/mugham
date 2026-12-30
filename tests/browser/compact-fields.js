@@ -37,16 +37,20 @@ export async function compactFieldChecks(session, sessionId, base, modes, { eval
     const point = await page(`(() => { const node = ${expression}; node.scrollIntoView({ block: 'center' }); const rect = box(node); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }; })()`);
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
   };
-  const picture = async (name, width) => {
+  const picture = async (name, viewport) => {
     if (!process.env.MUGHAM_GALLERY_SHOTS) return;
     const snapshot = () => page(`({ width: document.documentElement.clientWidth,
       questions: ${JSON.stringify([...NAMES, 'borrowed', 'pickup'])}.map((name) =>
         [name, layout(name), Math.round(box(question(name)).width), Math.round(box(question(name)).height)]) })`);
     const before = await snapshot();
     const height = await page('Math.ceil(box(document.querySelector("main")).bottom + scrollY)');
-    const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 } });
+    const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: viewport.width, height, scale: 1 } });
     writeFileSync(join(process.env.MUGHAM_GALLERY_SHOTS, `${name}.png`), Buffer.from(data, 'base64'));
-    // The viewport can recover before the ResizeObserver restores the layout of the questions.
+    // A full-page capture can leave the emulated viewport without its vertical scrollbar. Restore the
+    // device metrics and the native scrollbars before checking the layout and sending pointer input.
+    await send('Emulation.clearDeviceMetricsOverride');
+    await send('Emulation.setDeviceMetricsOverride', viewport);
+    await send('Emulation.setScrollbarsHidden', { hidden: false });
     const restored = (value) => JSON.stringify(value) === JSON.stringify(before);
     const after = await waitFor(async () => {
       await page('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
@@ -57,7 +61,8 @@ export async function compactFieldChecks(session, sessionId, base, modes, { eval
   const ready = () => waitFor(() => page('forms.length === 2 && Boolean(field("pickup"))'), Boolean);
   try {
     for (const [width, mode, zoom] of [[390, 'light', 1], [390, 'dark', 1], [390, 'forced-colors', 1], [390, 'light', 2], [1280, 'light', 1], [1280, 'dark', 1]]) {
-      await send('Emulation.setDeviceMetricsOverride', { width, height: width === 390 ? 844 : 900, deviceScaleFactor: 1, mobile: false });
+      const viewport = { width, height: width === 390 ? 844 : 900, deviceScaleFactor: 1, mobile: false };
+      await send('Emulation.setDeviceMetricsOverride', viewport);
       await send('Emulation.setEmulatedMedia', { features: modes[mode] });
       where = `${CARD_PAGE} at ${width} px, ${mode}, text ${zoom * 100}%`;
       await open(session, sessionId, `${base}/${CARD_PAGE}`, problems);
@@ -76,7 +81,7 @@ export async function compactFieldChecks(session, sessionId, base, modes, { eval
         && start.rows[0] < start.rows[1] && start.rows[1] < start.rows[2], start.rows);
       check('Each choice and each remove button keeps the target size', start.target, start.target);
       if (width === 1280) check('On a wide screen, a short question and its choices are on one line', NAMES.every((name) => start.layouts[name] === 'inline'), start.layouts);
-      if (zoom === 1 && mode !== 'forced-colors') await picture(`library-card-${width}-${mode}`, width);
+      if (zoom === 1 && mode !== 'forced-colors') await picture(`library-card-${width}-${mode}`, viewport);
       if (width === 390 && zoom === 1) {
         const visible = await page(`(() => { forms[0].scrollIntoView(); return ${JSON.stringify(NAMES)}.filter((name) => { const rect = box(field(name)); return rect.top >= 0 && rect.bottom <= innerHeight; }).length; })()`);
         check('At least five of the eight questions are visible at the same time', visible >= 5, visible);
