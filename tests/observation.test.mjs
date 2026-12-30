@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { beginUIObservation, observeUI } from '../src/observation.js';
+import { beginUIObservation, observeUI } from './fixtures/observation.mjs';
 
 const tick = () => new Promise((resolve) => queueMicrotask(resolve));
 const MARKER = 'synthetic-private-marker-812';

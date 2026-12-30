@@ -1,6 +1,6 @@
 # UI observation (draft for #399)
 
-This is a proposed host contract. The standalone observer fixture does not yet observe a kit element. The integration needs the field, receipt and update contracts of #356, #357 and #359.
+This is a proposed host contract. The standalone observer in `tests/fixtures/observation.mjs` does not yet observe a kit element. The integration needs the field, receipt and update contracts of #356, #357 and #359. When the implementation moves into the kit, the queue example must also list its module.
 
 ## Page API
 
