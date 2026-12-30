@@ -1449,7 +1449,11 @@ export class MuEditableForm extends ActionElement {
     .ask [part="proposal"] .by { font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
     .ask .buttons { display: flex; flex-wrap: wrap; gap: var(--mu-space-2); }
     .ask .quiet { background: transparent; color: var(--mu-color-text); border-color: var(--mu-color-border); }
-    .ask .submit-row > .result { flex: 1 1 auto; }
+    /* The message around the question has the frame. An empty status stays in the accessibility tree and takes no space. */
+    form.ask { background: transparent; border: 0; padding: 0; box-shadow: none; }
+    .ask .submit-row > .result { display: contents; }
+    .ask .status:empty { position: absolute; }
+    .ask [part="proposal"] p:not(.by) { font-weight: var(--mu-type-weight-strong); }
     .ask .about { margin: 0; font: var(--mu-type-caption); color: var(--mu-color-text-muted); overflow-wrap: anywhere; }
     .ask [part="proposal"][data-state="none"] { position: absolute; padding: 0; border: 0; }
     .ask [hidden] { display: none; }
