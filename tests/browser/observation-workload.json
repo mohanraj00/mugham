@@ -151,7 +151,7 @@
       "id": "stale-result",
       "pair": "current-result",
       "steps": ["Mount the same result and give needs_check and a hold on the protected action", "Press the protected action"],
-      "visible": "The result is marked Needs a new check and gives the reason. No request leaves the element.",
+      "visible": "The result is marked Needs a check and gives the reason. No request leaves the element.",
       "must_emit": [["action", "blocked"]],
       "must_not_emit": [["action", "pending"], ["receipt", "done"]],
       "requests": 0
