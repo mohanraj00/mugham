@@ -39,7 +39,7 @@ After a successful receipt, the action button and the submit buttons of both for
 
 ## Editable field states
 
-[Field state](field-state.md) gives the closed states of an editable value, their sources, display texts and transitions. The data grid uses these rules.
+[Field state](field-state.md) gives the closed states of an editable value, their sources, display texts and transitions. The data grid and the form card use these rules.
 
 ## Empty and refused states
 

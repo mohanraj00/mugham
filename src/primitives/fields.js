@@ -26,6 +26,8 @@ const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 export const COMPACT = Symbol('compact field');
 // Shows the value of data as an edit of the person. The value of the fill stays the old value of the edit.
 export const DRAFT = Symbol('draft of a field');
+// The form supplies the closed state description in addition to the field's own reason and help.
+export const FIELD_STATE_DESCRIPTION = Symbol('field state description');
 // In a compact field, an explanation with more characters than this starts closed.
 const SHORT_EXPLANATION = 200;
 
@@ -429,6 +431,13 @@ export class FieldElement extends MuElement {
       else target.removeAttribute('aria-describedby');
       if (invalid) target.setAttribute('aria-invalid', 'true');
       else target.removeAttribute('aria-invalid');
+    }
+  }
+
+  [FIELD_STATE_DESCRIPTION](description) {
+    for (const target of this.#describedTargets()) {
+      if (description) target.setAttribute('aria-description', description);
+      else target.removeAttribute('aria-description');
     }
   }
 

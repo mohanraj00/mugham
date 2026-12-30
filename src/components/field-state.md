@@ -1,6 +1,6 @@
 # Field state
 
-Contract draft for #356. The shared state logic is in `src/components/field-state.js`. The data grid uses it, and the form integration is in preparation. The source checks and generated catalog are pending.
+Contract draft for #356. The shared state logic is in `src/components/field-state.js`. The data grid and the form card use it. The shared state has fixture checks. The form card browser cases and editable form integration are pending.
 
 The field state of an editable value is one of these eight states. It is different from the state of its enclosing action. A receipt that applies to an earlier draft does not confirm a newer draft.
 
@@ -24,3 +24,5 @@ The page state applies when the field has no local edit state. A draft keeps its
 The page can also give the independent mark `base-changed`, with the new typed base value. The component shows the draft and the new base with `field.state_base_changed` (Base changed) and `field.state_now` (Now {value}). The mark is for an existing draft. It does not change the draft, send an action or confirm any value. A base mark clears the page state and mark. A new target, new fill or session change clears page marks. A positive receipt clears the mark for its acknowledged draft.
 
 For the grid, `grid.mark({ row, column }, state, newValue)` addresses an editable cell of the shown fill. The third argument is necessary only for `base-changed`. `newValue` agrees with the type and limits of the cell. A page call for a missing or read-only cell, an invalid value or a mark with no draft causes a `TypeError` and changes nothing. The existing cell `data-state` and the existing Changed, Pending and Not done marker texts stay available.
+
+A form card uses `card.mark(name, state, newValue)` on the name of an editable line. The line has the state in `data-field-state` and the value button has its accessible description. Its existing `changed` part stays as long as the draft stays. The guardrail part `field-state` gives the state and reason when a different state applies. The separate `base-changed` part gives the new base. An open editor keeps its focus and its draft when the state or mark changes.
