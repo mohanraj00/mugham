@@ -94,7 +94,12 @@ export async function deliverReceipt(element, request, send) {
     }
     const receipt = receiptOf(result, request);
     const state = element.action?.state;
-    if (typeof state === 'string' && state !== 'pending') return;
+    const waiting = typeof state !== 'string' || state === 'pending';
+    // The transport can discard a returned result before the element can observe its receipt.
+    if (result !== null && result !== undefined && (!receipt || !waiting)) {
+      beginUIObservation(element, 'receipt')?.('ignored');
+    }
+    if (!waiting) return;
     if (receipt) {
       if (receipt.id === undefined) receipt.id = request.id;
       if (element.receipt(receipt) !== false) return;

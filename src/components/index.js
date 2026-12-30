@@ -248,12 +248,14 @@ class ActionElement extends MuElement {
     const accepted = this.#action.receipt(value);
     // A receipt confirms only the values of its request. If the data changed after the request, the
     // element does not show done. It asks for a new request.
-    const stale = accepted && this.#action.state === 'done' && this.stale();
+    const done = accepted && this.#action.state === 'done';
+    const stale = done && this.stale();
     if (stale) this.#action.reopen(TEXTS['action.saved_before_edit']);
+    // The update can unbind a resolved approval when its proposal has changed.
     if (accepted) this.#update();
     if (local) {
       if (accepted) observation?.('blocked');
-    } else observation?.(!accepted ? 'ignored' : stale ? 'stale' : this.#action.state === 'done' ? 'done' : 'refused');
+    } else observation?.(!accepted ? 'ignored' : stale ? 'stale' : done ? 'done' : 'refused');
     return accepted;
   }
 
