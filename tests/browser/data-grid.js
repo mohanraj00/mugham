@@ -354,6 +354,7 @@ async function browserChecks() {
     check('update: new fill data removes them', shown() === '901', shown());
     edit(grid, 'rent', 'jan', '990');
     check('update: new fill data removes the tokens of the updates', sentToken() === '{"jan":"r-7"}', sentToken());
+    check('update: a grid with no choices has no space for them', getComputedStyle(root(grid).querySelector('.choices')).display === 'none');
     grid.remove();
   }
   // The runner reads the accessibility tree after the refusal. The next call removes the grid.

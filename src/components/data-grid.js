@@ -170,6 +170,8 @@ export class MuDataGrid extends MuElement {
       border: 1px solid var(--mu-color-border); border-radius: var(--mu-radius-1); padding: var(--mu-space-1);
     }
     p { margin: 0; overflow-wrap: anywhere; }
+    /* With no choices, the grid has the height of a grid that never got an update. */
+    .choices:empty { display: none; }
     .title { font-weight: var(--mu-type-weight-strong); }
     .status { font: var(--mu-type-caption); min-height: 1.5em; }
     .status.done { color: var(--mu-color-success); border-inline-start: 2px solid currentColor; padding-inline-start: var(--mu-space-2); }
