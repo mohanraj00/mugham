@@ -74,3 +74,12 @@ test('the option --browser needs a kit folder and a browser that starts', () => 
   assert.equal(missing.code, 2);
   assert.match(missing.report.error, /the browser stopped before the page gave its answers/);
 });
+
+test('a run of one kind has the same cases as that kind in a run of all kinds', () => {
+  const all = run('--kit', '.').report.cases;
+  for (const kind of KINDS) {
+    const { code, report } = run('--kit', '.', '--kind', kind);
+    assert.equal(code, 0, kind);
+    assert.deepEqual(report.cases, { [kind]: all[kind] });
+  }
+});

@@ -293,7 +293,8 @@ def run(folder, command, kit=None, since=None, kinds=None, full_text=False, time
     skipped = {}
     if kit is None:
         skipped = {kind: 'this kind needs --kit' for kind in kinds if kind in KIT_KINDS}
-    needs_kit = any(kind in KIT_KINDS for kind in kinds)
+    # The catalog kind also runs with no kit. With a kit, it has one more case: the digest that the kit gives.
+    needs_kit = any(kind in KIT_KINDS or kind == 'catalog' for kind in kinds)
     cases = [case for case in load_cases(folder, manifest, kit if needs_kit else None) if case['kind'] in kinds]
     if limit:
         cases = [case for case in cases if version(case['since']) <= limit]
