@@ -306,7 +306,8 @@ If the binding has a `typed` list, the request has an `edits` list with one edit
 
 | Key | Content |
 |---|---|
-| `field` | The field name. |
+| `field` | The field name. In a data grid, the column key. |
+| `row` | Only in an edit of a data grid. The row key of the cell. |
 | `type` | `judgment`, `correction` or `override`. |
 | `old_value` | The value of the fill, as the control shows it. For example, a text area changes a CRLF line break to LF. After a receipt with `ok: true`, it is the value of that request. If the person changed only the edit type while that request was pending, the next request sends the edit again with the new type and the same old value. |
 | `new_value` | The value that the request sends in `arguments`. |
@@ -314,7 +315,7 @@ If the binding has a `typed` list, the request has an `edits` list with one edit
 | `time` | The time of the last change of the value or the type, as an ISO 8601 text in UTC, for example `2026-11-15T09:30:00.000Z`. |
 | `base_revision` | Only if the page gave a revision token for the field. The token that the field had when the person started the edit. See "Revision tokens". |
 
-The action path and the offline queue check the edits of a request with one function, `typedEditsError` of `src/offline/queue.js`. An edit has the first six keys of the table, and `base_revision` only with a token. It has no other key. It names one argument of the request, one time. The action path makes no request with an edit that breaks these rules. The queue refuses such a request, and it does not send a stored record with such an edit ([offline queue contract](../docs/contracts/offline-queue.md)).
+The action path and the offline queue check the edits of a request with one function, `typedEditsError` of `src/offline/queue.js`. An edit has the keys `field`, `type`, `old_value`, `new_value`, `actor` and `time`. It has `base_revision` only with a token, and `row` only for a cell. It has no other key. It names one argument of the request, one time. An edit with `row` is the only edit of its request. Its `field` and `row` are the arguments `column` and `row`, and its `new_value` is the argument `value`. The [data grid](../src/components/data-grid.md#typed-edits) gives the rules of its edits. The action path makes no request with an edit that breaks these rules. The queue refuses such a request, and it does not send a stored record with such an edit ([offline queue contract](../docs/contracts/offline-queue.md)).
 
 A field that did not change has no edit. A disabled field has no edit, because the form does not send its value. A change of the edit type after a request also makes the values new, so the receipt of that request does not show `Done`.
 

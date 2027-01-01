@@ -1106,7 +1106,7 @@ async function main() {
         if (page === 'tests/browser/components.html') report.keyboard.push(...await actionIconChecks(session, sessionId, page, mode));
         if (page === 'tests/browser/rich-text.html') report.keyboard.push(...await richTextKeyboardChecks(session, sessionId, { evaluate, key }, page));
         if (page === 'tests/browser/states.html') report.keyboard.push(...await stateChecks(session, sessionId, { evaluate, key, pageRules, sleep }, page, mode));
-        if (page === 'tests/browser/data-grid.html') report.keyboard.push(...await dataGridKeyboardChecks(session, sessionId, { evaluate, key }, page));
+        if (page === 'tests/browser/data-grid.html') report.keyboard.push(...await dataGridKeyboardChecks(session, sessionId, { evaluate, key, axErrors }, page));
         if (page === 'tests/browser/upload.html') {
           report.keyboard.push(...await uploadKeyboardChecks(session, sessionId, { evaluate, key }, page, uploadFile('receipt-a.txt')));
         }

@@ -67,8 +67,9 @@ function focusPlace(host) {
   const active = host.shadowRoot?.activeElement;
   if (!active) return null;
   const item = active.closest('[data-item]')?.dataset.item;
+  // A selection to the end of the text stays one. A caret stays a caret.
   const range = ['INPUT', 'TEXTAREA'].includes(active.tagName) && active.selectionStart !== null
-    ? [active.selectionStart, active.selectionEnd === active.value.length ? Infinity : active.selectionEnd] : null;
+    ? [active.selectionStart, active.selectionEnd > active.selectionStart && active.selectionEnd === active.value.length ? Infinity : active.selectionEnd] : null;
   return { item, index: controlsOf(scopeOf(host.shadowRoot, item)).indexOf(active), range, inner: focusPlace(active) };
 }
 

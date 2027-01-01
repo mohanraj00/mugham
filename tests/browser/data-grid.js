@@ -1,6 +1,6 @@
 // Expected roles, keys, markers and refusal texts come from catalog/data-grid.json and src/components/data-grid.md.
 // tools/browser_check.mjs imports the keyboard checks in Node and loads this page in each media mode.
-export async function dataGridKeyboardChecks(session, sessionId, { evaluate, key }, page) {
+export async function dataGridKeyboardChecks(session, sessionId, { evaluate, key, axErrors }, page) {
   const results = [];
   const check = (name, ok, detail) => results.push({ page, step: name, ok: Boolean(ok), detail: JSON.stringify(detail) });
   const state = () => evaluate(session, sessionId, 'window.muGridState()');
@@ -44,6 +44,19 @@ export async function dataGridKeyboardChecks(session, sessionId, { evaluate, key
   await key(session, sessionId, ' ', 'Space', 32, ' ');
   found = await state();
   check('Space cancels the action and returns focus to the cell', found.cell === 'rent jan' && found.text === '1250Changed', found);
+  // The edit type of a typed column, with the keys of the browser (src/components/data-grid.md, "Typed edits").
+  const typed = async (name, code, text) => { await key(session, sessionId, name, name, code, text); return evaluate(session, sessionId, 'window.muTypedState()'); };
+  await evaluate(session, sessionId, 'window.muTypedCell(true)');
+  await typed('7', 55, '7');
+  found = await typed('Tab', 9);
+  check('Tab moves from the editor to the edit type', found.open && found.focus === 'judgment' && found.checked === null && found.requests === 0, found);
+  found = await typed('ArrowDown', 40);
+  check('ArrowDown selects the next edit type', found.open && found.focus === 'correction' && found.checked === 'correction' && found.requests === 0, found);
+  const names = await axErrors(session, sessionId, [['textbox', 'Rent, January'], ['group', 'Edit type'], ['radio', 'Judgment'], ['radio', 'Correction'], ['radio', 'Override']], page);
+  check('The accessibility tree has the editor and the edit types', names.every((item) => item.ok), names.filter((item) => !item.ok));
+  found = await typed('Enter', 13);
+  check('Enter in the edit type saves the edit', !found.open && found.focus === 'td' && found.requests === 1 && found.type === 'correction', found);
+  await evaluate(session, sessionId, 'window.muTypedCell(false)');
   return results;
 }
 
@@ -348,8 +361,12 @@ async function browserChecks() {
     give(970, 'r-13', 7);
     check('update: an open editor with no edit shows the new value', editor(grid) === open && open.value === '970' && active(grid) === open
       && open.selectionStart === 0 && open.selectionEnd === 3, `${open.value} ${open.selectionStart} ${open.selectionEnd}`);
+    open.setSelectionRange(3, 3);
+    give(9700, 'r-13', 8);
+    check('update: a caret at the end of an open editor selects nothing', open.value === '9700' && open.selectionStart === 3 && open.selectionEnd === 3,
+      `${open.value} ${open.selectionStart} ${open.selectionEnd}`);
     open.value = '980';
-    give(975, 'r-14', 8);
+    give(975, 'r-14', 9);
     check('update: an open editor keeps its text', editor(grid) === open && open.value === '980' && active(grid) === open && Boolean(button('base-keep')));
     press(grid, 'Escape');
     check('update: Escape shows the new value', shown() === '975' && !button('base-keep') && cellAt().dataset.fieldState === 'base', shown());
@@ -361,6 +378,156 @@ async function browserChecks() {
     check('update: new fill data removes the tokens of the updates', sentToken() === '{"jan":"r-7"}', sentToken());
     check('update: a grid with no choices has no space for them', getComputedStyle(root(grid).querySelector('.choices')).display === 'none');
     grid.remove();
+  }
+  {
+    // The expected results come from "Typed edits" in src/components/data-grid.md (#360).
+    const TYPED = { ...BINDING, typed: ['jan', 'kind'], editor: { type: 'human', id: 'staff-1' } };
+    const grid = mount(budget(), { ...TYPED, revisions: { rent: { jan: 'r-7', note: 'n-7' } } });
+    const group = () => root(grid).querySelector('[part="edit-type"]');
+    const radio = (type) => group().querySelector(`input[value="${type}"]`);
+    const type = (text) => {
+      editor(grid).value = text;
+      editor(grid).dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    };
+    const begin = (row, column, text) => { at(grid, row, column).focus(); press(grid, 'Enter'); type(text); };
+    const shownAt = (row, column) => at(grid, row, column).querySelector('[part="value"]')?.textContent;
+    const facts = () => { const [edit] = last(grid).edits; return JSON.stringify([edit.field, edit.row, edit.type, edit.old_value, edit.new_value]); };
+    const opens = [];
+    at(grid, 'rent', 'jan').focus();
+    press(grid, 'Enter');
+    opens.push(group().hidden);
+    type('abc');
+    opens.push(group().hidden);
+    type('950');
+    opens.push(group().hidden);
+    check('typed edit: the group shows for a valid new value only', opens.join() === 'true,true,false', opens.join());
+    check('typed edit: the group has its name and three types', group().querySelector('legend').textContent === 'Edit type'
+      && [...group().querySelectorAll('input')].map((each) => each.value).join() === 'judgment,correction,override');
+    press(grid, 'Enter');
+    check('typed edit: a save with no type keeps the editor and moves the focus to the group', grid.requests.length === 0 && editor(grid)?.value === '950'
+      && active(grid) === radio('judgment') && status(grid) === 'Choose an edit type.', status(grid));
+    press(grid, 'Enter');
+    check('typed edit: Enter in the group needs a type too', grid.requests.length === 0 && Boolean(group()));
+    radio('correction').click();
+    type('900');
+    check('typed edit: the old value closes the group and removes the type', group().hidden && !group().querySelector('input:checked') && active(grid) === editor(grid));
+    type('950');
+    radio('correction').focus();
+    radio('correction').click();
+    check('typed edit: the move to the group keeps the editor open', Boolean(editor(grid)) && active(grid) === radio('correction'));
+    press(grid, 'Enter');
+    check('typed edit: the request has one edit of the cell', grid.requests.length === 1 && facts() === '["jan","rent","correction",900,950]'
+      && last(grid).arguments.value === 950 && where(grid) === 'rent jan' && !editor(grid), JSON.stringify(last(grid)));
+    const [first] = last(grid).edits;
+    check('typed edit: the edit has its keys, the person, the time and the token', Object.keys(first).join() === 'field,row,type,old_value,new_value,actor,time,base_revision'
+      && JSON.stringify(first.actor) === '{"type":"human","id":"staff-1"}' && Math.abs(Date.now() - Date.parse(first.time)) < 60000
+      && first.base_revision === 'r-7' && !('base_revisions' in last(grid)), JSON.stringify(first));
+    grid.noReceipt(last(grid).id);
+    root(grid).querySelector('[part="retry"]').click();
+    check('typed edit: a retry has the same edit and key', grid.requests.length === 2 && grid.requests[1].key === grid.requests[0].key
+      && JSON.stringify(last(grid).edits[0]) === JSON.stringify(first));
+    grid.noReceipt(last(grid).id);
+    root(grid).querySelector('[part="cancel"]').click();
+    at(grid, 'rent', 'jan').focus();
+    press(grid, 'Enter');
+    check('typed edit: after a cancel the editor has the last type', !group().hidden && radio('correction').checked && editor(grid).value === '950');
+    press(grid, 'Enter');
+    check('typed edit: a save after a cancel sends a new request', grid.requests.length === 3 && grid.requests[2].key !== grid.requests[1].key
+      && facts() === '["jan","rent","correction",900,950]', facts());
+    answer(grid, true);
+    begin('rent', 'jan', '960');
+    radio('override').click();
+    radio('override').focus();
+    press(grid, 'Escape');
+    check('typed edit: Escape in the group cancels the edit', !editor(grid) && shownAt('rent', 'jan') === '950' && where(grid) === 'rent jan' && grid.requests.length === 3);
+    begin('rent', 'jan', '950');
+    press(grid, 'Enter');
+    check('typed edit: a save with no change sends nothing and needs no type', grid.requests.length === 3 && !editor(grid));
+    begin('rent', 'jan', '960');
+    at(grid, 'food', 'jan').focus();
+    check('typed edit: a change with no type stays and does not go out', grid.requests.length === 3 && shownAt('rent', 'jan') === '960'
+      && at(grid, 'rent', 'jan').textContent.includes('Choose an edit type.') && status(grid) === 'Rent, January. Choose an edit type.', at(grid, 'rent', 'jan').textContent);
+    edit(grid, 'rent', 'note', 'Late');
+    check('typed edit: a different column has an empty list and its token in the map', grid.requests.length === 4 && JSON.stringify(last(grid).edits) === '[]'
+      && last(grid).base_revisions?.note === 'n-7', JSON.stringify(last(grid)));
+    at(grid, 'rent', 'jan').focus();
+    press(grid, 'Enter');
+    radio('judgment').click();
+    press(grid, 'Enter');
+    answer(grid, true);
+    check('typed edit: the change goes out with its type and the received value as the old value', grid.requests.length === 5 && facts() === '["jan","rent","judgment",950,960]', facts());
+    begin('rent', 'jan', '970');
+    radio('override').click();
+    press(grid, 'Enter');
+    answer(grid, false);
+    check('typed edit: after a refusal the newer edit has the value before the refused request', grid.requests.length === 6 && facts() === '["jan","rent","override",950,970]', facts());
+    grid.update({ rent: { jan: { value: 955, revision: 'r-9' } } }, 1);
+    answer(grid, false);
+    root(grid).querySelector('[part="base-keep"]').click();
+    check('typed edit: Keep my choice keeps the type and takes the new old value', grid.requests.length === 7 && facts() === '["jan","rent","override",955,970]'
+      && last(grid).edits[0].base_revision === 'r-9', JSON.stringify(last(grid).edits));
+    answer(grid, true);
+    begin('food', 'kind', 'Fixed');
+    radio('correction').click();
+    radio('correction').focus();
+    grid.fill = budget(970);
+    await tick();
+    check('typed edit: a new fill keeps the editor, its type and its focus', editor(grid)?.value === 'Fixed' && radio('correction').checked && active(grid) === radio('correction'));
+    press(grid, 'Enter');
+    check('typed edit: a choice column', facts() === '["kind","food","correction","Variable","Fixed"]', facts());
+    answer(grid, true);
+    grid.remove();
+    const refusedBinding = (more) => { try { mount(budget(), { ...BINDING, ...more }).remove(); return ''; } catch (error) { return error.message; } };
+    const bad = [{ typed: ['jan'] }, { typed: ['none'], editor: TYPED.editor }, { typed: ['jan', 'jan'], editor: TYPED.editor }, { typed: 'jan', editor: TYPED.editor },
+      { typed: ['jan'], editor: { type: 'agent', id: 'a' } }, { typed: [1], editor: TYPED.editor }].map(refusedBinding);
+    check('typed edit: a bad binding is refused', bad.every((message) => message.startsWith('action: ')), JSON.stringify(bad));
+    const typedFill = structuredClone(budget());
+    typedFill.data.columns[1].data.typed = true;
+    const refusedGrid = mount(typedFill);
+    check('typed edit: a fill cannot make a column typed', refusedGrid.dataset.state === 'refused');
+    refusedGrid.remove();
+    const plain = mount(budget());
+    edit(plain, 'rent', 'jan', '950');
+    check('typed edit: a binding with no typed column asks no type and sends no list', plain.requests.length === 1 && !('edits' in plain.requests[0]));
+    plain.remove();
+    // The person opens the cell again while its request is pending, and the request fails before the save.
+    for (const [name, fail] of [['a refusal', (view) => answer(view, false)], ['a cancel', (view) => {
+      view.noReceipt(last(view).id);
+      view.cancel(last(view).key);
+    }]]) {
+      const again = mount(budget(), TYPED);
+      const save = (text, kind) => {
+        at(again, 'rent', 'jan').focus();
+        press(again, 'Enter');
+        editor(again).value = text;
+        editor(again).dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+        root(again).querySelector(`[part="edit-type"] input[value="${kind}"]`).click();
+      };
+      save('950', 'correction');
+      press(again, 'Enter');
+      save('960', 'judgment');
+      fail(again);
+      press(again, 'Enter');
+      const [edit] = last(again).edits;
+      check(`typed edit: an editor that is open during ${name} starts from the received value`, again.requests.length === 2
+        && edit.old_value === 900 && edit.new_value === 960 && edit.type === 'judgment', JSON.stringify([again.requests.length, edit]));
+      again.remove();
+    }
+    window.muTypedCell = (kind) => {
+      window.muTypedGrid?.remove();
+      window.muTypedGrid = null;
+      if (!kind) return;
+      const held = mount(budget(), TYPED);
+      window.muTypedGrid = held;
+      held.scrollIntoView({ block: 'center' });
+      at(held, 'rent', 'jan').focus();
+    };
+    window.muTypedState = () => {
+      const held = window.muTypedGrid;
+      const focus = root(held).activeElement;
+      return { focus: focus?.value && focus.type === 'radio' ? focus.value : focus?.localName ?? null, open: Boolean(editor(held)),
+        checked: root(held).querySelector('[part="edit-type"] input:checked')?.value ?? null, requests: held.requests.length, type: held.requests.at(-1)?.edits?.[0]?.type ?? null };
+    };
   }
   // The runner reads the accessibility tree after the refusal. The next call removes the grid.
   let shown = null;
@@ -698,7 +865,7 @@ async function browserChecks() {
   check('binding: the keys move the focus in a read-only grid', where(unbound) === 'rent due');
   unbound.action = BINDING;
   check('binding: a binding makes the cells editable', unbound.dataset.state === 'default' && at(unbound, 'rent', 'jan').getAttribute('aria-readonly') === 'false');
-  const KEYS = 'a data grid accepts only tool, arguments, title, rows, columns and revisions';
+  const KEYS = 'a data grid accepts only tool, arguments, title, rows, columns, revisions, typed and editor';
   const TITLE = 'title must be the title of the grid, with 1 to 120 characters';
   const ROWS = 'rows must map each editable row key to its label';
   const COLUMN_RULE = 'columns must map each editable column key to its label and its type, with the choices of a choice column';

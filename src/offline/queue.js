@@ -201,9 +201,9 @@ function sameData(first, second) {
 // for a request, for a stored record and before each try. An edit has the six keys of the catalog rules, an
 // optional revision token and no other key. It names one argument of the request, one time, with an edit type, a person as the editor and a
 // time. Its new value is the value of that argument, and it is not the old value. Give '' or the first error.
-// With typed set to false, as for a version 1 record, a typed value is not a value of an edit. With revisions set to
-// false, as for a version 1 or 2 record, an edit has no revision token.
-export function typedEditsError(edits, args, { typed = true, revisions = true } = {}) {
+// With typed set to false, as for a version 1 record, a typed value is not a value of an edit. With revisions and
+// cells set to false, as for a version 1 or 2 record, an edit has no revision token and names no cell.
+export function typedEditsError(edits, args, { typed = true, revisions = true, cells = true } = {}) {
   if (!Array.isArray(edits)) return 'edits: must be a list';
   if (edits.length > MAX_EDITS) return `edits: more than ${MAX_EDITS} items`;
   if (!isPlain(args)) return 'edits: the request has no arguments';
@@ -219,6 +219,11 @@ export function typedEditsError(edits, args, { typed = true, revisions = true } 
     }
     if (Object.hasOwn(edit, 'op')) {
       const error = groupEditError(edit, at, args, { typed, revisions }, seen, added);
+      if (error) return error;
+      continue;
+    }
+    if (cells && Object.hasOwn(edit, 'row')) {
+      const error = edits.length > 1 ? `${at}.row: an edit of a cell must be the only edit` : cellEditError(edit, at, args, revisions);
       if (error) return error;
       continue;
     }
@@ -238,6 +243,25 @@ export function typedEditsError(edits, args, { typed = true, revisions = true } 
     if (sameData(old, next)) return `${at}: the new value must differ from the old value`;
   }
   return '';
+}
+
+// The edit of a data grid cell (src/components/data-grid.md, "Typed edits"). The arguments of the request name the cell.
+const CELL_EDIT_KEYS = Object.freeze(['field', 'row', 'type', 'old_value', 'new_value', 'actor', 'time']);
+const isCellEdit = (edit) => isPlain(edit) && Object.hasOwn(edit, 'row');
+const isCellValue = (value) => typeof value === 'string' || Number.isFinite(value);
+
+function cellEditError(edit, at, args, revisions) {
+  if (!editKeys(edit, CELL_EDIT_KEYS, revisions)) return `${at}: must have only the keys ${CELL_EDIT_KEYS.join(', ')}`;
+  const { field, row, type, old_value: old, new_value: next } = edit;
+  if (!['row', 'column', 'value'].every((key) => Object.hasOwn(args, key))) return `${at}.row: the request names no cell`;
+  if (typeof field !== 'string' || field !== args.column) return `${at}.field: must be the column of the request`;
+  if (typeof row !== 'string' || row !== args.row) return `${at}.row: must be the row of the request`;
+  if (!isEditType(type)) return `${at}.type: must be one of ${EDIT_TYPES.join(', ')}`;
+  const who = actorTimeError(edit.actor, edit.time, at);
+  if (who) return who;
+  if (!isCellValue(old)) return `${at}.old_value: must be the value of a cell`;
+  if (!isCellValue(next) || next !== args.value) return `${at}.new_value: must be the value of the request`;
+  return old === next ? `${at}: the new value must differ from the old value` : '';
 }
 
 // The limit counts characters, not UTF-16 code units, as the binding check of the action path does.
@@ -326,7 +350,7 @@ export function copyEdit(edit) {
 function copyEditContent(edit) {
   const actor = { type: edit.actor.type, id: edit.actor.id };
   if (!Object.hasOwn(edit, 'op')) {
-    return { field: edit.field, type: edit.type, old_value: copyValue(edit.old_value), new_value: copyValue(edit.new_value), actor, time: edit.time };
+    return { field: edit.field, ...(isCellEdit(edit) ? { row: edit.row } : {}), type: edit.type, old_value: copyValue(edit.old_value), new_value: copyValue(edit.new_value), actor, time: edit.time };
   }
   const copy = { field: edit.field, item: edit.item };
   if (edit.op === 'set') copy.member = edit.member;
@@ -346,7 +370,7 @@ function checkedRecord(record) {
   }
   const fieldVersion = record.version === FIELD_VERSION;
   const typed = record.version === TYPED_VERSION || fieldVersion;
-  const rules = { typed, revisions: fieldVersion };
+  const rules = { typed, revisions: fieldVersion, cells: fieldVersion };
   const sentProperty = Object.getOwnPropertyDescriptor(record, 'sent_fields');
   const fieldsProperty = Object.getOwnPropertyDescriptor(record, 'fields');
   if (fieldVersion) {
@@ -366,8 +390,8 @@ function checkedRecord(record) {
   if (edits === null) return { error: 'The edits are not valid.' };
   const hasRevisions = Object.hasOwn(record, 'base_revisions');
   if (hasRevisions && baseRevisionsError(record.base_revisions, args, edits)) return { error: 'The revision tokens are not valid.' };
-  // A version 3 record has the sent fields, a revision token or both.
-  if (fieldVersion && !sentProperty && !hasRevision(record)) return { error: INVALID_RECORD };
+  // A version 3 record has the sent fields, a revision token or an edit of a cell.
+  if (fieldVersion && !sentProperty && !hasRevision(record) && !edits?.some(isCellEdit)) return { error: INVALID_RECORD };
   const nested = groupCredential(args, edits);
   if (nested) return { error: `The queue does not keep the field ${nested.member.slice(0, 40)} of the argument ${nested.field.slice(0, 40)}. Its name looks like a credential.` };
   // The queue writes a version 2 record only for a typed value, so a version 2 record with none is not valid.
@@ -435,7 +459,7 @@ function recordOf(request, label, { principal, owner, order, queued }) {
   const { id, key, tool, arguments: args = {}, edits, base_revisions: revisions } = request;
   if (typeof id !== 'string' || !ID.test(id)) return { error: 'The request has no valid id.' };
   const sent = sentFieldAddresses(request);
-  const version = sent.length || hasRevision(request) ? FIELD_VERSION
+  const version = sent.length || hasRevision(request) || (Array.isArray(edits) && edits.some(isCellEdit)) ? FIELD_VERSION
     : isPlain(args) && hasTypedValue(args, Array.isArray(edits) ? edits.filter(isPlain) : []) ? TYPED_VERSION : RECORD_VERSION;
   const record = { version, key, principal, owner, order, tool, arguments: args,
     label: (typeof label === 'string' && label ? label : typeof tool === 'string' ? tool : '').slice(0, MAX_LABEL),
@@ -1067,7 +1091,7 @@ export class ActionQueue {
       }
       // Keep the link schemes that passed the check when the queue took the record.
       const typed = record.version === TYPED_VERSION || record.version === FIELD_VERSION;
-      const edits = record.edits ? editsOf(record.edits, record.arguments, { typed, revisions: record.version === FIELD_VERSION }) : undefined;
+      const edits = record.edits ? editsOf(record.edits, record.arguments, { typed, revisions: record.version === FIELD_VERSION, cells: record.version === FIELD_VERSION }) : undefined;
       const request = Object.freeze({ id: crypto.randomUUID(), key: record.key, tool: record.tool,
         arguments: copyArgs(record.arguments), ...(edits ? { edits: Object.freeze(edits) } : {}),
         ...(record.base_revisions ? { base_revisions: Object.freeze({ ...record.base_revisions }) } : {}) });

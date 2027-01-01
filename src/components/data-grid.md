@@ -56,7 +56,7 @@ The grid follows the ARIA grid pattern. The table has the role `grid`. Each colu
 | Escape | In the editor, cancels. The cell shows its value from before the edit. |
 | ArrowDown, ArrowUp | In the editor of a choice cell, give the next or the previous choice. |
 
-With a pointer, the first click moves the focus to a cell. A click on the cell that has the focus opens its editor. If the focus leaves the editor, the grid saves a valid value and does not save a value that is not valid.
+With a pointer, the first click moves the focus to a cell. A click on the cell that has the focus opens its editor. If the focus leaves the editor, the grid saves a valid value and does not save a value that is not valid. The edit type group of a typed column is a part of the editor.
 
 The editor is a text input for each cell type. Its name is the row label and the column label, for example `Rent, January`. A choice editor tells the choices in the status text.
 
@@ -89,8 +89,10 @@ The application binds the action with the `action` property. The binding has the
 | `rows` | Maps the key of each row that a person can edit to its label. 200 rows maximum. |
 | `columns` | Maps the key of each column that a person can edit to `{ label, type }`. A choice column also has `choices`. 30 columns maximum. |
 | `revisions` | Optional. Maps a row key of `rows` to a map from a column key of `columns` to the revision token of that cell, for example `{ rent: { jan: 'r-7' } }`. A cell can have no token. Give a token only for a value that the page gave or compared ([rule 1](../../catalog/README.md#revision-tokens)). |
+| `typed` | Optional. A list of column keys of `columns`, each one time. An edit in such a column needs an edit type. See [Typed edits](#typed-edits). |
+| `editor` | The person who edits, as `{ type: 'human', id }`. It is necessary if `typed` has a key. |
 
-The grid has no action label, no confirm step and no typed edit, so it refuses a binding with a different key.
+The grid has no action label and no confirm step, so it refuses a binding with a different key.
 
 A request sends the fixed arguments, a row key and a column key, and the person reads only the title and the labels. Thus the application gives the title of the grid, and the label and the type of each key that a request can send:
 
@@ -114,6 +116,38 @@ Each saved change is one action. The grid sends a `mu-action` event with the req
 - A save of the value from before the change removes the marker and sends no action. While a request of the same cell is pending, such a change waits for its result, because a receipt can confirm a different value. The last saved value is the value that stays.
 - A new binding removes each change of the old binding. An open editor with the focus keeps its text and the token from its start.
 - A refused fill pauses saved changes and prevents retries. The grid can still accept a receipt for a request in progress. When a valid fill returns, the grid sends the saved changes that still agree with the fill and the binding.
+
+### Typed edits
+
+A column in `typed` is a typed column. Each edit in it records its type, as [an edit of a form](../../catalog/README.md#typed-edits) does:
+
+```js
+grid.action = { tool: 'stock.set_count', title: 'Toy shop stock', rows: { b2: 'Shelf B2' },
+  columns: { count: { label: 'Count', type: 'number' } }, typed: ['count'], editor: { type: 'human', id: 'staff-1' } };
+```
+
+These are the rules:
+
+1. **Only the binding makes a column typed.** A fill with the key `typed` in a column or in a cell is refused.
+2. **The choice.** When the value in the editor of a typed column is valid and differs from the old value, a radio group with the name `Edit type` shows below the input. It has the types `judgment`, `correction` and `override`. If the person gives the old value back, the group closes and has no type.
+3. **The keys.** Tab moves between the input and the group. In the group, the arrow keys and Space select a type, Enter saves, and Escape cancels the full edit.
+4. **A save with no type.** Enter with no type keeps the editor open. The status is `Choose an edit type.`, and the focus goes to the group. If the focus leaves the editor with no type, the cell keeps the value as `Changed` and shows `Choose an edit type.` No request has this change. Open the editor again to select the type, or give the old value back.
+5. **A save with no change.** A save of the old value needs no type and sends nothing.
+6. **The request.** A request of a grid with typed columns has the list `edits`. For a typed column, the list has one edit. For a different column, the list is empty.
+
+The edit has the keys of the [typed edits](../../catalog/README.md#typed-edits), and the key `row`:
+
+```json
+{ "arguments": { "row": "b2", "column": "count", "value": 12 },
+  "edits": [{ "field": "count", "row": "b2", "type": "correction", "old_value": 14, "new_value": 12,
+    "actor": { "type": "human", "id": "staff-1" }, "time": "2026-12-01T09:30:00.000Z" }] }
+```
+
+- `field` is the column key and `row` is the row key of the cell. `old_value` and `new_value` are raw values, and an empty cell has the value `''`.
+- `old_value` is the value that the cell had when the person started the edit. If that value came from a request that the service then refused, it is the value before that request.
+- After an update, `Keep my choice` keeps the type, and the new base value becomes `old_value`.
+- If the page gave a revision token for the cell, the edit has it in `base_revision`, and the request has no `base_revisions`.
+- A retry sends the same edit. After a cancel or a refusal, the editor opens with the type of the last edit.
 
 ### Pending actions
 
