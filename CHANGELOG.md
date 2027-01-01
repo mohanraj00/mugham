@@ -10,6 +10,10 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 - Updates of a mounted form: `update(values, sequence)` of `editable-form`, `form-card` and `data-grid` gives new values and their revision tokens, and each edit that a person started stays. If the value below an edit changed, the field shows the new value with the choices `Keep my choice` and `Use {value}`. A pending field holds the newest update until its receipt. A late sequence changes nothing. `updateValues(values, sequence)` of a surface or a mounted element gives new bound values in the same way (#359).
 - Typed edits in a `data-grid`: the binding keys `typed` and `editor`. An edit in a typed column asks for its type, and the request has one edit with the column key in `field` and the row key in `row`. The offline queue checks, stores and sends such an edit. A binding with no `typed` gives the same request as before (#360).
 
+### Fixed
+
+- After a receipt with `ok: true`, the received value is the old value of the next typed edit in `editable-form`. Before, a later request repeated the earlier edit, and a change back to the value of the fill went out with no edit (#355).
+
 ## 1.5.0, 2026-12-30
 
 The [upgrade guide](docs/UPGRADE.md) gives each step of the upgrade from 1.4.0. Release 1.5.0 removes no stable item, and it needs no change in a page that uses the kit as the docs say. Each change is compatible under the [compatibility statement](docs/COMPATIBILITY.md). Each new feature is optional. If your page uses the offline queue with a typed field, this release corrects a defect: release 1.4.0 does not send such a request.

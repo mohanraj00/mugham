@@ -1763,6 +1763,7 @@ const cardStatus = (node) => node.shadowRoot.querySelector('[part="status"]').te
   };
   for (const [kind, make] of [['editable form', form], ['form card', card]]) {
     const { node, begin, end, submit } = make();
+    const typedRoot = () => (kind === 'form card' ? lineOf(node, 'due_date').root : node.shadowRoot.querySelectorAll('mu-field')[0].shadowRoot);
     const sent = [];
     node.addEventListener('mu-action', (event) => sent.push(event.detail));
     const shown = () => JSON.stringify([sent.at(-1)?.edits?.map((edit) => edit.base_revision ?? null), sent.at(-1)?.base_revisions ?? null]);
@@ -1816,14 +1817,51 @@ const cardStatus = (node) => node.shadowRoot.querySelector('[part="status"]').te
     submit();
     check(`revision, ${kind}: the received value of a typed field ends the edit`, sent.length === 7 && shown() === '[["loan-r10"],null]', shown());
     done();
+    // The received value D is the old value now. A change of a different field does not repeat the edit, and the value of the fill is a change.
+    node.action = binding('loan-r11', 'note-r7');
+    change('note', 'X');
+    submit();
+    check(`revision, ${kind}: a typed field with its received value has no edit`, sent.length === 8 && shown() === '[[],{"note":"note-r7"}]', shown());
+    done();
+    begin('due_date', 'A');
+    choose(typedRoot());
+    end('due_date');
+    submit();
+    const [back] = sent.at(-1).edits;
+    check(`revision, ${kind}: the value of the fill is an edit after a good receipt`, sent.length === 9 && back?.old_value === 'D' && back.new_value === 'A'
+      && back.type === 'judgment' && back.base_revision === 'loan-r11', JSON.stringify(sent.at(-1).edits));
+    done();
     node.fill = structuredClone(node.fill);
     node.action = binding();
     change('note', 'E');
     submit();
-    check(`revision, ${kind}: a binding with no token gives a request with no new key`, sent.length === 8
-      && Object.keys(sent[7]).join() === 'id,key,tool,arguments,edits', Object.keys(sent.at(-1)).join());
+    check(`revision, ${kind}: a binding with no token gives a request with no new key`, sent.length === 10
+      && Object.keys(sent[9]).join() === 'id,key,tool,arguments,edits', Object.keys(sent.at(-1)).join());
     node.remove();
   }
+  // A repeated group after a good receipt: the received items are the old value of the next edit.
+  const acknowledged = (items) => {
+    const members = (title) => [fill('field', { name: 'title', label: 'Title', ...(title === undefined ? {} : { value: title }) })];
+    const node = mount('editable-form', { title: 'Order', submit_label: 'Save', fields: [fill('field-group', { name: 'books', label: 'Books', item_label: 'Book', minimum: 0, maximum: 5, typed: true,
+      fields: members(), items: [fill('group-item', { id: 'b-1', fields: members('Fern') })] })] });
+    node.action = { tool: 'order.save', label: 'Save', title: 'Order', arguments: {}, editable: { books: 'Books' }, typed: ['books'], editor: { type: 'human', id: 'person-ana' },
+      groups: { books: { item_label: 'Book', minimum: 0, maximum: 5, fields: { title: 'Title' }, ...(items ? { items } : {}) } } };
+    const group = node.shadowRoot.querySelector('mu-field-group');
+    const sent = [];
+    node.addEventListener('mu-action', (event) => sent.push(event.detail));
+    const input = (index) => group.shadowRoot.querySelectorAll('mu-field')[index].shadowRoot.querySelector('input');
+    const save = () => { node.shadowRoot.querySelector('form').requestSubmit(); node.receipt({ id: sent.at(-1).id, ok: true }); return sent.at(-1).edits.map(({ op }) => op).join(); };
+    group.shadowRoot.querySelector('[part="add"]').click();
+    typeIn(input(1), 'Moss');
+    const first = save();
+    typeIn(input(1), 'Reed');
+    if (!items) group.shadowRoot.querySelectorAll('mu-field')[1].shadowRoot.querySelector('input[value="correction"]').click();
+    const second = save();
+    node.remove();
+    return `${first};${second};${sent.length}`;
+  };
+  check('revision, field group: a received new item is a saved item', acknowledged() === 'add;set;2', acknowledged());
+  check('revision, field group: with bound items, a new item stays an addition until the new binding', acknowledged(['b-1']) === 'add;add;2', acknowledged(['b-1']));
   const bad = item('note');
   bad.data.base_revision = 'note-r9';
   check('revision: a fill with a token is refused', mount('editable-form', { title: 'Change a loan', submit_label: 'Save', fields: [bad] }).dataset.state === 'refused'

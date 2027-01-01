@@ -309,7 +309,7 @@ If the binding has a `typed` list, the request has an `edits` list with one edit
 | `field` | The field name. In a data grid, the column key. |
 | `row` | Only in an edit of a data grid. The row key of the cell. |
 | `type` | `judgment`, `correction` or `override`. |
-| `old_value` | The value of the fill, as the control shows it. For example, a text area changes a CRLF line break to LF. |
+| `old_value` | The value of the fill, as the control shows it. For example, a text area changes a CRLF line break to LF. After a receipt with `ok: true`, it is the value of that request. If the person changed only the edit type while that request was pending, the next request sends the edit again with the new type and the same old value. |
 | `new_value` | The value that the request sends in `arguments`. |
 | `actor` | The `editor` of the binding: `{ type: 'human', id }`. |
 | `time` | The time of the last change of the value or the type, as an ISO 8601 text in UTC, for example `2026-11-15T09:30:00.000Z`. |
