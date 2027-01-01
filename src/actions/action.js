@@ -12,7 +12,8 @@ import { RICH_TEXT_SCHEMES, richTextValueErrors, sameRichTextValue } from '../re
 import { hasTimeZoneForm } from '../render/validate.js';
 import { compareAmounts, isAmount, isTypedValue, ITEM_ID, KIT_ITEM_ID, MAX_GROUP_FIELDS, MAX_GROUP_ITEMS, sameTypedData } from '../offline/typed-value.js';
 import { actionStays, discardResult, sessionCurrent, sessionToken } from '../session.js';
-import { bindReceiptFields, sentFieldAddresses } from '../field-refusals.js';
+import { beginUIObservation } from '../observation.js';
+import { bindReceiptFields, isLocalRefusal, markLocalRefusal, sentFieldAddresses } from '../field-refusals.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 const MAX_MESSAGE = 200;
@@ -70,7 +71,8 @@ export function outcomeParts(message, service = '', code = '') {
 const repeats = new WeakSet();
 // The request did not go out. After an earlier try, the outcome is unknown, so the action keeps its key and stays pending.
 export function refuseAction(element, { id, arguments: args }) {
-  return repeats.has(args) ? element.noReceipt?.(id) : element.receipt?.({ id, ok: false, message: TEXTS['action.not_sent'] });
+  if (repeats.has(args)) return element.noReceipt?.(id);
+  return element.receipt?.(markLocalRefusal({ id, ok: false, message: TEXTS['action.not_sent'] }));
 }
 
 // A failed call or an invalid or refused result leaves the outcome unknown.
@@ -78,23 +80,35 @@ export async function deliverReceipt(element, request, send) {
   // A receipt of an old session never shows, and the element gets no state from it (src/session.js).
   const session = sessionToken(element);
   if (!actionStays(request)) return refuseAction(element, request);
+  const call = beginUIObservation(element, 'action');
+  let completed = false;
   try {
     const result = await send();
+    completed = true;
     if (!sessionCurrent(element, session)) {
       discardResult(element, session, 'receipt');
       return;
     }
     const receipt = receiptOf(result, request);
     const state = element.action?.state;
-    if (typeof state === 'string' && state !== 'pending') return;
+    const waiting = typeof state !== 'string' || state === 'pending';
+    // The transport can discard a returned result before the element can observe its receipt.
+    const local = isLocalRefusal(result);
+    if (result !== null && result !== undefined && !local && (!receipt || !waiting)) {
+      beginUIObservation(element, 'receipt')?.('ignored');
+    }
+    if (!waiting) return;
     if (receipt) {
       if (receipt.id === undefined) receipt.id = request.id;
+      if (local) markLocalRefusal(receipt);
       if (element.receipt(receipt) !== false) return;
     }
   } catch {
     // No receipt came back that the element could accept.
   }
   if (!sessionCurrent(element, session)) return;
+  // A late failure of an earlier try says nothing about the current try.
+  if (!completed && element.action?.isCurrent?.(request) !== false) call?.('failed');
   element.noReceipt?.(request.id);
 }
 
@@ -444,6 +458,16 @@ export class ActionState {
     return this.#state === 'pending' && this.#request ? this.#request.key : '';
   }
 
+  // True for the last try of the pending action, also after its wait ended.
+  isCurrent(request) {
+    return this.#state === 'pending' && this.#request === request;
+  }
+
+  // A dispatch observation names the current try only while the action still waits for its receipt.
+  isWaitingFor(request) {
+    return this.isCurrent(request) && this.#wait !== 'stalled';
+  }
+
   // The reference of the last receipt, for example a record id. The element shows it only as text.
   get reference() {
     return this.#reference;
@@ -728,10 +752,20 @@ export class ActionState {
   }
 
   // A receipt must match the key of the action, the id of one of its tries, or both when both are present.
-  receipt(value) {
-    if (this.#state !== 'pending') return false;
+  #matched(value) {
+    if (this.#state !== 'pending') return null;
     const receipt = receiptOf(value, this.#request, this.#ids);
-    if (!receipt || (receipt.key === undefined && receipt.id === undefined)) return false;
+    return !receipt || (receipt.key === undefined && receipt.id === undefined) ? null : receipt;
+  }
+
+  // True if the receipt is for this action. The state does not change.
+  matches(value) {
+    return this.#matched(value) !== null;
+  }
+
+  receipt(value) {
+    const receipt = this.#matched(value);
+    if (!receipt) return false;
     this.#state = receipt.ok ? 'done' : 'error';
     this.#message = receipt.message ?? '';
     this.#reference = receipt.reference ?? '';

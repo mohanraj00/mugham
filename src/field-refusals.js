@@ -99,3 +99,11 @@ export function receiptFieldRefusals(receipt, sentAddresses) {
   }
   return Object.freeze(result);
 }
+
+// A receipt that the kit made because the try did not leave the device. It is not an answer of the service.
+const localRefusals = new WeakSet();
+export function markLocalRefusal(receipt) {
+  localRefusals.add(receipt);
+  return receipt;
+}
+export const isLocalRefusal = (receipt) => localRefusals.has(receipt);

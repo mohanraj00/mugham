@@ -11,10 +11,14 @@
    "captureReplay",
    "formatValue",
    "kitTexts",
+   "observeUI",
    "setLocale",
    "validateCompose",
    "validateFollowUp",
    "validateReplay"
+  ],
+  "src/mugham.js": [
+   "observeUI"
   ]
  },
  "functions": {

@@ -9,6 +9,7 @@ import { BASE, EDGE, LIFT, between, el, refusalDetails, setText, sheet, showsTex
 import { registeredTag } from '../render/registry.js';
 import { PART_NODES } from '../replay/mark.js';
 import { kitMessage, t } from '../locale.js';
+import { withUIObservationParent } from '../observation.js';
 import { FRESHNESS, FRESHNESS_FOR, freshnessChanged, NOT_CURRENT_EDGE, readFreshness, stateText } from '../render/freshness.js';
 import { freshnessLine, freshnessSheet } from '../render/freshness-view.js';
 import { discardResult, followUpToken, onSessionChange, sessionAccepts, sessionCurrent, sessionSame, sessionShows, sessionStays, sessionToken, watchConnect } from '../session.js';
@@ -706,7 +707,7 @@ export class MuThread extends HTMLElement {
     } else {
       node.actor = messageActor;
     }
-    node.fill = fill;
+    withUIObservationParent(node, this, () => { node.fill = fill; });
     this.#owners.set(node, message);
     return node;
   }

@@ -86,6 +86,7 @@ const PAGES = {
     ['rowheader', 'Rent'], ['gridcell', 'Paid by transfer'], ['gridcell', 'Late Changed']],
   'tests/browser/upload.html': [['button', 'Keyboard target'], ['group', 'Attach a note'], ['group', 'Attach receipts'], ['button', 'Choose files'],
     ['list', 'Files'], ['button', 'Remove pending.pdf'], ['button', 'Upload']],
+  'tests/browser/observation.html': [['button', 'Keyboard target']],
   'tests/browser/primitives.html': [['button', 'Keyboard target'], ['textbox', 'Shelf code'], ['checkbox', 'Keyboard checkbox']],
   'tests/browser/components.html': [['button', 'Keyboard target'], ['article', 'Field guide to moss'], ['list', 'Loans'],
     ['form', 'Loan details'], ['textbox', 'Branch'], ['group', 'Citation'], ['button', 'Open source: Keyboard source'],

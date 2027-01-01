@@ -1,0 +1,162 @@
+{
+  "format": 1,
+  "purpose": "Fixed synthetic UI workload for the #399 observer comparison. A case with the key needs does not run before that issue gives its path.",
+  "fixture": {
+    "title": "Shelf count",
+    "field": "count",
+    "note_field": "note",
+    "note": "marker-valid-811 https://example.invalid/marker-url-816",
+    "initial": 14,
+    "edited": 12,
+    "next": 16,
+    "invalid": "marker-input-812",
+    "refusal_message": "marker-reason-813",
+    "reference": "marker-reference-814",
+    "request_key_marker": "marker-key-815",
+    "url_marker": "https://example.invalid/marker-url-816",
+    "path_marker": "marker-path-817",
+    "receipt_wait_ms": 10
+  },
+  "measurement": {
+    "warmup_pairs": 5,
+    "measured_pairs": 60,
+    "order": "Alternate observer off/on and on/off by pair. Keep case order fixed in each workload.",
+    "clock": "performance.now() in the same visible browser page",
+    "start": "Before the first case mounts its fresh fixture root",
+    "end": "After the final case verifies the visible state, reads layout and clears its root, and the observer delivery microtask has run",
+    "case_timeout_ms": 2000,
+    "total_timeout_ms": 180000,
+    "target_p95_overhead_percent": 5,
+    "quantiles": "Nearest rank p95 and median p50. Report the p95 of each mode and the percentage difference. Report paired durations and per-case p50/p95 for each mode.",
+    "failure_rule": "Keep each warm-up and measured attempt. Classify failed assertions, timeout, abort and missing or not-run attempts. Stop at the total timeout. Report the counts and completed durations in each mode. If any measured pair is incomplete, do not claim the target passes.",
+    "environment": "Record exact kit head, catalog version, observer contract version, browser and Node versions, OS and CPU architecture, viewport, media mode, run order, harness revision and timestamps.",
+    "retention": "Keep full duration and outcome rows for this one run in the configured local cache. Keep at most 64 observer records per case. Record an overflow as a failure. Retain summary counts and SHA-256 of each raw run. No real data.",
+    "marker_rule": "Compare all delivered record keys and codes with the contract. Search serialized records for every marker in the fixture. A marker occurrence, extra key, unknown code or missing required result fails the case."
+  },
+  "cases": [
+    {
+      "id": "valid-render",
+      "steps": ["Mount the valid shelf count form with the synthetic note and URL marker"],
+      "visible": "The form shows 14 with no field marker.",
+      "must_emit": [["validation", "valid"], ["render", "rendered"]],
+      "must_not_emit": [["validation", "invalid"], ["render", "refused"], ["render", "failed"], ["receipt", "done"]],
+      "requests": 0
+    },
+    {
+      "id": "malformed-fill",
+      "pair": "valid-render",
+      "steps": ["Mount the same form with the path marker in an undeclared data key and the invalid input marker as its value"],
+      "visible": "The element shows the contract refusal in its accessible status.",
+      "must_emit": [["validation", "invalid"], ["render", "refused"]],
+      "must_not_emit": [["receipt", "done"]],
+      "requests": 0
+    },
+    {
+      "id": "render-failure",
+      "pair": "valid-render",
+      "steps": ["Mount a registered synthetic component whose render throws an error with the marker-reason-813 string", "The fixture host catches the exception and shows its fixed accessible status"],
+      "visible": "The host status shows Cannot show the sample. No action goes out. The exception and status agree in both modes.",
+      "must_emit": [["render", "failed"]],
+      "must_not_emit": [["receipt", "done"]],
+      "requests": 0
+    },
+    {
+      "id": "valid-edit",
+      "steps": ["Mount the form", "Enter 12", "Submit", "Verify pending before the receipt", "Give a matching receipt with ok true and the reference marker"],
+      "visible": "12 shows as changed and pending, then is acknowledged only by the receipt.",
+      "must_emit": [["interaction", "changed"], ["action", "pending"], ["receipt", "done"]],
+      "must_not_emit": [["receipt", "refused"], ["receipt", "absent"]],
+      "requests": 1
+    },
+    {
+      "id": "refused-edit",
+      "pair": "valid-edit",
+      "steps": ["Mount the same form", "Enter 12", "Submit", "Give a matching receipt with ok false and the marker refusal message"],
+      "visible": "12 and Not done show at the field with the reason.",
+      "must_emit": [["action", "pending"], ["receipt", "refused"], ["interaction", "refused"]],
+      "must_not_emit": [["receipt", "done"]],
+      "requests": 1
+    },
+    {
+      "id": "locally-invalid-edit",
+      "pair": "valid-edit",
+      "steps": ["Mount the same form", "Enter the invalid marker text", "Submit"],
+      "visible": "The input and its validation reason show. No action leaves the form.",
+      "must_emit": [["validation", "invalid"], ["interaction", "invalid"]],
+      "must_not_emit": [["action", "pending"], ["receipt", "done"]],
+      "requests": 0
+    },
+    {
+      "id": "absent-receipt",
+      "pair": "valid-edit",
+      "steps": ["Mount the same form with the declared receipt wait", "Enter 12", "Submit", "Wait for the actual wait timer and give no receipt"],
+      "visible": "Pending remains, with the reason and Retry and Cancel.",
+      "must_emit": [["action", "pending"], ["action", "stalled"], ["receipt", "absent"]],
+      "must_not_emit": [["receipt", "done"]],
+      "requests": 1
+    },
+    {
+      "id": "late-receipt",
+      "pair": "absent-receipt",
+      "steps": ["Repeat absent-receipt", "Give the matching receipt with ok true after the wait"],
+      "visible": "The stalled controls disappear and the receipt acknowledges 12.",
+      "must_emit": [["action", "stalled"], ["receipt", "absent"], ["receipt", "done"]],
+      "must_not_emit": [["receipt", "refused"]],
+      "requests": 1
+    },
+    {
+      "id": "cancel-then-late-receipt",
+      "pair": "late-receipt",
+      "steps": ["Repeat absent-receipt", "Cancel", "Give the receipt of the canceled request with ok true"],
+      "visible": "The draft remains changed. The canceled request is never shown as done.",
+      "must_emit": [["action", "canceled"], ["receipt", "ignored"]],
+      "must_not_emit": [["receipt", "done"]],
+      "requests": 1
+    },
+    {
+      "id": "wrong-receipt-key",
+      "pair": "valid-edit",
+      "steps": ["Mount the same form", "Enter 12", "Submit", "Give a receipt with ok true and the wrong key marker", "Verify that the element still waits for a valid receipt"],
+      "visible": "Pending remains. The wrong receipt is ignored.",
+      "must_emit": [["action", "pending"], ["receipt", "ignored"]],
+      "must_not_emit": [["receipt", "done"]],
+      "requests": 1
+    },
+    {
+      "id": "fresh-update",
+      "needs": "mohanraj00/mugham#359",
+      "steps": ["Mount the form", "Give the page update with sequence 2 and value 16"],
+      "visible": "16 shows and the field stays base.",
+      "must_emit": [["update", "applied"]],
+      "must_not_emit": [["update", "stale"], ["receipt", "done"]],
+      "requests": 0
+    },
+    {
+      "id": "stale-update",
+      "needs": "mohanraj00/mugham#359",
+      "pair": "fresh-update",
+      "steps": ["Repeat fresh-update", "Give the page update with sequence 1 and value 14"],
+      "visible": "16 stays visible.",
+      "must_emit": [["update", "applied"], ["update", "stale"]],
+      "must_not_emit": [["receipt", "done"]],
+      "requests": 0
+    },
+    {
+      "id": "current-result",
+      "steps": ["Mount the result and give a current freshness statement and permission", "Press the protected action", "Give a matching receipt with ok true"],
+      "visible": "Current shows. Done shows only after the receipt.",
+      "must_emit": [["action", "pending"], ["receipt", "done"]],
+      "must_not_emit": [["action", "blocked"]],
+      "requests": 1
+    },
+    {
+      "id": "stale-result",
+      "pair": "current-result",
+      "steps": ["Mount the same result and give needs_check and a hold on the protected action", "Press the protected action"],
+      "visible": "The result is marked Needs a check and gives the reason. No request leaves the element.",
+      "must_emit": [["action", "blocked"]],
+      "must_not_emit": [["action", "pending"], ["receipt", "done"]],
+      "requests": 0
+    }
+  ]
+}

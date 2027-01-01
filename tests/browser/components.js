@@ -1,6 +1,8 @@
 // In-page checks of the catalog components. Each expected result comes from the contracts in catalog/
 // and from the constitution: an action shows as done only after its receipt comes back.
 import { define } from '../../src/components/index.js';
+import { mount as kitMount, observeUI, onAction } from '../../src/kit.js';
+import { refuseAction } from '../../src/actions/action.js';
 import { indexedDbStore, openQueue, queueFill } from '../../src/offline/queue.js';
 import { CATALOG } from '../../src/render/catalog.js';
 import { showsRefusal } from './refusal.js';
@@ -2236,4 +2238,200 @@ keyboard.append(keyboardDiff);
 window.muFocusDiff = () => { keyboardDiff.shadowRoot.querySelector('summary').focus(); return true; };
 window.muDiffOpen = () => keyboardDiff.shadowRoot.querySelector('details').open;
 window.muPresses = () => presses;
+// A scoped observer sees a real render and actual action outcomes. Each assertion has an observer-off or
+// a positive counterpart in the existing action and refusal checks. This is not the paired latency run.
+const observationHost = document.createElement('div');
+stage.append(observationHost);
+const observationRecords = [];
+const stopObservation = observeUI(observationHost, (batch) => observationRecords.push(...batch));
+const observed = kitMount('action-button', { label: 'Save sample' }, { parent: observationHost,
+  action: { tool: 'library.save', label: 'Save sample' } });
+const observationRequests = [];
+observed.addEventListener('mu-action', (event) => observationRequests.push(event.detail));
+const observationTick = () => new Promise((done) => queueMicrotask(done));
+const hasObservation = (phase, code) => observationRecords.some((record) => record.phase === phase && record.code === code);
+await observationTick();
+check('observer: a detached mount reports validation and render', hasObservation('validation', 'valid') && hasObservation('render', 'rendered'));
+observed.shadowRoot.querySelector('button').click();
+await observationTick();
+check('observer: a request is pending and has no success without its receipt', observed.dataset.state === 'pending'
+  && hasObservation('action', 'pending') && !hasObservation('receipt', 'done'));
+const firstObservationRequest = observationRequests[0];
+observed.receipt({ id: 'synthetic-marker-wrong-id', ok: true });
+observed.hold({ key: firstObservationRequest.key, wait: 'stalled' });
+await observationTick();
+check('observer: wrong receipt and wait stay pending', observed.dataset.state === 'pending'
+  && hasObservation('receipt', 'ignored') && hasObservation('receipt', 'absent') && !hasObservation('receipt', 'done'));
+observed.receipt({ id: firstObservationRequest.id, ok: false, message: MARKUP });
+await observationTick();
+check('observer: only the matched negative receipt shows refused', observed.dataset.state === 'error'
+  && hasObservation('receipt', 'refused') && !hasObservation('receipt', 'done'));
+observed.shadowRoot.querySelector('button').click();
+observed.receipt({ id: observationRequests[1].id, ok: true, reference: 'synthetic-marker-reference' });
+await observationTick();
+check('observer: the matched success shows done', observed.dataset.state === 'done' && hasObservation('receipt', 'done'));
+const invalidObserved = kitMount('action-button', { label: 'Refused sample', 'synthetic-marker-path': MARKUP }, { parent: observationHost });
+await observationTick();
+check('observer: a malformed fill shows refusal and only fixed observations', invalidObserved.dataset.state === 'refused'
+  && hasObservation('validation', 'invalid') && hasObservation('render', 'refused')
+  && !JSON.stringify(observationRecords).includes('synthetic-marker') && !JSON.stringify(observationRecords).includes(MARKUP));
+{
+  // Review regressions. These are direct browser cases apart from the fixed paired workload.
+  for (const deferred of [false, true]) {
+    observationRecords.length = 0;
+    const blocked = kitMount('action-button', { label: 'Blocked sample' }, { parent: observationHost,
+      action: { tool: 'library.save', label: 'Blocked sample' } });
+    blocked.addEventListener('mu-action', (event) => {
+      if (deferred) queueMicrotask(() => refuseAction(blocked, event.detail));
+      else refuseAction(blocked, event.detail);
+    });
+    blocked.shadowRoot.querySelector('button').click();
+    await observationTick();
+    await observationTick();
+    check('observer: a ' + (deferred ? 'deferred' : 'synchronous') + ' local refusal gives blocked only',
+      blocked.dataset.state === 'error' && hasObservation('action', 'blocked')
+      && !hasObservation('action', 'pending') && !hasObservation('receipt', 'done') && !hasObservation('receipt', 'refused'));
+    blocked.remove();
+  }
+  for (const fails of [true, false]) {
+    observationRecords.length = 0;
+    const service = document.createElement('div');
+    observationHost.append(service);
+    const stopService = onAction(service, () => {
+      if (fails) throw new Error(MARKUP);
+      return { id: 'synthetic-marker-wrong-receipt', ok: true };
+    });
+    const rejected = kitMount('action-button', { label: 'Service sample' }, { parent: service,
+      action: { tool: 'library.save', label: 'Service sample' } });
+    rejected.shadowRoot.querySelector('button').click();
+    await observationTick();
+    await observationTick();
+    check('observer: a ' + (fails ? 'failed call reports failure and absent receipt' : 'wrong response reports absent receipt'),
+      rejected.dataset.state === 'pending' && rejected.dataset.wait === 'stalled'
+      && hasObservation('action', 'failed') === fails && hasObservation('receipt', 'absent')
+      && hasObservation('receipt', 'ignored') === !fails
+      && !hasObservation('action', 'blocked') && !hasObservation('receipt', 'done')
+      && !JSON.stringify(observationRecords).includes(MARKUP) && !JSON.stringify(observationRecords).includes('synthetic-marker'));
+    stopService();
+    service.remove();
+  }
+  // The service can return a valid receipt after the person cancels. The delivered result must not reopen the action.
+  for (const cancel of [false, true]) {
+    observationRecords.length = 0;
+    const service = document.createElement('div');
+    observationHost.append(service);
+    let answer;
+    let submitted;
+    const stopService = onAction(service, (_tool, _args, _id, request) => {
+      submitted = request;
+      return new Promise((resolve) => { answer = resolve; });
+    });
+    const button = kitMount('action-button', { label: 'Save sample' }, { parent: service,
+      action: { tool: 'library.save', label: 'Save sample' } });
+    button.shadowRoot.querySelector('button').click();
+    await observationTick();
+    const pending = button.dataset.state === 'pending' && submitted && answer
+      && hasObservation('action', 'pending') && !hasObservation('receipt', 'done');
+    let canceled = false;
+    if (cancel && pending) {
+      button.hold({ key: submitted.key, wait: 'stalled' });
+      canceled = button.cancel(submitted.key);
+    }
+    await observationTick();
+    const canceledVisible = canceled && button.dataset.state === 'default' && hasObservation('action', 'canceled');
+    observationRecords.length = 0;
+    if (pending) answer({ id: submitted.id, ok: true, reference: 'synthetic-marker-service-receipt' });
+    await observationTick();
+    await observationTick();
+    check('observer: ' + (cancel ? 'a canceled service receipt is ignored' : 'a matching service receipt is done'),
+      pending && (cancel ? canceledVisible && button.dataset.state === 'default'
+        && hasObservation('receipt', 'ignored') && !hasObservation('receipt', 'done')
+        : button.dataset.state === 'done' && hasObservation('receipt', 'done') && !hasObservation('receipt', 'ignored'))
+      && !hasObservation('receipt', 'refused') && !hasObservation('receipt', 'absent')
+      && !JSON.stringify(observationRecords).includes('synthetic-marker'));
+    stopService();
+    service.remove();
+  }
+
+  // A changed proposal is not bound again until the decision is resolved. The old decision's accepted
+  // receipt remains a success even when the row unbinds as it shows the new proposal.
+  for (const cancel of [false, true]) {
+    observationRecords.length = 0;
+    const item = { id: 'move', title: 'Move the tray', summary: 'Put the tray on the east shelf.' };
+    const proposal = { label: 'Tray approvals', items: [item] };
+    const queue = kitMount('approval-queue', proposal, { parent: observationHost, actor: AUTHOR });
+    const decision = (tool) => ({ tool, arguments: { tray: 'B1' }, confirm: { message: 'Is the decision correct?', label: 'Confirm' } });
+    queue.bind(item.id, { approve: decision('garden.approve_move'), reject: decision('garden.reject_move') });
+    const requests = [];
+    queue.addEventListener('mu-action', (event) => requests.push(event.detail));
+    const approve = queue.shadowRoot.querySelector('mu-action-button');
+    const row = queue.shadowRoot.querySelector('[part="item"]');
+    approve.shadowRoot.querySelector('[part="button"]').click();
+    approve.shadowRoot.querySelector('[part="accept"]').click();
+    await observationTick();
+    const pending = requests.length === 1 && row.dataset.state === 'pending' && hasObservation('action', 'pending')
+      && !hasObservation('receipt', 'done');
+    queue.fill = outer('approval-queue', { ...proposal, items: [{ ...item, summary: 'Put the tray on the west shelf.' }] });
+    const kept = row.dataset.state === 'pending' && row.querySelector('[part="summary"]')?.textContent === item.summary;
+    observationRecords.length = 0;
+    const wrong = queue.receipt({ id: 'synthetic-marker-wrong-approval', ok: true });
+    await observationTick();
+    check('observer: a wrong receipt keeps the ' + (cancel ? 'cancel' : 'success') + ' approval pending',
+      pending && kept && wrong === false && row.dataset.state === 'pending'
+      && hasObservation('receipt', 'ignored') && !hasObservation('receipt', 'done') && !hasObservation('receipt', 'refused'));
+    observationRecords.length = 0;
+    let canceled = false;
+    if (cancel && pending) {
+      approve.hold({ key: requests[0].key, wait: 'stalled' });
+      canceled = approve.cancel(requests[0].key);
+    }
+    await observationTick();
+    const canceledVisible = canceled && hasObservation('action', 'canceled');
+    observationRecords.length = 0;
+    const accepted = pending && queue.receipt({ id: requests[0].id, ok: true, reference: 'synthetic-marker-approval' });
+    await observationTick();
+    const newProposal = row.dataset.state === 'disabled' && approve.action.state === 'disabled'
+      && row.querySelector('[part="summary"]')?.textContent === 'Put the tray on the west shelf.';
+    check('observer: ' + (cancel ? 'a canceled approval ignores a late receipt' : 'a changed approval keeps its accepted success'),
+      pending && kept && newProposal && (cancel ? canceledVisible && accepted === false
+        && hasObservation('receipt', 'ignored') && !hasObservation('receipt', 'done')
+        : accepted === true && queue.shadowRoot.querySelector('[part="announcement"]')?.textContent.includes('Approved')
+        && hasObservation('receipt', 'done') && !hasObservation('receipt', 'ignored'))
+      && !hasObservation('receipt', 'refused') && !JSON.stringify(observationRecords).includes('synthetic-marker'));
+    queue.remove();
+  }
+
+  observationRecords.length = 0;
+  const staleObserved = kitMount('editable-form', FORM, { parent: observationHost, actor: AUTHOR,
+    action: { tool: 'library.update_loan', label: 'Save', title: 'Loan details', editable: EDITABLE } });
+  const staleRequests = [];
+  staleObserved.addEventListener('mu-action', (event) => staleRequests.push(event.detail));
+  const staleInput = staleObserved.shadowRoot.querySelector('mu-field')?.shadowRoot?.querySelector('input');
+  const staleForm = staleObserved.shadowRoot.querySelector('form');
+  if (staleInput && staleForm) {
+    typeIn(staleInput, 'C-2');
+    staleForm.requestSubmit();
+    await observationTick();
+    check('observer: a form waits before a matching receipt', staleObserved.dataset.state === 'pending'
+      && staleRequests.length === 1 && hasObservation('action', 'pending') && !hasObservation('receipt', 'done'));
+    typeIn(staleInput, 'C-3');
+    if (staleRequests[0]) staleObserved.receipt({ id: staleRequests[0].id, ok: true, reference: 'synthetic-marker-previous-edit' });
+    await observationTick();
+    check('observer: receipt for an earlier edit leaves the new draft open', staleObserved.dataset.state === 'default'
+      && staleInput.value === 'C-3' && staleObserved.shadowRoot.querySelector('[part="status"]')?.textContent.includes('Save again')
+      && hasObservation('receipt', 'stale') && !hasObservation('receipt', 'done')
+      && !JSON.stringify(observationRecords).includes('synthetic-marker'));
+  } else {
+    const reason = staleObserved.shadowRoot.textContent;
+    check('observer: a form waits before a matching receipt', false, reason);
+    check('observer: receipt for an earlier edit leaves the new draft open', false, reason);
+  }
+}
+stopObservation();
+observationHost.remove();
+// The approval confirm and cancel checks moved the focus. Put the Tab start point before the keyboard target.
+const keyboardStart = document.createElement('span');
+keyboardStart.tabIndex = -1;
+target.before(keyboardStart);
+keyboardStart.focus();
 window.muChecks = { mode, results };

@@ -6,6 +6,8 @@
 import { t, valueText } from '../locale.js';
 import { MuElement } from '../primitives/base.js';
 import { ActionState, BINDING_KEYS } from '../actions/action.js';
+import { beginFieldObservation, beginUIObservation } from '../observation.js';
+import { isLocalRefusal } from '../field-refusals.js';
 import { authorLine, between, el, readingKey, setText, sheet, showsText } from '../render/dom.js';
 import { CONTRACTS } from '../render/registry.js';
 import { PLACE_ERRORS } from '../render/source.js';
@@ -290,18 +292,30 @@ export class MuDataGrid extends MuElement {
   }
 
   hold(update) {
+    const waiting = this.#action.wait;
     if (!this.#action.hold(update)) return false;
-    this.#updatePending();
+    if (waiting !== 'stalled' && this.#action.wait === 'stalled') this.#stall();
+    else this.#updatePending();
     return true;
   }
 
   noReceipt(id) {
-    if (this.#action.noReceipt(id)) this.#updatePending();
+    if (this.#action.noReceipt(id)) this.#stall();
+  }
+
+  // Shows that the try got no receipt in its wait time.
+  #stall() {
+    const action = beginUIObservation(this, 'action');
+    const receipt = beginUIObservation(this, 'receipt');
+    this.#updatePending();
+    action?.('stalled');
+    receipt?.('absent');
   }
 
   cancel(key) {
     const sent = this.#sent;
     if (!sent || !key || key !== this.#action.key || !this.#action.cancel()) return false;
+    const observation = beginUIObservation(this, 'action');
     this.#sent = null;
     if (this.#changes.get(sent.id) === sent) {
       // The sent edit stays Changed until a person saves it again.
@@ -312,6 +326,7 @@ export class MuDataGrid extends MuElement {
     }
     if (this.fill) this.#say(this.#action.outcomeParts);
     this.#updatePending(sent);
+    observation?.('canceled');
     this.#flush();
     this.#sync();
     return true;
@@ -319,7 +334,12 @@ export class MuDataGrid extends MuElement {
 
   // Returns true if the receipt belongs to the pending request. Only a receipt with ok removes the marker.
   receipt(value) {
-    if (!this.#action.receipt(value)) return false;
+    const local = isLocalRefusal(value);
+    const observation = beginUIObservation(this, local ? 'action' : 'receipt');
+    if (!this.#action.receipt(value)) {
+      if (!local) observation?.('ignored');
+      return false;
+    }
     const change = this.#sent;
     const ok = this.#action.state === 'done';
     const message = this.#action.outcomeParts;
@@ -330,7 +350,10 @@ export class MuDataGrid extends MuElement {
     // The action can start again for the next change.
     this.#action.reopen();
     this.#updatePending(change);
-    if (!change) return true;
+    if (!change) {
+      observation?.(local ? 'blocked' : ok ? 'done' : 'refused');
+      return true;
+    }
     const cell = this.#find(change.row, change.column);
     // A newer change of the same cell stays. It goes in the next request.
     const latest = this.#changes.get(change.id) === change;
@@ -359,6 +382,8 @@ export class MuDataGrid extends MuElement {
     // If a newer change of this cell stays, its marker shows the current state.
     if (ok && this.#changes.has(change.id)) this.#say('');
     else this.#say([t('action.status', { state: ok ? t('action.done') : t('action.not_done'), message: name }), ...(message.length ? [' ', ...message] : [])], ok ? 'done' : 'error', reference);
+    // A receipt with ok for an earlier value of the cell leaves the newer change open.
+    observation?.(local ? 'blocked' : !ok ? 'refused' : this.#changes.has(change.id) ? 'stale' : 'done');
     this.#flush();
     this.#sync();
     // An open editor keeps the focus, because a move of the focus would end the edit.
@@ -717,7 +742,9 @@ export class MuDataGrid extends MuElement {
     } else {
       this.#marks.set(cell.id, state);
     }
+    const observation = state === 'base-changed' ? beginUIObservation(this, 'interaction') : undefined;
     this.#paint(cell);
+    observation?.(state);
     const after = cell.td.getAttribute('aria-description');
     if (after !== before) setText(this.#announcement, `${cell.row.label}, ${cell.column.label}. `, after ?? t('field.state_base'));
   }
@@ -739,6 +766,7 @@ export class MuDataGrid extends MuElement {
       : change === this.#sent && this.#action.wait === 'stalled' ? 'stalled' : change?.state ?? 'base';
     const local = draft?.reason ? 'invalid' : draft && draft.value !== this.#shown(cell) ? 'changed' : saved;
     const state = fieldState(local, this.#marks.get(cell.id));
+    const observation = beginFieldObservation(this, cell.td.dataset.fieldState, state);
     const key = state === 'changed' ? 'grid.changed' : fieldStateKey[state];
     const marker = key ? t(key) : '';
     const base = this.#baseChanges.has(cell.id) ? [t('field.state_base_changed'), ' ',
@@ -754,6 +782,7 @@ export class MuDataGrid extends MuElement {
       input.toggleAttribute('aria-invalid', state === 'invalid');
       if (state === 'invalid') input.setAttribute('aria-invalid', 'true');
     } else cell.td.replaceChildren(el('span', { part: 'value' }, this.#text(cell)), ...markers);
+    observation?.(state);
   }
 
   #describe(cell, state, texts) {
@@ -877,11 +906,13 @@ export class MuDataGrid extends MuElement {
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
+      const observation = beginUIObservation(this, 'interaction');
       this.#editing = null;
       if (!this.#changes.has(cell.id)) this.#baseChanges.delete(cell.id);
       this.#paint(cell);
       this.#say('');
       cell.td.focus();
+      observation?.('canceled');
     } else if (cell.column.type === 'choice' && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       // The arrow keys give the next or the previous choice.
       event.preventDefault();
@@ -897,7 +928,9 @@ export class MuDataGrid extends MuElement {
   #open(cell, text) {
     if (this.#editing || cell.column.followUp) return;
     if (!cell.editable) {
+      const observation = beginUIObservation(this, 'interaction');
       this.#say(t('grid.read_only'));
+      observation?.('blocked');
       return;
     }
     const input = el('input', { type: 'text', class: 'editor', part: 'editor', autocomplete: 'off',
@@ -917,7 +950,9 @@ export class MuDataGrid extends MuElement {
   // reason. Without stay, the focus left the editor: a value that is not valid is not saved.
   #commit(stay) {
     const { cell, input } = this.#editing;
+    const observation = beginUIObservation(this, 'validation');
     const result = parse(cell.column, input.value);
+    observation?.(result.reason === undefined ? 'valid' : 'invalid');
     if (result.reason !== undefined && stay) {
       this.#paint(cell);
       this.#say(result.reason, 'error');
@@ -959,8 +994,13 @@ export class MuDataGrid extends MuElement {
     // A view that is not current can hold the tool (docs/contracts/freshness.md). The changes stay, and no request goes out.
     const held = this.#action.tool ? heldReason(this, this.#action.tool) : null;
     if (held !== null) {
-      if ([...this.#changes.values()].some((change) => change.state === 'changed' && !change.canceled)) {
-        this.#say(t('freshness.not_permitted', { reason: held }));
+      const waiting = [...this.#changes.values()].filter((change) => change.state === 'changed' && !change.canceled);
+      if (waiting.length) this.#say(t('freshness.not_permitted', { reason: held }));
+      // Each change gives one record, also when the view stays not current for a long time.
+      for (const change of waiting) {
+        if (change.blocked) continue;
+        change.blocked = true;
+        beginUIObservation(this, 'action')?.('blocked');
       }
       return;
     }

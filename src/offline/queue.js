@@ -5,7 +5,7 @@
 // Each record belongs to one principal, the signed-in person that the application names. A queue takes and sends
 // only the records of its principal. The application checks the credentials in the send function.
 import { RICH_TEXT_SCHEMES, richTextValueErrors } from '../render/rich-text-value.js';
-import { bindReceiptFields, checkedSentFieldAddresses, receiptFieldRefusals, sentFieldAddresses } from '../field-refusals.js';
+import { bindReceiptFields, checkedSentFieldAddresses, isLocalRefusal, markLocalRefusal, receiptFieldRefusals, sentFieldAddresses } from '../field-refusals.js';
 import { copyMembers, copyTypedValue, isMemberMap, isMemberValue, isTypedValue, ITEM_ID } from './typed-value.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
@@ -63,6 +63,8 @@ const isPrincipal = (value) => typeof value === 'string' && value.length >= 1 &&
 const isKey = (value) => typeof value === 'string' && ID.test(value);
 const shortText = (value, max) => typeof value === 'string' && value.length <= max * 2 && [...value].length <= max;
 const refusal = (message) => Object.freeze({ ok: false, message });
+// The queue refused the action before a try left the device.
+const unsent = (message) => markLocalRefusal(refusal(message));
 
 // Checks and copies the receipt fields. A transport checks one request id. The action state can also
 // accept ids of earlier tries with the same key.
@@ -549,14 +551,14 @@ export class ActionQueue {
   // gets the detail of the pending state through hold(). A second request with the same key is a retry of a
   // person: it gives the same promise, and the queue sends the action again.
   perform(request, element = null) {
-    if (isPlain(request) && Object.hasOwn(request, 'file')) return Promise.resolve(refusal('The queue cannot keep a file.'));
+    if (isPlain(request) && Object.hasOwn(request, 'file')) return Promise.resolve(unsent('The queue cannot keep a file.'));
     const key = isPlain(request) ? request.key : undefined;
     const waiting = this.#waiters.get(key);
     if (waiting) {
       this.flush();
       return waiting.promise;
     }
-    if (this.#closed) return Promise.resolve(refusal(CLOSED));
+    if (this.#closed) return Promise.resolve(unsent(CLOSED));
     const waiter = { id: request?.id, element };
     waiter.promise = new Promise((resolve) => { waiter.resolve = resolve; });
     const add = this.#adds.then(async () => {
@@ -581,7 +583,7 @@ export class ActionQueue {
     const added = (error) => {
       if (error) {
         this.#waiters.delete(key);
-        waiter.resolve(refusal(error));
+        waiter.resolve(unsent(error));
         return;
       }
       this.flush();
@@ -1041,7 +1043,10 @@ export class ActionQueue {
       if (!this.#list.includes(record)) await this.#store.remove(record.key).catch(() => {});
     }
     // The caller knows the id of its request. The queue has already checked its transport id.
-    if (waiter) waiter.resolve(Object.freeze({ ...receipt, id: waiter.id }));
+    if (waiter) {
+      const answer = Object.freeze({ ...receipt, id: waiter.id });
+      waiter.resolve(isLocalRefusal(receipt) ? markLocalRefusal(answer) : answer);
+    }
     this.#changed({ key: record.key, receipt });
     if (removal) await removal;
   }
@@ -1056,7 +1061,7 @@ export class ActionQueue {
   // possibly did the action, so the message is different.
   #expire(record) {
     this.#stuck.delete(record.key);
-    return this.#settle(record, refusal(record.tries ? TOO_OLD_AFTER_TRY : TOO_OLD));
+    return this.#settle(record, record.tries ? refusal(TOO_OLD_AFTER_TRY) : unsent(TOO_OLD));
   }
 
   // True if the queue can send now. If not, show the state after the flush, because the first action shows as sent in it.
