@@ -267,6 +267,7 @@
    "copy-status": true,
    "data-grid": false,
    "details": true,
+   "edit-type": true,
    "editor": false,
    "empty": false,
    "exit": true,

@@ -61,6 +61,7 @@ A security fix can refuse an input that the kit accepted before. It can come in 
 
 - **The revision token.** The binding key `revisions` is new for `editable-form`, `form-card` and `data-grid`. With it, an edit can have the key `base_revision`, and a request can have the map `base_revisions`. Compatible: a minor release can add a binding key, and a binding with no token gives the same request as in release 1.5.0. The offline queue keeps a request with a token in record version `3`. A kit of release 1.5.0 does not read that version. It shows such a record as unreadable and does not send it.
 - **The update of mounted values.** `element.update(values, sequence)` is new for `editable-form`, `form-card` and `data-grid`, with the parts `base-choices`, `base-keep` and `base-use` ([catalog rules](../catalog/README.md#updates-of-a-mounted-form)). `updateValues(values, sequence)` is new for a surface and for an element of `mount()` with bound values, and it is experimental, as the bound values are. Compatible: a page that never calls them gets the same view and the same requests as in release 1.5.0.
+- **The typed edits of a grid.** The binding keys `typed` and `editor` are new for `data-grid`, with the part `edit-type` ([grid rules](../src/components/data-grid.md#typed-edits)). An edit of a grid cell has the new key `row`. Compatible: a minor release can add a binding key, and a grid with no `typed` gives the same view and the same request as in release 1.5.0. The offline queue keeps such an edit in record version `3`.
 
 ## Release 1.5.0
 

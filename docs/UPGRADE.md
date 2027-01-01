@@ -16,7 +16,11 @@ Do not go back to release 1.5.0 while an action with a token waits in the offlin
 
 If your page gives a new fill for each changed value, a person loses the started edits. Call `element.update(values, sequence)` of the form, the form card or the data grid in place of the new fill, with a sequence number that increases. Show each error of the returned list to your developers, because an update with an error changes nothing. [Updates of a mounted form](../catalog/README.md#updates-of-a-mounted-form) gives the rules. For a bound value, call `updateValues(values, sequence)` of the surface.
 
-### 3. Check the list of files of your service worker
+### 3. Record the type of an edit in a data grid (optional)
+
+Give `typed` and `editor` in the action binding of a data grid. Each request then has the list `edits`. Change the API first, so that it accepts an edit with the key `row`. [Typed edits](../src/components/data-grid.md#typed-edits) gives the rules.
+
+### 4. Check the list of files of your service worker
 
 If your service worker lists the kit files, add `src/update-order.js` and `src/components/mounted-update.js`.
 

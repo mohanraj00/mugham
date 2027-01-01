@@ -494,22 +494,28 @@ export class FieldElement extends MuElement {
 
   #typeGroup(id) {
     const reason = el('span', { id: id + '-reason', class: 'error', part: 'reason' });
-    const radios = TYPES.map(([value, label, meaning]) => {
-      const radio = el('input', { type: 'radio', id: `${id}-${value}`, name: id + '-type', 'aria-describedby': `${id}-${value}-meaning` });
-      radio.value = value;
-      radio.addEventListener('change', () => {
-        this.#editedAt = new Date().toISOString();
-        this.#mark(false);
-        this.dispatchEvent(new CustomEvent('mu-edit', { bubbles: true, composed: true, detail: { field: 'type', value } }));
-      });
-      return el('div', { class: 'option' }, radio, el('label', { for: radio.id }, t(label)),
-        el('span', { id: `${id}-${value}-meaning`, class: 'hint' }, t(meaning)));
-    });
-    const group = el('fieldset', { part: 'edit-type' }, el('legend', {}, t('form.edit_type')), ...radios, reason);
-    group.hidden = true;
+    const group = editTypeGroup(id, (value) => {
+      this.#editedAt = new Date().toISOString();
+      this.#mark(false);
+      this.dispatchEvent(new CustomEvent('mu-edit', { bubbles: true, composed: true, detail: { field: 'type', value } }));
+    }, reason);
     this.#reason = reason;
     return group;
   }
+}
+
+// The group with the three edit types. changed(type) runs after each selection of the person. line gives more nodes of the group.
+export function editTypeGroup(id, changed, ...line) {
+  const radios = TYPES.map(([value, label, meaning]) => {
+    const radio = el('input', { type: 'radio', id: `${id}-${value}`, name: id + '-type', 'aria-describedby': `${id}-${value}-meaning` });
+    radio.value = value;
+    radio.addEventListener('change', () => changed(value));
+    return el('div', { class: 'option' }, radio, el('label', { for: radio.id }, t(label)),
+      el('span', { id: `${id}-${value}-meaning`, class: 'hint' }, t(meaning)));
+  });
+  const group = el('fieldset', { part: 'edit-type' }, el('legend', {}, t('form.edit_type')), ...radios, ...line);
+  group.hidden = true;
+  return group;
 }
 
 // The explanation of a question, as text. In a compact field, a long one starts closed. The element with the id always holds

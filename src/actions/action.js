@@ -255,7 +255,7 @@ export const BINDING_KEYS = Object.freeze({
   'editable-form': Object.freeze([...ACTION_KEYS, 'title', 'icon', 'display', 'editable', 'time_zones', 'typed', 'editor', 'quantities', 'unknown', 'groups', 'saved', 'revisions']),
   'form-card': Object.freeze([...ACTION_KEYS, 'title', 'editable', 'typed', 'editor', 'quantities', 'unknown', 'revisions']),
   upload: Object.freeze(['tool', 'arguments', 'label', 'accept', 'max_size', 'max_files']),
-  'data-grid': Object.freeze(['tool', 'arguments', 'title', 'rows', 'columns', 'revisions']),
+  'data-grid': Object.freeze(['tool', 'arguments', 'title', 'rows', 'columns', 'revisions', 'typed', 'editor']),
 });
 
 export function bindingErrors(binding) {
@@ -405,6 +405,15 @@ function editsOf(edits, binding, values) {
       const group = groupEditOf(edit, binding, values);
       if (!group) return null;
       result.push(group);
+      continue;
+    }
+    if (Object.hasOwn(edit, 'row')) {
+      // The edit of a grid cell. The grid binds its one value as typed, and the shared check compares the cell with the request.
+      if (!binding.typed.includes('value') || Object.hasOwn(edit, 'new_value') || Object.hasOwn(edit, 'actor')) return null;
+      const { base_revision: token, field, row, type, old_value: old, time, ...rest } = edit;
+      if (Object.keys(rest).length) return null;
+      result.push(Object.freeze({ field, row, type, old_value: old, new_value: values.value, actor: binding.editor, time,
+        ...(Object.hasOwn(edit, 'base_revision') ? { base_revision: token } : {}) }));
       continue;
     }
     if (!Object.keys(edit).every((key) => ['field', 'type', 'old_value', 'time', 'base_revision'].includes(key))) return null;

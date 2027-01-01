@@ -5,6 +5,7 @@
 // source that the page bound in code. Such a grid is read-only (mohanraj00/mugham#278).
 import { t, valueText } from '../locale.js';
 import { MuElement } from '../primitives/base.js';
+import { editTypeGroup } from '../primitives/fields.js';
 import { ActionState, BINDING_KEYS } from '../actions/action.js';
 import { isRevision } from '../offline/queue.js';
 import { beginFieldObservation, beginUIObservation } from '../observation.js';
@@ -97,8 +98,17 @@ function policyErrors(binding) {
     && Object.entries(cells).every(([column, token]) => Object.hasOwn(binding.columns, column) && isRevision(token))))) {
     errors.push('revisions must map editable row keys and column keys to a text of 1 to 128 characters');
   }
+  // Only the application makes a column typed. The action path checks the editor.
+  const typed = binding.typed ?? [];
+  if (!Array.isArray(typed) || new Set(typed).size !== typed.length
+    || !typed.every((key) => typeof key === 'string' && (!columns || Object.hasOwn(binding.columns, key)))) {
+    errors.push('typed must list editable column keys, each one time');
+  }
   return errors;
 }
+
+// The edit type that the person selected in an open editor, or null.
+const editedType = ({ types }) => types?.querySelector('input:checked')?.value ?? null;
 
 // A frozen copy with no prototype, so a key such as constructor is not in the map.
 const frozenMap = (entries) => Object.freeze(Object.assign(Object.create(null), Object.fromEntries(entries)));
@@ -172,6 +182,17 @@ export class MuDataGrid extends MuElement {
     p { margin: 0; overflow-wrap: anywhere; }
     /* With no choices, the grid has the height of a grid that never got an update. */
     .choices:empty { display: none; }
+    fieldset {
+      margin: var(--mu-space-1) 0 0; padding: var(--mu-space-2); border: 1px solid var(--mu-color-border); border-radius: var(--mu-radius-1);
+      display: flex; flex-direction: column; gap: var(--mu-space-1); text-align: start; white-space: normal;
+    }
+    fieldset[hidden] { display: none; }
+    legend, .hint { font: var(--mu-type-caption); }
+    .hint { color: var(--mu-color-text-muted); }
+    .option { display: flex; flex-wrap: wrap; align-items: center; min-height: var(--mu-size-control); }
+    .option input { margin: 0; inline-size: 1.25rem; block-size: 1.25rem; cursor: pointer; }
+    .option label { display: inline-flex; align-items: center; min-height: var(--mu-size-control); min-width: var(--mu-size-control);
+      padding-inline: var(--mu-space-2); cursor: pointer; }
     .title { font-weight: var(--mu-type-weight-strong); }
     .status { font: var(--mu-type-caption); min-height: 1.5em; }
     .status.done { color: var(--mu-color-success); border-inline-start: 2px solid currentColor; padding-inline-start: var(--mu-space-2); }
@@ -191,7 +212,8 @@ export class MuDataGrid extends MuElement {
     [part="follow-up"] { font: inherit; min-height: var(--mu-size-control); min-width: var(--mu-size-control); }
     [part="follow-up"][aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
     @media (forced-colors: active) {
-      .scroll, th, td, .editor { border-color: CanvasText; }
+      .scroll, th, td, .editor, fieldset { border-color: CanvasText; }
+      .hint { color: CanvasText; }
       thead th, thead td { color: CanvasText; }
       th, td { background: Canvas; }
       td[aria-readonly="true"], td[data-state="error"] .marker, .status.done, .status.error, .muted { color: CanvasText; }
@@ -260,19 +282,20 @@ export class MuDataGrid extends MuElement {
   }
 
   // The application binds the tool, its fixed arguments, and the rows and the columns that a person can edit.
-  // Each request also sends row, column and value. The grid has no label, no confirm step and no typed edit,
-  // so the binding has no other key.
+  // Each request also sends row, column and value. The grid has no label and no confirm step, so the
+  // binding has no other key.
   set action(binding) {
     let errors = ['the action must be an object'];
     let policy = null;
     if (binding === null) errors = this.#action.bind(null);
     else if (isObject(binding)) {
       errors = Object.keys(binding).every((key) => KEYS.includes(key))
-        ? policyErrors(binding) : ['a data grid accepts only tool, arguments, title, rows, columns and revisions'];
+        ? policyErrors(binding) : ['a data grid accepts only tool, arguments, title, rows, columns, revisions, typed and editor'];
       // The policy is valid before the action changes, so a refused binding changes nothing.
-      if (!errors.length) errors = this.#action.bind({ tool: binding.tool, arguments: binding.arguments, editable: SENT });
+      if (!errors.length) errors = this.#action.bind({ tool: binding.tool, arguments: binding.arguments, editable: SENT,
+        ...(binding.typed?.length ? { typed: ['value'] } : {}), ...(binding.editor === undefined ? {} : { editor: binding.editor }) });
       if (!errors.length) {
-        policy = Object.freeze({ title: binding.title, rows: frozenMap(Object.entries(binding.rows)),
+        policy = Object.freeze({ title: binding.title, typed: Object.freeze([...(binding.typed ?? [])]), rows: frozenMap(Object.entries(binding.rows)),
           columns: frozenMap(Object.entries(binding.columns).map(([key, column]) => [key, Object.freeze({ label: column.label,
             type: column.type, choices: Object.freeze([...(column.choices ?? [])]) })])),
           revisions: frozenMap(Object.entries(binding.revisions ?? {}).map(([row, cells]) => [row, frozenMap(Object.entries(cells))])) });
@@ -345,6 +368,7 @@ export class MuDataGrid extends MuElement {
     if (!sent || !key || key !== this.#action.key || !this.#action.cancel()) return false;
     const observation = beginUIObservation(this, 'action');
     this.#sent = null;
+    this.#settleOld(sent, false);
     if (this.#changes.get(sent.id) === sent) {
       // The sent edit stays Changed until a person saves it again.
       sent.state = 'changed';
@@ -400,6 +424,7 @@ export class MuDataGrid extends MuElement {
       change.state = 'error';
       change.reason = refusal;
     }
+    this.#settleOld(change, ok);
     // A newer change with the value that is now confirmed needs no request.
     const newer = this.#changes.get(change.id);
     if (cell && newer && newer !== change && !this.#next.has(change.id) && newer.value === this.#base(cell)) {
@@ -529,7 +554,8 @@ export class MuDataGrid extends MuElement {
     // New data keeps the focus on the same cell, and an open editor keeps its text.
     const active = this.shadowRoot.activeElement;
     const keep = active && this.#current && this.#scroll?.contains(active)
-      ? { ...this.#current, draft: this.#editing ? this.#editing.input.value : undefined, start: this.#editing?.start } : null;
+      ? { ...this.#current, draft: this.#editing ? this.#editing.input.value : undefined, edit: this.#editing && { start: this.#editing.start, old: this.#editing.old, type: editedType(this.#editing), time: this.#editing.time },
+        onType: Boolean(this.#editing?.types?.contains(active)) } : null;
     const heldExit = this.#pending?.exits.contains(active) ? active.getAttribute('part') : null;
     this.#editing = null;
     const json = JSON.stringify(data);
@@ -642,7 +668,9 @@ export class MuDataGrid extends MuElement {
     table.addEventListener('focusin', (event) => this.#focused(event));
     table.addEventListener('focusout', (event) => {
       // The focus left the editor, for example with Tab or a click. A valid value is saved.
-      if (this.#editing && event.target === this.#editing.input) this.#commit(false);
+      const { input, types } = this.#editing ?? {};
+      const inside = (node) => Boolean(node) && (node === input || Boolean(types?.contains(node)));
+      if (input && inside(event.target) && !inside(event.relatedTarget)) this.#commit(false);
     });
     table.addEventListener('mousedown', (event) => {
       const cell = this.#cellOf(event.target);
@@ -727,7 +755,10 @@ export class MuDataGrid extends MuElement {
   #restore(keep) {
     const cell = this.#find(keep.row, keep.column);
     if (!cell || !cell.td.isConnected) return;
-    if (keep.draft !== undefined && cell.editable) this.#open(cell, keep.draft, keep.start);
+    if (keep.draft !== undefined && cell.editable) {
+      this.#open(cell, keep.draft, keep.edit);
+      if (keep.onType) this.#focusType();
+    }
     else cell.td.focus();
   }
 
@@ -866,11 +897,13 @@ export class MuDataGrid extends MuElement {
       this.#setBase(cell, value);
       if (editing) {
         editing.start = token;
+        editing.old = value;
         if (!typing && !same) this.#fillEditor(editing.input, value);
       }
     } else if (same) {
       if (change) change.start = token;
       if (editing) editing.start = token;
+      this.#setOld(id, value);
       seen = this.#next.delete(id);
     } else {
       seen = this.#next.get(id) !== value;
@@ -908,7 +941,7 @@ export class MuDataGrid extends MuElement {
     if (!cell || !this.#next.has(cell.id) || this.#sent?.id === cell.id) return;
     const change = this.#changes.get(cell.id);
     this.#setBase(cell, this.#next.get(cell.id));
-    if (keep && change) Object.assign(change, { start: this.#revision(cell), state: 'changed', canceled: false });
+    if (keep && change) Object.assign(change, { start: this.#revision(cell), old: this.#base(cell), state: 'changed', canceled: false });
     else this.#changes.delete(cell.id);
     this.#say('');
     this.#focus(cell);
@@ -946,6 +979,7 @@ export class MuDataGrid extends MuElement {
     const change = this.#changes.get(cell.id);
     const input = this.#editing?.cell === cell ? this.#editing.input : null;
     const draft = input ? parse(cell.column, input.value) : null;
+    if (input && this.#editing.types) this.#showType(draft);
     cell.td.dataset.state = change ? change.state : 'default';
     const saved = change?.state === 'error' ? 'refused'
       : change === this.#sent && this.#action.wait === 'stalled' ? 'stalled' : change?.state ?? 'base';
@@ -960,8 +994,9 @@ export class MuDataGrid extends MuElement {
     const base = changed === undefined ? [] : [t('field.state_base_changed'), ' ', t('field.state_now', { value: baseText })];
     if (this.#choicesHost) this.#showChoices(cell, next && this.#sent?.id !== cell.id ? baseText : null);
     const reason = state === 'stalled' ? t('action.no_receipt') : state === 'invalid' ? draft.reason : state === 'refused' ? change.reason : '';
-    this.#describe(cell, state, [marker, reason, ...base]);
-    const markers = [marker ? el('span', { class: 'marker', part: 'changed' }, marker) : null,
+    const choose = !input && state === 'changed' && change && this.#untyped(change) ? t('form.choose_type') : '';
+    this.#describe(cell, state, [marker, reason, choose, ...base]);
+    const markers = [marker ? el('span', { class: 'marker', part: 'changed' }, ...[marker, choose && '. ', choose].filter(Boolean)) : null,
       base.length ? el('span', { class: 'marker', part: 'base-changed' }, ...base) : null].filter(Boolean);
     if (input) {
       // Preserve the focused editor when a page mark or wait changes.
@@ -971,6 +1006,16 @@ export class MuDataGrid extends MuElement {
       if (state === 'invalid') input.setAttribute('aria-invalid', 'true');
     } else cell.td.replaceChildren(el('span', { part: 'value' }, this.#text(cell)), ...markers);
     observation?.(state);
+  }
+
+  // The group shows while the draft needs a type. The old value removes the type.
+  #showType(draft) {
+    const { types, input } = this.#editing;
+    const open = draft.reason === undefined && this.#needsType(this.#editing, draft.value);
+    if (!open && draft.reason === undefined) for (const radio of types.querySelectorAll('input')) radio.checked = false;
+    if (types.hidden !== open) return;
+    if (!open && types.contains(this.shadowRoot.activeElement)) input.focus();
+    types.hidden = !open;
   }
 
   #describe(cell, state, texts) {
@@ -1055,6 +1100,11 @@ export class MuDataGrid extends MuElement {
       this.#editorKey(event);
       return;
     }
+    // The browser moves and selects in the edit type group. Enter and Escape do as they do in the input.
+    if (this.#editing?.types?.contains(event.target)) {
+      if (event.key === 'Enter' || event.key === 'Escape') this.#editorKey(event);
+      return;
+    }
     const cell = this.#cellOf(event.target);
     if (!cell || event.target !== cell.td) return;
     const row = this.#rows.indexOf(cell.row);
@@ -1109,13 +1159,14 @@ export class MuDataGrid extends MuElement {
       const index = choices.indexOf(parse(cell.column, input.value).value);
       const step = event.key === 'ArrowDown' ? 1 : -1;
       input.value = choices[index < 0 ? (step > 0 ? 0 : choices.length - 1) : (index + step + choices.length) % choices.length];
+      this.#edited();
       this.#paint(cell);
     }
   }
 
   // The token of an edit is the token that the cell had when the person opened the editor. A render gives the start of
   // an editor that stays open.
-  #open(cell, text, start = this.#changes.get(cell.id)?.start ?? this.#revision(cell)) {
+  #open(cell, text, edit = this.#startOf(cell)) {
     if (this.#editing || cell.column.followUp) return;
     if (!cell.editable) {
       const observation = beginUIObservation(this, 'interaction');
@@ -1127,22 +1178,88 @@ export class MuDataGrid extends MuElement {
       'aria-label': `${cell.row.label}, ${cell.column.label}`, 'aria-describedby': 'status' });
     input.maxLength = MAX_INPUT;
     input.value = text ?? String(this.#shown(cell));
-    this.#editing = { cell, input, start };
-    cell.td.replaceChildren(input);
-    input.addEventListener('input', () => this.#paint(cell));
+    const types = this.#policy?.typed.includes(cell.column.key) ? this.#typeGroup() : null;
+    this.#editing = { cell, input, types, ...edit };
+    cell.td.replaceChildren(...[input, types].filter(Boolean));
+    const chosen = types?.querySelector(`input[value="${edit.type}"]`);
+    if (chosen) chosen.checked = true;
+    input.addEventListener('input', () => {
+      this.#edited();
+      this.#paint(cell);
+    });
     this.#paint(cell);
     this.#say(cell.column.type === 'choice' ? t('grid.choices', { choices: between(cell.column.choices, t('common.separator')) }) : '');
     input.focus();
     if (text === undefined) input.select();
   }
 
+  // The start of an edit: the token and the value that the person sees now, with the type and the time of an edit that stays.
+  #startOf(cell) {
+    const change = this.#changes.get(cell.id);
+    if (change && change !== this.#sent) return { start: change.start, old: change.old, type: change.edit, time: change.time };
+    return { start: change?.start ?? this.#revision(cell), old: change ? change.value : this.#base(cell), type: change?.edit ?? null, time: change?.time ?? null };
+  }
+
+  #edited() {
+    if (this.#editing) this.#editing.time = new Date().toISOString();
+  }
+
+  #typeGroup() {
+    const group = editTypeGroup('edit-type', () => {
+      this.#edited();
+      this.#say('');
+    });
+    group.setAttribute('aria-describedby', 'status');
+    // A press between the radios keeps the focus in the editor.
+    group.addEventListener('mousedown', (event) => { if (event.target.localName !== 'input') event.preventDefault(); });
+    return group;
+  }
+
+  #focusType() {
+    const { types } = this.#editing;
+    (types.querySelector('input:checked') ?? types.querySelector('input')).focus();
+  }
+
+  // True if a save of this value is an edit that needs a type.
+  #needsType({ cell, old }, value) {
+    if (!this.#policy?.typed.includes(cell.column.key)) return false;
+    if (this.#next.has(cell.id)) return value !== this.#next.get(cell.id);
+    const sent = this.#sent?.id === cell.id ? this.#sent : null;
+    if (sent) return !(this.#changes.get(cell.id) === sent && value === sent.value);
+    return value !== old && value !== this.#base(cell);
+  }
+
+  // The edits and the open editor of a cell start from this value.
+  #setOld(id, value) {
+    const change = this.#changes.get(id);
+    if (change && change !== this.#sent) change.old = value;
+    if (this.#editing?.cell.id === id) this.#editing.old = value;
+  }
+
+  // A newer edit of the cell started from the value of a request. The receipt tells which value the cell has.
+  #settleOld(sent, ok) {
+    const cell = this.#find(sent.row, sent.column);
+    const edit = this.#changes.get(sent.id) ?? (cell && this.#editing?.cell === cell ? this.#editing : null);
+    if (!cell || !edit || edit === sent) return;
+    if (ok) this.#setOld(sent.id, sent.value);
+    else if (edit.old === sent.value && edit.value !== this.#base(cell)) this.#setOld(sent.id, this.#base(cell));
+  }
+
   // Saves the value of the editor. With stay, a value that is not valid keeps the editor open and shows the
   // reason. Without stay, the focus left the editor: a value that is not valid is not saved.
   #commit(stay) {
-    const { cell, input, start } = this.#editing;
+    const editing = this.#editing;
+    const { cell, input } = editing;
     const observation = beginUIObservation(this, 'validation');
     const result = parse(cell.column, input.value);
-    observation?.(result.reason === undefined ? 'valid' : 'invalid');
+    const untyped = result.reason === undefined && this.#needsType(editing, result.value) && !editedType(editing);
+    observation?.(result.reason === undefined && !untyped ? 'valid' : 'invalid');
+    if (untyped && stay) {
+      this.#paint(cell);
+      this.#say(t('form.choose_type'), 'error');
+      this.#focusType();
+      return;
+    }
     if (result.reason !== undefined && stay) {
       this.#paint(cell);
       this.#say(result.reason, 'error');
@@ -1156,8 +1273,9 @@ export class MuDataGrid extends MuElement {
       return;
     }
     this.#say('');
-    this.#save(cell, result.value, start);
+    this.#save(editing, result.value);
     this.#paint(cell);
+    if (untyped) this.#say([`${cell.row.label}, ${cell.column.label}. `, t('form.choose_type')]);
     if (stay) cell.td.focus();
     this.#flush();
     this.#sync();
@@ -1170,7 +1288,9 @@ export class MuDataGrid extends MuElement {
     return token === undefined ? {} : { [column]: token };
   }
 
-  #save(cell, value, start) {
+  #save(editing, value) {
+    const { cell, start, old, time } = editing;
+    const type = this.#needsType(editing, value) ? editedType(editing) : null;
     const change = this.#changes.get(cell.id);
     const base = this.#base(cell);
     const next = this.#next.get(cell.id);
@@ -1181,15 +1301,19 @@ export class MuDataGrid extends MuElement {
       return;
     }
     // A save of the same value sends the change again after a rejection or a cancel.
-    if (value === (change ? change.value : base) && change?.state !== 'error' && !change?.canceled) return;
+    if (value === (change ? change.value : base) && change?.state !== 'error' && !change?.canceled && (type === null || change?.edit === type)) return;
     // A change back to the confirmed value needs no request. But while a request of this cell is pending,
     // its receipt can confirm a different value. Then the change stays until that receipt comes back.
-    if (value === base && next === undefined && this.#sent?.id !== cell.id) {
+    if ((value === base || (this.#policy?.typed.includes(cell.column.key) && value === old)) && next === undefined && this.#sent?.id !== cell.id) {
       this.#changes.delete(cell.id);
       this.#baseChanges.delete(cell.id);
       return;
     }
-    this.#changes.set(cell.id, { id: cell.id, row: cell.row.key, column: cell.column.key, type: cell.column.type, value, start, state: 'changed' });
+    this.#changes.set(cell.id, { id: cell.id, row: cell.row.key, column: cell.column.key, type: cell.column.type, value, start, old, edit: type, time, state: 'changed' });
+  }
+
+  #untyped(change) {
+    return Boolean(this.#policy?.typed.includes(change.column)) && !change.edit;
   }
 
   // Sends the oldest change that has no request. One request is pending at a time.
@@ -1198,7 +1322,7 @@ export class MuDataGrid extends MuElement {
     // A view that is not current can hold the tool (docs/contracts/freshness.md). The changes stay, and no request goes out.
     const held = this.#action.tool ? heldReason(this, this.#action.tool) : null;
     if (held !== null) {
-      const waiting = [...this.#changes.values()].filter((change) => change.state === 'changed' && !change.canceled && !this.#next.has(change.id));
+      const waiting = [...this.#changes.values()].filter((change) => change.state === 'changed' && !change.canceled && !this.#next.has(change.id) && !this.#untyped(change));
       if (waiting.length) this.#say(t('freshness.not_permitted', { reason: held }));
       // Each change gives one record, also when the view stays not current for a long time.
       for (const change of waiting) {
@@ -1210,8 +1334,13 @@ export class MuDataGrid extends MuElement {
     }
     for (const change of this.#changes.values()) {
       // A change below a new base value waits for the choice of the person.
-      if (change.state !== 'changed' || change.canceled || this.#next.has(change.id)) continue;
-      const request = this.#action.start({ row: change.row, column: change.column, value: change.value }, false, undefined, 'grid', change.start);
+      // A change of a typed column with no type waits for the type.
+      if (change.state !== 'changed' || change.canceled || this.#next.has(change.id) || this.#untyped(change)) continue;
+      const { row, column, value, start } = change;
+      const typed = this.#policy.typed.includes(column);
+      const edits = !this.#policy.typed.length ? undefined : !typed ? [] : [{ field: column, row, type: change.edit, old_value: change.old,
+        time: change.time ?? new Date().toISOString(), ...(Object.hasOwn(start, column) ? { base_revision: start[column] } : {}) }];
+      const request = this.#action.start({ row, column, value }, false, edits, 'grid', typed ? {} : start);
       if (!request) return;
       change.state = 'pending';
       this.#sent = change;

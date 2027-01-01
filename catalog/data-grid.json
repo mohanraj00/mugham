@@ -15,6 +15,7 @@
     {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
     {"name": "data-grid", "description": "Group that contains the grid.", "guardrail": false},
     {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
+    {"name": "edit-type", "description": "Choices for the type of edit.", "guardrail": true},
     {"name": "editor", "description": "Input for an editable cell.", "guardrail": false},
     {"name": "empty", "description": "Message that shows when there are no items.", "guardrail": false},
     {"name": "exit", "description": "Controls for a pending edit.", "guardrail": true},
