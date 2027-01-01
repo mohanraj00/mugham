@@ -1802,12 +1802,26 @@ const cardStatus = (node) => node.shadowRoot.querySelector('[part="status"]').te
     submit();
     check(`revision, ${kind}: the old value ends the edit`, sent.length === 5 && shown() === '[[],{"note":"note-r5"}]', shown());
     done();
+    // After a good receipt, the received value is the old value of the next edit, also for a field with an edit type.
+    node.fill = structuredClone(node.fill);
+    node.action = binding('loan-r9', 'note-r6');
+    change('due_date', 'B');
+    submit();
+    done();
+    begin('due_date', 'C');
+    begin('due_date', 'B');
+    end('due_date');
+    node.action = binding('loan-r10', 'note-r6');
+    change('due_date', 'D');
+    submit();
+    check(`revision, ${kind}: the received value of a typed field ends the edit`, sent.length === 7 && shown() === '[["loan-r10"],null]', shown());
+    done();
     node.fill = structuredClone(node.fill);
     node.action = binding();
     change('note', 'E');
     submit();
-    check(`revision, ${kind}: a binding with no token gives a request with no new key`, sent.length === 6
-      && Object.keys(sent[5]).join() === 'id,key,tool,arguments,edits', Object.keys(sent.at(-1)).join());
+    check(`revision, ${kind}: a binding with no token gives a request with no new key`, sent.length === 8
+      && Object.keys(sent[7]).join() === 'id,key,tool,arguments,edits', Object.keys(sent.at(-1)).join());
     node.remove();
   }
   const bad = item('note');

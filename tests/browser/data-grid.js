@@ -275,6 +275,17 @@ async function browserChecks() {
   answer(tokens, true);
   edit(tokens, 'rent', 'jan', '970');
   check('revision: the next edit has the token of the new binding', tokens.requests.length === 5 && tokenOf() === '{"jan":"r-8"}', tokenOf());
+  answer(tokens, true);
+  at(tokens, 'rent', 'jan').focus();
+  press(tokens, 'Enter');
+  editor(tokens).value = '980';
+  tokens.action = revised('r-9');
+  tokens.fill = budget(975);
+  await tick();
+  check('revision: a new fill keeps the text of an open editor', editor(tokens)?.value === '980', editor(tokens)?.value);
+  press(tokens, 'Enter');
+  check('revision: that edit keeps the token from its start, not the token of the new value', tokens.requests.length === 6
+    && tokenOf() === '{"jan":"r-8"}', tokenOf());
   tokens.remove();
   const plain = mount(budget());
   edit(plain, 'rent', 'jan', '950');

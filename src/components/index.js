@@ -2082,10 +2082,10 @@ export class MuEditableForm extends ActionElement {
     }, edits, revisions);
   }
 
-  // The token of an edit is the token that the field had at its first change. The old value ends the edit.
+  // The token of an edit is the token that the field had at its first change. The value of the fill or of the last good
+  // receipt ends the edit.
   #markStart(field) {
-    const old = field.data.typed ? field.initial : field.baseValue;
-    if (sameFieldValue(old, field.node.value)) field.start = null;
+    if (sameFieldValue(field.baseValue, field.node.value)) field.start = null;
     else field.start ??= this.#revision(field);
   }
 
