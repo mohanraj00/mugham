@@ -93,6 +93,8 @@ If a snapshot gives a new fill for the same action component and the binding is 
 
 If a refused snapshot replaces a completed action button, the thread keeps its result. The result returns with the button when a valid fill has the same message position and application binding.
 
+If the offline queue stopped an action, the thread keeps its confirm step for the next element at the same message position with the same `tool`. This also applies with a new binding and after a refused snapshot ([A result that changed](../../docs/contracts/offline-queue.md#a-result-that-changed)).
+
 ## Questions
 
 A component part with an `editable-form` that has `question: true` shows one question ([One question](../../catalog/README.md#one-question)). The application selects the next question and pushes it as a new message.
