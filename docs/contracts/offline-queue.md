@@ -73,7 +73,7 @@ To know which result the person saw, bind its id and its revision as arguments o
 
 **A stopped action.** The queue sends the action no more and continues with the next action:
 
-- If the page shows the element of the action, the element shows `Stopped: <reason>`, and the record leaves the queue. The action can start again only after a confirm step, also if its binding has none. A cell of a `data-grid` keeps its changed value, and the person must save it again. The new action has a new key.
+- If the page shows the element of the action, the element shows `Stopped: <reason>`, and the record leaves the queue. The action can start again only after a confirm step, also if its binding has none. A `data-grid` has no confirm step: the cell keeps its changed value as not done, and the person must save it again. The new action has a new key.
 - If the page has no element for the action, the action stays in the queue as `stopped` until a person dismisses it. The queue offers no retry. The person opens the result again and starts a new action there.
 - The promise of `perform` gives a receipt with `ok: false`, `stopped: true` and the reason as its message. The queue made this receipt. It is not an answer of the service.
 

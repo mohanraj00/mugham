@@ -1952,3 +1952,270 @@ for (const [name, value, old] of TYPED_SENDS) {
     after.close();
   });
 }
+
+// A result that changed (#354, part 2). The cases are the table of "A result that changed" in
+// docs/contracts/offline-queue.md: a library sends a saved cost plan to a club. The service keeps the outcome of each
+// key, and it can close a key that had no effect.
+function library({ revision = 3 } = {}) {
+  const service = { revision, outcomes: new Map(), done: [], asked: [], down: false };
+  service.receive = (value, { lose = false } = {}) => {
+    service.done.push(value.key);
+    service.outcomes.set(value.key, { ok: true, reference: 'S-1' });
+    if (lose) throw new Error('the connection is lost');
+    return service.outcomes.get(value.key);
+  };
+  // The send function of the page, with the four steps of the contract.
+  service.answer = async (value) => {
+    service.asked.push(value.key);
+    if (service.down) return { outcome: 'unknown', reason: 'The library does not answer.' };
+    const outcome = service.outcomes.get(value.key);
+    if (outcome === 'work') return { outcome: 'unknown', reason: 'The library still works on this action.' };
+    if (outcome) return outcome;
+    if (value.arguments.revision !== service.revision) return { outcome: 'stopped', reason: 'The fee schedule changed on 2 May.' };
+    return service.receive(value, { lose: service.lose });
+  };
+  return service;
+}
+const sendPlan = () => request('T-01', { tool: 'plan.send', arguments: { plan: 'P-7', revision: 3 } });
+const states = (queue) => queue.entries.map((entry) => [entry.state, entry.message]);
+const stored = async (net) => (await net.store.all()).map((record) => [record.state, record.message]);
+
+test('an action that succeeded before the change, with a lost receipt, is done and runs one time (#354)', async () => {
+  const service = library();
+  service.lose = true;
+  const net = device({ answer: service.answer });
+  const queue = await net.open();
+  const plan = sendPlan();
+  const promise = queue.perform(plan, element());
+  await until(() => queue.entries[0]?.state === 'stalled', 'the lost receipt');
+  service.revision = 4;
+  queue.retry(plan.key);
+  const receipt = await promise;
+  assert.deepEqual([receipt.ok, receipt.reference, receipt.key], [true, 'S-1', plan.key]);
+  assert.deepEqual(service.done, [plan.key]);
+  assert.deepEqual(queue.entries, []);
+  queue.close();
+});
+
+test('a refusal of an earlier try shows as that refusal after the change (#354)', async () => {
+  const service = library({ revision: 4 });
+  const net = device({ answer: service.answer });
+  const queue = await net.open();
+  const plan = sendPlan();
+  service.outcomes.set(plan.key, { ok: false, message: 'The club has no address.' });
+  const receipt = await queue.perform(plan, element());
+  assert.deepEqual([receipt.ok, receipt.message, Object.hasOwn(receipt, 'stopped')], [false, 'The club has no address.', false]);
+  queue.close();
+});
+
+test('an unknown outcome stays pending with its reason, and no cancel permits a new key (#354)', async () => {
+  const service = library({ revision: 4 });
+  const net = device({ answer: service.answer });
+  const queue = await net.open();
+  const plan = sendPlan();
+  const button = element('Send to the club');
+  const reason = 'The library still works on this action.';
+  service.outcomes.set(plan.key, 'work');
+  let receipt = 'none';
+  const promise = queue.perform(plan, button).then((value) => { receipt = value; });
+  await until(() => queue.entries[0]?.state === 'unresolved', 'the unknown outcome');
+  assert.deepEqual(states(queue), [['unresolved', reason]]);
+  assert.deepEqual(await stored(net), [['unresolved', reason]]);
+  assert.deepEqual(button.holds.at(-1), { key: plan.key, wait: 'unresolved', tries: 1, message: reason });
+  assert.equal(queue.cancel(plan.key), false);
+  assert.equal(queue.dismiss(plan.key), false);
+  net.go(false);
+  assert.deepEqual(states(queue), [['unresolved', reason]]);
+  assert.equal(queue.cancel(plan.key), false);
+  net.go(true);
+  await until(() => net.sent.length === 2, 'the next question');
+  assert.equal(receipt, 'none');
+  assert.deepEqual(button.canceled, []);
+  service.outcomes.set(plan.key, { ok: true, reference: 'S-2' });
+  await until(() => queue.entries[0]?.state === 'unresolved', 'the second answer');
+  assert.equal(queue.retry(plan.key), true);
+  await promise;
+  assert.deepEqual([receipt.ok, receipt.reference], [true, 'S-2']);
+  assert.deepEqual(new Set(service.asked), new Set([plan.key]));
+  assert.deepEqual(service.done, []);
+  queue.close();
+});
+
+test('an unresolved action keeps its reason after a try with no receipt and after a reload (#354)', async () => {
+  const service = library();
+  let fail = false;
+  const net = device({ answer: (value) => {
+    if (fail) throw new Error('no connection');
+    return service.answer(value);
+  } });
+  const queue = await net.open();
+  const plan = sendPlan();
+  service.down = true;
+  queue.perform(plan, element());
+  await until(() => queue.entries[0]?.state === 'unresolved', 'the unknown outcome');
+  fail = true;
+  queue.retry(plan.key);
+  await until(() => net.sent.length === 2, 'the try with no receipt');
+  await queue.flush();
+  assert.deepEqual(states(queue), [['unresolved', 'The library does not answer.']]);
+  queue.close();
+  net.online = false;
+  const next = await net.open();
+  assert.deepEqual(states(next), [['unresolved', 'The library does not answer.']]);
+  assert.equal(next.cancel(plan.key), false);
+  next.close();
+});
+
+test('a reload in the middle of a new try of an unresolved action does not lose its state (#354)', async () => {
+  let answer = () => ({ outcome: 'unknown', reason: 'Not known yet.' });
+  const net = device({ answer: () => answer() });
+  const queue = await net.open();
+  const plan = sendPlan();
+  queue.perform(plan, element());
+  await until(() => queue.entries[0]?.state === 'unresolved', 'the unknown outcome');
+  answer = () => new Promise(() => {});
+  queue.retry(plan.key);
+  await until(() => net.sent.length === 2, 'the second try');
+  assert.equal(queue.entries[0].state, 'sent');
+  assert.deepEqual(await stored(net), [['unresolved', 'Not known yet.']]);
+  queue.close();
+});
+
+test('a stopped action goes out no more, shows its reason and lets the next action go (#354)', async () => {
+  const service = library();
+  const net = device({ answer: service.answer });
+  net.online = false;
+  const queue = await net.open();
+  const old = sendPlan();
+  const fresh = request('T-01', { tool: 'plan.send', arguments: { plan: 'P-7', revision: 4 } });
+  const promises = [queue.perform(old, element()), queue.perform(fresh, element())];
+  await until(() => queue.entries.length === 2, 'two entries');
+  service.revision = 4;
+  net.go(true);
+  const [stopped, done] = await Promise.all(promises);
+  assert.deepEqual(stopped, { id: old.id, key: old.key, ok: false, stopped: true, message: 'The fee schedule changed on 2 May.' });
+  assert.equal(done.ok, true);
+  assert.deepEqual(service.done, [fresh.key]);
+  assert.deepEqual(queue.entries, []);
+  assert.deepEqual(await net.store.all(), []);
+  queue.close();
+});
+
+test('the same result goes out with its first key (#354)', async () => {
+  const service = library();
+  service.down = true;
+  const net = device({ answer: service.answer });
+  const queue = await net.open();
+  const plan = sendPlan();
+  const promise = queue.perform(plan, element());
+  await until(() => queue.entries[0]?.state === 'unresolved', 'the unknown outcome');
+  service.down = false;
+  queue.retry(plan.key);
+  assert.equal((await promise).ok, true);
+  assert.deepEqual(service.done, [plan.key]);
+  queue.close();
+});
+
+test('a stopped action with no element stays as stopped after a reload until a person dismisses it (#354)', async () => {
+  const service = library({ revision: 4 });
+  const net = device({ answer: service.answer });
+  const queue = await net.open();
+  const plan = sendPlan();
+  const receipt = await queue.perform(plan);
+  assert.deepEqual([receipt.ok, receipt.stopped], [false, true]);
+  await until(() => queue.entries.length === 1, 'the entry');
+  assert.deepEqual(states(queue), [['stopped', 'The fee schedule changed on 2 May.']]);
+  queue.close();
+  const next = await net.open();
+  await next.flush();
+  assert.deepEqual(states(next), [['stopped', 'The fee schedule changed on 2 May.']]);
+  assert.equal(net.sent.length, 1);
+  assert.equal(next.retry(plan.key), false);
+  assert.equal(next.cancel(plan.key), false);
+  const [row] = queueFill('Waiting actions', next.entries).data.actions;
+  assert.deepEqual([row.version, row.data.state, row.data.message], ['1.1.0', 'stopped', 'The fee schedule changed on 2 May.']);
+  assert.equal(next.dismiss(plan.key), true);
+  assert.deepEqual(next.entries, []);
+  await until(async () => (await net.store.all()).length === 0, 'the removal');
+  next.close();
+});
+
+test('the age limit does not refuse an unresolved action, and a clear removes it (#354)', async () => {
+  let time = Date.parse('2028-05-02T08:00:00.000Z');
+  const net = device({ now: () => time, maxAge: 1000, answer: () => ({ outcome: 'unknown', reason: 'Not known yet.' }) });
+  const queue = await net.open();
+  const plan = sendPlan();
+  const button = element();
+  const promise = queue.perform(plan, button);
+  await until(() => queue.entries[0]?.state === 'unresolved', 'the unknown outcome');
+  time += 5000;
+  await queue.flush();
+  assert.equal(net.sent.length, 2);
+  assert.deepEqual(states(queue), [['unresolved', 'Not known yet.']]);
+  assert.equal(await queue.clear(), 1);
+  assert.equal(await promise, null);
+  assert.deepEqual(button.canceled, [plan.key]);
+  assert.deepEqual(await net.store.all(), []);
+  queue.close();
+});
+
+test('an outcome object that breaks a rule is no receipt (#354)', async () => {
+  const wrong = [{ outcome: 'stopped' }, { outcome: 'stopped', reason: '' }, { outcome: 'stopped', reason: 'x'.repeat(201) },
+    { outcome: 'stopped', reason: 4 }, { outcome: 'sent', reason: 'A reason.' }, { outcome: 'stopped', reason: 'A reason.', key: 'k' },
+    { outcome: 'stopped', reason: 'A reason.', ok: 'no' }, [['outcome', 'stopped']]];
+  for (const value of wrong) {
+    const net = device({ answer: () => value });
+    const queue = await net.open();
+    queue.perform(sendPlan(), element());
+    await until(() => queue.entries[0]?.state === 'stalled', JSON.stringify(value));
+    queue.close();
+  }
+  const net = device({ answer: () => ({ ok: true, outcome: 'stopped', reason: 'A reason.' }) });
+  const queue = await net.open();
+  assert.equal((await queue.perform(sendPlan(), element())).ok, true);
+  queue.close();
+});
+
+test('a retention time removes an old stopped action and keeps an unresolved one (#354)', async () => {
+  let time = Date.parse('2028-05-02T08:00:00.000Z');
+  const answers = { one: { outcome: 'stopped', reason: 'It changed.' }, two: { outcome: 'unknown', reason: 'Not known yet.' } };
+  const net = device({ now: () => time, retention: 1000, answer: (value) => answers[value.arguments.tool_id] });
+  const queue = await net.open();
+  await queue.perform(request('one'));
+  queue.perform(request('two'), element());
+  await until(() => queue.entries.at(-1)?.state === 'unresolved', 'the two states');
+  assert.deepEqual(queue.entries.map((entry) => entry.state), ['stopped', 'unresolved']);
+  time += 5000;
+  await queue.flush();
+  assert.deepEqual(queue.entries.map((entry) => entry.state), ['unresolved']);
+  queue.close();
+});
+
+test('the element of a stopped action asks for a confirmation before a new key (#354)', async () => {
+  const service = library({ revision: 4 });
+  const net = device({ answer: service.answer });
+  const queue = await net.open();
+  const action = new ActionState();
+  assert.deepEqual(action.bind({ tool: 'plan.send', arguments: { plan: 'P-7', revision: 3 }, label: 'Send to the club' }), []);
+  const first = action.start();
+  const button = { action, hold: (update) => action.hold(update), cancel: () => action.cancel() };
+  assert.equal(action.receipt(await queue.perform(first, button)), true);
+  assert.deepEqual([action.state, action.stopped, action.message], ['error', true, 'The fee schedule changed on 2 May.']);
+  assert.equal(action.confirm.label, 'Send to the club');
+  assert.equal(action.start(), null);
+  const second = action.start({}, true);
+  assert.notEqual(second.key, first.key);
+  assert.equal(action.stopped, false);
+  assert.equal(action.confirm, null);
+  queue.close();
+});
+
+test('an unresolved element offers a retry with the same key and no cancel (#354)', () => {
+  const action = new ActionState();
+  action.bind({ tool: 'plan.send', label: 'Send to the club' });
+  const first = action.start();
+  assert.equal(action.hold({ key: first.key, wait: 'unresolved', tries: 1, message: 'Not known yet.' }), true);
+  assert.deepEqual([action.state, action.wait, action.message], ['pending', 'unresolved', 'Not known yet.']);
+  const again = action.retry();
+  assert.deepEqual([again.key, again.id === first.id, action.wait], [first.key, false, 'sent']);
+});
