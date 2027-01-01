@@ -29,5 +29,8 @@ const results = [...elements.cases, ...receipts.cases.map(button)].map((item) =>
 // The cases leave no element. The shared runner checks this button.
 const target = document.createElement('mu-button');
 target.fill = { component: 'button', version: '1.0.0', data: { label: 'Keyboard target' } };
+let presses = 0;
+target.addEventListener('mu-press', () => { presses += 1; });
 document.getElementById('keyboard').append(target);
+window.muPresses = () => presses;
 window.muChecks = { mode: new URLSearchParams(location.search).get('mode') || 'light', results };

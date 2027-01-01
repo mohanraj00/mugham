@@ -59,7 +59,7 @@ function uploadFile(name) {
   }
   return join(uploadFolder, name);
 }
-const SERVED = ['src', 'catalog', 'examples', join('tests', 'browser')];
+const SERVED = ['src', 'catalog', 'examples', join('tests', 'browser'), 'conformance'];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const MODES = {
   light: [{ name: 'prefers-color-scheme', value: 'light' }],
