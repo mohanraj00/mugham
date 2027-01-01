@@ -17,6 +17,8 @@ The queue can keep records in IndexedDB, the browser's local database, so a relo
 Valid request saved -> queued (Pending) -> sent (Pending)
                                           |-> no receipt -> stalled online or queued offline (Pending)
                                           |                 retry keeps the key and starts a new try
+                                          |-> outcome unknown -> unresolved (Pending), Retry asks again
+                                          |-> stopped by the send function -> Stopped, with no send
                                           |-> success receipt -> remove entry, action control shows Done
                                           +-> refusal receipt -> Not done
 Queued or stalled -> Cancel removes the record if storage removal succeeds
@@ -25,7 +27,7 @@ Not done -> rejected if no attached control can show the refusal -> Dismiss
 Unusable saved record of this principal -> unreadable -> Dismiss
 ```
 
-A saved request starts queued and shows Pending. A try in flight is sent and is still Pending. With no receipt it is stalled online or queued offline. A retry keeps the key and starts another try. A success receipt removes the entry and lets the action control show Done. A refusal or an action that is too old shows Not done. If there is no attached action control to show the refusal, the rejected entry stays for Dismiss. Cancel on a queued or stalled action first removes its record. If storage removal fails, the action is still pending. An unusable saved record of this principal is unreadable and can only be dismissed. Done belongs to the action control after the receipt, so there is no Done entry in the queue.
+A saved request starts queued and shows Pending. A try in flight is sent and is still Pending. With no receipt it is stalled online or queued offline. A retry keeps the key and starts another try. A success receipt removes the entry and lets the action control show Done. A refusal or an action that is too old shows Not done. If there is no attached action control to show the refusal, the rejected entry stays for Dismiss. Cancel on a queued or stalled action first removes its record. If storage removal fails, the action is still pending. An unusable saved record of this principal is unreadable and can only be dismissed. If the send function says that the outcome of an earlier try is unknown, the action is unresolved. It stays pending, and it offers Retry but no Cancel. If the send function stops an action because its saved result changed, the action control shows Stopped, and the person must confirm a new action. [A result that changed](../contracts/offline-queue.md#a-result-that-changed) gives the steps. Done belongs to the action control after the receipt, so there is no Done entry in the queue.
 
 An [age limit](glossary.md#age-limit) controls how long an action can wait before the device refuses to send it. The limit uses the device clock. The send function also gets the queue time, so the service can check age for itself. Age does not itself remove an old record of another principal. [Retention](glossary.md#retention) controls when the queue can remove old records. This can include old records of other principals. The queue keeps the current principal's pending actions and records that a live queue of another page still holds under a lock. Choose retention longer than the age limit if you use both.
 

@@ -781,6 +781,59 @@ check('action-button: a refused button sends no request', button.dataset.state =
     stopQueue();
     queue.close();
   }
+  // #354: an unknown outcome offers only a retry with the same key. A stop asks for a confirm before a new key.
+  {
+    const { queueActions } = await import('../../src/kit.js');
+    const { memoryStore } = await import('../../src/offline/queue.js');
+    const changed = mount('action-button', { label: 'Reserve' });
+    changed.action = { tool: 'tool.reserve', label: 'Reserve' };
+    const sends = [];
+    const answers = [{ outcome: 'unknown', reason: 'The list <b>changed</b>.' }, { outcome: 'stopped', reason: 'The list <b>changed</b>.' }, { ok: true }];
+    const queue = await openQueue({ store: memoryStore(), principal: 'member-1', online: () => true, locks: null,
+      send: (request) => { sends.push(request.key); return answers[sends.length - 1]; } });
+    const stopQueue = queueActions(changed, queue);
+    const part = (name) => changed.shadowRoot.querySelector(`[part="${name}"]`);
+    const status = () => changed.shadowRoot.querySelector('[role="status"]').textContent;
+    part('button').click();
+    await waitFor(() => changed.dataset.wait, (wait) => wait === 'unresolved');
+    check('exit: an unknown outcome is pending with its reason and only a retry', changed.dataset.state === 'pending' && changed.dataset.wait === 'unresolved'
+      && status() === 'Pending: The list <b>changed</b>.' && [...changed.shadowRoot.querySelectorAll('[part="exit"] button')].map((item) => item.textContent).join(',') === 'Retry'
+      && part('button').getAttribute('aria-disabled') === 'true' && deepQuery(changed, 'b').length === 0, `${changed.dataset.wait} ${status()}`);
+    part('retry')?.click();
+    await waitFor(() => changed.dataset.state, (state) => state === 'error');
+    check('receipt: a stopped action shows its reason and keeps its key for each try', status() === 'Stopped: The list <b>changed</b>.'
+      && sends.length === 2 && sends[0] === sends[1] && queue.entries.length === 0 && deepQuery(changed, 'b').length === 0, `${status()} ${sends}`);
+    part('button').click();
+    check('confirm: a stopped action asks for a confirm and sends nothing', changed.dataset.state === 'confirm' && sends.length === 2
+      && deepText(changed).includes('The device stopped this action: The list <b>changed</b>. Confirm that you still want it.'), deepText(changed));
+    part('accept')?.click();
+    await waitFor(() => changed.dataset.state, (state) => state === 'done');
+    check('confirm: a confirmed action has a new key', changed.dataset.state === 'done' && sends.length === 3 && sends[2] !== sends[0], sends.join(','));
+    stopQueue();
+    // An edit after a stop opens the form again. The confirm step stays, also if the value is the old one again.
+    const form = mount('editable-form', FORM);
+    form.action = { tool: 'loan.save', label: 'Save', title: 'Loan details', editable: EDITABLE };
+    answers.push({ outcome: 'stopped', reason: 'The loan changed.' }, { ok: true });
+    const stopForm = queueActions(form, queue);
+    const submit = () => form.shadowRoot.querySelector('form').requestSubmit();
+    const shelf = form.shadowRoot.querySelector('mu-field').shadowRoot.querySelector('input');
+    submit();
+    await waitFor(() => form.dataset.state, (state) => state === 'error');
+    const stoppedKey = sends.at(-1);
+    for (const value of ['B-15', 'B-14']) {
+      shelf.value = value;
+      shelf.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    }
+    const reopened = form.dataset.state;
+    submit();
+    check('confirm: an edit after a stop keeps the confirm step of a form', reopened === 'default' && form.dataset.state === 'confirm' && sends.length === 4
+      && deepText(form).includes('The device stopped this action: The loan changed.'), `${reopened} ${form.dataset.state} ${sends.length}`);
+    form.shadowRoot.querySelector('[part="accept"]')?.click();
+    await waitFor(() => form.dataset.state, (state) => state === 'done');
+    check('confirm: a confirmed form has a new key', form.dataset.state === 'done' && sends.length === 5 && sends[4] !== stoppedKey, sends.join(','));
+    stopForm();
+    queue.close();
+  }
   // With no queue, the element finds a try with no receipt by itself, after its patience time.
   const slow = mount('action-button', { label: 'Reserve' });
   slow.action = { tool: 'tool.reserve', label: 'Reserve' };
@@ -830,6 +883,12 @@ check('action-button: a refused button sends no request', button.dataset.state =
     && node.shadowRoot.activeElement === node.shadowRoot.querySelector('[part="summary"]'), rows().map(row).join(';'));
   node.shadowRoot.querySelector('[part="dismiss"]').click();
   check('action-queue: a dismiss sends its step', steps.at(-1) === 'dismiss:K-3', steps.join(','));
+  const version = { version: '1.1.0' };
+  node.fill = fill('action-queue', { label: 'Pending actions', actions: [
+    { ...queued('K-5', 'Reserve Ladder', 'unresolved', { message: 'The list changed.' }), ...version },
+    { ...queued('K-6', 'Reserve Drill', 'stopped', { message: 'The list changed.' }), ...version }] });
+  check('action-queue: an unknown outcome has only a retry, and a stopped action has only a dismiss', node.dataset.state === 'error'
+    && rows().map(row).join(';') === 'Reserve Ladder|Pending: The list changed.|Retry;Reserve Drill|Stopped: The list changed.|Dismiss', rows().map(row).join(';'));
   node.fill = fill('action-queue', { label: 'Pending actions', actions: [] });
   check('action-queue: an empty queue says so', node.dataset.state === 'empty' && node.shadowRoot.querySelector('[part="summary"]').textContent === 'No pending actions.'
     && !node.shadowRoot.querySelector('[part="actions"]'), node.shadowRoot.textContent);

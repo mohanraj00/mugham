@@ -5,7 +5,7 @@
 // Each record belongs to one principal, the signed-in person that the application names. A queue takes and sends
 // only the records of its principal. The application checks the credentials in the send function.
 import { RICH_TEXT_SCHEMES, richTextValueErrors } from '../render/rich-text-value.js';
-import { bindReceiptFields, checkedSentFieldAddresses, isLocalRefusal, markLocalRefusal, receiptFieldRefusals, sentFieldAddresses } from '../field-refusals.js';
+import { bindReceiptFields, checkedSentFieldAddresses, isLocalRefusal, isStopped, markLocalRefusal, markStopped, receiptFieldRefusals, sentFieldAddresses } from '../field-refusals.js';
 import { copyMembers, copyTypedValue, isMemberMap, isMemberValue, isTypedValue, ITEM_ID } from './typed-value.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
@@ -13,7 +13,9 @@ const ID = /^[A-Za-z0-9._:-]{1,128}$/;
 const NAME = /^[a-z0-9_-]{1,64}$/;
 // An argument name that looks like a credential. This is a guard, not a proof.
 const CREDENTIAL = /token|secret|passw|passphrase|authorization|cookie|credential|bearer|api_?key|access_?key|private_?key/i;
-const STATES = ['queued', 'sent', 'stalled', 'rejected'];
+const STATES = ['queued', 'sent', 'stalled', 'unresolved', 'stopped', 'rejected'];
+// An action in one of these states waits for no receipt. It stays until a person dismisses it.
+const ended = (record) => record.state === 'rejected' || record.state === 'stopped';
 // A version 1 record is the record of release 1.3.0. A version 2 record also holds typed values, and the queue writes
 // it only for a request with a typed value (docs/contracts/offline-queue.md, "What the queue stores").
 const RECORD_VERSION = 1;
@@ -66,6 +68,14 @@ const shortText = (value, max) => typeof value === 'string' && value.length <= m
 const refusal = (message) => Object.freeze({ ok: false, message });
 // The queue refused the action before a try left the device.
 const unsent = (message) => markLocalRefusal(refusal(message));
+
+// The result of a send function that sent nothing (docs/contracts/offline-queue.md, "A result that changed"), or null.
+function outcomeOf(value) {
+  if (!isPlain(value) || Reflect.ownKeys(value).length !== 2 || !Object.hasOwn(value, 'outcome') || !Object.hasOwn(value, 'reason')) return null;
+  const { outcome, reason } = value;
+  if ((outcome !== 'unknown' && outcome !== 'stopped') || !shortText(reason, MAX_MESSAGE) || !reason) return null;
+  return Object.freeze({ outcome, reason });
+}
 
 // Checks and copies the receipt fields. A transport checks one request id. The action state can also
 // accept ids of earlier tries with the same key.
@@ -365,7 +375,8 @@ function checkedRecord(record) {
     || typeof owner !== 'string' || !ID.test(owner) || !isCount(order) || !isCount(tries)
     || typeof label !== 'string' || label.length < 1 || label.length > MAX_LABEL
     || typeof queued !== 'string' || !ISO_TIME.test(queued) || !Number.isFinite(Date.parse(queued))
-    || !STATES.includes(state) || !shortText(message, MAX_MESSAGE)) return { error: INVALID_RECORD };
+    || !STATES.includes(state) || !shortText(message, MAX_MESSAGE)
+    || ((state === 'unresolved' || state === 'stopped') && !message)) return { error: INVALID_RECORD };
   const copy = { ...record, arguments: copyArgs(args), ...(hasEdits ? { edits } : {}),
     ...(hasRevisions ? { base_revisions: { ...record.base_revisions } } : {}) };
   if (!sentProperty) {
@@ -665,13 +676,13 @@ export class ActionQueue {
   // action does not wait.
   retry(key) {
     const state = this.#find(key)?.state;
-    if (state !== 'stalled' && state !== 'queued') return false;
+    if (state !== 'stalled' && state !== 'queued' && state !== 'unresolved') return false;
     this.flush();
     return true;
   }
 
   // Starts the cancel of an action that waits for a connection or that got no receipt. Returns false for each
-  // other action, also for an action with a try in flight. The cancel is complete only after the store removed the
+  // other action, also for an action with a try in flight or with an unknown outcome. The cancel is complete only after the store removed the
   // record: then the promise of perform gives null, and the element shows the cancel. Thus a canceled action
   // cannot go out after a reload. If the store cannot remove the record, the action stays pending.
   cancel(key) {
@@ -694,7 +705,7 @@ export class ActionQueue {
     return removed.filter(Boolean).length;
   }
 
-  // Removes a rejected action or starts removal of an unreadable entry.
+  // Removes a rejected or stopped action, or starts removal of an unreadable entry.
   dismiss(key) {
     const unreadable = this.#unreadable.get(key);
     if (unreadable) {
@@ -704,7 +715,7 @@ export class ActionQueue {
       return true;
     }
     const record = this.#find(key);
-    if (record?.state !== 'rejected') return false;
+    if (!record || !ended(record)) return false;
     this.#drop(record);
     this.#changed();
     return true;
@@ -808,11 +819,13 @@ export class ActionQueue {
     if (record.state === 'rejected') return { state: 'rejected', message: record.message,
       ...(record.fields === undefined ? {} : { fields: record.fields }) };
     if (record.state === 'sent') return { state: 'sent', message: '' };
+    // The reason of the send function, also offline. This state offers no cancel, because a cancel permits a new key.
+    if (record.state === 'unresolved' || record.state === 'stopped') return { state: record.state, message: record.message };
     // The store did not remove this action after a cancel, so it still waits. The message tells the person.
     const stuck = this.#stuck.has(record.key);
     if (!this.#online()) return { state: 'queued', message: stuck ? NOT_REMOVED : NO_CONNECTION };
     if (record.state === 'stalled') return { state: 'stalled', message: stuck ? NOT_REMOVED : NO_RECEIPT };
-    if (this.#list.find((item) => item.state !== 'rejected') !== record) return { state: 'queued', message: stuck ? NOT_REMOVED : EARLIER };
+    if (this.#list.find((item) => !ended(item)) !== record) return { state: 'queued', message: stuck ? NOT_REMOVED : EARLIER };
     if (this.#running && !this.#closed && !this.#leaving.has(record.key)) return { state: 'sent', message: '' };
     return { state: 'queued', message: stuck ? NOT_REMOVED : NO_CONNECTION };
   }
@@ -830,7 +843,7 @@ export class ActionQueue {
   #changed(change) {
     for (const record of this.#list) {
       const element = this.#waiters.get(record.key)?.element;
-      if (typeof element?.hold !== 'function' || record.state === 'rejected') continue;
+      if (typeof element?.hold !== 'function' || ended(record)) continue;
       const { state, message } = this.#shown(record);
       try {
         element.hold({ key: record.key, wait: state, tries: record.tries, message });
@@ -945,7 +958,7 @@ export class ActionQueue {
           break;
         }
         // A try that was in flight has no receipt now. The record waits, and the next try has the same key.
-        const mine = { ...record, owner: this.#owner, state: record.state === 'rejected' ? 'rejected' : 'queued' };
+        const mine = { ...record, owner: this.#owner, state: ended(record) || record.state === 'unresolved' ? record.state : 'queued' };
         if (mine.state === 'queued') mine.message = '';
         await this.#store.put({ ...mine });
         this.#list.push(mine);
@@ -973,9 +986,9 @@ export class ActionQueue {
     if (typeof queued !== 'string' || !ISO_TIME.test(queued) || !(this.#now() - Date.parse(queued) > this.#retention)) return false;
     const mine = this.#isMine(record);
     if (mine && record.owner === this.#owner) {
-      // This queue holds the record. Only a rejection goes: a person had the retention time to read it.
+      // This queue holds the record. Only a rejected or stopped action goes: a person had the retention time to read it.
       const own = this.#find(record.key);
-      if (own?.state !== 'rejected') return false;
+      if (!own || !ended(own)) return false;
       try {
         await this.#store.remove(own.key);
       } catch {
@@ -990,7 +1003,7 @@ export class ActionQueue {
     // The record of a live queue of a different page stays.
     if (held?.has(`mugham-queue:${this.#name}:${record.owner}`)) return false;
     // A pending action of this person stays. The queue takes it, and the age limit decides if it goes out.
-    if (mine && key === record.key && record.state !== 'rejected' && checkedRecord(record).record) return false;
+    if (mine && key === record.key && !ended(record) && checkedRecord(record).record) return false;
     try {
       await this.#store.remove(key);
     } catch {
@@ -1012,10 +1025,10 @@ export class ActionQueue {
       if (this.#closed) return;
       // A cancel or a clear can remove a record while this loop waits for the store.
       if (!this.#list.includes(record)) continue;
-      if (record.state !== 'rejected' && !this.#leaving.has(record.key) && this.#tooOld(record)) await this.#expire(record);
+      if (!ended(record) && !this.#leaving.has(record.key) && this.#tooOld(record)) await this.#expire(record);
     }
     while (!this.#closed && this.#online()) {
-      const record = this.#list.find((item) => item.state !== 'rejected');
+      const record = this.#list.find((item) => !ended(item));
       // A cancel of the first action waits for the store. The queue sends nothing until the cancel is complete.
       if (!record) {
         // The queue sent each action that it had. One more pass takes the records that had no room.
@@ -1034,17 +1047,19 @@ export class ActionQueue {
       if (!this.#ready()) return;
       // The read of the page can cancel the action. The next turn of the loop then finds the action to send.
       if (this.#leaving.has(record.key)) continue;
-      const before = record.state;
+      const { state: before, message: reason } = record;
+      const unresolved = before === 'unresolved';
       record.tries += 1;
       record.state = 'sent';
       record.message = '';
       this.#stuck.delete(record.key);
       this.#changed();
       // The store knows about the try before the request leaves the device.
-      await this.#keep(record);
+      // After a reload in this try, an unresolved action is still unresolved.
+      await this.#keep(unresolved ? { ...record, state: before, message: reason } : record);
       // The store write takes time, and the page can sleep in that time. The queue checks the age again just
       // before the request leaves the device. The action did not go out, so the try does not count.
-      if (this.#tooOld(record)) {
+      if (!unresolved && this.#tooOld(record)) {
         record.tries -= 1;
         record.state = before;
         await this.#expire(record);
@@ -1063,11 +1078,18 @@ export class ActionQueue {
         // its principal as it was before this try.
         record.tries -= 1;
         record.state = before;
+        record.message = reason;
         await this.#keep(record);
         return;
       }
-      if (!receipt) {
-        record.state = this.#online() ? 'stalled' : 'queued';
+      if (receipt?.outcome === 'stopped') {
+        await this.#settle(record, markStopped(Object.freeze({ key: record.key, ok: false, stopped: true, message: receipt.reason })));
+        continue;
+      }
+      if (!receipt || receipt.outcome) {
+        // A try with no receipt tells nothing new about an unresolved action, so its reason stays.
+        if (receipt || unresolved) Object.assign(record, { state: 'unresolved', message: receipt ? receipt.reason : reason });
+        else record.state = this.#online() ? 'stalled' : 'queued';
         await this.#keep(record);
         this.#changed();
         return;
@@ -1086,7 +1108,7 @@ export class ActionQueue {
     const removal = receipt.ok || shows ? this.#drop(record) : null;
     if (!removal) {
       // The page has no element for this action. The rejection stays until a person dismisses it.
-      record.state = 'rejected';
+      record.state = isStopped(receipt) ? 'stopped' : 'rejected';
       record.message = receipt.message || REJECTED;
       if (receipt.fields !== undefined) record.fields = receipt.fields;
       await this.#keep(record);
@@ -1096,16 +1118,17 @@ export class ActionQueue {
     // The caller knows the id of its request. The queue has already checked its transport id.
     if (waiter) {
       const answer = Object.freeze({ ...receipt, id: waiter.id });
-      waiter.resolve(isLocalRefusal(receipt) ? markLocalRefusal(answer) : answer);
+      waiter.resolve(isStopped(receipt) ? markStopped(answer) : isLocalRefusal(receipt) ? markLocalRefusal(answer) : answer);
     }
     this.#changed({ key: record.key, receipt });
     if (removal) await removal;
   }
 
   // The age is the time of the device clock since the action came into the queue. If the clock went back, the
-  // queue cannot know the age, and the action is not too old.
+  // queue cannot know the age, and the action is not too old. A refusal permits a new key, so an action with an unknown
+  // outcome has no age limit here.
   #tooOld(record) {
-    return this.#maxAge !== undefined && this.#now() - Date.parse(record.queued) > this.#maxAge;
+    return this.#maxAge !== undefined && record.state !== 'unresolved' && this.#now() - Date.parse(record.queued) > this.#maxAge;
   }
 
   // Refuses an action that is too old. The queue does not send it. After a try with no receipt, the service
@@ -1124,7 +1147,7 @@ export class ActionQueue {
     return ready;
   }
 
-  // One try. The result is a receipt, null if no valid receipt came back in the time limit, or UNSENT if the
+  // One try. The result is a receipt, an outcome of the send function, null if no valid receipt came back in the time limit, or UNSENT if the
   // queue closed before the request left the device. The send function gets the queue time of the action, so
   // that the service can refuse an action that is too old for it.
   async #try(request, queued) {
@@ -1145,7 +1168,7 @@ export class ActionQueue {
       const value = await Promise.race([answer, clock]);
       if (value !== late) {
         const receipt = receiptOf(value, request);
-        if (!receipt) return null;
+        if (!receipt) return outcomeOf(value);
         const { ok, message = '', reference = '' } = receipt;
         // Keep the checked service name, code and field list, so that the element can show the refusal.
         // A receipt that omits any of these has no such key.
@@ -1175,7 +1198,7 @@ export function queueFill(label, entries) {
   const actions = [];
   const recovery = [];
   for (const { key, label, state, tries, queued, message } of entries) {
-    const row = { component: 'queued-action', version: '1.0.0', data: { key, label, state } };
+    const row = { component: 'queued-action', version: state === 'unresolved' || state === 'stopped' ? '1.1.0' : '1.0.0', data: { key, label, state } };
     if (state === 'unreadable') {
       if (recovery.length < MAX_ACTIONS) recovery.push(row);
     } else {
