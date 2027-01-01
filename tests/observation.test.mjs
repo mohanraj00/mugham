@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { beginUIObservation, observeUI, withUIObservationParent } from '../src/observation.js';
+import { beginFieldObservation, beginUIObservation, observeUI, withUIObservationParent } from '../src/observation.js';
+import { isLocalRefusal } from '../src/field-refusals.js';
+import { ActionQueue, memoryStore } from '../src/offline/queue.js';
 
 const tick = () => new Promise((resolve) => queueMicrotask(resolve));
 const MARKER = 'synthetic-private-marker-812';
@@ -184,4 +186,64 @@ test('a detached mount observes through its declared place only during the mount
   await tick();
   assert.deepEqual(output.map(({ phase, code }) => [phase, code]), [['render', 'rendered']]);
   stop();
+});
+
+test('each dispatch check runs after the refusal of its own dispatch', async () => {
+  const root = {};
+  const output = [];
+  const stop = observeUI(root, (batch) => output.push(...batch));
+  for (const refused of [true, false, true]) {
+    const action = { waits: true };
+    // The refusal is a microtask of the dispatch, as in connectActions of src/kit.js.
+    queueMicrotask(() => { if (refused) action.waits = false; });
+    beginUIObservation(root, 'action').afterDispatch(() => action.waits);
+  }
+  await new Promise((done) => setTimeout(done, 0));
+  assert.deepEqual(output.map(({ phase, code }) => [phase, code]), [['action', 'pending']]);
+  stop();
+});
+
+test('a field gives a record only when its state changes', async () => {
+  const root = {};
+  const output = [];
+  const stop = observeUI(root, (batch) => output.push(...batch));
+  for (const [before, state] of [[undefined, 'base'], ['', 'base'], ['base', 'base'], ['changed', 'changed'], ['base', 'changed'], ['changed', 'base'], [undefined, 'stale']]) {
+    beginFieldObservation(root, before, state)?.(state);
+  }
+  await tick();
+  assert.deepEqual(output.map(({ code }) => code), ['changed', 'base', 'stale']);
+  stop();
+});
+
+test('the queue marks only a refusal of an action that did not leave the device', async () => {
+  const request = () => ({ id: crypto.randomUUID(), key: crypto.randomUUID(), tool: 'library.save', arguments: {} });
+  let time = 1000;
+  let online = false;
+  let answer = async ({ id }) => ({ id, ok: false, message: 'No.' });
+  const options = { principal: 'p-1', events: null, locks: null, now: () => time, maxAge: 1000, online: () => online, timeout: 50,
+    send: (sent) => answer(sent) };
+  const queue = new ActionQueue({ ...options, store: memoryStore() });
+  await queue.load();
+  const expired = queue.perform(request());
+  await new Promise((done) => setTimeout(done, 5));
+  time = 5000;
+  online = true;
+  await queue.flush();
+  assert.equal(isLocalRefusal(await expired), true);
+  assert.equal(isLocalRefusal(await queue.perform(request())), false);
+  // After a try with no receipt, the service possibly did the action.
+  answer = async () => null;
+  const tried = queue.perform(request());
+  await new Promise((done) => setTimeout(done, 20));
+  time = 9000;
+  await queue.flush();
+  const late = await tried;
+  assert.equal(late.ok, false);
+  assert.equal(isLocalRefusal(late), false);
+  queue.close();
+  assert.equal(isLocalRefusal(await queue.perform(request())), true);
+  const broken = new ActionQueue({ ...options, store: { ...memoryStore(), put: async () => { throw new Error(MARKER); } } });
+  await broken.load();
+  assert.equal(isLocalRefusal(await broken.perform(request())), true);
+  broken.close();
 });

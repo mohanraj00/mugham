@@ -13,6 +13,7 @@ import { hasTimeZoneForm } from '../render/validate.js';
 import { compareAmounts, isAmount, isTypedValue, ITEM_ID, KIT_ITEM_ID, MAX_GROUP_FIELDS, MAX_GROUP_ITEMS, sameTypedData } from '../offline/typed-value.js';
 import { actionStays, discardResult, sessionCurrent, sessionToken } from '../session.js';
 import { beginUIObservation } from '../observation.js';
+import { bindReceiptFields, isLocalRefusal, markLocalRefusal, sentFieldAddresses } from '../field-refusals.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 const MAX_MESSAGE = 200;
@@ -68,14 +69,10 @@ export function outcomeParts(message, service = '', code = '') {
 
 // The arguments of each action that a person tried again. All tries of an action have the same arguments object.
 const repeats = new WeakSet();
-const localRefusals = new WeakSet();
-export const isLocalActionRefusal = (receipt) => localRefusals.has(receipt);
 // The request did not go out. After an earlier try, the outcome is unknown, so the action keeps its key and stays pending.
 export function refuseAction(element, { id, arguments: args }) {
   if (repeats.has(args)) return element.noReceipt?.(id);
-  const receipt = { id, ok: false, message: TEXTS['action.not_sent'] };
-  localRefusals.add(receipt);
-  return element.receipt?.(receipt);
+  return element.receipt?.(markLocalRefusal({ id, ok: false, message: TEXTS['action.not_sent'] }));
 }
 
 // A failed call or an invalid or refused result leaves the outcome unknown.
@@ -96,19 +93,22 @@ export async function deliverReceipt(element, request, send) {
     const state = element.action?.state;
     const waiting = typeof state !== 'string' || state === 'pending';
     // The transport can discard a returned result before the element can observe its receipt.
-    if (result !== null && result !== undefined && (!receipt || !waiting)) {
+    const local = isLocalRefusal(result);
+    if (result !== null && result !== undefined && !local && (!receipt || !waiting)) {
       beginUIObservation(element, 'receipt')?.('ignored');
     }
     if (!waiting) return;
     if (receipt) {
       if (receipt.id === undefined) receipt.id = request.id;
+      if (local) markLocalRefusal(receipt);
       if (element.receipt(receipt) !== false) return;
     }
   } catch {
     // No receipt came back that the element could accept.
   }
   if (!sessionCurrent(element, session)) return;
-  if (!completed) call?.('failed');
+  // A late failure of an earlier try says nothing about the current try.
+  if (!completed && element.action?.isCurrent?.(request) !== false) call?.('failed');
   element.noReceipt?.(request.id);
 }
 
@@ -433,6 +433,7 @@ export class ActionState {
   #reference = '';
   #service = '';
   #code = '';
+  #fieldRefusals = undefined;
   // The detail of the pending state, the ids of the tries of the pending action and the number of tries that
   // left the device.
   #wait = '';
@@ -457,9 +458,14 @@ export class ActionState {
     return this.#state === 'pending' && this.#request ? this.#request.key : '';
   }
 
+  // True for the last try of the pending action, also after its wait ended.
+  isCurrent(request) {
+    return this.#state === 'pending' && this.#request === request;
+  }
+
   // A dispatch observation names the current try only while the action still waits for its receipt.
   isWaitingFor(request) {
-    return this.#state === 'pending' && this.#request === request && this.#wait !== 'stalled';
+    return this.isCurrent(request) && this.#wait !== 'stalled';
   }
 
   // The reference of the last receipt, for example a record id. The element shows it only as text.
@@ -474,6 +480,20 @@ export class ActionState {
 
   get code() {
     return this.#code;
+  }
+
+  // The checked field list of the last receipt, or undefined.
+  get fieldRefusals() {
+    return this.#fieldRefusals;
+  }
+
+  // The reason that the last refused receipt gives for one sent value, as text. A receipt with a field list gives
+  // null for a value that the list does not name. Without a list, the reason is the one of the full request.
+  refusalOf(row, column) {
+    if (!this.#fieldRefusals) return this.outcome;
+    const found = this.#fieldRefusals.find(({ field }) => (column === undefined ? field === row
+      : field.row === row && field.column === column));
+    return found ? outcomeText(found.message, '', found.code) : null;
   }
 
   // The message with the service name and the reason code of the receipt, as the element shows it.
@@ -608,6 +628,7 @@ export class ActionState {
     this.#reference = '';
     this.#service = '';
     this.#code = '';
+    this.#fieldRefusals = undefined;
   }
 
   #clear() {
@@ -622,7 +643,7 @@ export class ActionState {
   // Each extra value needs a name that the binding gives as editable. If the binding has a confirm step,
   // the action starts only when confirmed is true, after a person confirms. If the binding has typed names,
   // the request needs a list of edits, and the request carries them with the new values and the editor.
-  start(extra = {}, confirmed = false, edits = undefined) {
+  start(extra = {}, confirmed = false, edits = undefined, fieldScope = undefined) {
     if (!this.#binding || this.#state === 'pending' || this.#state === 'done') return null;
     if (this.#binding.confirm && confirmed !== true) {
       this.#state = 'error';
@@ -630,6 +651,7 @@ export class ActionState {
       this.#reference = '';
       this.#service = '';
       this.#code = '';
+      this.#fieldRefusals = undefined;
       return null;
     }
     if (Object.keys(extra).some((name) => !Object.hasOwn(this.#binding.editable, name))) return null;
@@ -644,9 +666,15 @@ export class ActionState {
     if (!typed && edits !== undefined && !(Array.isArray(edits) && edits.length === 0)) return null;
     const checked = typed ? editsOf(edits, this.#binding, values) : null;
     if (typed && !checked) return null;
-    this.#clear();
-    this.#request = Object.freeze({ id: crypto.randomUUID(), key: crypto.randomUUID(), tool: this.#binding.tool,
+    const request = Object.freeze({ id: crypto.randomUUID(), key: crypto.randomUUID(), tool: this.#binding.tool,
       arguments: Object.freeze({ ...values, ...this.#binding.arguments }), ...(typed ? { edits: checked } : {}) });
+    const addresses = fieldScope === 'form' ? Object.keys(values)
+      : fieldScope === 'grid' ? [{ row: values.row, column: values.column }] : [];
+    // A lower-level binding can have values outside the mounted field address contract.
+    // Such a request can still use the ordinary receipt rules, with no trusted field snapshot.
+    bindReceiptFields(request, addresses);
+    this.#clear();
+    this.#request = request;
     this.#ids.add(this.#request.id);
     this.#state = 'pending';
     this.#wait = 'sent';
@@ -655,6 +683,7 @@ export class ActionState {
     this.#reference = '';
     this.#service = '';
     this.#code = '';
+    this.#fieldRefusals = undefined;
     return this.#request;
   }
 
@@ -682,7 +711,9 @@ export class ActionState {
   // Returns the request of a new try of a stalled action, or null. The key stays the same, and the id is new.
   retry() {
     if (this.#state !== 'pending' || this.#wait !== 'stalled') return null;
-    this.#request = Object.freeze({ ...this.#request, id: crypto.randomUUID() });
+    const previous = this.#request;
+    this.#request = Object.freeze({ ...previous, id: crypto.randomUUID() });
+    bindReceiptFields(this.#request, sentFieldAddresses(previous));
     repeats.add(this.#request.arguments);
     this.#ids.add(this.#request.id);
     this.#wait = 'sent';
@@ -703,6 +734,7 @@ export class ActionState {
     this.#reference = '';
     this.#service = '';
     this.#code = '';
+    this.#fieldRefusals = undefined;
     return true;
   }
 
@@ -715,19 +747,31 @@ export class ActionState {
     this.#reference = '';
     this.#service = '';
     this.#code = '';
+    this.#fieldRefusals = undefined;
     return true;
   }
 
   // A receipt must match the key of the action, the id of one of its tries, or both when both are present.
-  receipt(value) {
-    if (this.#state !== 'pending') return false;
+  #matched(value) {
+    if (this.#state !== 'pending') return null;
     const receipt = receiptOf(value, this.#request, this.#ids);
-    if (!receipt || (receipt.key === undefined && receipt.id === undefined)) return false;
+    return !receipt || (receipt.key === undefined && receipt.id === undefined) ? null : receipt;
+  }
+
+  // True if the receipt is for this action. The state does not change.
+  matches(value) {
+    return this.#matched(value) !== null;
+  }
+
+  receipt(value) {
+    const receipt = this.#matched(value);
+    if (!receipt) return false;
     this.#state = receipt.ok ? 'done' : 'error';
     this.#message = receipt.message ?? '';
     this.#reference = receipt.reference ?? '';
     this.#service = receipt.service ?? '';
     this.#code = receipt.code ?? '';
+    this.#fieldRefusals = receipt.fields;
     this.#clear();
     return true;
   }

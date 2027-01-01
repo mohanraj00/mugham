@@ -1,12 +1,16 @@
 // The catalog components: card, action button, editable form, form card, card grid, citation and excerpt.
 import { MuElement } from '../primitives/base.js';
-import { beginUIObservation } from '../observation.js';
+import { beginFieldObservation, beginUIObservation } from '../observation.js';
+import { isLocalRefusal } from '../field-refusals.js';
 import { COMPACT, DRAFT, FieldElement } from '../primitives/fields.js';
 import { APPROVAL_MARK_CSS, approvalMark, badgeLabel } from '../primitives/badge.js';
 import { ReadMoreElement, READ_MORE_CSS } from '../primitives/read-more.js';
 import { define as definePrimitives, FIELDS } from '../primitives/index.js';
-import { ActionState, BINDING_KEYS, bindingErrors, copyActionValue, isActionValue, isEditType, isLocalActionRefusal } from '../actions/action.js';
+import { ActionState, BINDING_KEYS, bindingErrors, copyActionValue, isActionValue, isEditType } from '../actions/action.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
+import { fieldState, fieldStateKey, localFieldState, pageFieldState } from './field-state.js';
+import { FIELD_STATE_DESCRIPTION } from '../primitives/fields.js';
+import { lineText, richLines } from '../primitives/rich-text-field-edit.js';
 import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, EDGE, FLOATING_TOOLTIP_CSS, LIFT, authorLine, authorType, between, compactControls, controlIcon,
   textDisplayOf, textNodes, el, floatingTooltip, icon, inText, setDisclosure, setText, sheet } from '../render/dom.js';
 import { ACTION_RESULT_CSS, REFERENCE_CSS, showReference } from './receipt.js';
@@ -243,7 +247,7 @@ class ActionElement extends MuElement {
   }
 
   receipt(value) {
-    const local = isLocalActionRefusal(value);
+    const local = isLocalRefusal(value);
     const observation = beginUIObservation(this, local ? 'action' : 'receipt');
     const accepted = this.#action.receipt(value);
     // A receipt confirms only the values of its request. If the data changed after the request, the
@@ -260,13 +264,16 @@ class ActionElement extends MuElement {
   }
 
   noReceipt(id) {
+    if (this.#action.noReceipt(id)) this.#stall();
+  }
+
+  // Shows that the try got no receipt in its wait time.
+  #stall() {
     const action = beginUIObservation(this, 'action');
     const receipt = beginUIObservation(this, 'receipt');
-    if (this.#action.noReceipt(id)) {
-      action?.('stalled');
-      receipt?.('absent');
-      this.#update();
-    }
+    this.#update();
+    action?.('stalled');
+    receipt?.('absent');
   }
 
   // The time in milliseconds that a try waits for its receipt. After that time the action is stalled, and the
@@ -282,28 +289,23 @@ class ActionElement extends MuElement {
   // Sets the detail of the pending action: { key, wait, tries, message }, where wait is sent, queued or stalled
   // (docs/contracts/offline-queue.md). The offline queue calls it. The state stays pending.
   hold(update) {
-    const action = beginUIObservation(this, 'action');
-    const receipt = beginUIObservation(this, 'receipt');
     const waiting = this.#action.wait;
     const before = waiting + this.#action.message;
-    const accepted = this.#action.hold(update);
-    if (accepted && waiting !== 'stalled' && this.#action.wait === 'stalled') {
-      action?.('stalled');
-      receipt?.('absent');
-    }
+    if (!this.#action.hold(update)) return false;
+    if (waiting !== 'stalled' && this.#action.wait === 'stalled') this.#stall();
     // The same detail again changes nothing, so the status does not say its text a second time.
-    if (accepted && this.#action.wait + this.#action.message !== before) this.#update();
-    return accepted;
+    else if (this.#action.wait + this.#action.message !== before) this.#update();
+    return true;
   }
 
   // Cancels the pending action with this key, if it waits for a connection or got no receipt. The owner of the
   // request calls it, for example the offline queue. Returns true if the action is not pending now.
   cancel(key) {
-    const observation = beginUIObservation(this, 'action');
     if (!key || key !== this.#action.key || !this.#action.cancel()) return false;
-    observation?.('canceled');
+    const observation = beginUIObservation(this, 'action');
     this.canceled();
     this.#update();
+    observation?.('canceled');
     return true;
   }
 
@@ -428,7 +430,8 @@ class ActionElement extends MuElement {
   }
 
   #start(extra, started, confirmed, edits) {
-    const request = this.#action.start(extra, confirmed, edits);
+    const fieldScope = ['editable-form', 'form-card'].includes(this.constructor.component) ? 'form' : undefined;
+    const request = this.#action.start(extra, confirmed, edits, fieldScope);
     if (!request) {
       this.#update();
       return;
@@ -774,8 +777,10 @@ export class MuApprovalQueue extends MuElement {
   // Each action checks the id and key of its own request.
   receipt(value) {
     for (const { actions } of this.#rows.values()) {
-      if (actions.approve.receipt(value) || actions.reject.receipt(value)) return true;
+      const control = [actions.approve, actions.reject].find(({ action }) => action.matches(value));
+      if (control) return control.receipt(value);
     }
+    beginUIObservation(this, 'receipt')?.('ignored');
     return false;
   }
 
@@ -1445,6 +1450,52 @@ function answerText(component, value, data, unknown) {
   return String(value);
 }
 
+// The same field contract checks the base value that the page gives with a mark.
+function fieldBaseData(field, element, value) {
+  if (element.dataOf) return element.dataOf(field.data, value);
+  if (field.component === 'field-group') {
+    if (value?.kind !== 'group' || value.items.length < field.data.minimum || value.items.length > field.data.maximum) return null;
+    const items = [];
+    for (const item of value.items) {
+      if (Object.keys(item.fields).length !== field.data.fields.length) return null;
+      const fields = [];
+      for (const member of field.data.fields) {
+        if (!Object.hasOwn(item.fields, member.data.name)) return null;
+        const data = fieldBaseData(member, FIELDS[member.component][1], item.fields[member.data.name]);
+        if (!data) return null;
+        fields.push({ ...member, data });
+      }
+      items.push({ component: 'group-item', version: CONTRACTS['group-item'].version, data: { id: item.id, fields } });
+    }
+    return { ...field.data, items };
+  }
+  const data = { ...field.data };
+  if (value === '') delete data.value;
+  else data.value = value;
+  return data;
+}
+
+function markedBaseValue(field, element, value) {
+  if (!isActionValue(value)) throw new TypeError('mark: the base value is invalid');
+  const copy = copyActionValue(value);
+  const data = fieldBaseData(field, element, copy);
+  if (!data || fillErrors({ ...field, data }, CONTRACTS).length || element.rules?.(data)?.length) {
+    throw new TypeError('mark: the base value is invalid');
+  }
+  return copy;
+}
+
+function markedBaseText(field, element, value, unknown, unknownMembers = {}) {
+  if (element.textOf) return element.textOf(value, field.data, unknown);
+  if (field.component === 'rich-text-field') return (value && richLines(value).map(lineText).join('\n')) || t('question.none');
+  if (field.component === 'field-group') {
+    return value.items.map((item) => field.data.fields.map((member) => member.data.label + ': '
+      + answerText(member.component, item.fields[member.data.name], member.data, unknownMembers[member.data.name] ?? unknown)).join(', ')).join('\n')
+      || t('question.none');
+  }
+  return answerText(field.component, value, field.data, unknown);
+}
+
 // The state of a question for the thread: open, pending, answered or skipped. Null for a form with no question.
 export const QUESTION_STATE = Symbol('state of a question');
 // Moves the focus to the open question, or to the control that changes the answer.
@@ -1485,6 +1536,9 @@ export class MuEditableForm extends ActionElement {
     .ask [hidden] { display: none; }
     .ask .short { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
     .field-error { display: block; color: var(--mu-color-danger); overflow-wrap: anywhere; }
+    .field-mark { font: var(--mu-type-caption); font-weight: var(--mu-type-weight-strong); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .field-mark[hidden] { display: none; }
+    .field-announcement { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
     /* An empty confirm area and an empty error take no space, so the card ends below the save row.
        The empty error stays in the accessibility tree, because it is a live region. */
     .confirm-area:empty { display: none; }
@@ -1495,6 +1549,8 @@ export class MuEditableForm extends ActionElement {
   static observedAttributes = [CONTROL_DISPLAY];
   #fields = [];
   #sent = null;
+  #sentValues = null;
+  #fieldAnnouncement = null;
   #error = null;
   #controls = null;
   #submitButton = null;
@@ -1543,7 +1599,14 @@ export class MuEditableForm extends ActionElement {
   }
 
   rebound() {
+    this.#sentValues = null;
+    for (const field of this.#fields) {
+      field.pageState = 'base';
+      field.baseChanged = undefined;
+      field.refusal = null;
+    }
     super.rebound();
+    this.#paintFields();
     this.#showSubmit();
     if (this.#question) this.#saved = this.#stated();
   }
@@ -1655,12 +1718,117 @@ export class MuEditableForm extends ActionElement {
   }
 
   #showError(message, node, method) {
+    const field = this.#fields.find((item) => item.node === node);
+    if (field) {
+      field.reason = message;
+      this.#paintField(field);
+    }
     this.#error.textContent = '';
     if (method && typeof node[method] === 'function') node[method]();
     else {
       setText(this.#error, message);
       node?.focus();
     }
+  }
+
+  // The page marks a field of this form. The page cannot set a person's draft or a receipt state.
+  mark(name, state, newValue) {
+    pageFieldState(state);
+    const field = this.fill && this.#fields.find((item) => item.data.name === name);
+    if (!field || !fieldEnabled(field) || field.data.read_only) throw new TypeError('mark: the name must be an editable field');
+    const before = field.description;
+    if (state === 'base-changed') {
+      if (sameFieldValue(field.baseValue, field.node.value)) throw new TypeError('mark: base-changed needs a draft');
+      field.baseChanged = markedBaseValue(field.fill, field.node.constructor, newValue);
+    } else if (newValue !== undefined) {
+      throw new TypeError('mark: only base-changed takes a new value');
+    } else {
+      field.pageState = state;
+      if (state === 'base') field.baseChanged = undefined;
+    }
+    const observation = state === 'base-changed' ? beginUIObservation(this, 'interaction') : undefined;
+    this.#paintField(field);
+    observation?.(state);
+    if (field.description !== before) setText(this.#fieldAnnouncement, field.data.label, '. ',
+      field.description || t('field.state_base'));
+  }
+
+  #paintField(field) {
+    if (!this.fill || !fieldEnabled(field) || field.data.read_only) return;
+    const { node, data, stateMarker, baseMarker } = field;
+    const value = node.value;
+    const draft = !sameFieldValue(value, field.baseValue);
+    const pending = this.action.state === 'pending' && this.#sentValues && Object.hasOwn(this.#sentValues, data.name)
+      && sameFieldValue(this.#sentValues[data.name], value);
+    const invalid = field.reason || (field.touched && node.validationMessage);
+    const local = localFieldState({ pending, stalled: this.action.wait === 'stalled', invalid,
+      refused: field.refusal !== null, draft });
+    const pageState = this.#question && this.#proposal ? 'proposed' : field.pageState;
+    const state = fieldState(local, pageState);
+    const observation = beginFieldObservation(this, node.dataset.fieldState, state);
+    const key = fieldStateKey[state];
+    const label = key ? t(key) : '';
+    const reason = state === 'invalid' ? invalid : state === 'stalled' ? t('action.no_receipt')
+      : state === 'refused' ? field.refusal : '';
+    const base = field.baseChanged === undefined ? '' : t('field.state_now', { value: markedBaseText(field.fill, node.constructor,
+      field.baseChanged, node.unknownLabel || t('field.unknown'), node.unknownLabels) });
+    const baseLabel = base ? t('field.state_base_changed') : '';
+    const description = [label, reason, baseLabel, base].filter(Boolean).join(' ');
+    node.dataset.fieldState = state;
+    field.description = description;
+    if (description) node.setAttribute('aria-description', description);
+    else node.removeAttribute('aria-description');
+    node[FIELD_STATE_DESCRIPTION]?.(description);
+    stateMarker.hidden = !label || Boolean(this.#question && state === 'pending');
+    setText(stateMarker, label, ...(reason ? [': ', reason] : []));
+    baseMarker.hidden = !baseLabel;
+    setText(baseMarker, baseLabel, baseLabel ? ' ' : '', base);
+    if (this.#question) {
+      const change = this.#question.change;
+      const ids = ['question-answer', 'question-state'];
+      if (label) ids.push('question-field-state');
+      if (baseLabel) ids.push('question-base-changed');
+      change.setAttribute('aria-describedby', ids.join(' '));
+      if (description) change.setAttribute('aria-description', description);
+      else change.removeAttribute('aria-description');
+    }
+    observation?.(state);
+  }
+
+  #paintFields() {
+    for (const field of this.#fields) this.#paintField(field);
+  }
+
+  receipt(value) {
+    const sent = this.#sentValues;
+    const accepted = super.receipt(value);
+    if (!accepted) return false;
+    this.#sentValues = null;
+    if (sent) for (const field of this.#fields) {
+      if (!Object.hasOwn(sent, field.data.name)) continue;
+      const acknowledged = sent[field.data.name];
+      const current = sameFieldValue(field.node.value, acknowledged);
+      if (this.action.state === 'error') {
+        if (current) field.refusal = this.action.refusalOf(field.data.name);
+      } else {
+        field.baseValue = acknowledged;
+        if (current) {
+          field.pageState = 'base';
+          field.baseChanged = undefined;
+          field.refusal = null;
+          field.reason = '';
+          field.touched = false;
+        }
+      }
+    }
+    this.#paintFields();
+    // Without a field list, the focus stays where it is.
+    if (this.action.fieldRefusals) this.#fields.find((field) => field.refusal !== null)?.node.focus();
+    return true;
+  }
+
+  canceled() {
+    this.#sentValues = null;
   }
 
   // A proposed answer to the question: { value, actor }, or null. Only page code gives it. The element shows it in its own
@@ -1722,7 +1890,10 @@ export class MuEditableForm extends ActionElement {
 
   // The line shows after a request, after a good receipt and after a skip. An open question shows its controls.
   updated(state, words, message) {
-    if (!this.#question) return;
+    if (!this.#question) {
+      this.#paintFields();
+      return;
+    }
     if (state === 'pending') {
       this.#editing = false;
       this.#skipped = false;
@@ -1774,6 +1945,7 @@ export class MuEditableForm extends ActionElement {
     setText(parts.value, proposal ? this.#answerText(proposal.value) : '');
     // The control with the focus can go. Then the focus moves to the control that takes its place.
     if (active && [parts.line, parts.skip, parts.choices, ...parts.open].some((node) => node.hidden && node.contains(active))) this[FOCUS_QUESTION]();
+    this.#paintFields();
   }
 
   #edited(event) {
@@ -1865,7 +2037,10 @@ export class MuEditableForm extends ActionElement {
     // The row holds the save button and its tooltip.
     row.prepend(line);
     row.append(skip, all, result);
-    return [about, node, proposal, row];
+    const { stateMarker, baseMarker } = this.#fields[0];
+    stateMarker.id = 'question-field-state';
+    baseMarker.id = 'question-base-changed';
+    return [about, node, stateMarker, baseMarker, proposal, row];
   }
 
   #submit() {
@@ -1880,15 +2055,37 @@ export class MuEditableForm extends ActionElement {
       }
       const [{ node, data }] = this.#fields;
       if (this.#saved === undefined && emptyAnswer(this.values()[data.name])) {
+        const observation = beginUIObservation(this, 'validation');
         this.#showError(t('field.need_answer'), node);
+        observation?.('invalid');
         return;
       }
     }
     if (!['default', 'error'].includes(this.action.state)) return;
+    const observation = beginUIObservation(this, 'validation');
+    const checked = this.#checked();
+    observation?.(checked ? 'valid' : 'invalid');
+    if (!checked) return;
+    const { values, sent, edits } = checked;
+    this.#error.textContent = '';
+    const snapshot = this.#snapshot(values);
+    this.send(values, () => {
+      this.#sent = snapshot;
+      this.#sentValues = values;
+      for (const field of sent) {
+        field.refusal = null;
+        field.reason = '';
+      }
+      if (this.#fields.length === 1) this.#pending = { label: this.#fields[0].data.label, text: this.#answerText(values[this.#fields[0].data.name]) };
+    }, edits);
+  }
+
+  // The values, the fields and the edits of a request, or null. With null, the form shows what is wrong.
+  #checked() {
     const values = this.values();
     if (!Object.keys(values).length) {
       this.#showError(t('form.need_field'));
-      return;
+      return null;
     }
     const edits = this.action.typed.length ? [] : undefined;
     const sent = this.#fields.filter(({ data }) => Object.hasOwn(values, data.name));
@@ -1897,11 +2094,11 @@ export class MuEditableForm extends ActionElement {
       const message = node.validationMessage;
       if (typeof message === 'string' && message) {
         this.#showError(message, node, 'reportValidity');
-        return;
+        return null;
       }
       if (typeof message !== 'string' || !isActionValue(values[data.name])) {
         this.#showError(t('form.bad_value', { label: data.label }), node);
-        return;
+        return null;
       }
     }
     for (const { node, data, initial, editedAt } of sent) {
@@ -1910,33 +2107,32 @@ export class MuEditableForm extends ActionElement {
       // A repeated group gives its own edits. A changed field of a saved item needs its edit type.
       if (typeof node.groupEdits === 'function') {
         if (node.needType()) {
-          setText(this.#error, t('form.choose_type'));
-          return;
+          const field = this.#fields.find((item) => item.node === node);
+          field.reason = t('form.choose_type');
+          this.#paintField(field);
+          setText(this.#error, field.reason);
+          return null;
         }
         edits.push(...node.groupEdits());
         continue;
       }
       if (initial === undefined) {
         this.#showError(t('form.bad_initial', { label: data.label }), node);
-        return;
+        return null;
       }
       const type = node.editType;
       if (!isEditType(type)) {
         this.#showError(t('form.choose_type'), node, 'needType');
-        return;
+        return null;
       }
       edits.push({ field: data.name, type, old_value: initial, time: editedAt ?? new Date().toISOString() });
     }
-    this.#error.textContent = '';
-    const snapshot = this.#snapshot(values);
-    this.send(values, () => {
-      this.#sent = snapshot;
-      if (this.#fields.length === 1) this.#pending = { label: this.#fields[0].data.label, text: this.#answerText(values[this.#fields[0].data.name]) };
-    }, edits);
+    return { values, sent, edits };
   }
 
   render(data) {
     this.#sent = null;
+    this.#sentValues = null;
     this.#fields = data.fields.map((item) => {
       const node = document.createElement(fieldTag(item.component));
       const declared = CONTRACTS[item.component].slots ?? {};
@@ -1949,7 +2145,14 @@ export class MuEditableForm extends ActionElement {
       if (groups && Object.hasOwn(groups, item.data.name)) node.unknownLabels = groups[item.data.name].unknown;
       if (data.compact || data.question) node[COMPACT] = true;
       node.fill = Object.keys(slots).length ? { ...item, slots } : item;
-      const field = { node, component: item.component, data: item.data, initial: undefined, editedAt: null };
+      const value = node.value;
+      const field = { node, fill: item, component: item.component, data: item.data, initial: undefined, editedAt: null,
+        baseValue: isActionValue(value) ? copyActionValue(value) : value, pageState: 'base', baseChanged: undefined,
+        refusal: null, touched: false, reason: '', description: '',
+        stateMarker: el('span', { class: 'field-mark', part: 'field-state' }),
+        baseMarker: el('span', { class: 'field-mark', part: 'base-changed' }) };
+      field.stateMarker.hidden = field.baseMarker.hidden = true;
+      node.dataset.fieldState = 'base';
       if (item.data.typed) {
         const value = node.value;
         field.initial = isActionValue(value) ? copyActionValue(value) : undefined;
@@ -1958,6 +2161,7 @@ export class MuEditableForm extends ActionElement {
       return field;
     });
     this.#error = el('span', { class: 'field-error', role: 'status', part: 'reason' });
+    this.#fieldAnnouncement = el('span', { class: 'field-announcement', role: 'status' });
     const status = el('span', { class: 'status', role: 'status', 'aria-live': 'polite', part: 'status' });
     const submit = el('button', { type: 'submit', part: 'button' }, data.submit_label);
     const row = el('div', { class: 'submit-row' }, submit);
@@ -1981,14 +2185,23 @@ export class MuEditableForm extends ActionElement {
     const form = el('form', { 'aria-label': data.title, part: 'form', class: data.question ? 'ask' : null },
       ...(data.question ? [provenance(this.fill.slots), ...this.#askParts(data, status, result, submit, row), area, this.#error] : [
         el('p', { class: 'title' }, data.title), provenance(this.fill.slots),
-        ...(data.compact ? [el('div', {}, ...this.#fields.map(({ node }) => el('div', { class: 'question' }, node)))]
-          : this.#fields.map(({ node }) => node)),
-        row, area, this.#error]));
+        ...(data.compact ? [el('div', {}, ...this.#fields.map(({ node, stateMarker, baseMarker }) =>
+          el('div', { class: 'question' }, node, stateMarker, baseMarker)))]
+          : this.#fields.flatMap(({ node, stateMarker, baseMarker }) => [node, stateMarker, baseMarker])),
+        row, area, this.#error]), this.#fieldAnnouncement);
     // An edit after done makes the values new, so the form can save again.
     form.addEventListener('mu-edit', (event) => {
       this.#error.textContent = '';
+      const field = this.#fields.find(({ node }) => event.target === node);
+      if (field) {
+        field.touched = true;
+        field.reason = '';
+        field.refusal = null;
+        if (sameFieldValue(field.node.value, field.baseValue)) field.baseChanged = undefined;
+      }
       this.reopen();
       this.#edited(event);
+      this.#paintFields();
     });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -2038,6 +2251,7 @@ export class MuFormCard extends ActionElement {
     }
     button.secondary { background: transparent; color: var(--mu-color-accent); }
     .changed { font: var(--mu-type-caption); font-weight: var(--mu-type-weight-strong); }
+    .field-announcement { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
     .hint { font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
     .error { font: var(--mu-type-caption); color: var(--mu-color-danger); }
     .editor { display: flex; flex-direction: column; gap: var(--mu-space-2); width: 100%; }
@@ -2060,6 +2274,7 @@ export class MuFormCard extends ActionElement {
   #pending = null;
   #sent = null;
   #note = null;
+  #fieldAnnouncement = null;
 
   // A change after the request makes the data new. The card opens no editor while a request is pending.
   stale() {
@@ -2126,7 +2341,16 @@ export class MuFormCard extends ActionElement {
   rebound() {
     const conflict = this.fill ? this.#unbound(this.#shown()) : null;
     if (conflict) this.refuse([boundError(conflict)]);
-    else super.rebound();
+    else {
+      this.#pending = null;
+      for (const [name, line] of this.#lines) {
+        line.pageState = 'base';
+        line.baseChanged = undefined;
+        line.refusal = null;
+        this.#paintFieldState(name);
+      }
+      super.rebound();
+    }
   }
 
   // A receipt of a done request makes the sent values the confirmed values. Their changed markers go.
@@ -2135,13 +2359,26 @@ export class MuFormCard extends ActionElement {
     const accepted = super.receipt(value);
     if (!accepted) return false;
     this.#pending = null;
-    if (this.action.state === 'done' && sent) {
+    if (sent) {
       for (const [name, item] of Object.entries(sent)) {
-        this.#base[name] = item;
-        if (sameFieldValue(this.#changes.get(name)?.value, item)) this.#changes.delete(name);
+        const line = this.#lines.get(name);
+        if (!line) continue;
+        if (this.action.state === 'done') {
+          this.#base[name] = item;
+          if (sameFieldValue(this.#changes.get(name)?.value, item)) this.#changes.delete(name);
+          line.pageState = 'base';
+          line.baseChanged = undefined;
+          line.refusal = null;
+        } else if (this.action.state === 'error') {
+          line.refusal = this.action.refusalOf(name);
+        }
       }
     }
     for (const [name, line] of this.#lines) if (!line.editor) this.#show(name);
+    if (this.action.fieldRefusals) {
+      const first = [...this.#lines.values()].find((line) => line.refusal !== null);
+      (first?.editor?.node ?? first?.value)?.focus();
+    }
     return true;
   }
 
@@ -2149,6 +2386,31 @@ export class MuFormCard extends ActionElement {
   canceled() {
     this.#pending = null;
     for (const [name, line] of this.#lines) if (!line.editor) this.#show(name);
+  }
+
+  // A page marks only an editable field of the current form. The new base must agree with its field contract.
+  mark(name, state, newValue) {
+    pageFieldState(state);
+    const line = this.fill && this.#lines.get(name);
+    if (!line || line.readOnly) throw new TypeError('mark: the name must be an editable field');
+    const before = line.description;
+    if (state === 'base-changed') {
+      if ((!this.#changes.has(name) && !line.editor?.node.changed) || !isActionValue(newValue)) {
+        throw new TypeError('mark: base-changed needs a draft and a valid base value');
+      }
+      const element = FIELDS[line.field.component][1];
+      line.baseChanged = markedBaseValue(line.field, element, newValue);
+    } else if (newValue !== undefined) {
+      throw new TypeError('mark: only base-changed takes a new value');
+    } else {
+      line.pageState = state;
+      if (state === 'base') line.baseChanged = undefined;
+    }
+    const observation = state === 'base-changed' ? beginUIObservation(this, 'interaction') : undefined;
+    this.#paintFieldState(name);
+    observation?.(state);
+    if (line.description !== before) setText(this.#fieldAnnouncement, line.field.data.label, '. ',
+      line.description || t('field.state_base'));
   }
 
   // The application gives new computed values of read-only fields, as { name: value }. The card checks each
@@ -2192,8 +2454,11 @@ export class MuFormCard extends ActionElement {
 
   // The card opens no editor while a request is pending or while a person decides on the confirm step.
   updated(state) {
-    for (const line of this.#lines.values()) {
-      if (!line.readOnly && line.value) line.value.setAttribute('aria-disabled', this.#busy(state) ? 'true' : 'false');
+    for (const [name, line] of this.#lines) {
+      if (!line.readOnly && line.value) {
+        line.value.setAttribute('aria-disabled', this.#busy(state) ? 'true' : 'false');
+        this.#paintFieldState(name);
+      }
     }
   }
 
@@ -2217,11 +2482,54 @@ export class MuFormCard extends ActionElement {
     return value === '' || value?.state === 'unanswered';
   }
 
+  // The closed field state is separate from the draft marker that earlier forms show.
+  #paintFieldState(name) {
+    const line = this.#lines.get(name);
+    if (line.readOnly) return;
+    const editor = line.editor;
+    const draft = this.#changes.has(name) || Boolean(editor?.node.changed);
+    const invalid = editor && (editor.node.changed || editor.checked)
+      ? editor.node.validationMessage || editor.typeReason : '';
+    const pending = this.action.state === 'pending' && this.#pending && Object.hasOwn(this.#pending, name);
+    const local = localFieldState({ pending, stalled: this.action.wait === 'stalled', invalid,
+      refused: line.refusal !== null && !editor?.node.changed, draft });
+    const state = fieldState(local, line.pageState);
+    const observation = beginFieldObservation(this, line.row.dataset.fieldState, state);
+    const key = fieldStateKey[state];
+    const label = key ? t(key) : '';
+    const reason = state === 'invalid' ? invalid : state === 'stalled' ? t('action.no_receipt')
+      : state === 'refused' ? line.refusal : '';
+    const base = line.baseChanged === undefined ? '' : t('field.state_now', { value: this.#text(line.baseChanged, name) });
+    const baseLabel = base ? t('field.state_base_changed') : '';
+    const description = [label, reason, baseLabel, base].filter(Boolean).join(' ');
+    line.row.dataset.fieldState = state;
+    line.description = description;
+    const target = editor?.node ?? line.value;
+    if (description) target?.setAttribute('aria-description', description);
+    else target?.removeAttribute('aria-description');
+    editor?.node[FIELD_STATE_DESCRIPTION]?.(description);
+    line.slot.querySelector('[part="field-state"]')?.remove();
+    line.slot.querySelector('[part="base-changed"]')?.remove();
+    if (label && (state !== 'changed' || editor)) {
+      line.slot.append(el('span', { class: 'changed', part: 'field-state' }, label, ...(reason ? [': ', reason] : [])));
+    }
+    if (baseLabel) line.slot.append(el('span', { class: 'changed', part: 'base-changed' }, baseLabel, ' ', base));
+    observation?.(state);
+  }
+
+  // The person closes the editor of a line and keeps no edit of it.
+  #closeEditor(name) {
+    const observation = beginUIObservation(this, 'interaction');
+    this.#show(name, true);
+    observation?.('canceled');
+  }
+
   // The read state of a line: the value, a changed marker as text, and the help text.
   #show(name, focus = false) {
     const line = this.#lines.get(name);
     line.editor = null;
     const change = this.#changes.get(name);
+    if (!change) line.baseChanged = undefined;
     const current = change ? change.value : this.#base[name];
     const text = this.#text(current, name);
     const shown = this.#empty(current) ? 'muted' : '';
@@ -2244,13 +2552,18 @@ export class MuFormCard extends ActionElement {
     if (line.field.data.hint) parts.push(el('span', { class: 'hint' }, line.field.data.hint));
     line.value = value;
     line.slot.replaceChildren(...parts);
+    this.#paintFieldState(name);
     if (focus) value.focus();
   }
 
   // The editor of a line: the element of its field contract, with the current value, and Save and Cancel.
   #open(name) {
     const line = this.#lines.get(name);
-    if (this.dataset.state === 'refused' || this.#busy() || line.readOnly || line.editor) return;
+    if (this.dataset.state === 'refused' || line.readOnly || line.editor) return;
+    if (this.#busy()) {
+      beginUIObservation(this, 'interaction')?.('blocked');
+      return;
+    }
     const change = this.#changes.get(name);
     const current = change ? change.value : this.#base[name];
     const element = FIELDS[line.field.component][1];
@@ -2267,12 +2580,12 @@ export class MuFormCard extends ActionElement {
     const editor = el('div', { role: 'group', 'aria-label': t('form.edit', { label: line.field.data.label }), part: 'editor', class: 'editor' },
       node, el('div', { class: 'actions' }, save, cancel), reason);
     save.addEventListener('click', () => this.#save(name));
-    cancel.addEventListener('click', () => this.#show(name, true));
+    cancel.addEventListener('click', () => this.#closeEditor(name));
     editor.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        this.#show(name, true);
+        this.#closeEditor(name);
         return;
       }
       if (event.key !== 'Enter' || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -2280,8 +2593,14 @@ export class MuFormCard extends ActionElement {
       event.preventDefault();
       this.#save(name);
     });
-    line.editor = { node, reason };
+    line.editor = { node, reason, checked: false, typeReason: '' };
+    node.addEventListener('mu-edit', () => {
+      if (line.editor?.node !== node) return;
+      line.editor.typeReason = '';
+      this.#paintFieldState(name);
+    });
     line.slot.replaceChildren(editor);
+    this.#paintFieldState(name);
     node.focus();
   }
 
@@ -2289,12 +2608,28 @@ export class MuFormCard extends ActionElement {
   #save(name) {
     const line = this.#lines.get(name);
     const { node } = line.editor;
-    if (node.needValue()) return;
+    line.editor.checked = true;
+    const observation = beginUIObservation(this, 'validation');
+    if (node.needValue()) {
+      this.#paintFieldState(name);
+      observation?.('invalid');
+      return;
+    }
     const value = node.value ?? '';
     if (sameFieldValue(value, this.#base[name])) this.#changes.delete(name);
     else if (node.changed) {
-      if (node.needType()) return;
+      if (node.needType()) {
+        line.editor.typeReason = t('form.choose_type');
+        this.#paintFieldState(name);
+        observation?.('invalid');
+        return;
+      }
       this.#changes.set(name, { value, type: node.editType, time: node.editedAt });
+    }
+    observation?.('valid');
+    if (node.changed) {
+      line.refusal = null;
+      if (!this.#changes.has(name)) line.baseChanged = undefined;
     }
     this.#note.replaceChildren();
     // An edit after a receipt makes the data new, so the card can send again.
@@ -2319,9 +2654,10 @@ export class MuFormCard extends ActionElement {
       el('dl', { class: 'lines', part: 'lines' }, ...item.data.lines.map((entry) => this.#line(entry.data)))));
     const status = el('span', { class: 'status', role: 'status', 'aria-live': 'polite', part: 'status' });
     this.#note = el('span', { class: 'hint', part: 'note', 'aria-live': 'polite' });
+    this.#fieldAnnouncement = el('span', { class: 'field-announcement', role: 'status' });
     const submit = el('button', { type: 'submit', part: 'button' }, data.submit_label);
     const form = el('form', { 'aria-label': data.title, part: 'form' },
-      el('p', { class: 'title' }, data.title), provenance(this.fill.slots), ...sections, el('div', {}, submit), this.#note, ...this.attach(submit, status));
+      el('p', { class: 'title' }, data.title), provenance(this.fill.slots), ...sections, el('div', {}, submit), this.#note, this.#fieldAnnouncement, ...this.attach(submit, status));
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       if (this.dataset.state === 'refused' || !this.fill) return;
@@ -2329,12 +2665,16 @@ export class MuFormCard extends ActionElement {
       // A value in an open editor is not saved. The first open editor tells why and takes the focus.
       const open = [...this.#lines.values()].find((line) => line.editor);
       if (open) {
+        const observation = beginUIObservation(this, 'validation');
         setText(open.editor.reason, t('form.open_editor'));
         open.editor.node.focus();
+        observation?.('invalid');
         return;
       }
       if (!this.#changes.size) {
+        const observation = beginUIObservation(this, 'validation');
         setText(this.#note, t('form.no_changes'));
+        observation?.('invalid');
         return;
       }
       // The card never sends while a read-only line shows a value that is not the bound value.
@@ -2350,6 +2690,7 @@ export class MuFormCard extends ActionElement {
       this.send(values, () => {
         this.#sent = snapshot;
         this.#pending = values;
+        for (const name of Object.keys(values)) this.#lines.get(name).refusal = null;
       }, edits);
     });
     // A new fill has new values. A receipt from before the fill does not confirm them, so the card can send again.
@@ -2366,7 +2707,8 @@ export class MuFormCard extends ActionElement {
         el('span', { part: 'label' }, data.field.data.label)),
       slot);
     row.dataset.name = name;
-    this.#lines.set(name, { field: data.field, readOnly: Boolean(data.read_only), row, slot, value: null, editor: null });
+    this.#lines.set(name, { field: data.field, readOnly: Boolean(data.read_only), row, slot, value: null, editor: null,
+      pageState: 'base', baseChanged: undefined, refusal: null, description: '' });
     this.#show(name);
     return row;
   }

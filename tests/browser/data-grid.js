@@ -169,6 +169,97 @@ async function browserChecks() {
   const last = (element) => element.requests[element.requests.length - 1];
   const answer = (element, ok = true, more = {}) => element.receipt({ id: last(element).id, ok, ...more });
 
+  // Field state is independent of the wait and receipt of the enclosing action.
+  const markedGrid = mount(budget());
+  const address = { row: 'rent', column: 'jan' };
+  const markedCell = () => at(markedGrid, 'rent', 'jan');
+  const markedState = () => markedCell().dataset.fieldState;
+  check('field state: the initial state is base', markedState() === 'base');
+  markedGrid.mark(address, 'proposed');
+  check('field state: proposed value has its text and description', markedState() === 'proposed'
+    && markedCell().textContent === '900Not confirmed' && markedCell().getAttribute('aria-description') === 'Not confirmed');
+  check('field state: an unknown state and a page pending state are refused', thrown(() => markedGrid.mark(address, 'unknown')).startsWith('TypeError:')
+    && thrown(() => markedGrid.mark(address, 'pending')).startsWith('TypeError:') && markedState() === 'proposed');
+  markedGrid.mark(address, 'stale');
+  check('field state: stale keeps the value with the description', markedState() === 'stale'
+    && markedCell().textContent === '900Not current' && markedCell().getAttribute('aria-description') === 'Not current');
+  markedGrid.mark(address, 'base');
+  markedCell().focus();
+  press(markedGrid, 'Enter');
+  editor(markedGrid).value = 'x';
+  press(markedGrid, 'Enter');
+  check('field state: invalid local edit has its reason and sends nothing', markedState() === 'invalid'
+    && editor(markedGrid).getAttribute('aria-invalid') === 'true' && markedGrid.requests.length === 0
+    && markedCell().getAttribute('aria-description').includes('Give a number'));
+  editor(markedGrid).value = '950';
+  press(markedGrid, 'Enter');
+  check('field state: a valid edit is pending', markedState() === 'pending' && markedGrid.requests.length === 1);
+  markedGrid.mark(address, 'stale');
+  check('field state: a page mark cannot hide a pending value', markedState() === 'pending');
+  markedGrid.hold({ key: last(markedGrid).key, wait: 'stalled' });
+  check('field state: a missing receipt is stalled and has its exits', markedState() === 'stalled'
+    && markedCell().getAttribute('aria-description').includes('No receipt came back')
+    && !root(markedGrid).querySelector('[part="retry"]').hidden && !root(markedGrid).querySelector('[part="cancel"]').hidden);
+  markedGrid.mark(address, 'base-changed', 920);
+  check('field state: base-changed shows both values', markedState() === 'stalled'
+    && markedCell().querySelector('[part="value"]').textContent === '950'
+    && markedCell().querySelector('[part="base-changed"]').textContent.includes('Now 920'));
+  check('field state: a wrong base type does not change the mark', thrown(() => markedGrid.mark(address, 'base-changed', '920')).startsWith('TypeError:')
+    && markedCell().querySelector('[part="base-changed"]').textContent.includes('Now 920'));
+  answer(markedGrid, false, { message: 'The shelf is closed.' });
+  check('field state: a refused receipt is refused and gives the reason', markedState() === 'refused'
+    && markedCell().getAttribute('aria-description').includes('The shelf is closed.'));
+  edit(markedGrid, 'rent', 'jan', '965');
+  markedGrid.hold({ key: last(markedGrid).key, wait: 'stalled' });
+  markedGrid.cancel(last(markedGrid).key);
+  check('field state: a cancel keeps the draft changed', markedState() === 'changed' && markedCell().textContent.includes('965Changed'));
+  edit(markedGrid, 'rent', 'jan', '965');
+  answer(markedGrid);
+  check('field state: a good receipt clears the draft and mark', markedState() === 'base'
+    && markedCell().textContent === '965' && !markedCell().hasAttribute('aria-description'));
+  const badFill = budget();
+  badFill.data.rows[0].data.cells[1].data.state = 'proposed';
+  check('field state: model fill cannot mark a field', mount(badFill).dataset.state === 'refused');
+  markedGrid.remove();
+
+  // A refused receipt with a field list names the sent cell by its row and its column.
+  const listed = mount(budget());
+  const named = (row, column) => [{ field: { row, column }, code: 'range', message: 'Give an amount up to 950.' }];
+  const rent = () => at(listed, 'rent', 'jan');
+  edit(listed, 'rent', 'jan', '990');
+  check('field refusal: a list with a different cell, a repeated cell or ok true is refused', !answer(listed, false, { fields: named('food', 'jan') })
+    && !answer(listed, false, { fields: [...named('rent', 'jan'), ...named('rent', 'jan')] }) && !answer(listed, true, { fields: named('rent', 'jan') })
+    && rent().dataset.fieldState === 'pending');
+  at(listed, 'food', 'jan').focus();
+  check('field refusal: the cell shows its reason and its code', answer(listed, false, { message: 'Not saved.', fields: named('rent', 'jan') })
+    && rent().dataset.fieldState === 'refused' && rent().querySelector('[part="changed"]').textContent.includes('Not done')
+    && rent().getAttribute('aria-description').includes('Give an amount up to 950. Code: range.'), rent().getAttribute('aria-description'));
+  check('field refusal: the status keeps the message of the receipt', status(listed).endsWith('Not saved.'), status(listed));
+  check('field refusal: the focus goes to the cell', where(listed) === 'rent jan', where(listed));
+  edit(listed, 'rent', 'jan', '980');
+  at(listed, 'food', 'jan').focus();
+  press(listed, 'Enter');
+  editor(listed).value = '415';
+  answer(listed, false, { message: 'Not saved.', fields: named('rent', 'jan') });
+  check('field refusal: an open editor of a different cell keeps the focus and its text', rent().dataset.fieldState === 'refused'
+    && where(listed) === 'food jan' && editor(listed)?.value === '415', where(listed));
+  press(listed, 'Escape');
+  edit(listed, 'rent', 'jan', '970');
+  at(listed, 'food', 'jan').focus();
+  answer(listed, false, { message: 'Not saved.' });
+  check('field refusal: a receipt with no list gives its message to the cell and moves no focus', where(listed) === 'food jan'
+    && rent().getAttribute('aria-description').includes('Not saved.'), rent().getAttribute('aria-description'));
+  listed.remove();
+  // The runner reads the accessibility tree after the refusal. The next call removes the grid.
+  let shown = null;
+  window.muRefusedField = (kind) => {
+    shown?.remove();
+    shown = kind ? mount(budget()) : null;
+    if (!shown) return true;
+    edit(shown, 'rent', 'jan', '990');
+    return answer(shown, false, { message: 'Not saved.', fields: named('rent', 'jan') });
+  };
+
   // The grid has the roles of the ARIA grid pattern. Each header and each value is text.
   const grid = mount(budget());
   const table = root(grid).querySelector('table');

@@ -56,7 +56,7 @@ export async function receiptFromResponse(response, service) {
   if (body.ok && !accepted) throw new TypeError(`No receipt came back: the status ${status} does not agree with ok.`);
   if (!body.ok && (typeof body.code !== 'string' || body.code.length === 0)) throw new TypeError('No receipt came back: a refusal needs a code.');
   const receipt = { ok: body.ok };
-  for (const field of ['id', 'key', 'message', 'reference']) {
+  for (const field of ['id', 'key', 'message', 'reference', 'fields']) {
     if (Object.hasOwn(body, field)) receipt[field] = body[field];
   }
   if (!body.ok) {

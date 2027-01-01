@@ -86,6 +86,7 @@ const PAGES = {
     ['rowheader', 'Rent'], ['gridcell', 'Paid by transfer'], ['gridcell', 'Late Changed']],
   'tests/browser/upload.html': [['button', 'Keyboard target'], ['group', 'Attach a note'], ['group', 'Attach receipts'], ['button', 'Choose files'],
     ['list', 'Files'], ['button', 'Remove pending.pdf'], ['button', 'Upload']],
+  'tests/browser/observation.html': [['button', 'Keyboard target']],
   'tests/browser/primitives.html': [['button', 'Keyboard target'], ['textbox', 'Shelf code'], ['checkbox', 'Keyboard checkbox']],
   'tests/browser/components.html': [['button', 'Keyboard target'], ['article', 'Field guide to moss'], ['list', 'Loans'],
     ['form', 'Loan details'], ['textbox', 'Branch'], ['group', 'Citation'], ['button', 'Open source: Keyboard source'],
@@ -623,6 +624,22 @@ async function axErrors(session, sessionId, expected, where) {
   const { nodes } = await session.send('Accessibility.getFullAXTree', {}, sessionId);
   const named = nodes.filter((node) => !node.ignored).map((node) => [node.role?.value, node.name?.value]);
   return expected.map(([role, name]) => ({ where, role, name, ok: named.some(([r, n]) => r === role && n === name) }));
+}
+
+// A refused receipt with a field list. The accessibility tree must give the focus to the field, with its reason and its code.
+async function refusedFieldChecks(session, sessionId, kinds, reason, page) {
+  const results = [];
+  for (const [kind, role, name] of kinds) {
+    const shown = await evaluate(session, sessionId, `window.muRefusedField(${JSON.stringify(kind)})`);
+    const { nodes } = await session.send('Accessibility.getFullAXTree', {}, sessionId);
+    const focused = nodes.filter((node) => !node.ignored && node.role?.value === role
+      && node.properties?.some((property) => property.name === 'focused' && property.value?.value === true));
+    const [field] = focused;
+    results.push({ where: `${page} refused field, ${kind}`, role, name, ok: shown === true && focused.length === 1
+      && field.name?.value?.includes(name) && ['Not done', reason].every((text) => field.description?.value?.includes(text)) });
+  }
+  await evaluate(session, sessionId, 'window.muRefusedField(null)');
+  return results;
 }
 
 // The generic rules of decision 0006. They cover the risks of the axe-core rules that apply to the markup of the kit.
@@ -1232,6 +1249,15 @@ async function main() {
           await key(session, sessionId, ' ', 'Space', 32, ' ');
           state = await confirm();
           push('Space on the confirm button submits the form one time', state.submits === 1, { state });
+        }
+        // These checks move the focus and the start point of Tab, so they are the last ones of the page.
+        if (page === 'tests/browser/components.html') {
+          report.accessibility.push(...await refusedFieldChecks(session, sessionId, [['form', 'textbox', 'Shelf'], ['card', 'button', 'Shelf']],
+            'Shelf codes go from A1 to F9. Code: range.', page));
+        }
+        if (page === 'tests/browser/data-grid.html') {
+          report.accessibility.push(...await refusedFieldChecks(session, sessionId, [['grid', 'gridcell', '990']],
+            'Give an amount up to 950. Code: range.', page));
         }
       }
     }

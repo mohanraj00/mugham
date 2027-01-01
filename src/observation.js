@@ -19,7 +19,7 @@ let delivering = false;
 function retire(binding) {
   binding.active = false;
   binding.records = [];
-  binding.dispatchChecks = [];
+  binding.dispatchChecks = 0;
 }
 
 // Install the observer on a root. The stop function affects this registration only.
@@ -28,7 +28,7 @@ export function observeUI(root, observer) {
   const old = bindings.get(root);
   if (old) retire(old);
   else count += 1;
-  const binding = { observer, active: true, records: [], scheduled: false, dispatchChecks: [], dispatchScheduled: false };
+  const binding = { observer, active: true, records: [], scheduled: false, dispatchChecks: 0 };
   bindings.set(root, binding);
   return () => {
     if (bindings.get(root) !== binding) return;
@@ -89,31 +89,22 @@ function add(binding, record) {
   }
 }
 
-function checkDispatches(binding) {
-  binding.dispatchScheduled = false;
-  const checks = binding.dispatchChecks;
-  binding.dispatchChecks = [];
-  if (!binding.active) return;
-  for (const { finish, waiting } of checks) {
-    if (!binding.active) break;
-    try {
-      if (waiting()) finish('pending');
-    } catch {
-      // A failed observation check has no effect on the action.
-    }
-  }
-}
-
+// Each dispatch has its own check, so the check runs after the refusal microtask of the same dispatch.
 function afterDispatch(binding, finish, waiting) {
-  if (!binding.active || delivering || binding.dispatchChecks.length >= MAX_RECORDS) return;
-  binding.dispatchChecks.push({ finish, waiting });
-  if (binding.dispatchScheduled) return;
-  binding.dispatchScheduled = true;
+  if (!binding.active || delivering || binding.dispatchChecks >= MAX_RECORDS) return;
+  binding.dispatchChecks += 1;
   try {
-    queueMicrotask(() => checkDispatches(binding));
+    queueMicrotask(() => {
+      binding.dispatchChecks -= 1;
+      if (!binding.active) return;
+      try {
+        if (waiting()) finish('pending');
+      } catch {
+        // A failed observation check has no effect on the action.
+      }
+    });
   } catch {
-    binding.dispatchScheduled = false;
-    binding.dispatchChecks = [];
+    binding.dispatchChecks -= 1;
   }
 }
 
@@ -144,4 +135,9 @@ export function beginUIObservation(place, phase) {
   } catch {
     return undefined;
   }
+}
+
+// A field reports its state only when the state changes. A new rendering starts at base.
+export function beginFieldObservation(place, before, state) {
+  return (before || 'base') === state ? undefined : beginUIObservation(place, 'interaction');
 }

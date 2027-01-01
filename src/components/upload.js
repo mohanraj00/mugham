@@ -5,6 +5,8 @@
 // src/components/upload.md gives the rules.
 import { MuElement } from '../primitives/base.js';
 import { ActionState, BINDING_KEYS, bindingErrors } from '../actions/action.js';
+import { beginUIObservation } from '../observation.js';
+import { isLocalRefusal } from '../field-refusals.js';
 import { authorLine, between, el, setText, sheet } from '../render/dom.js';
 import { t } from '../locale.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
@@ -178,11 +180,17 @@ export class MuUpload extends MuElement {
 
   // Returns true if the receipt belongs to a file that waits for it. Only a receipt with ok shows Done.
   receipt(value) {
+    const local = isLocalRefusal(value);
+    const observation = beginUIObservation(this, local ? 'action' : 'receipt');
     const entry = this.#files.find(({ action }) => action.receipt(value));
-    if (!entry) return false;
+    if (!entry) {
+      if (!local) observation?.('ignored');
+      return false;
+    }
     entry.timer.clear();
     const { state, message, reference, service, code } = entry.action;
     this.#refresh();
+    observation?.(local ? 'blocked' : state === 'done' ? 'done' : 'refused');
     this.dispatchEvent(new CustomEvent('mu-receipt', { bubbles: true, composed: true,
       detail: Object.freeze({ id: entry.id, name: entry.file.name, size: entry.file.size, ok: state === 'done', message, reference,
         ...(service ? { service } : {}), ...(code ? { code } : {}) }) }));
@@ -285,6 +293,7 @@ export class MuUpload extends MuElement {
   // Each check runs before a request. A refused file does not go into the list.
   #take(list) {
     if (!this.#binding || this.dataset.state === 'refused') return;
+    const observation = beginUIObservation(this, 'validation');
     this.#problems = [];
     for (const file of list) {
       const reason = this.#reason(file);
@@ -300,6 +309,7 @@ export class MuUpload extends MuElement {
       this.#nodes.list.append(this.#row(entry));
     }
     this.#refresh();
+    observation?.(this.#problems.length ? 'invalid' : 'valid');
   }
 
   #row(entry) {
@@ -316,7 +326,10 @@ export class MuUpload extends MuElement {
       this.#dispatch(entry, request);
     });
     cancel.addEventListener('click', () => {
-      if (this.#files.includes(entry) && entry.action.cancel()) this.#refresh();
+      if (!this.#files.includes(entry) || !entry.action.cancel()) return;
+      const observation = beginUIObservation(this, 'action');
+      this.#refresh();
+      observation?.('canceled');
     });
     entry.status = el('span', { class: 'state', part: 'state' });
     entry.detail = el('span', { class: 'reference-row' });
@@ -355,7 +368,9 @@ export class MuUpload extends MuElement {
   #send() {
     if (!this.#binding || this.dataset.state === 'refused') return;
     if (this.#held() !== null) {
+      const observation = beginUIObservation(this, 'action');
       this.#refresh();
+      observation?.('blocked');
       return;
     }
     const waiting = this.#files.filter(({ action }) => action.state === 'default' || action.state === 'error');
@@ -373,10 +388,16 @@ export class MuUpload extends MuElement {
     if (!this.#files.includes(entry) || entry.action.key !== request.key) return;
     entry.id = request.id;
     entry.timer.watch(entry.action.wait, this.#patience, () => {
-      if (entry.action.noReceipt(request.id)) this.#refresh();
+      if (!entry.action.noReceipt(request.id)) return;
+      const action = beginUIObservation(this, 'action');
+      const receipt = beginUIObservation(this, 'receipt');
+      this.#refresh();
+      action?.('stalled');
+      receipt?.('absent');
     });
     const detail = Object.freeze({ ...request, file: entry.file });
-    sendAction(this, new CustomEvent('mu-upload', { bubbles: true, composed: true, detail }));
+    sendAction(this, new CustomEvent('mu-upload', { bubbles: true, composed: true, detail }),
+      () => this.#files.includes(entry) && entry.action.isWaitingFor(request));
   }
 
   // Shows the state of each file, the summary and the reasons as text. A row keeps its nodes, so the focus stays.

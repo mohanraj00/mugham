@@ -81,9 +81,11 @@ export function sessionOf(node) {
 // The session token of each request or follow-up at its start.
 const starts = new WeakMap();
 
-// Send the event with the request or the follow-up of a person from element.
-export function sendAction(element, event) {
-  const observation = event.type === 'mu-action' ? beginUIObservation(element, 'action') : undefined;
+// Send the event with the request or the follow-up of a person from element. waiting tells if the same try still waits
+// for its receipt. An event with no such state, for example a follow-up, has no observation.
+export function sendAction(element, event, waiting = event.type === 'mu-action'
+  ? () => element.action?.isWaitingFor?.(event.detail) : undefined) {
+  const observation = waiting ? beginUIObservation(element, 'action') : undefined;
   try {
     starts.set(event.detail, sessionToken(element));
     element.dispatchEvent(event);
@@ -92,7 +94,7 @@ export function sendAction(element, event) {
     throw error;
   }
   // A local refusal can run during dispatch or in its microtask. It must not report a pending try.
-  observation?.afterDispatch(() => element.action?.isWaitingFor?.(event.detail));
+  observation?.afterDispatch(waiting);
 }
 
 // False if the session of a request changed or ended after its start, for example in a listener, or does not agree with read.

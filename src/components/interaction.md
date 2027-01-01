@@ -37,6 +37,10 @@ An action button or form that gets no valid receipt stays pending. After a faile
 
 After a successful receipt, the action button and the submit buttons of both forms stay `aria-disabled="true"` and accept no second press. An action button in `icon` or `both` display shows a check and keeps its accessible name. A data grid shows `Done` and the receipt below the grid. A person can make another edit. An upload shows `Done` on each completed file. The Upload button uses the done style when all files are done, and a person can still choose more files up to the file limit.
 
+## Editable field states
+
+[Field state](field-state.md) gives the closed states of an editable value, their sources, display texts and transitions. The data grid, the editable form and the form card use these rules.
+
 ## Empty and refused states
 
 Each empty state and each refused state has a short text that tells the person what to do next.

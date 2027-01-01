@@ -1,6 +1,6 @@
 # UI observation (draft for #399)
 
-This is a proposed host contract. The `observeUI` export is experimental in both the kit module and the one-file entry module. The observer is in `src/observation.js`. The source observes fill validation and rendering, and the direct action element receipt path. The grid, upload, field interaction and mounted update paths need further integration with #356, #357 and #359. The generated export surface and direct action browser cases have checks. The complete paired browser workload and overhead run are pending.
+This is a proposed host contract. The `observeUI` export is experimental in both the kit module and the one-file entry module. The observer is in `src/observation.js`. It covers the fill validation and the rendering of each element, and the action, receipt and field paths of the elements in [Connected paths](#connected-paths). The phase `update` has no source yet. The browser cases are in `tests/browser/observation.html`, and `tests/browser/observation.mjs` runs the paired comparison.
 
 ## Page API
 
@@ -31,12 +31,33 @@ There is no identifier, timestamp, path, error text, component name, URL, refere
 
 The action remains pending without an authoritative receipt. A positive check of a receipt shape or a dispatch without an exception gives no `receipt/done` record. If a local refusal proves that the first try did not leave the device, the observer gives `action/blocked`. A thrown or rejected service call gives `action/failed`, and the action stays pending when the outcome is unknown. An invalid response gives no accepted receipt and the action stays pending. A matched negative receipt gives `receipt/refused`. A receipt that arrives after cancel or has a wrong key or ID gives `receipt/ignored`. The `onAction` path also gives this code when it discards a returned result other than null or undefined before delivery to the element because the receipt check fails or the action is no longer pending. A wrong response that leaves the current action stalled also gives `receipt/absent`. A result after cancel does not start a new wait. A missing receipt gives `receipt/absent` when the element shows its stalled exits. A valid receipt that arrives after a wait can still give `receipt/done` or `receipt/refused`. When an accepted positive receipt is for an earlier draft, the action reopens and the observer gives `receipt/stale`. It gives no `receipt/done` for the current draft.
 
+A receipt that the kit makes because the try did not leave the device is not an answer of the service. It gives `action/blocked` and no receipt record. The sources are: no handler takes the action, a full or closed offline queue, a failed write to its store, and an action that is too old before its first try. If the action is too old after a try, the outcome is unknown to the kit and the record stays `receipt/refused`.
+
+A failure of an earlier try gives no record when a later try is current. An approval queue gives one receipt record for one receipt, not one for each of its controls. A `hold`, `noReceipt` or `cancel` call that changes nothing gives no record and reads no clock.
+
 The dispatch observation checks that its same try is still waiting after the dispatch and the microtasks that the dispatch scheduled. A local refusal during those steps gives no `action/pending` for that try. If an immediate receipt already settled the try, the receipt record gives its outcome. The action duration includes this pending check.
+
+## Connected paths
+
+| Element | Phases |
+| --- | --- |
+| Each element with a fill | `validation` and `render` of the fill |
+| `action-button`, `approval-queue` | `action` and `receipt` |
+| `editable-form` | `action` and `receipt`, `validation` of a submit, and `interaction` of each field |
+| `form-card` | `action` and `receipt`, `validation` of a saved line and of a submit that cannot go out, and `interaction` of each line |
+| `data-grid` | `action` and `receipt` of each sent cell, `validation` of a saved cell, and `interaction` of each cell |
+| `upload` | `action` and `receipt` of each file, and `validation` of each selection of files. A file has no field state, so there is no `interaction` |
+
+A field gives an `interaction` record only when its displayed state changes. A field that renders at `base` gives no record, so a mount of a long form does not fill the buffer. A new rendering of a field with a different state gives that state again. The page mark `base-changed` gives one record for each accepted call. In a form card and a grid, a person who closes an editor with Cancel or Escape gives `interaction/canceled`. An attempt to edit a read-only cell, or a line of a pending card, gives `interaction/blocked`.
+
+In a grid, a positive receipt for an earlier value of a cell with a newer change gives `receipt/stale`. A change that a view holds because it is not current ([freshness](freshness.md)) gives `action/blocked` one time.
+
+The phase `update` is reserved for the update of a mounted form ([issue 359](https://github.com/mohanraj00/mugham/issues/359)). The kit gives no `update` record now. A follow-up and a skipped question give no record of their own. Each other element gives only the `validation` and `render` records of its fill.
 
 ## Limits
 
-Each observer has a buffer of 64 records, one delivery microtask at a time, and no persistent record store. There are at most 64 deferred dispatch checks and one microtask for those checks per observer. Each deferred check ends on that microtask or is discarded on removal or replacement. A full buffer drops subsequent records until delivery. Removal or replacement drops undelivered records. A record started before removal or replacement cannot go to the new observer. A lookup inspects at most 128 ancestors. A missing callback or a clock failure gives no record. No operation waits for the callback or its promise. A host selects its own retention policy for delivered records.
+Each observer has a buffer of 64 records, one delivery microtask at a time, and no persistent record store. There are at most 64 deferred dispatch checks per observer. Each check has its own microtask, so it runs after the local refusal of the same dispatch, also with several dispatches in one task. Each deferred check ends on its microtask or is discarded on removal or replacement. A full buffer drops subsequent records until delivery. Removal or replacement drops undelivered records. A record started before removal or replacement cannot go to the new observer. A lookup inspects at most 128 ancestors. A missing callback or a clock failure gives no record. No operation waits for the callback or its promise. A host selects its own retention policy for delivered records.
 
-The duration measures the local operation. A host measures the full UI workload independently for the overhead comparison. A callback has no authority to admit an action, acknowledge a receipt or change the displayed state.
+The duration measures the local operation. For a state change, it measures the update of the display after the kit accepts the change. A host measures the full UI workload independently for the overhead comparison. A callback has no authority to admit an action, acknowledge a receipt or change the displayed state.
 
 The release distribution is at the published tag. A normal source change does not keep distribution files in the development tree, as [decision 0015](../decisions/0015-one-file.md#release-location) specifies.

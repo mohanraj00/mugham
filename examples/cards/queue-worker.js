@@ -12,7 +12,7 @@ const EXAMPLES = [
 ];
 const SRC = [
   'actions/follow-up.js',
-  'actions/action.js', 'actions/service.js', 'components/chart.js', 'components/comparison.js', 'components/data-grid.js', 'components/dialog.js', 'components/image.js',
+  'actions/action.js', 'actions/service.js', 'components/chart.js', 'components/comparison.js', 'components/data-grid.js', 'components/dialog.js', 'components/field-state.js', 'components/image.js',
   'components/index.js', 'components/navigation.js', 'components/page-states.js', 'components/panels.js', 'components/pending.js', 'components/popovers.js', 'components/progress.js', 'components/receipt.js', 'components/rich-text.js', 'components/run-steps.js', 'components/service-status.js', 'components/status.js', 'components/step-list.js',
   'components/table.js', 'components/upload.js', 'envelope/envelope.js', 'envelope/run-steps-events.js', 'kit.js', 'narration/check.js',
   'offline/queue.js', 'offline/source.js', 'offline/typed-value.js', 'primitives/amount.js', 'primitives/badge.js', 'primitives/base.js', 'primitives/choice-list.js', 'primitives/date-time-fields.js', 'primitives/field-group.js',
@@ -32,7 +32,7 @@ const SRC = [
   'render/freshness.js',
   'render/freshness-view.js',
   'session.js',
-  'format.js', 'locale.js', 'locale/texts.json',
+  'format.js', 'field-refusals.js', 'locale.js', 'locale/texts.json',
   'mugham.js', 'version.js', 'replay/mark.js', 'replay/record.js', 'replay/record-v1.schema.json', 'replay/show.js',
 ];
 const CATALOG = [

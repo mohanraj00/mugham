@@ -131,6 +131,8 @@ Cancel sends a cancelable `mu-action-cancel` event with `detail.key`. If a liste
 
 ## New values
 
+The page can mark an editable cell with `grid.mark({ row, column }, state, newValue)`. See [field state](field-state.md) for the closed state codes, the independent `base-changed` mark and the validation rules.
+
 The application sends each new value in a new fill, for example a new total after a change. The grid shows the new data and keeps the focus on the same cell. An open editor keeps its text. A cell with a change that has no receipt keeps its value and its marker. The data of the application replaces a value that a receipt confirmed.
 
 A new fill can make a cell read-only while its request is pending. The cell keeps its value and `Pending` until the receipt comes back. If the receipt has `ok` set to `false`, the cell shows `Not done` until the application sends new data, because a person cannot edit the cell. A change with no request does not stay on a cell that is now read-only, and no request has it.

@@ -34,12 +34,23 @@ class TestNode extends EventTarget {
   setAttribute(name, value) { this.attributes.set(name, value); }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
   removeAttribute(name) { this.attributes.delete(name); }
+  toggleAttribute(name, force = !this.attributes.has(name)) {
+    if (!force) this.attributes.delete(name);
+    else if (!this.attributes.has(name)) this.attributes.set(name, '');
+    return Boolean(force);
+  }
   get id() { return this.getAttribute('id'); }
   get localName() { return this.tag; }
   get firstElementChild() { return this.children[0]; }
   get classList() { return { contains: (name) => (this.getAttribute('class') ?? '').split(' ').includes(name) }; }
   closest(tag) { return this.tag === tag ? this : this.parentNode?.closest(tag); }
   contains(node) { return Boolean(node && (node === this || this.contains(node.parentNode))); }
+  querySelectorAll(selector) {
+    const cssClass = selector.match(/^\.([a-z-]+)$/)?.[1];
+    assert.ok(cssClass, `test DOM does not support ${selector}`);
+    return this.children.filter((child) => child instanceof TestNode)
+      .flatMap((child) => [...(child.classList.contains(cssClass) ? [child] : []), ...child.querySelectorAll(selector)]);
+  }
   focus() {}
   select() {}
   get textContent() { return this.children.map((child) => child.textContent).join(''); }
