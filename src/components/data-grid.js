@@ -324,6 +324,8 @@ export class MuDataGrid extends MuElement {
     const ok = this.#action.state === 'done';
     const message = this.#action.outcomeParts;
     const reference = this.#action.reference;
+    const listed = Boolean(this.#action.fieldRefusals);
+    const refusal = ok || !change ? null : this.#action.refusalOf(change.row, change.column);
     this.#sent = null;
     // The action can start again for the next change.
     this.#action.reopen();
@@ -343,7 +345,7 @@ export class MuDataGrid extends MuElement {
       for (const each of cell?.row.cells ?? []) if (each.button) markFollowUp(each.button);
     } else if (latest) {
       change.state = 'error';
-      change.reason = message.join('');
+      change.reason = refusal;
     }
     // A newer change with the value that is now confirmed needs no request.
     const newer = this.#changes.get(change.id);
@@ -359,6 +361,8 @@ export class MuDataGrid extends MuElement {
     else this.#say([t('action.status', { state: ok ? t('action.done') : t('action.not_done'), message: name }), ...(message.length ? [' ', ...message] : [])], ok ? 'done' : 'error', reference);
     this.#flush();
     this.#sync();
+    // An open editor keeps the focus, because a move of the focus would end the edit.
+    if (listed && latest && cell && !this.#editing) this.#focus(cell);
     return true;
   }
 
@@ -962,7 +966,7 @@ export class MuDataGrid extends MuElement {
     }
     for (const change of this.#changes.values()) {
       if (change.state !== 'changed' || change.canceled) continue;
-      const request = this.#action.start({ row: change.row, column: change.column, value: change.value });
+      const request = this.#action.start({ row: change.row, column: change.column, value: change.value }, false, undefined, 'grid');
       if (!request) return;
       change.state = 'pending';
       this.#sent = change;

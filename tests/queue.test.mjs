@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { ActionQueue, indexedDbStore, memoryStore, openQueue, queueFill } from '../src/offline/queue.js';
 import { richTextLinkSchemes, setRichTextLinkSchemes } from '../src/render/rich-text.js';
 import { ActionState } from '../src/actions/action.js';
+import FIELD_REFUSAL_RECORDS from './vectors/field-refusal-records-v3.json' with { type: 'json' };
 
 const RECORD_KEYS = ['arguments', 'key', 'label', 'message', 'order', 'owner', 'principal', 'queued', 'state', 'tool', 'tries'];
 const UNREADABLE = 'A saved action that this version cannot read';
@@ -363,6 +364,195 @@ test('a rejection of a queued action shows on that action', async () => {
   assert.equal(done.ok, true);
   assert.deepEqual([rejected.ok, rejected.message], [false, 'The tool T-02 is already reserved.']);
   assert.deepEqual(queue.entries, []);
+  queue.close();
+});
+
+test('the proposed version 3 record cases have their expected entry states', async () => {
+  for (const { name, record, state } of FIELD_REFUSAL_RECORDS.cases) {
+    const store = memoryStore();
+    await store.put(record);
+    const queue = await openQueue({ send: async () => assert.fail('the offline fixture sent a request'), principal: record.principal,
+      store, online: () => false, events: new EventTarget(), locks: null });
+    assert.deepEqual(queue.entries.map((entry) => entry.state), [state], name);
+    if (state === 'rejected') assert.deepEqual(queue.entries[0].fields, record.fields, name);
+    queue.close();
+  }
+});
+
+test('the queue refuses stored address accessors without reading them', async () => {
+  const record = structuredClone(FIELD_REFUSAL_RECORDS.cases[0].record);
+  let reads = 0;
+  Object.defineProperty(record, 'sent_fields', { enumerable: true, get() { reads += 1; return ['shelf']; } });
+  const store = {
+    all: async () => [record],
+    put: async () => assert.fail('the invalid record was adopted'),
+    remove: async () => assert.fail('the invalid record was removed'),
+  };
+  const queue = await openQueue({ send: async () => assert.fail('the invalid record was sent'), principal: record.principal,
+    store, online: () => false, events: new EventTarget(), locks: null });
+  assert.deepEqual(queue.entries.map((entry) => entry.state), ['unreadable']);
+  assert.equal(reads, 0);
+  queue.close();
+});
+
+test('a queued form card can retain all 400 sent field names', async () => {
+  const names = Array.from({ length: 400 }, (_, index) => 'field_' + index);
+  const editable = Object.fromEntries(names.map((name) => [name, name]));
+  const values = Object.fromEntries(names.map((name) => [name, 1]));
+  const action = new ActionState();
+  assert.deepEqual(action.bind({ tool: 'library.save', editable }), []);
+  const request = action.start(values, false, undefined, 'form');
+  assert.ok(request);
+  const net = device();
+  net.online = false;
+  const queue = await net.open();
+  queue.perform(request);
+  await until(() => queue.entries.length === 1, 'the large form card record');
+  const [record] = await net.store.all();
+  assert.equal(record.version, 3);
+  assert.deepEqual(record.sent_fields, names);
+  assert.equal(net.sent.length, 0);
+  queue.close();
+});
+
+test('a form receipt uses its persisted submitted field list after restart', async () => {
+  const action = new ActionState();
+  action.bind({ tool: 'library.save', arguments: { loan_id: 'L-1' }, editable: { shelf: 'Shelf', due_date: 'Due date' } });
+  const request = action.start({ shelf: 'C-2', due_date: '2026-12-31' }, false, undefined, 'form');
+  const fields = [{ field: 'shelf', code: 'range', message: 'Use shelf A1 to F9.' },
+    { field: 'due_date', code: 'date-range', message: 'Give a later date.' }];
+  const net = device({ answer: (_request, _context, count) => ({ ok: false, message: 'Review the fields.',
+    fields: count === 1 ? [{ field: 'loan_id', code: 'range', message: 'Wrong address.' }] : fields }) });
+  net.online = false;
+  const before = await net.open();
+  before.perform(request);
+  await until(() => before.entries.length === 1, 'the form record');
+  const [stored] = await net.store.all();
+  assert.equal(stored.version, 3);
+  assert.deepEqual(stored.sent_fields, ['shelf', 'due_date']);
+  assert.equal(Object.hasOwn(request, 'sent_fields'), false);
+  before.close();
+
+  const after = await net.open();
+  await after.flush();
+  assert.equal(net.sent.length, 0);
+  net.go(true);
+  await until(() => after.entries[0]?.state === 'stalled', 'the unknown field is refused');
+  assert.equal(net.sent.length, 1);
+  assert.equal(after.entries[0].fields, undefined);
+  assert.equal(net.sent[0].key, request.key);
+  assert.equal(Object.hasOwn(net.sent[0], 'sent_fields'), false);
+  assert.equal(after.retry(request.key), true);
+  await until(() => after.entries[0]?.state === 'rejected', 'the matching receipt');
+  assert.deepEqual(after.entries[0].fields, fields);
+  assert.ok(Object.isFrozen(after.entries[0].fields) && after.entries[0].fields.every(Object.isFrozen));
+  assert.deepEqual((await net.store.all())[0].fields, fields);
+  assert.equal(net.sent[1].key, request.key);
+  after.close();
+
+  const again = await net.open();
+  assert.equal(again.entries[0].state, 'rejected');
+  assert.equal(again.entries[0].message, 'Review the fields.');
+  assert.deepEqual(again.entries[0].fields, fields);
+  assert.equal(net.sent.length, 2);
+  again.close();
+});
+
+test('a persisted grid field receipt must match the exact sent cell', async () => {
+  const action = new ActionState();
+  action.bind({ tool: 'shelf.set', editable: { row: 'Row', column: 'Column', value: 'Value' } });
+  const request = action.start({ row: 'shelf-1', column: 'count', value: 12 }, false, undefined, 'grid');
+  const fields = [{ field: { row: 'shelf-1', column: 'count' }, code: 'range', message: 'Use a count from 1 to 20.' }];
+  const net = device({ answer: (_request, _context, count) => ({ ok: false,
+    fields: count === 1 ? [{ ...fields[0], field: { row: 'shelf-2', column: 'count' } }] : fields }) });
+  net.online = false;
+  const before = await net.open();
+  before.perform(request);
+  await until(() => before.entries.length === 1, 'the grid record');
+  assert.deepEqual((await net.store.all())[0].sent_fields, [fields[0].field]);
+  before.close();
+  const after = await net.open();
+  await after.flush();
+  assert.equal(net.sent.length, 0);
+  net.go(true);
+  await until(() => after.entries[0]?.state === 'stalled', 'the other cell is refused');
+  assert.equal(net.sent.length, 1);
+  assert.equal(after.retry(request.key), true);
+  await until(() => after.entries[0]?.state === 'rejected', 'the exact cell is refused');
+  assert.deepEqual(after.entries[0].fields, fields);
+  assert.equal(net.sent.length, 2);
+  after.close();
+});
+
+test('a lower-level form name outside the field address limit keeps the ordinary queue record', async () => {
+  const field = 'a'.repeat(41);
+  const action = new ActionState();
+  assert.deepEqual(action.bind({ tool: 'library.save', editable: { [field]: 'Label' } }), []);
+  const request = action.start({ [field]: 1 }, false, undefined, 'form');
+  assert.ok(request);
+  const net = device();
+  net.online = false;
+  const queue = await net.open();
+  const outcome = queue.perform(request);
+  await until(() => queue.entries.length === 1, 'the ordinary record');
+  await queue.flush();
+  const [record] = await net.store.all();
+  assert.equal(record.version, 1);
+  assert.equal(Object.hasOwn(record, 'sent_fields'), false);
+  assert.equal(net.sent.length, 0);
+  net.go(true);
+  assert.equal((await outcome).ok, true);
+  assert.deepEqual(net.sent[0].arguments, request.arguments);
+  assert.equal(net.sent.length, 1);
+  queue.close();
+});
+
+test('a version 3 typed form without a field refusal keeps the ordinary positive receipt', async () => {
+  const action = new ActionState();
+  action.bind({ tool: 'library.save', editable: { insured: 'Insurance' }, unknown: { insured: 'I do not know' } });
+  const request = action.start({ insured: { state: 'unknown' } }, false, undefined, 'form');
+  const net = device();
+  net.online = false;
+  const before = await net.open();
+  before.perform(request);
+  await until(() => before.entries.length === 1, 'the typed form record');
+  const [record] = await net.store.all();
+  assert.equal(record.version, 3);
+  assert.deepEqual(record.arguments.insured, { state: 'unknown' });
+  assert.deepEqual(record.sent_fields, ['insured']);
+  before.close();
+
+  const after = await net.open();
+  const receipts = [];
+  after.watch((_entries, change) => { if (change) receipts.push(change.receipt); });
+  net.go(true);
+  await until(() => receipts.length === 1 && after.entries.length === 0, 'the ordinary receipt');
+  assert.equal(net.sent.length, 1);
+  assert.equal(net.sent[0].key, request.key);
+  assert.deepEqual(net.sent[0].arguments.insured, { state: 'unknown' });
+  assert.equal(Object.hasOwn(net.sent[0], 'sent_fields'), false);
+  assert.equal(receipts[0].ok, true);
+  assert.equal(Object.hasOwn(receipts[0], 'fields'), false);
+  await until(async () => (await net.store.all()).length === 0, 'the removed record');
+  after.close();
+});
+
+test('a legacy queued request cannot acquire a sent field address from its receipt', async () => {
+  const net = device({ answer: (_request, _context, count) => count === 1
+    ? { ok: false, fields: [{ field: 'tool_id', code: 'range', message: 'Wrong field.' }] }
+    : { ok: false, message: 'The tool is unavailable.' } });
+  const queue = await net.open();
+  const sent = request();
+  const pending = queue.perform(sent);
+  await until(() => queue.entries[0]?.state === 'stalled', 'the untrusted field list is refused');
+  const [record] = await net.store.all();
+  assert.equal(record.version, 1);
+  assert.equal(Object.hasOwn(record, 'sent_fields'), false);
+  queue.retry(sent.key);
+  const receipt = await pending;
+  assert.equal(receipt.ok, false);
+  assert.equal(receipt.message, 'The tool is unavailable.');
+  assert.equal(Object.hasOwn(receipt, 'fields'), false);
   queue.close();
 });
 

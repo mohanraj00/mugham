@@ -62,21 +62,21 @@ The `review` job has `contents: read` and `pull-requests: read` only. It uses th
 2. It reads the base branch of the PR from the API and fetches it. It writes the diff with `git diff --no-ext-diff --no-textconv -U20 pr/base...pr/head`. If the diff is empty, the job fails. If the head, the base or the merge base is not the one that the `gate` job approved, the job fails. This can occur after a push while the environment waits for approval. Then ask again.
 3. It installs one exact version of the Claude Code CLI and checks the SHA-512 value of the package.
 4. It runs the CLI in restricted mode with only the `Read`, `Grep` and `Glob` tools, no MCP server, no slash command and a turn limit. These tools cannot read `/proc`. The prompt says that the diff is untrusted data.
-5. It checks the JSON result: `type` is `result`, `subtype` is `success`, `is_error` is false, `result` is not empty and `permission_denials` is empty. If a check fails, the job fails.
-6. It keeps the review text and the head SHA in an artifact.
+5. It checks the JSON result: `type` is `result`, `subtype` is `success`, `is_error` is false and `permission_denials` is empty. The `structured_output` object has exactly three fields: nonempty text `review`, integer `findings` from 0 to 9999, and boolean `complete`. If a check fails, the job fails.
+6. It keeps the review text, the checked finding count and the head SHA in an artifact.
 
-The `post` job has `contents: read`, `issues: write` and `pull-requests: write` only, with no secret and no environment. A comment on a PR needs `pull-requests: write`. It runs [tools/claude_review.py](../tools/claude_review.py) from the `main` checkout. This file is a copy of `gates/claude_review.py` of `mohanraj00/.github`. The comment starts with a fixed marker: `<!-- claude-review:v2 kind=<code|security> head=<sha> base=<sha> findings=<count|unknown> run=<run id> -->`. The script writes the marker outside the model text. `base` is the merge base of the base branch and the head, where the diff of the review starts. The count comes from the first line of the model text, `Findings: <number>`. If that line is not valid, the count is `unknown`. If the `review` job failed, the comment holds only `NO VALID CLAUDE REVIEW` and the head SHA. If the `gate` job stopped the request, the comment gives the reason of the `gate` job.
+The `post` job has `contents: read`, `issues: write` and `pull-requests: write` only, with no secret and no environment. A comment on a PR needs `pull-requests: write`. It runs [tools/claude_review.py](../tools/claude_review.py) from the `main` checkout. This file is a copy of `gates/claude_review.py` of `mohanraj00/.github`. The comment starts with a fixed marker: `<!-- claude-review:v2 kind=<code|security> head=<sha> base=<sha> findings=<count|unknown> run=<run id> -->`. The script writes the marker outside the model text. `base` is the merge base of the base branch and the head, where the diff of the review starts. The count comes only from `findings` in the structured result. If `complete` is false, the count is `unknown`. The review text can make the count unknown if it does not agree with the structured result. If the `review` job failed, the comment holds only `NO VALID CLAUDE REVIEW` and the head SHA. If the `gate` job stopped the request, the comment gives the reason of the `gate` job.
 
 The `post` job writes as the workflow bot, and the gates trust approval records and review markers from this bot. Thus the script treats the model text as untrusted. The model text cannot make a marker or an approval record. It escapes `&` and `<`, changes each `@` to a character that makes no mention, and limits the length.
 
 ### Use of a Claude result
 
-The `cross-review` gate reads the marker. It accepts a marker only from an `issue_comment` run of this workflow on the default branch, for the current head and merge base, with `findings=0`. It does not accept a `v1` marker, because that marker names no base. A new commit on the base branch does not change the merge base, so the review stays valid. If the base branch of the PR changes, ask for a new Claude review. The marker gives `findings=unknown` if the review text does not agree with the count on its first line:
+The `cross-review` gate reads the marker. It accepts a marker only from an `issue_comment` run of this workflow on the default branch, for the current head and merge base, with `findings=0`. It does not accept a `v1` marker, because that marker names no base. A new commit on the base branch does not change the merge base, so the review stays valid. If the base branch of the PR changes, ask for a new Claude review. The marker gives `findings=unknown` if the structured result is incomplete or the review text does not agree with the structured count:
 
-- `INCOMPLETE REVIEW` is on a line below the first line.
-- A later `Findings: N` line gives a different count.
-- The count is 0, and a later line starts with a severity tag or a `path:line` reference.
-- The count is 0, and a severity tag P0 to P3 is at any position in a later line.
+- The text has `INCOMPLETE REVIEW`.
+- A `Findings: N` line gives a different count.
+- The count is 0, and a line has a finding signal or a `path:line` reference.
+- The count is 0, and the text has a severity tag P0 to P3.
 
 The check reads the text in NFKC form with no format characters. It does not find prose that describes a defect with no severity tag and no `path:line` reference. A Claude security marker is advisory. The `security-review` gate writes a line about it, but it does not pass for it. A person also reads the text. The review has no inline comments and no conversation. A push makes a new head, so ask again as the request rules say. The OAuth token is a static secret. If you suspect a leak, revoke it and make a new one.
 

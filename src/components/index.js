@@ -406,7 +406,8 @@ class ActionElement extends MuElement {
   }
 
   #start(extra, started, confirmed, edits) {
-    const request = this.#action.start(extra, confirmed, edits);
+    const fieldScope = ['editable-form', 'form-card'].includes(this.constructor.component) ? 'form' : undefined;
+    const request = this.#action.start(extra, confirmed, edits, fieldScope);
     if (!request) {
       this.#update();
       return;
@@ -1778,7 +1779,7 @@ export class MuEditableForm extends ActionElement {
       const acknowledged = sent[field.data.name];
       const current = sameFieldValue(field.node.value, acknowledged);
       if (this.action.state === 'error') {
-        if (current) field.refusal = this.action.outcome;
+        if (current) field.refusal = this.action.refusalOf(field.data.name);
       } else {
         field.baseValue = acknowledged;
         if (current) {
@@ -1791,6 +1792,8 @@ export class MuEditableForm extends ActionElement {
       }
     }
     this.#paintFields();
+    // Without a field list, the focus stays where it is.
+    if (this.action.fieldRefusals) this.#fields.find((field) => field.refusal !== null)?.node.focus();
     return true;
   }
 
@@ -2325,11 +2328,15 @@ export class MuFormCard extends ActionElement {
           line.baseChanged = undefined;
           line.refusal = null;
         } else if (this.action.state === 'error') {
-          line.refusal = this.action.outcome;
+          line.refusal = this.action.refusalOf(name);
         }
       }
     }
     for (const [name, line] of this.#lines) if (!line.editor) this.#show(name);
+    if (this.action.fieldRefusals) {
+      const first = [...this.#lines.values()].find((line) => line.refusal !== null);
+      (first?.editor?.node ?? first?.value)?.focus();
+    }
     return true;
   }
 
