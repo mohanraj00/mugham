@@ -8,7 +8,7 @@ The next release is not ready. This section gives the steps that are known now.
 
 ### 1. Send the revision of a value with its edit (optional)
 
-Give `revisions` in the action binding of a form, a form card or a data grid. The request of an edit then has the token in `base_revision` or in `base_revisions`. Change the API first, so that it accepts the new keys and compares the token with its current value. After each good receipt, give a new binding with the new tokens. [Revision tokens](../catalog/README.md#revision-tokens) gives the rules.
+Give `revisions` in the action binding of a form, a form card or a data grid. The request of an edit then has the token in `base_revision` or in `base_revisions`. Change the API first, so that it accepts the new keys and compares the token with its current value. After each good receipt, give a new binding with the new tokens. If a model makes the fill, compare each value with the value of your API before you give its token. [Revision tokens](../catalog/README.md#revision-tokens) gives the rules.
 
 Do not go back to release 1.5.0 while an action with a token waits in the offline queue, because release 1.5.0 does not read its record.
 

@@ -331,6 +331,7 @@ form.action = { tool: 'library.update_loan', label: 'Save', title: 'Change a loa
 These are the rules:
 
 1. **Only the page gives a token.** The token is in the binding key `revisions`. A model can make a fill, so a fill with a token is refused. A token is a text of 1 to 128 characters. Each name in `revisions` must be a name in `editable`. A name with no token is valid.
+   The kit compares the names and not the values, so the page must make sure that each token belongs to the value that the fill shows. Give a token only if the page put the value in the fill, or if the page compared the value of the fill with the value of its API. If a model made the fill and the page did not compare the value, give no token for that name. With a wrong pair, the API can accept an edit of a person who never saw the current value.
 2. **The kit does not read a token.** It does not compare, change or show a token, and it does not refuse an edit for an old token. The API compares the token with its current value and gives a receipt.
 3. **The place of a token.** A typed edit has its token in the key `base_revision` of the edit. In a typed `field-group`, each edit of the group has the token of the group. For a changed field with no edit type, the request has the map `base_revisions` from the field name to the token. A data grid gives the key of the column as the name. The request has the map only if it has an entry.
 4. **Only a changed field has a token.** An editable form also sends the values that the person did not change. The request has no token for them.

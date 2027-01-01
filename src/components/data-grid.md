@@ -88,7 +88,7 @@ The application binds the action with the `action` property. The binding has the
 | `title` | The title of the grid, 1 to 120 code points. It names the target of the fixed arguments. |
 | `rows` | Maps the key of each row that a person can edit to its label. 200 rows maximum. |
 | `columns` | Maps the key of each column that a person can edit to `{ label, type }`. A choice column also has `choices`. 30 columns maximum. |
-| `revisions` | Optional. Maps a row key of `rows` to a map from a column key of `columns` to the revision token of that cell, for example `{ rent: { jan: 'r-7' } }`. A cell can have no token. |
+| `revisions` | Optional. Maps a row key of `rows` to a map from a column key of `columns` to the revision token of that cell, for example `{ rent: { jan: 'r-7' } }`. A cell can have no token. Give a token only for a value that the page gave or compared ([rule 1](../../catalog/README.md#revision-tokens)). |
 
 The grid has no action label, no confirm step and no typed edit, so it refuses a binding with a different key.
 
