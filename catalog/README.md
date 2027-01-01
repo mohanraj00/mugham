@@ -220,9 +220,10 @@ A binding has these keys. Only `tool` is necessary.
 | `groups` | Optional. Maps each name of a `field-group` in `editable` to its item label, its limits, the fields of an item and the IDs of the saved items. See "Repeated groups". |
 | `saved` | Optional. `true` if the API saved the value of the fill. Only a form with `question` shows it. See "One question". |
 | `editor` | The person who edits a typed form: `{ type: 'human', id }`. `id` has 1 to 128 characters. It is necessary if `typed` has a name. |
+| `revisions` | Optional. Maps names from `editable` to the revision token of their value, a text of 1 to 128 characters. See "Revision tokens". |
 | `confirm` | Optional. The confirm step: `{ message, label }`. `message` has 1 to 200 characters. `label` has 1 to 40 characters. |
 
-The binding of a `data-grid` has `tool`, `arguments`, `title`, `rows` and `columns`. The application gives the title of the grid, and the key, the label and the type of each row and column that a person can edit. [Data grid rules](../src/components/data-grid.md#action-and-receipt) gives the keys.
+The binding of a `data-grid` has `tool`, `arguments`, `title`, `rows`, `columns` and `revisions`. The application gives the title of the grid, and the key, the label and the type of each row and column that a person can edit. [Data grid rules](../src/components/data-grid.md#action-and-receipt) gives the keys.
 
 The binding of an `upload` has `tool`, `arguments`, `label`, `accept`, `max_size` and `max_files`. The application gives the label, the accepted types, the size limit and the file count. A fill cannot set the limits, and a fill with a different label is refused. The control sends a `mu-upload` event for each file, and the application sends the file. [Upload rules](../src/components/upload.md#binding) gives the keys.
 
@@ -311,10 +312,32 @@ If the binding has a `typed` list, the request has an `edits` list with one edit
 | `new_value` | The value that the request sends in `arguments`. |
 | `actor` | The `editor` of the binding: `{ type: 'human', id }`. |
 | `time` | The time of the last change of the value or the type, as an ISO 8601 text in UTC, for example `2026-11-15T09:30:00.000Z`. |
+| `base_revision` | Only if the page gave a revision token for the field. The token that the field had when the person started the edit. See "Revision tokens". |
 
-The action path and the offline queue check the edits of a request with one function, `typedEditsError` of `src/offline/queue.js`. An edit has only the six keys of the table. It names one argument of the request, one time. The action path makes no request with an edit that breaks these rules. The queue refuses such a request, and it does not send a stored record with such an edit ([offline queue contract](../docs/contracts/offline-queue.md)).
+The action path and the offline queue check the edits of a request with one function, `typedEditsError` of `src/offline/queue.js`. An edit has the first six keys of the table, and `base_revision` only with a token. It has no other key. It names one argument of the request, one time. The action path makes no request with an edit that breaks these rules. The queue refuses such a request, and it does not send a stored record with such an edit ([offline queue contract](../docs/contracts/offline-queue.md)).
 
 A field that did not change has no edit. A disabled field has no edit, because the form does not send its value. A change of the edit type after a request also makes the values new, so the receipt of that request does not show `Done`.
+
+### Revision tokens
+
+The page can give an opaque revision token with the value of each editable field. The request of an edit sends the token back, so the API knows which value the person saw:
+
+```js
+form.action = { tool: 'library.update_loan', label: 'Save', title: 'Change a loan', arguments: { loan_id: 'L-0001' },
+  editable: { due_date: 'Due date', note: 'Note' }, typed: ['due_date'], editor: { type: 'human', id: 'person-ana' },
+  revisions: { due_date: 'loan-L1-r4', note: 'note-L1-r2' } };
+```
+
+These are the rules:
+
+1. **Only the page gives a token.** The token is in the binding key `revisions`. A model can make a fill, so a fill with a token is refused. A token is a text of 1 to 128 characters. Each name in `revisions` must be a name in `editable`. A name with no token is valid.
+2. **The kit does not read a token.** It does not compare, change or show a token, and it does not refuse an edit for an old token. The API compares the token with its current value and gives a receipt.
+3. **The place of a token.** A typed edit has its token in the key `base_revision` of the edit. In a typed `field-group`, each edit of the group has the token of the group. For a changed field with no edit type, the request has the map `base_revisions` from the field name to the token. A data grid gives the key of the column as the name. The request has the map only if it has an entry.
+4. **Only a changed field has a token.** An editable form also sends the values that the person did not change. The request has no token for them.
+5. **One token for one edit.** The token of an edit is the token that the field had when the person started the edit. In an editable form, an edit starts at the first change of the value. In a form card and a data grid, it starts when the person opens the editor. A later binding with a new token does not change the token of a started edit, and a field with no token at the start sends no token.
+6. **The end of an edit.** An edit ends if the person restores the old value or cancels the editor, after a new fill, and after a receipt with `ok: true` for the value. After a refused receipt or a cancel of the request, the edit and its token stay. The next edit takes the token of the current binding. Thus, after a receipt, give the new token in a new binding.
+
+A retry keeps the token. The [offline queue](../docs/contracts/offline-queue.md) stores it with the action.
 
 ### Typed values
 
@@ -389,7 +412,7 @@ These are the rules:
 
    The type of an `add` and of a `remove` is always `judgment`, and the person selects nothing. A changed field of an item of the fill asks for its edit type, as a typed field does. The edits of an added item are a part of its `add`. An item that the person adds and removes before a save gives no edit. Each item has at most one `add` or one `remove`, and each field of an item has at most one `set`. The kit checks that the edits agree with the list. The API checks the old values, because only the API has the saved answer.
 7. **One action.** A save of a group is one action with one result. If the API refuses one item, the full action is refused, and the edits of the person stay.
-8. **The address of a value.** The group name, the item ID and the field name give the address of a value. A later version can use the same address, for example for the field of a refusal or for a result of each item. Each of them goes next to the value, never inside it.
+8. **The address of a value.** The group name, the item ID and the field name give the address of a value. A later version can use the same address, for example for the field of a refusal or for a result of each item. Each of them goes next to the value, never inside it. With a revision token, each edit of the group also has the key `base_revision` ("Revision tokens").
 9. **The saved items.** The entry of a group can give `items`: the IDs of the items of the saved answer, 0 to `maximum` IDs. Each ID has the form of rule 3, and no ID is in the list two times. Give `items` when a model or a different service makes the fill. The form shows the position of an item, not its ID, so a person cannot see an ID of a different record. With `items`, these rules apply too:
    - The form refuses a fill with an item ID that `items` does not list, before it shows the group. The refusal names the ID, for example `data.fields: the item m-zed of the group members is not an item of the application`.
    - A fill can have fewer items than `items`.
@@ -516,7 +539,7 @@ A form card shows a long form as labels and values. A person reads the form firs
 
 Each `form-line` has one field of the seven input types (`field`, `long-text-field`, `number-field`, `date-field`, `choice-field`, `quantity-field` and `yes-no-field`), an optional `line` text of 12 characters at most, for example `2.1`, and an optional `read_only` flag. The `hint` of the field is the help text. A form card uses `read_only`, so it refuses a field with `disabled`.
 
-The binding is the binding of an editable form: `tool`, `label`, `title`, `arguments`, `editable`, and `typed` and `editor` for typed edits. `label` is the `submit_label` of the card. The card refuses a fill in these conditions:
+The binding is the binding of an editable form: `tool`, `label`, `title`, `arguments`, `editable`, `typed` and `editor` for typed edits, and `revisions` for revision tokens. `label` is the `submit_label` of the card. The card refuses a fill in these conditions:
 
 - Two fields have the same name.
 - No field is editable.

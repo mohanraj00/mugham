@@ -2,6 +2,16 @@
 
 This guide has seven parts. The first part is for a consumer that uses release 1.4.0. The second part is for a consumer that uses release 1.3.0. The third part is for a consumer that uses release 1.2.1. The fourth part is for a consumer that uses release 1.2.0. The fifth part is for a consumer that uses release 1.1.0. The sixth part is for an application, an adapter or a service dashboard that uses release 1.0.0. The seventh part is for a consumer that uses release 0.9.0. Do the parts from your release up. For example, from release 1.2.0, do the fourth part, then the third part, then the second part, then the first part. The [compatibility statement](COMPATIBILITY.md) tells which items are stable.
 
+## Upgrade from release 1.5.0 to the next release
+
+The next release is not ready. This section gives the steps that are known now.
+
+### 1. Send the revision of a value with its edit (optional)
+
+Give `revisions` in the action binding of a form, a form card or a data grid. The request of an edit then has the token in `base_revision` or in `base_revisions`. Change the API first, so that it accepts the new keys and compares the token with its current value. After each good receipt, give a new binding with the new tokens. [Revision tokens](../catalog/README.md#revision-tokens) gives the rules.
+
+Do not go back to release 1.5.0 while an action with a token waits in the offline queue, because release 1.5.0 does not read its record.
+
 ## Upgrade from release 1.4.0 to release 1.5.0
 
 Release 1.5.0 is a minor release. It removes no stable item of release 1.4.0, and it changes no stable shape. A page that uses the kit as the docs say needs no change. The steps below tell what to check. Each step says if it is necessary.

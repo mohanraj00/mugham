@@ -2,6 +2,12 @@
 
 Each release has an entry. The newest entry is first. From release 1.0.0, an entry lists each deprecated item under `Deprecated`, with its replacement, and each security fix under `Security`, with the steps for a consumer. The [compatibility statement](docs/COMPATIBILITY.md) gives the rules.
 
+## Unreleased
+
+### Added
+
+- Revision tokens: the binding key `revisions` of `editable-form`, `form-card` and `data-grid` gives an opaque token for the value of each field or cell. The request of an edit sends back the token that the value had when the person started the edit, in `base_revision` of a typed edit or in the map `base_revisions`. The offline queue keeps the token for each retry. The kit does not compare a token, and a binding with no token gives the same request as before (#355).
+
 ## 1.5.0, 2026-12-30
 
 The [upgrade guide](docs/UPGRADE.md) gives each step of the upgrade from 1.4.0. Release 1.5.0 removes no stable item, and it needs no change in a page that uses the kit as the docs say. Each change is compatible under the [compatibility statement](docs/COMPATIBILITY.md). Each new feature is optional. If your page uses the offline queue with a typed field, this release corrects a defect: release 1.4.0 does not send such a request.

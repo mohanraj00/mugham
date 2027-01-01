@@ -250,6 +250,39 @@ async function browserChecks() {
   check('field refusal: a receipt with no list gives its message to the cell and moves no focus', where(listed) === 'food jan'
     && rent().getAttribute('aria-description').includes('Not saved.'), rent().getAttribute('aria-description'));
   listed.remove();
+  // The expected tokens come from "Revision tokens" in catalog/README.md (#355).
+  const revised = (token, more = {}) => ({ ...BINDING, revisions: { rent: { jan: token, ...more } } });
+  const tokens = mount(budget(), revised('r-7'));
+  const tokenOf = () => JSON.stringify(tokens.requests.at(-1).base_revisions ?? null);
+  edit(tokens, 'rent', 'jan', '950');
+  check('revision: the request has the token of its cell', tokens.requests.length === 1 && tokenOf() === '{"jan":"r-7"}', tokenOf());
+  tokens.noReceipt(tokens.requests[0].id);
+  root(tokens).querySelector('[part="retry"]').click();
+  check('revision: a retry keeps the key and the token', tokens.requests.length === 2 && tokens.requests[1].key === tokens.requests[0].key
+    && tokens.requests[1].id !== tokens.requests[0].id && tokenOf() === '{"jan":"r-7"}', tokenOf());
+  answer(tokens, true);
+  edit(tokens, 'food', 'jan', '420');
+  check('revision: a cell with no token sends no token', tokens.requests.length === 3 && tokenOf() === 'null', tokenOf());
+  answer(tokens, true);
+  at(tokens, 'rent', 'jan').focus();
+  press(tokens, 'Enter');
+  editor(tokens).value = '960';
+  tokens.action = revised('r-8');
+  await tick();
+  check('revision: a new binding keeps the open editor', editor(tokens)?.value === '960', editor(tokens)?.value);
+  press(tokens, 'Enter');
+  check('revision: the edit keeps the token from its start', tokens.requests.length === 4 && tokenOf() === '{"jan":"r-7"}', tokenOf());
+  answer(tokens, true);
+  edit(tokens, 'rent', 'jan', '970');
+  check('revision: the next edit has the token of the new binding', tokens.requests.length === 5 && tokenOf() === '{"jan":"r-8"}', tokenOf());
+  tokens.remove();
+  const plain = mount(budget());
+  edit(plain, 'rent', 'jan', '950');
+  check('revision: a binding with no token gives a request with no new key', Object.keys(plain.requests[0]).join() === 'id,key,tool,arguments');
+  plain.remove();
+  const tokenFill = budget();
+  tokenFill.data.rows[0].data.cells[1].data.base_revision = 'r-9';
+  check('revision: a fill with a token is refused', mount(tokenFill).dataset.state === 'refused');
   // The runner reads the accessibility tree after the refusal. The next call removes the grid.
   let shown = null;
   window.muRefusedField = (kind) => {
@@ -586,7 +619,7 @@ async function browserChecks() {
   check('binding: the keys move the focus in a read-only grid', where(unbound) === 'rent due');
   unbound.action = BINDING;
   check('binding: a binding makes the cells editable', unbound.dataset.state === 'default' && at(unbound, 'rent', 'jan').getAttribute('aria-readonly') === 'false');
-  const KEYS = 'a data grid accepts only tool, arguments, title, rows and columns';
+  const KEYS = 'a data grid accepts only tool, arguments, title, rows, columns and revisions';
   const TITLE = 'title must be the title of the grid, with 1 to 120 characters';
   const ROWS = 'rows must map each editable row key to its label';
   const COLUMN_RULE = 'columns must map each editable column key to its label and its type, with the choices of a choice column';
@@ -599,6 +632,9 @@ async function browserChecks() {
     ['a title of 121 characters', { ...BINDING, title: 'x'.repeat(121) }, TITLE], ['a title that is not text', { ...BINDING, title: 7 }, TITLE],
     ['no rows', { ...BINDING, rows: undefined }, ROWS], ['a list of rows', { ...BINDING, rows: ['rent'] }, ROWS],
     ['a row with no label', { ...BINDING, rows: { rent: '' } }, ROWS], ['a row label that is not text', { ...BINDING, rows: { rent: 7 } }, ROWS],
+    ...[['a row that the binding does not have', { car: { jan: 'r-1' } }], ['a column that the binding does not have', { rent: { total: 'r-1' } }],
+      ['an empty token', { rent: { jan: '' } }], ['a token of 129 characters', { rent: { jan: 'r'.repeat(129) } }], ['a token for a full row', { rent: 'r-1' }]]
+      .map(([name, revisions]) => [name, { ...BINDING, revisions }, 'revisions must map editable row keys and column keys to a text of 1 to 128 characters']),
     ['no columns', { ...BINDING, columns: undefined }, COLUMN_RULE], ['a column with only a label', { ...BINDING, columns: { jan: 'January' } }, COLUMN_RULE],
     ['a column with a type that the grid does not have', { ...BINDING, columns: { jan: { label: 'January', type: 'formula' } } }, COLUMN_RULE],
     ['a choice column with no choices', { ...BINDING, columns: { kind: { label: 'Kind', type: 'choice' } } }, COLUMN_RULE],
