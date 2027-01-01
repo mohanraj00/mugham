@@ -424,6 +424,43 @@ async function run() {
   check('cancel: the notice says the service may have done the action', button(3).dataset.state === 'default'
     && status(3) === 'Canceled. No receipt came back, so it is possible that the service did the action.', status(3));
 
+  // #354: a new binding, a refused part, a refused message and a shorter message keep the confirm step of a stopped action.
+  {
+    const { openQueue, memoryStore } = await import('../../src/offline/queue.js');
+    const keys = [];
+    const queue = await openQueue({ store: memoryStore(), principal: 'member-1', online: () => true, locks: null,
+      send: (request) => { keys.push(request.key); return keys.length === 1 ? { outcome: 'stopped', reason: 'The loan changed.' } : { ok: true }; } });
+    const ended = mount();
+    let revision = 3;
+    ended.bind = (value) => ({ ...RENEW, label: value.data.label, arguments: { loan_id: 'L-0001', revision } });
+    ended.perform = (request) => queue.perform(request);
+    const show = async (label, more) => {
+      revision += 1;
+      ended.push(snapshot('s1', RENEW_AGENT, more ?? { format: 2, fill: fill('action-button', { label }) }));
+      await settle();
+    };
+    const now = () => item(ended, 0).querySelector('mu-action-button');
+    await show('Renew');
+    const first = now();
+    first.shadowRoot.querySelector('button').click();
+    await waitFor(() => first.dataset.state === 'error');
+    await show('Renew it');
+    check('stopped: a new binding makes a new element that still asks', now() !== first && now()?.action.stopped && now().dataset.state === 'default', now()?.dataset.state);
+    await show('', { format: 2, fill: fill('banner', { text: 'Sale' }) });
+    const refusedPart = !now();
+    await show('', { format: 1000 });
+    const refusedMessage = !now();
+    await show('Renew now');
+    now()?.shadowRoot.querySelector('[part="button"]').click();
+    check('stopped: after a refused part and a refused message, the next element asks with the reason and sends nothing', refusedPart && refusedMessage
+      && now()?.dataset.state === 'confirm' && keys.length === 1 && now().shadowRoot.textContent.includes('The loan changed.'),
+    `${refusedPart} ${refusedMessage} ${now()?.dataset.state} ${keys.length}`);
+    now()?.shadowRoot.querySelector('[part="accept"]')?.click();
+    await waitFor(() => now()?.dataset.state === 'done');
+    check('stopped: a confirmed action has a new key', keys.length === 2 && keys[0] !== keys[1], keys.join(','));
+    queue.close();
+  }
+
   // A snapshot cannot replace a pending action. The element stays until its receipt comes back.
   const kept = mount();
   const keptCalls = [];

@@ -33,11 +33,52 @@ The application gives one function, `send(request, { signal, principal, queued }
 |---|---|
 | A receipt with `ok: true` | The service did the action. |
 | A receipt with `ok: false` | The service rejected the action. This is a decision of the service. |
+| `{ outcome: 'unknown', reason }` | The application does not know if an earlier try of this key did the action. See "A result that changed". |
+| `{ outcome: 'stopped', reason }` | The service guarantees that no try of this key did the action or can do it later, and the application does not send the action. See "A result that changed". |
 | A thrown error, a rejected promise, no answer in the time limit, or a result that is not a valid receipt | No receipt came back. The kit does not know if the service did the action. |
 
 A receipt is an object with `ok` (`true` or `false`), an optional `message` of 200 characters maximum and an optional `reference` of 80 characters maximum. It can also have an optional `service` of 80 characters maximum, the short name of the service, and an optional `code` of 80 characters maximum, the reason code of the service. The kit shows `message`, `reference`, `service` and `code` only as text. Of a receipt, the kit keeps only `ok`, `id`, `key`, `message`, `reference`, `service` and `code`. If it has an `id`, the value must be the id of the request. If it has a `key`, the value must be the key of the request. `signal` is an `AbortSignal`. The kit aborts it at the time limit. `principal` is the principal of the queue. If the send function reads the session at the time of each try, compare the two. If a different person is signed in, throw an error and send nothing.
 
 Do not throw an error for a decision of the service. An error means that no receipt came back.
+
+## A result that changed
+
+A queued action can be about a saved result, for example "Send to the club" on a cost plan. The result can change on the server while the action waits. The queue cannot know this. Only the send function of the application can find it, with the service. The two results with `outcome` tell the queue what the send function found. The kit does not compare results, and the service must still refuse an action on a result that is not current.
+
+For an action on a saved result, the send function does these steps in this order, at each try, also at the first one. After a reload, the number of tries on the device does not prove that no try left it.
+
+1. **Get the outcome of the key.** Ask the service for the outcome of `request.key`. If the service has a receipt, return that receipt, also if the result changed after the action. Do not look at the result.
+2. **Stay pending if the outcome is not known.** If the service says that the key is still in work, if it does not know, or if the question fails, return `{ outcome: 'unknown', reason }`. Do not send the action.
+3. **Check the result.** Go to this step only if the service guarantees that no try of the key had an effect and that none can have one later. The service must give this guarantee itself: for example, it marks the key as closed, and it refuses each later request with that key. A timeout, a lost connection, a missing receipt or an unknown key without this mark is not a guarantee.
+4. **Send or stop.** If the result is still the one that the person saw, check the permission again and send the request with the same key, if the service still accepts that key. If not, return `{ outcome: 'stopped', reason }`.
+
+To know which result the person saw, bind its id and its revision as arguments of the action. The queue keeps the arguments as they were.
+
+| Outcome of the key | Result | The send function returns | The page shows |
+|---|---|---|---|
+| A receipt with `ok: true` | Changed or not | The receipt | `Done`. The [freshness state](freshness.md) of the result is separate and does not change. |
+| A receipt with `ok: false` | Changed or not | The receipt | `Not done`, with the message of the service |
+| In work, not known, or the question failed | Changed or not | `{ outcome: 'unknown', reason }` | `Pending: <reason>`, with `Retry` only |
+| No effect now or later | Changed | `{ outcome: 'stopped', reason }` | `Stopped: <reason>` |
+| No effect now or later | Not changed | The receipt of a send with the same key | The state of that receipt |
+
+`reason` is a text of 1 to 200 characters, and the kit shows it only as text. An object with `outcome` has only the keys `outcome` and `reason`. An object that breaks a rule is no receipt, so the action stays pending. An object with `ok` is a receipt or not valid, and the queue does not read its `outcome`. A kit of release 1.5.0 or earlier reads each `outcome` object as no receipt, so it also keeps the action pending.
+
+**An unknown outcome.** The state of the action is `unresolved`. These rules apply:
+
+- The queue stops, as after each try with no receipt. It calls the send function again, with the same key, after an `online` event, after a retry of a person, when the next action comes in, and after a reload.
+- The queue refuses a cancel, and the page shows no `Cancel`. A cancel would permit a new action with a new key, and the service could then do the action two times.
+- A later try that gives no receipt leaves the action `unresolved` with its reason.
+- The age limit of the queue does not apply, because a refusal would also permit a new key. The send function gets `queued`. If the action is too old, it returns `stopped` after step 3.
+- `queue.clear()` removes the action, for a sign-out. Nobody then asks for its outcome.
+
+**A stopped action.** The queue sends the action no more and continues with the next action:
+
+- If the page shows the element of the action, the element shows `Stopped: <reason>`, and the record leaves the queue. The action can start again only after a confirm step, also if its binding has none. An edit of a form does not remove this confirm step. A new binding with the same `tool` does not remove it, and a thread and a step list keep it when they make a new element at the same place. A binding with a different `tool`, or `null`, removes it. If the page makes a new element itself, it must give the binding a `confirm`. A `data-grid` has no confirm step: the cell keeps its changed value as not done, and the person must save it again. The new action has a new key.
+- If the page has no element for the action, the action stays in the queue as `stopped` until a person dismisses it. The queue offers no retry. The person opens the result again and starts a new action there.
+- The promise of `perform` gives a receipt with `ok: false`, `stopped: true` and the reason as its message. The queue made this receipt. It is not an answer of the service.
+
+The page sets the freshness state of the result by itself. With `blocked`, the page holds a new action on the old result.
 
 ## The queue
 
@@ -59,6 +100,7 @@ If the store cannot give its records, the promise rejects. Then the application 
 
 `queue.perform(request, element)` adds a request and returns a promise of its receipt. The queue checks the receipt against the transport request. The promise gives the receipt with the id from the original call of `perform` and the same action key. A retry of that action uses the same promise. These rules apply:
 
+- A result with `outcome` has the rules of "A result that changed".
 - Use the same queue for online and offline actions. Within one queue, new actions enter in the order of `perform`. Actions taken from storage use their saved order. Each pass sends waiting actions one at a time in queue order. A try with no receipt stops the pass. A cancel that completes removes the action from this order.
 - Only one flush runs in a queue at a time. A flush requested during a try can start another pass after the current pass ends.
 - Each try of an action has the same `key` and a new `id`.
@@ -78,10 +120,12 @@ The states of an action in the queue are:
 | `queued` | The action waits for a connection, or for the receipt of an action before it. | `Pending: Waiting for a connection.` or `Pending: Waiting for an earlier action.` | Cancel |
 | `sent` | A try is in flight. | `Pending` | None |
 | `stalled` | A try got no receipt. | `Pending: No receipt came back.` | Retry, cancel |
+| `unresolved` | The send function does not know the outcome of an earlier try. | `Pending`, with the reason | Retry |
+| `stopped` | The send function stopped the action. The page has no element for it. | `Stopped`, with the reason | Dismiss |
 | `rejected` | The service rejected the action, or the action is older than the age limit. The page has no element for it. | `Not done`, with the message | Dismiss |
 | `unreadable` | The queue cannot use a saved record of its principal. | `Unreadable` | Dismiss |
 
-Offline, each waiting action shows as `queued`. Online, a running flush sends the first action next, so that action shows as `sent`. With no running flush, the first action shows as `queued`, so the page never shows a try that is not in flight.
+Offline, each waiting action shows as `queued`, but an `unresolved` action stays `unresolved`. Online, a running flush sends the first action next, so that action shows as `sent`. With no running flush, the first action shows as `queued`, so the page never shows a try that is not in flight.
 
 No state of the queue shows as done. `queue.entries` gives a frozen list of the actions with `key`, `tool`, `label`, `arguments`, `queued`, `tries`, `state` and `message`. Each unreadable record adds one entry with only `key`, `state` and the fixed label `A saved action that this version cannot read`. The entry uses the saved record key if it is valid key text and agrees with the store key. Otherwise the queue gives the entry a local key and uses the store key for removal.
 
@@ -104,6 +148,8 @@ The queue writes these record versions:
   The queue also writes version 3 for a request with a typed edit of a grid cell (#360). With such an edit, `sent_fields` is optional. Versions 1 and 2 accept no edit with the key `row`.
   The queue also writes version 3 for a request with a typed edit that names its bound value in `binding` (#363). With such an edit, `sent_fields` is optional. Versions 1 and 2 accept no edit with the key `binding`.
 
+A record of each version can have the state `unresolved` or `stopped`, with the reason in `message`. A record with one of these states and no message is not valid. While the queue tries an `unresolved` action again, the store keeps the state `unresolved`, so a reload in that time does not lose it. A kit of release 1.5.0 or earlier does not know the two states, so it shows such a record as unreadable and does not send it.
+
 A version 1 record with a typed value is not valid, so a queue reads it as unreadable. A typed value with a kind, a state or a key that this version does not know is also not valid. Thus `{"state":"unanswered"}`, `{"state":"unknown"}`, `false` and `"0"` stay four different values after a restart of the page. A kit of release 1.3.0 does not know version 2, so it shows a version 2 record as unreadable and does not send it.
 
 The queue stores no secret and no token:
@@ -120,12 +166,13 @@ The service worker does not keep an action and does not send one. It keeps only 
 
 ## The age limit
 
-An action can stay in the store for a long time, for example on a device that a person does not use for a month. With the option `maxAge`, the queue does not send an action that is older than the limit.
+An action can stay in the store for a long time, for example on a device that a person does not use for a month. With the option `maxAge`, the queue does not send an action that is older than the limit. An `unresolved` action has no age limit in the queue, so the send function must apply it. See "A result that changed".
 
 - The age of an action is the time on the device clock since the action came into the queue. An action is too old when its age is more than `maxAge`.
 - The queue checks the age when it loads, at each flush and before each try. It also does this check while the device is offline.
 - An action that is too old gets a refusal from the queue, not from the service. The promise gives a receipt with `ok: false` and the message, and the element shows `Not done` with the message. If the page has no element for the action, the action stays in the queue as `rejected` until a person dismisses it. The queue then continues with the next action.
 - The message is `The action waited too long. The device did not send it.` After a try with no receipt, the message is `The action waited too long. The device does not send it again.` The kit does not know if the service did that action.
+- The limit does not apply to an `unresolved` action. See "A result that changed".
 - With no `maxAge`, the queue has no age limit. This is the default.
 - The limit uses the clock of the device. If the clock went back after the action came in, the queue cannot know the age, and the action is not too old. A service that needs its own limit reads `queued` from the send function.
 - The age limit removes no record from the store. A refused action with no element stays in the store until a person dismisses it. A record of a different principal stays untouched. To remove the waiting actions of a person at sign-out, call `queue.clear()`. To remove old records, set `retention`. See "The retention time".
@@ -137,8 +184,8 @@ On a shared device, the records of a person who does not come back stay in the s
 - The age of a record is the time on the device clock since its queue time, as for the age limit. A record is old when its age is more than `retention`.
 - The queue removes old records when it loads and at each flush, also while the device is offline. The removal sends no action. A record of a different principal never shows in the entries of the queue.
 - The queue does not remove a record whose owner holds its lock. That record belongs to a live queue of a different page. With no Web Locks API, the queue cannot know a live owner, and it removes the record.
-- The queue never removes a pending action of its principal. A `queued`, `sent` or `stalled` action stays, and the age limit decides if it goes out.
-- The queue removes a `rejected` action and an unreadable record of its principal when they are old.
+- The queue never removes a pending action of its principal. A `queued`, `sent`, `stalled` or `unresolved` action stays, and the age limit decides if it goes out.
+- The queue removes a `rejected` action, a `stopped` action and an unreadable record of its principal when they are old.
 - A record with no valid queue time has no known age, and it stays. If the clock of the device went back, the record is not old.
 - If `maxAge` and `retention` have a value, `retention` must be more than `maxAge`. Then a person can see an action that was too old before its record goes.
 - With no `retention`, the queue removes no record because of its age. This is the default.
@@ -181,11 +228,12 @@ Each queue has an owner id. With the Web Locks API, it holds a lock for that id 
 
 ## The action elements
 
-`mu-action-button`, `mu-editable-form` and `mu-form-card` show a pending action with `data-state="pending"`. The attribute `data-wait` gives the detail: `sent`, `queued` or `stalled`.
+`mu-action-button`, `mu-editable-form` and `mu-form-card` show a pending action with `data-state="pending"`. The attribute `data-wait` gives the detail: `sent`, `queued`, `stalled` or `unresolved`.
 
 - `element.hold({ key, wait, tries, message })` sets the detail. The queue calls it. The key must be the key of the pending action.
 - If no receipt comes back in `element.patience` milliseconds (the default is 30000), the element changes to `stalled` by itself. Thus each pending action has an exit, also without a queue. A receipt that comes back later is still valid.
-- A `stalled` action shows the buttons `Retry` and `Cancel`. A `queued` action shows `Cancel`.
+- A `stalled` action shows the buttons `Retry` and `Cancel`. A `queued` action shows `Cancel`. An `unresolved` action shows `Retry`.
+- A stopped action has `data-state="error"`, and its status starts with `Stopped`.
 - `Retry` sends a `mu-action` event with a new request: the same `key` and a new `id`.
 - `Cancel` sends a `mu-action-cancel` event with `detail.key`. The event can be canceled. If no listener prevents it, the action goes back to its start state with a message. The message says if a try left the device. After a try, the kit does not know if the service did the action, and the message says so.
 - A queue prevents the event for each action that it holds. After the store removed the record, the queue calls `element.cancel(key)`, and then the action goes back to its start state.

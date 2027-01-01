@@ -73,7 +73,7 @@ For a view with the state `needs_check` or `replaced`, the kit does not send a n
 
 This is a guard of the page, not an access control. The service must still refuse an action on a result that is not current.
 
-The state applies only to a new action. A pending action, a confirm step that shows and the exits of a pending action do not change. The kit cannot know if a result changed on the server after an action came into the offline queue, so this rule does not apply to a queued action. The send function of the page must check a queued action again before it sends it.
+The state applies only to a new action. A pending action, a confirm step that shows and the exits of a pending action do not change. The kit cannot know if a result changed on the server after an action came into the offline queue, so this rule does not apply to a queued action. The send function of the page must check a queued action again before it sends it. The [queue contract](offline-queue.md#a-result-that-changed) gives the steps and the states.
 
 ## Replay
 
