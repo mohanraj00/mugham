@@ -1884,7 +1884,13 @@ export class MuEditableForm extends ActionElement {
       const read = readUpdate(values, (name) => {
         const field = fields.get(name);
         return field ? { fill: field.fill, element: field.node.constructor, editable: fieldEnabled(field) && !field.data.read_only } : null;
-      }, () => '');
+      }, (name, { value }) => {
+        // As in a fill, each item of a group with bound items has a bound ID. A request with a different ID cannot go out.
+        const groups = this.action.groups ?? {};
+        const bound = Object.hasOwn(groups, name) ? groups[name].items : null;
+        const unbound = bound ? value.items.find(({ id }) => !bound.includes(id)) : null;
+        return unbound ? `the item ${unbound.id} is not an item of the application` : '';
+      });
       if (read.errors.length) return read;
       // A control can change the value when it shows it, for example CRLF to LF in a text area. The base is the shown value.
       for (const entry of read.entries) {

@@ -2165,6 +2165,26 @@ const cardStatus = (node) => node.shadowRoot.querySelector('[part="status"]').te
     node.remove();
   }
   {
+    // The binding gives the IDs of the saved items, so an update with a different ID changes nothing (rule 2).
+    const items = (...ids) => ids.map((id) => fill('group-item', { id, fields: [fill('field', { name: 'title', label: 'Title', value: 'Fern' })] }));
+    const node = mount('editable-form', { title: 'Order', submit_label: 'Save', fields: [fill('field-group', { name: 'books', label: 'Books', item_label: 'Book', minimum: 0, maximum: 5,
+      fields: [fill('field', { name: 'title', label: 'Title' })], items: items('b-1') })] });
+    const action = (bound) => ({ tool: 'order.save', label: 'Save', title: 'Order', arguments: {}, editable: { books: 'Books' },
+      groups: { books: { item_label: 'Book', minimum: 0, maximum: 5, fields: { title: 'Title' }, items: bound } } });
+    node.action = action(['b-1']);
+    const books = (...ids) => ({ books: { value: { kind: 'group', items: ids.map((id) => ({ id, fields: { title: 'Moss' } })) } } });
+    const ids = () => [...node.shadowRoot.querySelector('mu-field-group').shadowRoot.querySelectorAll('[data-item]')].map((each) => each.dataset.item).join();
+    const refused = node.update(books('b-1', 'b-2'), 1);
+    check('update, field group: an item with no bound ID refuses the update', refused.join() === 'books: the item b-2 is not an item of the application' && ids() === 'b-1', `${refused} ${ids()}`);
+    node.action = action(['b-1', 'b-2']);
+    check('update, field group: a bound item is valid with the same sequence', node.update(books('b-1', 'b-2'), 1).length === 0 && ids() === 'b-1,b-2', ids());
+    const sent = [];
+    node.addEventListener('mu-action', (event) => sent.push(event.detail));
+    node.shadowRoot.querySelector('form').requestSubmit();
+    check('update, field group: the new items go in the request', sent[0]?.arguments.books.items.length === 2, JSON.stringify(sent));
+    node.remove();
+  }
+  {
     // The control normalizes CRLF, so the new value is no edit.
     const node = mount('editable-form', { title: 'Note', submit_label: 'Save', fields: [fill('long-text-field', { name: 'note', label: 'Note', value: 'One' })] });
     node.action = { tool: 'note.save', label: 'Save', title: 'Note', arguments: {}, editable: { note: 'Note' } };
