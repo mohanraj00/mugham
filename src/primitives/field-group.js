@@ -2,7 +2,7 @@
 // edit names the item and the field, and a removal does not move the edits of the other items. The group sends one
 // value, and it gives the edits of a typed form: an addition, a change of a field and a removal.
 import { MuElement } from './base.js';
-import { COMPACT, explain, FIELD_STATE_DESCRIPTION, FieldElement, MuChoiceField, MuDateField, MuField, MuLongTextField, MuNumberField, MuToggleField } from './fields.js';
+import { COMPACT, explain, FIELD_STATE_DESCRIPTION, FieldElement, REBASE, MuChoiceField, MuDateField, MuField, MuLongTextField, MuNumberField, MuToggleField } from './fields.js';
 import { MuSelectField } from './select-field.js';
 import { MuQuantityField, MuYesNoField } from './typed-fields.js';
 import { t } from '../locale.js';
@@ -254,6 +254,23 @@ export class MuFieldGroup extends MuElement {
     return edits;
   }
 
+  // New saved items below the items of the person. An item that the new value does not have is an addition, and a saved
+  // item that the person does not show is a removal.
+  [REBASE](value) {
+    const now = new Date().toISOString();
+    const typed = Boolean(this.fill.data.typed);
+    this.#base = new Map(value.items.map(({ id, fields }) => [id, fields]));
+    for (const id of this.#base.keys()) {
+      this.#used.add(id);
+      if (!this.#items.some((item) => item.id === id) && !this.#removed.has(id)) this.#removed.set(id, now);
+    }
+    for (const item of this.#items) {
+      const saved = this.#base.get(item.id);
+      if (!saved) item.addedAt ??= now;
+      for (const { name, node } of item.members) node[REBASE](saved ? saved[name] : node.value, Boolean(saved) && typed);
+    }
+  }
+
   focus(options) {
     (this.#items[0]?.members[0]?.node ?? this.#add)?.focus(options);
   }
@@ -306,6 +323,7 @@ export class MuFieldGroup extends MuElement {
     });
     const node = el('fieldset', { part: 'item' }, legend,
       ...members.map((member) => (this.compact ? el('div', { class: 'member' }, member.node) : member.node)), remove);
+    node.dataset.item = id;
     const item = { id, node, legend, remove, members, addedAt: null };
     remove.addEventListener('click', () => this.#removeItem(item));
     return item;

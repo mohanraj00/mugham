@@ -6,7 +6,7 @@
 import actionButton from '../../catalog/action-button.json' with { type: 'json' };
 import TEXTS from '../locale/texts.json' with { type: 'json' };
 import { KitText, kitMessage, t } from '../locale.js';
-import { copyArgs, copyEdit, copyValue, isEditType, isTextList, MAX_EDITS, receiptOf, typedEditsError } from '../offline/queue.js';
+import { baseRevisionsError, copyArgs, copyEdit, copyValue, isEditType, isRevision, isTextList, MAX_EDITS, receiptOf, typedEditsError } from '../offline/queue.js';
 import { isOrderedPair, sameValue } from '../render/range.js';
 import { RICH_TEXT_SCHEMES, richTextValueErrors, sameRichTextValue } from '../render/rich-text.js';
 import { hasTimeZoneForm } from '../render/validate.js';
@@ -252,10 +252,10 @@ function isKnownTimeZone(name) {
 const ACTION_KEYS = ['tool', 'arguments', 'label', 'confirm'];
 export const BINDING_KEYS = Object.freeze({
   'action-button': Object.freeze([...ACTION_KEYS, 'description', 'icon', 'display']),
-  'editable-form': Object.freeze([...ACTION_KEYS, 'title', 'icon', 'display', 'editable', 'time_zones', 'typed', 'editor', 'quantities', 'unknown', 'groups', 'saved']),
-  'form-card': Object.freeze([...ACTION_KEYS, 'title', 'editable', 'typed', 'editor', 'quantities', 'unknown']),
+  'editable-form': Object.freeze([...ACTION_KEYS, 'title', 'icon', 'display', 'editable', 'time_zones', 'typed', 'editor', 'quantities', 'unknown', 'groups', 'saved', 'revisions']),
+  'form-card': Object.freeze([...ACTION_KEYS, 'title', 'editable', 'typed', 'editor', 'quantities', 'unknown', 'revisions']),
   upload: Object.freeze(['tool', 'arguments', 'label', 'accept', 'max_size', 'max_files']),
-  'data-grid': Object.freeze(['tool', 'arguments', 'title', 'rows', 'columns']),
+  'data-grid': Object.freeze(['tool', 'arguments', 'title', 'rows', 'columns', 'revisions']),
 });
 
 export function bindingErrors(binding) {
@@ -351,6 +351,11 @@ export function bindingErrors(binding) {
       ? groups[name].maximum * (Object.keys(groups[name].fields).length + 1) : 1), 0);
     if (most > MAX_EDITS) errors.push(`groups: the typed fields and groups can give ${most} edits, and a request has at most ${MAX_EDITS}`);
   }
+  // The application gives the revision tokens, because a model can make the fill (catalog/README.md, "Revision tokens").
+  const revisions = binding.revisions ?? {};
+  if (!isPlainMap(revisions) || !Object.entries(revisions).every(([name, token]) => names.has(name) && isRevision(token))) {
+    errors.push('revisions must map editable field names to a text of 1 to 128 characters');
+  }
   const editor = binding.editor;
   const person = editor !== null && typeof editor === 'object' && !Array.isArray(editor)
     && Object.keys(editor).every((key) => key === 'type' || key === 'id') && editor.type === 'human' && text(editor.id, MAX_ACTOR_ID);
@@ -373,7 +378,7 @@ const GROUP_EDIT_INPUT = Object.freeze({
 
 function groupEditOf(edit, binding, values) {
   const keys = Object.hasOwn(GROUP_EDIT_INPUT, edit.op) ? GROUP_EDIT_INPUT[edit.op] : null;
-  if (!keys || !Object.keys(edit).every((key) => keys.includes(key)) || !keys.every((key) => Object.hasOwn(edit, key))) return null;
+  if (!keys || !Object.keys(edit).every((key) => keys.includes(key) || key === 'base_revision') || !keys.every((key) => Object.hasOwn(edit, key))) return null;
   const { field } = edit;
   if (!binding.typed.includes(field) || !Object.hasOwn(binding.groups, field) || !Object.hasOwn(values, field)) return null;
   // With bound items, a set and a remove name a bound ID, and an add names a new ID (rule 9).
@@ -402,7 +407,7 @@ function editsOf(edits, binding, values) {
       result.push(group);
       continue;
     }
-    if (!Object.keys(edit).every((key) => ['field', 'type', 'old_value', 'time'].includes(key))) return null;
+    if (!Object.keys(edit).every((key) => ['field', 'type', 'old_value', 'time', 'base_revision'].includes(key))) return null;
     const { field, type, old_value: old, time } = edit;
     if (!binding.typed.includes(field) || !Object.hasOwn(values, field)) return null;
     const next = values[field];
@@ -415,7 +420,8 @@ function editsOf(edits, binding, values) {
     } else if (old?.component === 'rich-text' || next?.component === 'rich-text') {
       if (richTextValueErrors(old, RICH_TEXT_SCHEMES).length || next?.component !== 'rich-text' || sameRichTextValue(old, next)) return null;
     } else if (!scalar(old) && !isTypedValue(old)) return null;
-    result.push(Object.freeze({ field, type, old_value: copyValue(old), new_value: next, actor: binding.editor, time }));
+    result.push(Object.freeze({ field, type, old_value: copyValue(old), new_value: next, actor: binding.editor, time,
+      ...(Object.hasOwn(edit, 'base_revision') ? { base_revision: edit.base_revision } : {}) }));
   }
   // The queue and the action path use one check of the full edits: the keys, the edit type, the editor, the
   // time, one edit for each field, and a new value that is the value of the request.
@@ -574,6 +580,11 @@ export class ActionState {
     return this.#binding ? this.#binding.groups : null;
   }
 
+  // The revision token of each editable name that has one. Without a binding, the value is null.
+  get revisions() {
+    return this.#binding ? this.#binding.revisions : null;
+  }
+
   // True if the application says that the value of the fill is an answer that its API saved.
   get saved() {
     return this.#binding ? this.#binding.saved : false;
@@ -614,6 +625,7 @@ export class ActionState {
           unknown: Object.freeze(Object.assign(Object.create(null), group.unknown ?? {})),
           ...(group.items ? { items: Object.freeze([...group.items]) } : {}) })])))),
       saved: binding.saved === true,
+      revisions: Object.freeze(Object.assign(Object.create(null), binding.revisions ?? {})),
       editor: binding.editor ? Object.freeze({ type: binding.editor.type, id: binding.editor.id }) : null,
       confirm: binding.confirm ? Object.freeze({ message: binding.confirm.message, label: binding.confirm.label }) : null });
     this.renew();
@@ -642,8 +654,9 @@ export class ActionState {
   // so they cannot change an argument that the application binds: the bound arguments come last.
   // Each extra value needs a name that the binding gives as editable. If the binding has a confirm step,
   // the action starts only when confirmed is true, after a person confirms. If the binding has typed names,
-  // the request needs a list of edits, and the request carries them with the new values and the editor.
-  start(extra = {}, confirmed = false, edits = undefined, fieldScope = undefined) {
+  // the request needs a list of edits, and the request carries them with the new values and the editor. revisions maps
+  // each changed name with no typed edit to the token that its value had at the start of the edit.
+  start(extra = {}, confirmed = false, edits = undefined, fieldScope = undefined, revisions = {}) {
     if (!this.#binding || this.#state === 'pending' || this.#state === 'done') return null;
     if (this.#binding.confirm && confirmed !== true) {
       this.#state = 'error';
@@ -666,8 +679,11 @@ export class ActionState {
     if (!typed && edits !== undefined && !(Array.isArray(edits) && edits.length === 0)) return null;
     const checked = typed ? editsOf(edits, this.#binding, values) : null;
     if (typed && !checked) return null;
+    const tokens = Object.keys(revisions).length > 0;
+    if (tokens && baseRevisionsError(revisions, values, checked ?? [])) return null;
     const request = Object.freeze({ id: crypto.randomUUID(), key: crypto.randomUUID(), tool: this.#binding.tool,
-      arguments: Object.freeze({ ...values, ...this.#binding.arguments }), ...(typed ? { edits: checked } : {}) });
+      arguments: Object.freeze({ ...values, ...this.#binding.arguments }), ...(typed ? { edits: checked } : {}),
+      ...(tokens ? { base_revisions: Object.freeze({ ...revisions }) } : {}) });
     const addresses = fieldScope === 'form' ? Object.keys(values)
       : fieldScope === 'grid' ? [{ row: values.row, column: values.column }] : [];
     // A lower-level binding can have values outside the mounted field address contract.
