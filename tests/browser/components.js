@@ -810,6 +810,28 @@ check('action-button: a refused button sends no request', button.dataset.state =
     await waitFor(() => changed.dataset.state, (state) => state === 'done');
     check('confirm: a confirmed action has a new key', changed.dataset.state === 'done' && sends.length === 3 && sends[2] !== sends[0], sends.join(','));
     stopQueue();
+    // An edit after a stop opens the form again. The confirm step stays, also if the value is the old one again.
+    const form = mount('editable-form', FORM);
+    form.action = { tool: 'loan.save', label: 'Save', title: 'Loan details', editable: EDITABLE };
+    answers.push({ outcome: 'stopped', reason: 'The loan changed.' }, { ok: true });
+    const stopForm = queueActions(form, queue);
+    const submit = () => form.shadowRoot.querySelector('form').requestSubmit();
+    const shelf = form.shadowRoot.querySelector('mu-field').shadowRoot.querySelector('input');
+    submit();
+    await waitFor(() => form.dataset.state, (state) => state === 'error');
+    const stoppedKey = sends.at(-1);
+    for (const value of ['B-15', 'B-14']) {
+      shelf.value = value;
+      shelf.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    }
+    const reopened = form.dataset.state;
+    submit();
+    check('confirm: an edit after a stop keeps the confirm step of a form', reopened === 'default' && form.dataset.state === 'confirm' && sends.length === 4
+      && deepText(form).includes('The device stopped this action: The loan changed.'), `${reopened} ${form.dataset.state} ${sends.length}`);
+    form.shadowRoot.querySelector('[part="accept"]')?.click();
+    await waitFor(() => form.dataset.state, (state) => state === 'done');
+    check('confirm: a confirmed form has a new key', form.dataset.state === 'done' && sends.length === 5 && sends[4] !== stoppedKey, sends.join(','));
+    stopForm();
     queue.close();
   }
   // With no queue, the element finds a try with no receipt by itself, after its patience time.

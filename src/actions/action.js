@@ -439,8 +439,10 @@ export class ActionState {
   #service = '';
   #code = '';
   #fieldRefusals = undefined;
-  // True after the send function stopped the action. The next start then needs a confirm step.
+  // True after the send function stopped the action. The next start then needs a confirm step, which shows the
+  // reason. An edit keeps the two values, because the person did not confirm the new request.
   #stopped = false;
+  #stopReason = '';
   // The detail of the pending state, the ids of the tries of the pending action and the number of tries that
   // left the device.
   #wait = '';
@@ -522,7 +524,7 @@ export class ActionState {
   get confirm() {
     if (!this.#binding) return null;
     if (this.#binding.confirm || !this.#stopped) return this.#binding.confirm;
-    return Object.freeze({ message: t('action.confirm_stopped', { reason: this.#message }), label: this.#binding.label || t('action.send_again') });
+    return Object.freeze({ message: t('action.confirm_stopped', { reason: this.#stopReason }), label: this.#binding.label || t('action.send_again') });
   }
 
   // The label of the action. The application gives it in the binding. A binding with no label gives an empty
@@ -759,10 +761,10 @@ export class ActionState {
   }
 
   // After done or error, the action can start again. The message says why. A pending action cannot reopen,
-  // because its receipt has not come back.
-  reopen(message = '') {
+  // because its receipt has not come back. A stop still needs its confirm step, unless forget is true.
+  reopen(message = '', forget = false) {
     if (this.#state !== 'done' && this.#state !== 'error') return false;
-    this.#stopped = false;
+    if (forget) this.#stopped = false;
     this.#state = 'default';
     this.#message = first(String(message), MAX_MESSAGE);
     this.#reference = '';
@@ -790,6 +792,7 @@ export class ActionState {
     this.#state = receipt.ok ? 'done' : 'error';
     this.#stopped = isStopped(value);
     this.#message = receipt.message ?? '';
+    this.#stopReason = this.#stopped ? this.#message : '';
     this.#reference = receipt.reference ?? '';
     this.#service = receipt.service ?? '';
     this.#code = receipt.code ?? '';

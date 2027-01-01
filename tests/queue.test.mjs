@@ -2203,6 +2203,12 @@ test('the element of a stopped action asks for a confirmation before a new key (
   assert.deepEqual([action.state, action.stopped, action.message], ['error', true, 'The fee schedule changed on 2 May.']);
   assert.equal(action.confirm.label, 'Send to the club');
   assert.equal(action.start(), null);
+  // An edit of a form opens the action again. The confirm step and its reason stay.
+  const step = action.confirm;
+  assert.equal(action.reopen(), true);
+  assert.deepEqual([action.state, action.message, action.confirm], ['default', '', step]);
+  assert.match(step.message, /The fee schedule changed on 2 May\./);
+  assert.equal(action.start(), null);
   const second = action.start({}, true);
   assert.notEqual(second.key, first.key);
   assert.equal(action.stopped, false);

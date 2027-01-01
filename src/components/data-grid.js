@@ -348,8 +348,9 @@ export class MuDataGrid extends MuElement {
     const listed = Boolean(this.#action.fieldRefusals);
     const refusal = ok || !change ? null : this.#action.refusalOf(change.row, change.column);
     this.#sent = null;
-    // The action can start again for the next change.
-    this.#action.reopen();
+    // The action can start again for the next change. The grid has one action for all its cells and no confirm step,
+    // so a stop of one change does not hold the next one.
+    this.#action.reopen('', true);
     this.#updatePending(change);
     if (!change) {
       observation?.(local ? 'blocked' : ok ? 'done' : 'refused');
