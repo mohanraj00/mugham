@@ -11,7 +11,7 @@ import { isRevision } from '../offline/queue.js';
 import { beginFieldObservation, beginUIObservation } from '../observation.js';
 import { isLocalRefusal } from '../field-refusals.js';
 import { authorLine, between, el, readingKey, setText, sheet, showsText } from '../render/dom.js';
-import { REBIND } from '../render/bind.js';
+import { BOUND_VALUES, REBIND } from '../render/bind.js';
 import { BOUND_CSS, BoundCellView, bindingAt, rebindValues, shownData } from '../render/bound-view.js';
 import { CONTRACTS } from '../render/registry.js';
 import { PLACE_ERRORS } from '../render/source.js';
@@ -572,6 +572,11 @@ export class MuDataGrid extends MuElement {
     return errors.length || !this.fill.data.follow_up ? errors : this.#followUpErrors(this.fill.data, rowValues(this.fill.data, declared));
   }
 
+  // The shown data and the name of the binding of each cell. Two bindings can have the same value and label.
+  #signature(data) {
+    return JSON.stringify([data, [...this[BOUND_VALUES]?.keys() ?? []].map((path) => [path, bindingAt(this, path).name])]);
+  }
+
   render(data) {
     // New data keeps the focus on the same cell, and an open editor keeps its text.
     const active = this.shadowRoot.activeElement;
@@ -580,7 +585,7 @@ export class MuDataGrid extends MuElement {
         onType: Boolean(this.#editing?.types?.contains(active)) } : null;
     const heldExit = this.#pending?.exits.contains(active) ? active.getAttribute('part') : null;
     this.#editing = null;
-    const json = JSON.stringify(data);
+    const json = this.#signature(data);
     const fresh = json !== this.#seen;
     if (fresh) {
       this.#bound.clear();
@@ -872,7 +877,7 @@ export class MuDataGrid extends MuElement {
   // New bound values are an update of the cells that show them. The edits of the person stay.
   [REBIND](context) {
     const next = rebindValues(this, context);
-    this.#seen = JSON.stringify(shownData(this));
+    this.#seen = this.#signature(shownData(this));
     this.#apply(this.#rows.flatMap((row) => row.cells.flatMap((cell) => {
       const binding = next.get(cell.path);
       if (!cell.bound || cell.bound.binding === binding) return [];
