@@ -15,6 +15,14 @@ const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail: String(detail) });
 const refusedText = (node) => node.shadowRoot.querySelector('[part="details"] > div')?.textContent ?? '';
 const refusalStatus = (node) => node.shadowRoot.querySelector('[role="status"]')?.textContent;
+const visibleFieldMarker = (marker, words) => {
+  if (!marker || marker.hidden || !marker.getClientRects().length || !marker.textContent.includes(words)) return false;
+  const style = getComputedStyle(marker);
+  if (style.visibility !== 'visible' || style.opacity === '0' || style.color === 'transparent') return false;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+  return [style.transitionDuration, style.animationDuration].every((duration) =>
+    duration.split(',').every((value) => parseFloat(value) <= (value.trim().endsWith('ms') ? 10 : 0.01)));
+};
 const refusedAction = (node, error, detail) => node.dataset.state === 'refused' && node.fill === null
   && !node.shadowRoot.querySelector('button:not([part="copy"])')
   && showsRefusal(node.shadowRoot, 'action-button', error)
@@ -1163,6 +1171,64 @@ function typedForm(binding = TYPED_BINDING, data = TYPED_FORM) {
     JSON.stringify(sent));
 }
 
+{
+  const { node, sent, input, radios } = typedForm();
+  const fieldNode = node.shadowRoot.querySelector('mu-field');
+  const state = () => fieldNode.dataset.fieldState;
+  const visible = (words) => visibleFieldMarker(fieldNode.nextElementSibling, words);
+  const submit = () => node.shadowRoot.querySelector('form').requestSubmit();
+  const refusesMark = (...args) => {
+    try { node.mark(...args); return false; } catch (error) { return error instanceof TypeError; }
+  };
+  check('editable form field state: initial base', state() === 'base');
+  node.mark('shelf', 'proposed');
+  check('editable form field state: proposed and its description', state() === 'proposed'
+    && input.getAttribute('aria-description') === 'Not confirmed' && visible('Not confirmed')
+    && input.getAttribute('aria-describedby').split(' ').some((id) => input.getRootNode().getElementById(id)?.textContent === 'Not confirmed'));
+  node.mark('shelf', 'stale');
+  check('editable form field state: stale preserves the shown value', state() === 'stale'
+    && input.value === 'B-14' && input.getAttribute('aria-description') === 'Not current' && visible('Not current'));
+  check('editable form field state: page cannot set a receipt state', refusesMark('shelf', 'pending')
+    && refusesMark('shelf', 'unknown') && refusesMark('missing', 'stale') && state() === 'stale');
+  node.mark('shelf', 'base');
+  typeIn(input, 'C-2');
+  check('editable form field state: an edited draft is changed', state() === 'changed' && visible('Changed'));
+  submit();
+  check('editable form field state: missing type is invalid with the reason', state() === 'invalid'
+    && input.getAttribute('aria-description').includes('Choose an edit type') && visible('Invalid') && sent.length === 0);
+  choose(radios[0]);
+  node.mark('shelf', 'base-changed', 'D-3');
+  check('editable form field state: both values stay, with the new base description', input.value === 'C-2'
+    && input.getAttribute('aria-description').includes('Now D-3') && state() === 'changed');
+  check('editable form field state: wrong base type is refused', refusesMark('shelf', 'base-changed', 3));
+  submit();
+  check('editable form field state: pending only on a request', state() === 'pending' && visible('Pending') && sent.length === 1);
+  node.hold({ key: sent[0].key, wait: 'stalled' });
+  check('editable form field state: absent receipt remains stalled', state() === 'stalled'
+    && input.getAttribute('aria-description').includes('No receipt came back') && visible('Pending') && Boolean(node.shadowRoot.querySelector('[part="retry"]')));
+  node.receipt({ id: sent[0].id, ok: false, message: 'The shelf is closed.' });
+  check('editable form field state: refusal keeps the reason and draft', state() === 'refused'
+    && input.value === 'C-2' && input.getAttribute('aria-description').includes('The shelf is closed.') && visible('Not done'));
+  typeIn(input, 'C-3');
+  choose(radios[1]);
+  submit();
+  node.hold({ key: sent[1].key, wait: 'stalled' });
+  node.cancel(sent[1].key);
+  check('editable form field state: cancel preserves the changed field', state() === 'changed');
+  submit();
+  typeIn(input, 'C-4');
+  node.receipt({ id: sent[2].id, ok: true });
+  check('editable form field state: an earlier receipt leaves the newer draft changed', state() === 'changed' && input.value === 'C-4');
+  choose(radios[2]);
+  submit();
+  node.receipt({ id: sent[3].id, ok: true });
+  check('editable form field state: matching receipt clears the state', state() === 'base' && !input.hasAttribute('aria-description'));
+  const invalid = structuredClone(TYPED_FORM);
+  invalid.fields[0].data.state = 'proposed';
+  check('editable form field state: a model fill cannot set the field state', mount('editable-form', invalid).dataset.state === 'refused');
+  node.remove();
+}
+
 // Each edit type goes in the request with the old value, the new value, the actor id and the time.
 for (const [index, type] of ['judgment', 'correction', 'override'].entries()) {
   const { node, sent, input, radios } = typedForm();
@@ -1514,6 +1580,65 @@ const cardStatus = (node) => node.shadowRoot.querySelector('[part="status"]').te
   check('form card: refuses a computed value that the field contract does not accept', wrongType[0] === 'household: data.value: must be a number'
     && lineOf(node, 'household').value.textContent === '4', wrongType.join('; '));
   check('form card: refuses a computed value for a name that the card does not have', node.computed({ pets: 1 })[0] === 'pets: the card has no field with this name');
+}
+{
+  const { node, sent } = formCard();
+  const current = () => lineOf(node, 'children');
+  const state = () => current().row.dataset.fieldState;
+  const marker = (part) => current().row.querySelector(`[part="${part}"]`)?.textContent;
+  const refusesMark = (...args) => {
+    try { node.mark(...args); return false; } catch (error) { return error instanceof TypeError; }
+  };
+  const visible = (part, words) => visibleFieldMarker(current().row.querySelector('[part="' + part + '"]'), words);
+  check('form card field state: base', state() === 'base');
+  node.mark('children', 'proposed');
+  check('form card field state: proposed has its text and description', state() === 'proposed'
+    && visible('field-state', 'Not confirmed') && current().value.getAttribute('aria-description') === 'Not confirmed');
+  node.mark('children', 'stale');
+  check('form card field state: stale preserves the value', state() === 'stale'
+    && current().value.textContent === '1' && visible('field-state', 'Not current')
+    && current().value.getAttribute('aria-description') === 'Not current');
+  check('form card field state: page cannot set an action state', refusesMark('children', 'pending')
+    && refusesMark('children', 'unknown')
+    && refusesMark('household', 'stale') && state() === 'stale');
+  node.mark('children', 'base');
+  current().value.click();
+  typeIn(current().root.querySelector('input'), '9');
+  current().save.click();
+  check('form card field state: invalid stays in the editor', state() === 'invalid' && Boolean(current().editor)
+    && current().root.querySelector('input').getAttribute('aria-description').includes('Give a number')
+    && visible('field-state', 'Invalid') && sent.length === 0);
+  typeIn(current().root.querySelector('input'), '2');
+  current().save.click();
+  check('form card field state: changed has the existing marker', state() === 'changed' && visible('changed', 'Changed'));
+  node.mark('children', 'base-changed', 3);
+  check('form card field state: new base and draft stay distinct', state() === 'changed'
+    && current().value.textContent === '2' && visible('base-changed', 'Now 3'));
+  check('form card field state: wrong base is refused', refusesMark('children', 'base-changed', '3')
+    && marker('base-changed').includes('Now 3'));
+  cardSubmit(node);
+  check('form card field state: pending only after send', sent.length === 1 && state() === 'pending' && visible('field-state', 'Pending'));
+  node.hold({ key: sent[0].key, wait: 'stalled' });
+  check('form card field state: wait is stalled with the retry and cancel exits', state() === 'stalled'
+    && visible('field-state', 'No receipt came back') && Boolean(node.shadowRoot.querySelector('[part="retry"]')));
+  node.receipt({ id: sent[0].id, ok: false, message: 'The shelf is closed.' });
+  check('form card field state: negative receipt keeps the draft and shows its reason', state() === 'refused'
+    && visible('field-state', 'The shelf is closed.') && current().value.textContent === '2');
+  current().value.click();
+  typeIn(current().root.querySelector('input'), '4');
+  current().save.click();
+  cardSubmit(node);
+  node.hold({ key: sent[1].key, wait: 'stalled' });
+  node.cancel(sent[1].key);
+  check('form card field state: cancel keeps the draft changed', state() === 'changed' && current().value.textContent === '4');
+  cardSubmit(node);
+  node.receipt({ id: sent[2].id, ok: true });
+  check('form card field state: receipt clears the mark and draft', state() === 'base'
+    && current().value.textContent === '4' && !marker('base-changed') && !marker('changed'));
+  const bad = structuredClone(CARD_FORM);
+  bad.sections[1].data.lines[1].data.field.data.state = 'proposed';
+  check('form card field state: a fill cannot set a page mark', mount('form-card', bad).dataset.state === 'refused');
+  node.remove();
 }
 {
   // With no change, a submit sends no action, and the card tells why.

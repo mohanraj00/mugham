@@ -4,6 +4,7 @@
   "parts": [
     {"name": "accept", "description": "Button that confirms the action.", "guardrail": true},
     {"name": "authorship", "description": "Type and ID of the author, with a name when available.", "guardrail": true},
+    {"name": "base-changed", "description": "Marker and new base value next to the draft.", "guardrail": true},
     {"name": "button", "description": "Button that starts the action.", "guardrail": false},
     {"name": "cancel", "description": "Button that cancels a confirmation or an action.", "guardrail": true},
     {"name": "changed", "description": "Marker for a changed value.", "guardrail": true},
@@ -14,6 +15,7 @@
     {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
     {"name": "editor", "description": "Group that contains the field and its controls.", "guardrail": false},
     {"name": "exit", "description": "Controls for a pending action.", "guardrail": true},
+    {"name": "field-state", "description": "Marker and reason for a field that is proposed, invalid, pending, stalled, refused or stale. Changed keeps its changed part. Base has no marker.", "guardrail": true},
     {"name": "form", "description": "Form that contains the fields and the submit button.", "guardrail": false},
     {"name": "icon", "description": "Icon of a confirm or exit control in icon display.", "guardrail": true},
     {"name": "label", "description": "Label of a form line.", "guardrail": false},

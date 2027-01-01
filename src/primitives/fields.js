@@ -26,6 +26,8 @@ const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 export const COMPACT = Symbol('compact field');
 // Shows the value of data as an edit of the person. The value of the fill stays the old value of the edit.
 export const DRAFT = Symbol('draft of a field');
+// The form supplies the closed state description in addition to the field's own reason and help.
+export const FIELD_STATE_DESCRIPTION = Symbol('field state description');
 // In a compact field, an explanation with more characters than this starts closed.
 const SHORT_EXPLANATION = 200;
 
@@ -239,6 +241,7 @@ export class FieldElement extends MuElement {
   #described = [];
   #targets = [];
   #problem = null;
+  #fieldStateText = null;
   #shown = false;
   #group = null;
   #reason = null;
@@ -383,6 +386,8 @@ export class FieldElement extends MuElement {
     this.#editedAt = null;
     this.#shown = false;
     this.#problem = el('span', { id: id + '-problem', class: 'error', part: 'problem' });
+    this.#fieldStateText = el('span', { id: id + '-field-state' });
+    this.#fieldStateText.hidden = true;
     const { node, targets, labelled, descriptionIds = [] } = this.control(data, id);
     this.#described = [data.explanation ? id + '-explanation' : '', ...descriptionIds, data.hint ? id + '-hint' : '', data.error ? id + '-error' : ''].filter(Boolean);
     this.#targets = targets;
@@ -407,7 +412,7 @@ export class FieldElement extends MuElement {
       labelled && !placed ? explanation : null,
       data.hint ? el('span', { id: id + '-hint', class: 'hint' }, data.hint) : null,
       data.error ? el('span', { id: id + '-error', class: 'error' }, data.error) : null,
-      this.#problem,
+      this.#problem, this.#fieldStateText,
       this.#group)];
   }
 
@@ -422,13 +427,29 @@ export class FieldElement extends MuElement {
   #check() {
     const reason = this.#shown ? this.problemText() : null;
     setText(this.#problem, reason ?? '');
-    const ids = [...this.#described, ...(reason ? [this.#problem.id] : [])].join(' ');
+    const ids = [...this.#described, ...(reason ? [this.#problem.id] : []),
+      ...(this.#fieldStateText?.textContent ? [this.#fieldStateText.id] : [])].join(' ');
     const invalid = Boolean(reason) || Boolean(this.fill?.data.error);
     for (const target of this.#describedTargets()) {
       if (ids) target.setAttribute('aria-describedby', ids);
       else target.removeAttribute('aria-describedby');
       if (invalid) target.setAttribute('aria-invalid', 'true');
       else target.removeAttribute('aria-invalid');
+    }
+  }
+
+  [FIELD_STATE_DESCRIPTION](description) {
+    if (!this.#fieldStateText) return;
+    setText(this.#fieldStateText, description);
+    for (const target of this.#describedTargets()) {
+      const ids = (target.getAttribute('aria-describedby') ?? '').split(' ')
+        .filter((id) => id && id !== this.#fieldStateText.id);
+      if (description) {
+        ids.push(this.#fieldStateText.id);
+        target.setAttribute('aria-description', description);
+      } else target.removeAttribute('aria-description');
+      if (ids.length) target.setAttribute('aria-describedby', ids.join(' '));
+      else target.removeAttribute('aria-describedby');
     }
   }
 

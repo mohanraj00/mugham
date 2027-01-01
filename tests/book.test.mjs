@@ -280,6 +280,7 @@ class TestNode extends EventTarget {
     this.attributes.set(name, value);
     if (name === 'data-state') this.dataset.state = value;
   }
+  getAttribute(name) { return this.attributes.has(name) ? String(this.attributes.get(name)) : null; }
   removeAttribute(name) { this.attributes.delete(name); }
   get id() { return this.attributes.get('id'); }
   get nodeType() { return 1; }
