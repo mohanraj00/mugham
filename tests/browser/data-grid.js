@@ -211,6 +211,11 @@ async function browserChecks() {
     && markedCell().getAttribute('aria-description').includes('The shelf is closed.'));
   edit(markedGrid, 'rent', 'jan', '965');
   markedGrid.hold({ key: last(markedGrid).key, wait: 'stalled' });
+  markedGrid.hold({ key: last(markedGrid).key, wait: 'unresolved', message: 'The list changed.' });
+  check('field state: an unknown outcome gives its reason and only a retry', markedState() === 'stalled'
+    && markedCell().getAttribute('aria-description').includes('The list changed.')
+    && !root(markedGrid).querySelector('[part="retry"]').hidden && root(markedGrid).querySelector('[part="cancel"]').hidden);
+  markedGrid.hold({ key: last(markedGrid).key, wait: 'stalled' });
   markedGrid.cancel(last(markedGrid).key);
   check('field state: a cancel keeps the draft changed', markedState() === 'changed' && markedCell().textContent.includes('965Changed'));
   edit(markedGrid, 'rent', 'jan', '965');
