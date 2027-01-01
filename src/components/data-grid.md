@@ -122,6 +122,7 @@ Each saved change is one action. The grid sends a `mu-action` event with the req
 | `sent` | `Pending` | None |
 | `queued` | `Pending` with the reason from the queue. | `Cancel` |
 | `stalled` | `Pending: No receipt came back.` | `Retry` and `Cancel` |
+| `unresolved` | `Pending`, with the reason of the send function | `Retry` |
 
 The default wait for a receipt is 30000 milliseconds. Set `grid.patience` before a try to change it. A failed call or an invalid result from `onAction` also makes the grid show the exits. A valid receipt can still come back while they show.
 

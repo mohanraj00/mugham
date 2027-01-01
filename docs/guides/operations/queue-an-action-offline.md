@@ -57,4 +57,6 @@ The queue does not check the session. Your application must do these steps:
 - The promise of `openQueue` rejects if the store cannot give its records. The example then uses `memoryStore()`.
 - A `send` that throws means that no receipt came back. The action stays in the queue, and the queue stops. Its state is `queued` offline and `stalled` online. The queue sends it again with the same key after an `online` event, a retry of a person, or a new action.
 
+- If the action is about a saved result that can change, `send` first asks the service for the outcome of the key. It returns `{ outcome: 'unknown', reason }` while the outcome is not known, and `{ outcome: 'stopped', reason }` if no try had an effect and the result changed. [A result that changed](../../contracts/offline-queue.md#a-result-that-changed) gives the steps.
+
 [docs/contracts/offline-queue.md](../../contracts/offline-queue.md) gives the queue rules.

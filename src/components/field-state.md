@@ -11,7 +11,7 @@ The field state of an editable value is one of these eight states. It is differe
 | `changed` | Person | `form.changed`, Changed |
 | `invalid` | Local check | `field.state_invalid`, Invalid, with the reason |
 | `pending` | Sent request | `action.pending`, Pending |
-| `stalled` | Wait for receipt | `action.pending`, Pending, and `action.no_receipt`, No receipt came back. Retry and Cancel stay available. |
+| `stalled` | Wait for receipt | `action.pending`, Pending, and `action.no_receipt`, No receipt came back. Retry and Cancel stay available. If the send function does not know the outcome, its reason shows and only Retry is available. |
 | `refused` | Matching receipt with `ok: false` | `action.not_done`, Not done, with the reason |
 | `stale` | Page | `field.state_stale`, Not current |
 
