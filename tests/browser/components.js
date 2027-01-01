@@ -2101,9 +2101,14 @@ const cardStatus = (node) => node.shadowRoot.querySelector('[part="status"]').te
     view.node.update({ branch: { value: 'Northeast' } }, 1);
     check('update, editable form: the focus and the caret stay', view.node.shadowRoot.activeElement === view.host('branch') && input()?.value === 'Northeast'
       && input().selectionStart === 2 && input().selectionEnd === 2, input()?.selectionStart);
+    view.node.update({ branch: { value: 'North' } }, 2);
+    input().setSelectionRange(5, 5);
+    view.node.update({ branch: { value: 'Northeast' } }, 3);
+    check('update, editable form: a caret at the end selects nothing', input().value === 'Northeast' && input().selectionStart === 5 && input().selectionEnd === 5,
+      `${input().selectionStart} ${input().selectionEnd}`);
     typeIn(input(), 'West');
     const typed = input();
-    view.node.update({ branch: { value: 'East' } }, 2);
+    view.node.update({ branch: { value: 'East' } }, 4);
     check('update, editable form: a typed text keeps its input', input() === typed && typed.value === 'West');
     view.node.remove();
     const lines = card();

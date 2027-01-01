@@ -356,8 +356,12 @@ async function browserChecks() {
     give(970, 'r-13', 7);
     check('update: an open editor with no edit shows the new value', editor(grid) === open && open.value === '970' && active(grid) === open
       && open.selectionStart === 0 && open.selectionEnd === 3, `${open.value} ${open.selectionStart} ${open.selectionEnd}`);
+    open.setSelectionRange(3, 3);
+    give(9700, 'r-13', 8);
+    check('update: a caret at the end of an open editor selects nothing', open.value === '9700' && open.selectionStart === 3 && open.selectionEnd === 3,
+      `${open.value} ${open.selectionStart} ${open.selectionEnd}`);
     open.value = '980';
-    give(975, 'r-14', 8);
+    give(975, 'r-14', 9);
     check('update: an open editor keeps its text', editor(grid) === open && open.value === '980' && active(grid) === open && Boolean(button('base-keep')));
     press(grid, 'Escape');
     check('update: Escape shows the new value', shown() === '975' && !button('base-keep') && cellAt().dataset.fieldState === 'base', shown());

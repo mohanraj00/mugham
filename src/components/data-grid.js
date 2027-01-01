@@ -913,10 +913,10 @@ export class MuDataGrid extends MuElement {
     return seen;
   }
 
-  // The editor keeps its focus, and a text that was selected to its end stays selected to its end.
+  // The editor keeps its focus, and a text that was selected to its end stays selected to its end. A caret stays a caret.
   #fillEditor(input, value) {
     const { selectionStart: start, selectionEnd: end } = input;
-    const last = end === input.value.length;
+    const last = end > start && end === input.value.length;
     input.value = String(value);
     input.setSelectionRange(Math.min(start, input.value.length), last ? input.value.length : Math.min(end, input.value.length));
   }
