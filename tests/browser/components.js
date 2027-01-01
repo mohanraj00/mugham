@@ -2233,16 +2233,26 @@ const cardStatus = (node) => node.shadowRoot.querySelector('[part="status"]').te
   check('bound update: a wrong meaning, name, binding or sequence refuses the full update', wrong.every((list) => list.length > 0) && shown() === '60.00,5.00,120.00,60.00', JSON.stringify(wrong));
   const kept = place.updateValues({ fee: fee('90.00') }, 3);
   check('bound update: a refused update keeps the sequence', kept.length === 0 && shown() === '60.00,5.00,90.00,60.00', JSON.stringify([kept, shown()]));
+  const second = place.updateValues({ due: due('55.00') }, 4);
+  check('bound update: a second update of the same binding reaches each card', second.length === 0 && shown() === '55.00,5.00,90.00,55.00', JSON.stringify([second, shown()]));
+  place.updateValues({ due: due('60.00') }, 5);
   const later = place.arrange({ arrange: 'balance', items: [fill('card', data('Loan L-1', 'due')), fill('card', data('New', 'due')), fill('card-grid', { label: 'Loans', cards: [fill('card', data('Loan L-1 again', 'due'))] })] });
   check('bound update: a later fill uses the new values', later.length === 0 && shown() === '60.00,60.00,90.00,60.00' && host.querySelector('mu-card') === first, shown());
   surface(host, { regions: [{ name: 'balance', allow: ['card'], max: 1 }], actor });
-  check('bound update: an older surface is refused', place.updateValues({ due: due('1.00') }, 4).length === 1 && shown() === '60.00,60.00,90.00,60.00');
+  check('bound update: an older surface is refused', place.updateValues({ due: due('1.00') }, 6).length === 1 && shown() === '60.00,60.00,90.00,60.00');
   host.remove();
   const single = mountBound('card', data('Loan L-1', 'due'), { values: { due: due('80.00') }, bound, actor, parent: document.body });
   const text = () => single.shadowRoot.querySelector('[part="bound"] > span').textContent;
   check('bound update: a mounted element shows the new value', single.updateValues({ due: due('70.00') }, 1).length === 0 && text() === '70.00'
     && single.updateValues({ due: fee('1.00') }, 2).length > 0 && text() === '70.00', text());
   check('bound update: an element with no bound values has no such call', mountBound('card', { title: 'Plain' }, { actor }).updateValues === undefined);
+  const cards = mountBound('card-grid', { label: 'Loans', cards: [fill('card', data('Loan L-1', 'due'))] }, { values: { due: due('80.00') }, bound, actor, parent: document.body });
+  const amounts = ['70.00', '60.00', '50.00'].map((value, index) => {
+    cards.updateValues({ due: due(value) }, index + 1);
+    return cards.shadowRoot.querySelector('mu-card').shadowRoot.querySelector('[part="bound"] > span').textContent;
+  });
+  check('bound update: a mounted card grid shows each later update', amounts.join() === '70.00,60.00,50.00', amounts.join());
+  cards.remove();
   single.remove();
 }
 {
