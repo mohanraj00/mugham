@@ -1,0 +1,7 @@
+{
+  "action-button": ["tool", "arguments", "label", "confirm", "description", "icon", "display"],
+  "editable-form": ["tool", "arguments", "label", "confirm", "title", "icon", "display", "editable", "time_zones", "typed", "editor", "quantities", "unknown", "groups", "saved", "revisions", "sources"],
+  "form-card": ["tool", "arguments", "label", "confirm", "title", "editable", "typed", "editor", "quantities", "unknown", "revisions", "sources"],
+  "upload": ["tool", "arguments", "label", "accept", "max_size", "max_files"],
+  "data-grid": ["tool", "arguments", "title", "rows", "columns", "revisions", "sources", "typed", "editor"]
+}

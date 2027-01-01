@@ -11,9 +11,11 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 - Typed edits in a `data-grid`: the binding keys `typed` and `editor`. An edit in a typed column asks for its type, and the request has one edit with the column key in `field` and the row key in `row`. The offline queue checks, stores and sends such an edit. A binding with no `typed` gives the same request as before (#360).
 - Source kinds: `declareSourceKinds(kinds)` declares where a value can come from, for example `From the scanner`. The binding key `sources` of `editable-form`, `form-card` and `data-grid`, the key `source` of an update and the key `source` of a bound value give the kind of one value. The element shows it as text in the part `source`. An edit of a person and a new value remove it. A fill cannot set a kind (#358).
 - Bound values of form fields and grid cells: the `value` of 12 form fields and of the 4 cells of a `data-grid` can name a value that the page bound, as `fact.value` can. A binding has the optional key `data` with the typed value, and the kit checks that the display text gives it. The field shows the unit, the subject, the source kind and the citation of the binding. A typed edit of a bound value has the name of the binding in `binding`. `updateValues` keeps each edit that a person started. The contract keys `bind` and `model_text` apply to each scalar type and to a list, and a cell uses `"label_of": "column"` (#363).
+- The catalog manifest `catalog/release/manifest.json`: one JSON file with each field that is editable or that takes a bound value, its type and limits, the binding keys of each action component, and the digest of the catalog. A build tool of an application can check its declaration with it. `catalogDigest()` gives the digest of the running kit, and a second digest that includes the registered contracts. The conformance set has the new kind `catalog` (#361).
 
 ### Fixed
 
+- The catalog README gives the limit of a `field`, which is 2000 characters and not 200 (#361).
 - After a receipt with `ok: true`, the received value is the old value of the next typed edit in `editable-form`. Before, a later request repeated the earlier edit, and a change back to the value of the fill went out with no edit (#355).
 
 ## 1.5.0, 2026-12-30

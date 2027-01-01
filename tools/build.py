@@ -191,15 +191,30 @@ def write_manifest(root):
     print(path)
 
 
+def write_catalog_manifest(root):
+    """Write the catalog manifest of the release, and its copy in the conformance set, from the contracts."""
+    sys.path.insert(0, str(root / 'tools'))
+    import catalog
+    import manifest
+    contracts, errors = catalog.load_catalog(root / 'catalog')
+    if errors:
+        raise SystemExit('build: the catalog is not valid. Run python3 -B tools/catalog.py.')
+    manifest.write(contracts, root)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--out', help='an empty output directory')
     mode.add_argument('--check', action='store_true', help='build two times and compare the bytes')
     mode.add_argument('--write-manifest', action='store_true', help='refresh the conformance manifest')
+    mode.add_argument('--write-catalog-manifest', action='store_true', help='write the catalog manifest of the release')
     args = parser.parse_args()
     if args.write_manifest:
         write_manifest(ROOT)
+        return 0
+    if args.write_catalog_manifest:
+        write_catalog_manifest(ROOT)
         return 0
     epoch = source_date_epoch(ROOT)
     if args.check:

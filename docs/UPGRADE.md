@@ -30,9 +30,13 @@ If a model makes the fill of a form, give each checked value in `values`, and gi
 
 Do not go back to release 1.5.0 while an action with `binding` waits in the offline queue, because release 1.5.0 does not read its record.
 
-### 6. Check the list of files of your service worker
+### 6. Check your declaration before the run (optional)
 
-If your service worker lists the kit files, add `src/render/bound-view.js`, `src/source-kinds.js`, `src/update-order.js` and `src/components/mounted-update.js`.
+If your build tool knows which values go to which fields, read `catalog/release/manifest.json` of the release. Compare the type and the limits of each value with it. Put `digest.value` into your declaration, and compare it with `catalogDigest()` at the start of the page. [The catalog manifest](contracts/catalog-manifest.md) gives the steps and the limits of the check. Pin a new digest with each release of the kit.
+
+### 7. Check the list of files of your service worker
+
+If your service worker lists the kit files, add `src/actions/binding-keys.json`, `src/render/bound-view.js`, `src/render/digest.js`, `src/source-kinds.js`, `src/update-order.js` and `src/components/mounted-update.js`.
 
 ## Upgrade from release 1.4.0 to release 1.5.0
 

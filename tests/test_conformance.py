@@ -43,9 +43,9 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(sorted(manifest), ['files', 'format', 'kit', 'set'])
         self.assertEqual((manifest['format'], manifest['set']), (1, 1))
         self.assertEqual(sorted(manifest['files']),
-                         ['arrange/arranges.json', 'arrange/bound-values.json', 'catalog/contracts.json', 'catalog/fills.json',
-                          'catalog/resolved.json', 'catalog/short.json', 'compose/composes.json',
-                          'envelope/envelopes.json', 'envelope/generate.py', 'envelope/streams.json',
+                         ['arrange/arranges.json', 'arrange/bound-values.json', 'catalog/contracts.json', 'catalog/digests.json',
+                          'catalog/fills.json', 'catalog/manifest.json', 'catalog/resolved.json', 'catalog/short.json',
+                          'compose/composes.json', 'envelope/envelopes.json', 'envelope/generate.py', 'envelope/streams.json',
                           'queue/records.json', 'surface/error-codes.json', 'surface/exports.json', 'surface/parts.json',
                           'surface/refusal.json', 'surface/texts.json', 'surface/tokens.json', 'view/operations.json'])
         self.assertEqual(run.read_manifest(SET), manifest)
