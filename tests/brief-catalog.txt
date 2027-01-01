@@ -621,7 +621,7 @@ An inline link node of rich text. The kit shows a button with the link text, and
 - slot authorship: required, object { type: required, one of human, agent, system; id: required, text, 1 to 128 characters; name: optional, text, 1 to 80 characters }
 
 data-grid 1.2.0
-A grid with typed cells. The status gives the reason for a wait. With no receipt, the grid offers Retry and Cancel. Cancel keeps the sent edit Changed if it is the last edit. Done shows a good receipt. A read-only grid can group or open rows of a bound source. The kit computes no formula.
+A grid with typed cells and closed field states. With no receipt, the grid offers Retry and Cancel. Cancel keeps the sent edit Changed if it is the last edit. Done shows a good receipt. A read-only grid can group or open rows of a bound source. The kit computes no formula.
 - label: required, text, 1 to 120 characters
 - columns: required, list of fills of data-grid-column, at most 30 items
 - rows: optional, list of fills of data-grid-row, at most 200 items
