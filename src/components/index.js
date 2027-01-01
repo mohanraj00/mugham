@@ -9,16 +9,18 @@ import { define as definePrimitives, FIELDS } from '../primitives/index.js';
 import { ActionState, BINDING_KEYS, bindingErrors, canRetry, copyActionValue, isActionValue, isEditType } from '../actions/action.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { fieldState, fieldStateKey, localFieldState, pageFieldState } from './field-state.js';
+import { BaseChoices, CHOICES_CSS, updateEntries, updateError } from './mounted-update.js';
+import { UpdateOrder } from '../update-order.js';
 import { FIELD_STATE_DESCRIPTION } from '../primitives/fields.js';
 import { lineText, richLines } from '../primitives/rich-text-field-edit.js';
 import { COMPACT_CONTROL_CSS, CONTROL_DISPLAY, EDGE, FLOATING_TOOLTIP_CSS, LIFT, authorLine, authorType, between, compactControls, controlIcon,
-  textDisplayOf, textNodes, el, floatingTooltip, icon, inText, setDisclosure, setText, sheet } from '../render/dom.js';
+  textDisplayOf, textNodes, el, floatingTooltip, icon, heldFocus, inText, setDisclosure, setText, sheet } from '../render/dom.js';
 import { ACTION_RESULT_CSS, REFERENCE_CSS, showReference } from './receipt.js';
 import { sameRichTextValue } from '../render/rich-text.js';
 import { sameTypedData } from '../offline/typed-value.js';
 import { actorErrors, fillErrors } from '../render/validate.js';
 import { openLocator, safeLocator } from '../render/locator.js';
-import { BOUND_CONTEXT, BOUND_VALUES } from '../render/bind.js';
+import { BOUND_CONTEXT, BOUND_VALUES, REBIND, resolveBindings } from '../render/bind.js';
 import TEXTS from '../locale/texts.json' with { type: 'json' };
 import { kitMessage, t, valueText } from '../locale.js';
 import { CONTRACTS, registeredTag } from '../render/registry.js';
@@ -422,6 +424,11 @@ class ActionElement extends MuElement {
     this.#area.replaceChildren();
     if (update) this.#update();
     if (focused) this.focusControl(this.#control);
+  }
+
+  // An update of the page closes the confirm step, because the person did not confirm the new data.
+  endConfirm() {
+    this.#close();
   }
 
   // The focus of a closed confirm step or of removed exits goes to the action control.
@@ -996,6 +1003,7 @@ export class MuCard extends MuElement {
   }
 
   #collapsed = false;
+  #keptCollapsed = null;
   // The freshness line and the article, for a change of the freshness state with no new render.
   // The line of the freshness state, and the element that it follows.
   #freshness = null;
@@ -1140,8 +1148,22 @@ export class MuCard extends MuElement {
     this.dispatchEvent(new CustomEvent('mu-collapse', { bubbles: true, composed: true, detail: { collapsed: this.#collapsed } }));
   }
 
+  // New bound values do not change the collapsed state that the person selected.
+  [REBIND](context) {
+    this.#keptCollapsed = this.#collapsed;
+    try {
+      super[REBIND](context);
+    } finally {
+      this.#keptCollapsed = null;
+    }
+  }
+
+  #startsCollapsed(data) {
+    return Boolean(data.collapsible && (this.#keptCollapsed ?? data.collapsed) && !this.#mustStayOpen());
+  }
+
   state(data) {
-    return data.collapsible ? (data.collapsed && !this.#mustStayOpen() ? 'collapsed' : 'expanded') : 'default';
+    return data.collapsible ? (this.#startsCollapsed(data) ? 'collapsed' : 'expanded') : 'default';
   }
 
   render(data) {
@@ -1149,7 +1171,7 @@ export class MuCard extends MuElement {
     this.#controls?.dismiss();
     this.#controls = null;
     const before = this.#collapsed;
-    this.#collapsed = Boolean(data.collapsible && data.collapsed && !this.#mustStayOpen());
+    this.#collapsed = this.#startsCollapsed(data);
     this.#toggle = null;
     this.#body = null;
     this.#summary = null;
@@ -1305,6 +1327,13 @@ export class MuCardGrid extends MuElement {
     return el('li', {}, card);
   }
 
+  // Each card keeps its element and its state. The next update finds the grid by the bindings that it shows now.
+  [REBIND](context) {
+    this[BOUND_CONTEXT] = context;
+    this[BOUND_VALUES] = resolveBindings(this.fill, CONTRACTS, context).bound;
+    for (const card of this.#list?.querySelectorAll('mu-card') ?? []) if (card[BOUND_CONTEXT]) card[REBIND](context);
+  }
+
   #renderSource(data) {
     this.#list = el('ul', { 'aria-label': data.label, part: 'list' });
     this.#empty = el('p', { class: 'empty', part: 'empty' }, t('table.none_filter'));
@@ -1346,6 +1375,7 @@ export class MuCardGrid extends MuElement {
     if (data.source) return this.#renderSource(data);
     if (data.cards.length === 0) return [el('p', { class: 'empty', part: 'empty' }, t('card.none'))];
     const list = el('ul', { 'aria-label': data.label, part: 'list' });
+    this.#list = list;
     // A nested card takes the slots and the actor of the grid, so each card shows them. With bound values, it also takes
     // the context of the grid and the fill with the name of each binding. Thus it shows the full binding and the model
     // text caption. A card of a source row has no context, because the page gives its texts.
@@ -1476,14 +1506,36 @@ function fieldBaseData(field, element, value) {
   return data;
 }
 
-function markedBaseValue(field, element, value) {
-  if (!isActionValue(value)) throw new TypeError('mark: the base value is invalid');
+// A base value of the page as { value, data }, or null if the contract of the field does not accept it.
+function baseOf(field, element, value) {
+  if (!isActionValue(value)) return null;
   const copy = copyActionValue(value);
   const data = fieldBaseData(field, element, copy);
-  if (!data || fillErrors({ ...field, data }, CONTRACTS).length || element.rules?.(data)?.length) {
-    throw new TypeError('mark: the base value is invalid');
+  return !data || fillErrors({ ...field, data }, CONTRACTS).length || element.rules?.(data)?.length ? null : { value: copy, data };
+}
+
+function markedBaseValue(field, element, value) {
+  const base = baseOf(field, element, value);
+  if (!base) throw new TypeError('mark: the base value is invalid');
+  return base.value;
+}
+
+// The entries of an update { name: { value, revision } } for a form, as { errors, entries }. fieldOf(name) gives
+// { fill, element, editable } of a field, or null. more(name, base) gives a further error or ''.
+function readUpdate(values, fieldOf, more) {
+  const given = updateEntries(values);
+  if (!given) return { errors: ['the values must be an object'] };
+  const errors = [];
+  const entries = [];
+  for (const [name, entry] of given) {
+    const field = fieldOf(name);
+    const problem = field ? updateError(entry, field.editable) : 'the form has no field with this name';
+    const base = problem ? null : baseOf(field.fill, field.element, entry.value);
+    const error = problem || (base ? more(name, base) : 'the value does not agree with the contract of the field');
+    if (error) errors.push(`${name}: ${error}`);
+    else entries.push({ name, ...base, token: Object.hasOwn(entry, 'revision') ? { base_revision: entry.revision } : {} });
   }
-  return copy;
+  return { errors, entries };
 }
 
 function markedBaseText(field, element, value, unknown, unknownMembers = {}) {
@@ -1505,7 +1557,7 @@ export const FOCUS_QUESTION = Symbol('focus of a question');
 export class MuEditableForm extends ActionElement {
   static component = 'editable-form';
   static labelField = 'submit_label';
-  static styles = [CARD_CSS, ACTION_CSS, REFERENCE_CSS, ACTION_RESULT_CSS, FLOATING_TOOLTIP_CSS, sheet(`
+  static styles = [CARD_CSS, ACTION_CSS, REFERENCE_CSS, ACTION_RESULT_CSS, FLOATING_TOOLTIP_CSS, CHOICES_CSS, sheet(`
     :host { display: block; }
     form { display: flex; flex-direction: column; gap: var(--mu-space-3); }
     /* A single-line field takes the width of its value, not the width of the form. */
@@ -1572,6 +1624,15 @@ export class MuEditableForm extends ActionElement {
   #pending = null;
   // The proposed answer that the page gave: { value, actor, data }, or null.
   #proposal = null;
+  #order = new UpdateOrder();
+  // The newest update of each pending field, by field name, until the receipt or the cancel.
+  #held = new Map();
+
+  [PERSON]() {
+    super[PERSON]();
+    this.#order.reset();
+    this.#held.clear();
+  }
 
   connectedCallback() {
     super.connectedCallback();
@@ -1593,6 +1654,7 @@ export class MuEditableForm extends ActionElement {
     this.#submitButton = null;
     this.#question = null;
     this.#proposal = null;
+    this.#held.clear();
     super.refuse(errors);
   }
 
@@ -1603,7 +1665,10 @@ export class MuEditableForm extends ActionElement {
 
   rebound() {
     this.#sentValues = null;
+    this.#settle();
     for (const field of this.#fields) {
+      // The tokens of the new binding are newer than the tokens of each update.
+      field.token = null;
       field.pageState = 'base';
       field.baseChanged = undefined;
       field.refusal = null;
@@ -1773,8 +1838,10 @@ export class MuEditableForm extends ActionElement {
     const label = key ? t(key) : '';
     const reason = state === 'invalid' ? invalid : state === 'stalled' ? kitMessage(this.action.message)
       : state === 'refused' ? field.refusal : '';
-    const base = field.baseChanged === undefined ? '' : t('field.state_now', { value: markedBaseText(field.fill, node.constructor,
-      field.baseChanged, node.unknownLabel || t('field.unknown'), node.unknownLabels) });
+    const changed = field.next ? field.next.value : field.baseChanged;
+    const baseText = changed === undefined ? '' : markedBaseText(field.fill, node.constructor, changed,
+      node.unknownLabel || t('field.unknown'), node.unknownLabels);
+    const base = changed === undefined ? '' : t('field.state_now', { value: baseText });
     const baseLabel = base ? t('field.state_base_changed') : '';
     const description = [label, reason, baseLabel, base].filter(Boolean).join(' ');
     node.dataset.fieldState = state;
@@ -1786,6 +1853,8 @@ export class MuEditableForm extends ActionElement {
     setText(stateMarker, label, ...(reason ? [': ', reason] : []));
     baseMarker.hidden = !baseLabel;
     setText(baseMarker, baseLabel, baseLabel ? ' ' : '', base);
+    if (field.next && !this.#waits(data.name)) field.choices.show(data.label, baseText);
+    else field.choices.hide();
     if (this.#question) {
       const change = this.#question.change;
       const ids = ['question-answer', 'question-state'];
@@ -1800,6 +1869,167 @@ export class MuEditableForm extends ActionElement {
 
   #paintFields() {
     for (const field of this.#fields) this.#paintField(field);
+  }
+
+  // True while the request with the value of the field waits for its receipt.
+  #waits(name) {
+    return this.action.state === 'pending' && this.#sentValues !== null && Object.hasOwn(this.#sentValues, name);
+  }
+
+  // New values of the page for a mounted form, as { name: { value, revision } }, with the edits of the person kept
+  // (catalog/README.md, "Updates of a mounted form"). Returns the errors.
+  update(values, sequence) {
+    return this.#order.run(this, sequence, () => {
+      if (!this.fill) return { errors: ['the form has no fill'] };
+      const fields = new Map(this.#fields.map((field) => [field.data.name, field]));
+      const read = readUpdate(values, (name) => {
+        const field = fields.get(name);
+        return field ? { fill: field.fill, element: field.node.constructor, editable: fieldEnabled(field) && !field.data.read_only } : null;
+      }, (name, { value }) => {
+        // As in a fill, each item of a group with bound items has a bound ID. A request with a different ID cannot go out.
+        const groups = this.action.groups ?? {};
+        const bound = Object.hasOwn(groups, name) ? groups[name].items : null;
+        const unbound = bound ? value.items.find(({ id }) => !bound.includes(id)) : null;
+        return unbound ? `the item ${unbound.id} is not an item of the application` : '';
+      });
+      if (read.errors.length) return read;
+      // A control can change the value when it shows it, for example CRLF to LF in a text area. The base is the shown value.
+      for (const entry of read.entries) {
+        const { value } = this.#make({ ...fields.get(entry.name).shown, data: entry.data });
+        if (isActionValue(value)) entry.value = copyActionValue(value);
+      }
+      return read;
+    }, (entries) => {
+      const now = [];
+      for (const entry of entries) {
+        if (this.#waits(entry.name)) this.#held.set(entry.name, entry);
+        else now.push(entry);
+      }
+      const changed = now.filter((entry) => this.#rebase(entry));
+      if (changed.length) this.endConfirm();
+      if (this.#question) this.#showQuestion();
+      else this.#paintFields();
+      this.#announceNext(changed);
+      return now.length < entries.length;
+    });
+  }
+
+  // Tells each field that got the two choices.
+  #announceNext(entries) {
+    const open = this.#fields.filter((field) => field.next && entries.some(({ name }) => name === field.data.name));
+    if (open.length) setText(this.#fieldAnnouncement, ...open.flatMap((field) => [field.data.label, '. ', field.description, ' ']));
+  }
+
+  // The updates that waited for the receipt. sent has the values that the receipt confirmed, or is null.
+  #settle(sent = null) {
+    if (!this.#held.size) return;
+    const observation = beginUIObservation(this, 'update');
+    const entries = [...this.#held.values()];
+    this.#held.clear();
+    for (const entry of entries) {
+      this.#rebase(entry);
+      // The kit cannot know if this value is older than the value that the receipt confirmed.
+      if (sent && !sameFieldValue(sent[entry.name], entry.value)) this.#fieldOf(entry.name).pageState = 'stale';
+    }
+    this.#paintFields();
+    this.#announceNext(entries);
+    observation?.('applied');
+  }
+
+  #fieldOf(name) {
+    return this.#fields.find((field) => field.data.name === name);
+  }
+
+  // Gives one field its new value and token. Returns true if the person sees a change.
+  #rebase({ name, value, data, token }) {
+    const field = this.#fieldOf(name);
+    const current = field.node.value;
+    const draft = field.start !== null || !sameFieldValue(field.baseValue, current);
+    field.token = token;
+    field.pageState = 'base';
+    field.baseChanged = undefined;
+    if (!draft || sameFieldValue(value, current)) return this.#adopt(field, { value, data });
+    const before = field.next;
+    if (sameFieldValue(value, field.baseValue)) {
+      // A good receipt can leave an earlier old value, for example after a change of only the edit type. The update gives the newer one.
+      if (data.typed && !sameFieldValue(value, field.initial)) {
+        field.node[REBASE]?.(value);
+        field.initial = value;
+      }
+      field.start = this.#revision(field);
+      field.next = null;
+      return before !== null;
+    }
+    field.next = { value, data };
+    return !before || !sameFieldValue(before.value, value);
+  }
+
+  // The field shows the new value with no edit. Returns true if the shown value changed.
+  #adopt(field, { value, data }) {
+    const { node } = field;
+    const same = sameFieldValue(node.value, value);
+    if (!same || field.start !== null) {
+      field.refusal = null;
+      field.reason = '';
+      field.touched = false;
+    }
+    if (same && node[REBASE]) node[REBASE](value);
+    else {
+      const back = heldFocus(node);
+      node.fill = { ...field.shown, data };
+      back?.();
+    }
+    this.#start(field, value);
+    field.start = null;
+    return !same;
+  }
+
+  // The next edit of the field, or its edit that stays, starts from this value.
+  #start(field, value) {
+    field.baseValue = value;
+    if (field.data.typed) field.initial = value;
+    field.next = null;
+    field.baseChanged = undefined;
+    if (!this.#question) return;
+    this.#given = emptyAnswer(value) ? undefined : value;
+    this.#saved = this.#saved === undefined ? this.#stated() : this.#given;
+    if (this.#given !== undefined) this.#skipped = false;
+  }
+
+  // The choice of the person after the base value of a draft changed.
+  #choose(field, keep) {
+    const { next, node } = field;
+    if (!next || this.#waits(field.data.name)) return;
+    if (keep) {
+      node[REBASE]?.(next.value);
+      this.#start(field, next.value);
+      field.start = this.#revision(field);
+      field.refusal = null;
+      field.reason = '';
+    } else {
+      this.#adopt(field, next);
+      this.#editing = false;
+    }
+    this.#error.textContent = '';
+    this.reopen();
+    if (this.#question) this.#showQuestion();
+    else this.#paintFields();
+    if (this.#question) this[FOCUS_QUESTION]();
+    else node.focus();
+  }
+
+  // The element of one field of the fill.
+  #make(given) {
+    const node = document.createElement(fieldTag(given.component));
+    const { name } = given.data;
+    node.actor = this.actor;
+    // The page gives the text of the answer "I do not know".
+    const { unknown, groups } = this.action;
+    if (unknown && Object.hasOwn(unknown, name)) node.unknownLabel = unknown[name];
+    if (groups && Object.hasOwn(groups, name)) node.unknownLabels = groups[name].unknown;
+    if (this.fill.data.compact || this.fill.data.question) node[COMPACT] = true;
+    node.fill = given;
+    return node;
   }
 
   receipt(value) {
@@ -1821,12 +2051,14 @@ export class MuEditableForm extends ActionElement {
           field.start = null;
           field.pageState = 'base';
           field.baseChanged = undefined;
+          field.next = null;
           field.refusal = null;
           field.reason = '';
           field.touched = false;
         }
       }
     }
+    this.#settle(this.action.state === 'error' ? null : sent);
     this.#paintFields();
     // Without a field list, the focus stays where it is.
     if (this.action.fieldRefusals) this.#fields.find((field) => field.refusal !== null)?.node.focus();
@@ -1835,6 +2067,7 @@ export class MuEditableForm extends ActionElement {
 
   canceled() {
     this.#sentValues = null;
+    this.#settle();
   }
 
   // The value of a good receipt is the old value of the next typed edit. A group with a new item that the binding does not
@@ -2054,14 +2287,23 @@ export class MuEditableForm extends ActionElement {
     // The row holds the save button and its tooltip.
     row.prepend(line);
     row.append(skip, all, result);
-    const { stateMarker, baseMarker } = this.#fields[0];
+    const { stateMarker, baseMarker, choices: baseChoices } = this.#fields[0];
     stateMarker.id = 'question-field-state';
     baseMarker.id = 'question-base-changed';
-    return [about, node, stateMarker, baseMarker, proposal, row];
+    return [about, node, stateMarker, baseMarker, baseChoices.node, proposal, row];
   }
 
   #submit() {
     if (!this.fill) return;
+    // The old value again is an edit only after the person selects it over the new base value.
+    const open = this.#fields.find((field) => field.next && !this.#waits(field.data.name)
+      && (sameFieldValue(field.baseValue, field.node.value) || (field.data.typed && sameFieldValue(field.initial, field.node.value))));
+    if (open) {
+      const observation = beginUIObservation(this, 'validation');
+      this.#showError(t('field.need_choice'), open.choices);
+      observation?.('invalid');
+      return;
+    }
     if (this.#question && this.dataset.state !== 'pending') {
       // The person keeps the saved answer, so there is no request.
       if (this.#unchanged()) {
@@ -2098,15 +2340,17 @@ export class MuEditableForm extends ActionElement {
     }, edits, revisions);
   }
 
-  // The token of an edit is the token that the field had at its first change. The value of the fill or of the last good
-  // receipt ends the edit.
+  // The token of an edit is the token that the field had at its first change. The value of the fill, of the last good receipt
+  // or of the last update ends the edit. If an update changed the base value, the old value waits for the choice of the person.
   #markStart(field) {
-    if (sameFieldValue(field.baseValue, field.node.value)) field.start = null;
+    if (field.next && sameFieldValue(field.next.value, field.node.value)) this.#adopt(field, field.next);
+    else if (!field.next && sameFieldValue(field.baseValue, field.node.value)) field.start = null;
     else field.start ??= this.#revision(field);
   }
 
-  // The token that the binding gives the field now, as { base_revision }, or an empty object.
-  #revision({ data: { name } }) {
+  // The newest token of the page for the field, as { base_revision }, or an empty object.
+  #revision({ token, data: { name } }) {
+    if (token) return token;
     const { revisions } = this.action;
     return revisions && Object.hasOwn(revisions, name) ? { base_revision: revisions[name] } : {};
   }
@@ -2170,20 +2414,16 @@ export class MuEditableForm extends ActionElement {
   render(data) {
     this.#sent = null;
     this.#sentValues = null;
+    this.#held.clear();
     this.#fields = data.fields.map((item) => {
-      const node = document.createElement(fieldTag(item.component));
       const declared = CONTRACTS[item.component].slots ?? {};
       const slots = Object.fromEntries(Object.entries(this.fill.slots ?? {}).filter(([key]) => Object.hasOwn(declared, key)));
-      node.actor = this.actor;
-      // The page gives the text of the answer "I do not know".
-      const unknown = this.action.unknown;
-      if (unknown && Object.hasOwn(unknown, item.data.name)) node.unknownLabel = unknown[item.data.name];
-      const groups = this.action.groups;
-      if (groups && Object.hasOwn(groups, item.data.name)) node.unknownLabels = groups[item.data.name].unknown;
-      if (data.compact || data.question) node[COMPACT] = true;
-      node.fill = Object.keys(slots).length ? { ...item, slots } : item;
+      const shown = Object.keys(slots).length ? { ...item, slots } : item;
+      const node = this.#make(shown);
       const value = node.value;
-      const field = { node, fill: item, component: item.component, data: item.data, initial: undefined, editedAt: null, start: null,
+      // shown is the fill of the element. token is the token of the last update, or null for the token of the binding. next
+      // is the new base value that waits for the choice of the person: { value, data }, or null.
+      const field = { node, fill: item, shown, token: null, next: null, choices: new BaseChoices(() => this.#choose(field, true), () => this.#choose(field, false)), component: item.component, data: item.data, initial: undefined, editedAt: null, start: null,
         baseValue: isActionValue(value) ? copyActionValue(value) : value, pageState: 'base', baseChanged: undefined,
         refusal: null, touched: false, reason: '', description: '',
         stateMarker: el('span', { class: 'field-mark', part: 'field-state' }),
@@ -2222,9 +2462,9 @@ export class MuEditableForm extends ActionElement {
     const form = el('form', { 'aria-label': data.title, part: 'form', class: data.question ? 'ask' : null },
       ...(data.question ? [provenance(this.fill.slots), ...this.#askParts(data, status, result, submit, row), area, this.#error] : [
         el('p', { class: 'title' }, data.title), provenance(this.fill.slots),
-        ...(data.compact ? [el('div', {}, ...this.#fields.map(({ node, stateMarker, baseMarker }) =>
-          el('div', { class: 'question' }, node, stateMarker, baseMarker)))]
-          : this.#fields.flatMap(({ node, stateMarker, baseMarker }) => [node, stateMarker, baseMarker])),
+        ...(data.compact ? [el('div', {}, ...this.#fields.map(({ node, stateMarker, baseMarker, choices }) =>
+          el('div', { class: 'question' }, node, stateMarker, baseMarker, choices.node)))]
+          : this.#fields.flatMap(({ node, stateMarker, baseMarker, choices }) => [node, stateMarker, baseMarker, choices.node])),
         row, area, this.#error]), this.#fieldAnnouncement);
     // An edit after done makes the values new, so the form can save again.
     form.addEventListener('mu-edit', (event) => {
@@ -2271,7 +2511,7 @@ export class MuEditableForm extends ActionElement {
 export class MuFormCard extends ActionElement {
   static component = 'form-card';
   static labelField = 'submit_label';
-  static styles = [CARD_CSS, ACTION_CSS, REFERENCE_CSS, ACTION_RESULT_CSS, sheet(`
+  static styles = [CARD_CSS, ACTION_CSS, REFERENCE_CSS, ACTION_RESULT_CSS, CHOICES_CSS, sheet(`
     :host { display: block; container-type: inline-size; }
     form { gap: var(--mu-space-3); }
     .section { display: flex; flex-direction: column; gap: var(--mu-space-2);
@@ -2313,6 +2553,20 @@ export class MuFormCard extends ActionElement {
   #sent = null;
   #note = null;
   #fieldAnnouncement = null;
+  #order = new UpdateOrder();
+  // The newest update of each pending line, by field name, until the receipt or the cancel.
+  #held = new Map();
+
+  [PERSON]() {
+    super[PERSON]();
+    this.#order.reset();
+    this.#held.clear();
+  }
+
+  refuse(errors) {
+    this.#held.clear();
+    super.refuse(errors);
+  }
 
   // A change after the request makes the data new. The card opens no editor while a request is pending.
   stale() {
@@ -2381,7 +2635,10 @@ export class MuFormCard extends ActionElement {
     if (conflict) this.refuse([boundError(conflict)]);
     else {
       this.#pending = null;
+      this.#settle();
       for (const [name, line] of this.#lines) {
+        // The tokens of the new binding are newer than the tokens of each update.
+        line.token = null;
         line.pageState = 'base';
         line.baseChanged = undefined;
         line.refusal = null;
@@ -2406,12 +2663,14 @@ export class MuFormCard extends ActionElement {
           if (sameFieldValue(this.#changes.get(name)?.value, item)) this.#changes.delete(name);
           line.pageState = 'base';
           line.baseChanged = undefined;
+          if (!this.#changes.has(name)) line.next = null;
           line.refusal = null;
         } else if (this.action.state === 'error') {
           line.refusal = this.action.refusalOf(name);
         }
       }
     }
+    this.#settle(this.action.state === 'error' ? null : sent);
     for (const [name, line] of this.#lines) if (!line.editor) this.#show(name);
     if (this.action.fieldRefusals) {
       const first = [...this.#lines.values()].find((line) => line.refusal !== null);
@@ -2423,6 +2682,7 @@ export class MuFormCard extends ActionElement {
   // A canceled request confirms no value. The changes stay, so a person can send them again.
   canceled() {
     this.#pending = null;
+    this.#settle();
     for (const [name, line] of this.#lines) if (!line.editor) this.#show(name);
   }
 
@@ -2449,6 +2709,155 @@ export class MuFormCard extends ActionElement {
     observation?.(state);
     if (line.description !== before) setText(this.#fieldAnnouncement, line.field.data.label, '. ',
       line.description || t('field.state_base'));
+  }
+
+  // True while the request with the value of the line waits for its receipt.
+  #waits(name) {
+    return this.action.state === 'pending' && this.#pending !== null && Object.hasOwn(this.#pending, name);
+  }
+
+  // New values of the page for a mounted card, as { name: { value, revision } }, with the edits of the person kept
+  // (catalog/README.md, "Updates of a mounted form"). Returns the errors.
+  update(values, sequence) {
+    return this.#order.run(this, sequence, () => (this.fill ? readUpdate(values, (name) => {
+      const line = this.#lines.get(name);
+      return line ? { fill: line.field, element: FIELDS[line.field.component][1], editable: !line.readOnly } : null;
+    }, (name, { value }) => (this.#lines.get(name).readOnly && this.#unbound([[name, value]]) ? 'the value is not the bound value' : ''))
+      : { errors: ['the form has no fill'] }), (entries) => {
+      const now = [];
+      for (const entry of entries) {
+        if (this.#waits(entry.name)) this.#held.set(entry.name, entry);
+        else now.push(entry);
+      }
+      const changed = now.filter((entry) => this.#rebase(entry));
+      if (changed.length) this.endConfirm();
+      for (const { name } of now) this.#paintFieldState(name);
+      this.#announceNext(changed);
+      return now.length < entries.length;
+    });
+  }
+
+  // Tells each line that got the two choices.
+  #announceNext(entries) {
+    const open = entries.map(({ name }) => this.#lines.get(name)).filter((line) => line.next);
+    if (open.length) setText(this.#fieldAnnouncement, ...open.flatMap((line) => [line.field.data.label, '. ', line.description, ' ']));
+  }
+
+  // The updates that waited for the receipt. sent has the values that the receipt confirmed, or is null.
+  #settle(sent = null) {
+    if (!this.#held.size) return;
+    const observation = beginUIObservation(this, 'update');
+    const entries = [...this.#held.values()];
+    this.#held.clear();
+    for (const entry of entries) {
+      this.#rebase(entry);
+      // The kit cannot know if this value is older than the value that the receipt confirmed.
+      if (sent && !sameFieldValue(sent[entry.name], entry.value)) this.#lines.get(entry.name).pageState = 'stale';
+      this.#paintFieldState(entry.name);
+    }
+    this.#announceNext(entries);
+    observation?.('applied');
+  }
+
+  // The newest token of the page for the line, as { base_revision }, or an empty object.
+  #revision(name) {
+    const { token } = this.#lines.get(name);
+    const { revisions } = this.action;
+    return token ?? (revisions && Object.hasOwn(revisions, name) ? { base_revision: revisions[name] } : {});
+  }
+
+  // Gives one line its new value and token. Returns true if the person sees a change.
+  #rebase({ name, value, data, token }) {
+    const line = this.#lines.get(name);
+    const { editor } = line;
+    const change = this.#changes.get(name);
+    const typing = Boolean(editor?.node.changed);
+    line.token = token;
+    line.pageState = 'base';
+    line.baseChanged = undefined;
+    const start = this.#revision(name);
+    if (!change && !typing) {
+      const same = sameFieldValue(this.#base[name], value);
+      this.#base[name] = value;
+      // This value is newer than a value that waited for the choice of the person.
+      line.next = null;
+      if (same) {
+        if (editor) editor.start = start;
+        return false;
+      }
+      line.refusal = null;
+      if (editor) this.#fillEditor(line, data, start);
+      else this.#show(name, this.shadowRoot.activeElement === line.value);
+      return true;
+    }
+    if (typing ? !change && sameFieldValue(editor.node.value, value) : sameFieldValue(change.value, value)) {
+      // The text of the person is the new value, so there is no edit.
+      this.#changes.delete(name);
+      this.#base[name] = value;
+      line.next = null;
+      line.refusal = null;
+      if (editor) {
+        editor.node[REBASE](value);
+        editor.start = start;
+      } else this.#show(name, this.#lineHasFocus(line));
+      return true;
+    }
+    const before = line.next;
+    if (sameFieldValue(this.#base[name], value)) {
+      this.#restart(name, start);
+      line.next = null;
+      return before !== null;
+    }
+    line.next = { value, data };
+    return !before || !sameFieldValue(before.value, value);
+  }
+
+  #lineHasFocus(line) {
+    const active = this.shadowRoot.activeElement;
+    return active !== null && line.slot.contains(active);
+  }
+
+  // The edit of the line stays and starts from this token.
+  #restart(name, start) {
+    const change = this.#changes.get(name);
+    if (change) this.#changes.set(name, { ...change, start });
+    const { editor } = this.#lines.get(name);
+    if (editor) editor.start = start;
+  }
+
+  // An open editor shows the new value. The editor and its focus stay.
+  #fillEditor(line, data, start) {
+    const { editor } = line;
+    const back = heldFocus(editor.node);
+    editor.node.fill = { ...line.field, data };
+    editor.start = start;
+    editor.checked = false;
+    editor.typeReason = '';
+    back?.();
+  }
+
+  // The choice of the person after the base value of a draft changed.
+  #choose(name, keep) {
+    const line = this.#lines.get(name);
+    const { next, editor } = line;
+    if (!next || this.#busy()) return;
+    this.#base[name] = next.value;
+    line.next = null;
+    line.refusal = null;
+    this.#note.replaceChildren();
+    if (keep) {
+      // The editor of a saved change compares with that change.
+      if (editor && !this.#changes.has(name)) editor.node[REBASE](next.value);
+      this.#restart(name, this.#revision(name));
+    } else {
+      this.#changes.delete(name);
+      if (editor) this.#fillEditor(line, next.data, this.#revision(name));
+    }
+    this.reopen();
+    if (editor) {
+      this.#paintFieldState(name);
+      editor.node.focus();
+    } else this.#show(name, true);
   }
 
   // The application gives new computed values of read-only fields, as { name: value }. The card checks each
@@ -2537,7 +2946,9 @@ export class MuFormCard extends ActionElement {
     const label = key ? t(key) : '';
     const reason = state === 'invalid' ? invalid : state === 'stalled' ? kitMessage(this.action.message)
       : state === 'refused' ? line.refusal : '';
-    const base = line.baseChanged === undefined ? '' : t('field.state_now', { value: this.#text(line.baseChanged, name) });
+    const changed = line.next ? line.next.value : line.baseChanged;
+    const baseText = changed === undefined ? '' : this.#text(changed, name);
+    const base = changed === undefined ? '' : t('field.state_now', { value: baseText });
     const baseLabel = base ? t('field.state_base_changed') : '';
     const description = [label, reason, baseLabel, base].filter(Boolean).join(' ');
     line.row.dataset.fieldState = state;
@@ -2548,10 +2959,18 @@ export class MuFormCard extends ActionElement {
     editor?.node[FIELD_STATE_DESCRIPTION]?.(description);
     line.slot.querySelector('[part="field-state"]')?.remove();
     line.slot.querySelector('[part="base-changed"]')?.remove();
-    if (label && (state !== 'changed' || editor)) {
-      line.slot.append(el('span', { class: 'changed', part: 'field-state' }, label, ...(reason ? [': ', reason] : [])));
+    // The choices stay in their place, so a button of them keeps the focus.
+    const choices = line.choices.node;
+    if (!line.next || this.#busy()) line.choices.hide();
+    else {
+      if (choices.parentNode !== line.slot) line.slot.append(choices);
+      line.choices.show(line.field.data.label, baseText);
     }
-    if (baseLabel) line.slot.append(el('span', { class: 'changed', part: 'base-changed' }, baseLabel, ' ', base));
+    const place = choices.parentNode === line.slot ? choices : null;
+    if (label && (state !== 'changed' || editor)) {
+      line.slot.insertBefore(el('span', { class: 'changed', part: 'field-state' }, label, ...(reason ? [': ', reason] : [])), place);
+    }
+    if (baseLabel) line.slot.insertBefore(el('span', { class: 'changed', part: 'base-changed' }, baseLabel, ' ', base), place);
     observation?.(state);
   }
 
@@ -2566,6 +2985,13 @@ export class MuFormCard extends ActionElement {
   #show(name, focus = false) {
     const line = this.#lines.get(name);
     line.editor = null;
+    // With no edit, or with an edit that is equal to the new base value, the line shows the new base value.
+    if (line.next && (!this.#changes.has(name) || sameFieldValue(this.#changes.get(name).value, line.next.value))) {
+      this.#changes.delete(name);
+      this.#base[name] = line.next.value;
+      line.next = null;
+      line.refusal = null;
+    }
     const change = this.#changes.get(name);
     if (!change) line.baseChanged = undefined;
     const current = change ? change.value : this.#base[name];
@@ -2632,8 +3058,7 @@ export class MuFormCard extends ActionElement {
       this.#save(name);
     });
     // The token of an edit is the token that the field had when the person first opened the editor.
-    const revisions = this.action.revisions;
-    const start = change?.start ?? (revisions && Object.hasOwn(revisions, name) ? { base_revision: revisions[name] } : {});
+    const start = change?.start ?? this.#revision(name);
     line.editor = { node, reason, checked: false, typeReason: '', start };
     node.addEventListener('mu-edit', () => {
       if (line.editor?.node !== node) return;
@@ -2657,7 +3082,9 @@ export class MuFormCard extends ActionElement {
       return;
     }
     const value = node.value ?? '';
-    if (sameFieldValue(value, this.#base[name])) this.#changes.delete(name);
+    // After an update, the old value again is an edit that waits for the choice of the person, and the new value ends the edit.
+    if (line.next ? !this.#changes.has(name) && !node.changed || sameFieldValue(value, line.next.value)
+      : sameFieldValue(value, this.#base[name])) this.#changes.delete(name);
     else if (node.changed) {
       if (node.needType()) {
         line.editor.typeReason = t('form.choose_type');
@@ -2690,6 +3117,7 @@ export class MuFormCard extends ActionElement {
     this.#changes = new Map();
     this.#pending = null;
     this.#sent = null;
+    this.#held.clear();
     const sections = data.sections.map((item) => el('div', { role: 'group', 'aria-label': item.data.title, part: 'section', class: 'section' },
       el('p', { class: 'section-title' }, item.data.title),
       el('dl', { class: 'lines', part: 'lines' }, ...item.data.lines.map((entry) => this.#line(entry.data)))));
@@ -2709,6 +3137,14 @@ export class MuFormCard extends ActionElement {
         const observation = beginUIObservation(this, 'validation');
         setText(open.editor.reason, t('form.open_editor'));
         open.editor.node.focus();
+        observation?.('invalid');
+        return;
+      }
+      const choice = [...this.#changes].find(([name, { value }]) => this.#lines.get(name).next && sameFieldValue(value, this.#base[name]));
+      if (choice) {
+        const observation = beginUIObservation(this, 'validation');
+        setText(this.#note, t('field.need_choice'));
+        this.#lines.get(choice[0]).choices.focus();
         observation?.('invalid');
         return;
       }
@@ -2751,7 +3187,8 @@ export class MuFormCard extends ActionElement {
       slot);
     row.dataset.name = name;
     this.#lines.set(name, { field: data.field, readOnly: Boolean(data.read_only), row, slot, value: null, editor: null,
-      pageState: 'base', baseChanged: undefined, refusal: null, description: '' });
+      pageState: 'base', baseChanged: undefined, refusal: null, description: '', token: null, next: null,
+      choices: new BaseChoices(() => this.#choose(name, true), () => this.#choose(name, false)) });
     this.#show(name);
     return row;
   }

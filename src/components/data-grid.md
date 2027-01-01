@@ -140,6 +140,15 @@ The application sends each new value in a new fill, for example a new total afte
 
 A new fill can make a cell read-only while its request is pending. The cell keeps its value and `Pending` until the receipt comes back. If the receipt has `ok` set to `false`, the cell shows `Not done` until the application sends new data, because a person cannot edit the cell. A change with no request does not stay on a cell that is now read-only, and no request has it.
 
+### Updates
+
+`grid.update(values, sequence)` gives new values to cells of the shown fill. It returns a list of errors. The rules of [the update of a form](../../catalog/README.md#updates-of-a-mounted-form) apply, with these differences:
+
+- The map `values` goes from the row key to a map from the column key to `{ value, revision }`, for example `{ rent: { jan: { value: 920, revision: 'r-8' } } }`. A value has the type of its column, and an empty text makes the cell empty. A read-only cell can get a value and no `revision`. A grid with a bound source takes no update.
+- A grid sends each saved change at once. A change that waits for its turn and gets a different new value does not go out before the choice of the person. `Keep my choice` then sends the change with the new token.
+- The choices show below the table, one group for each cell, because a cell holds one Tab stop. After a choice, the focus goes to the cell.
+- The updated values stay after the same fill again. New fill data or a new binding removes them, with their tokens and each held update. Thus after an update, do not change the binding only to give a token.
+
 In a thread, the application gives the binding with `bind` and the receipt with `perform`. While a request is pending, the thread keeps the grid. After the receipt, the same element shows the new snapshot.
 
 ## Size

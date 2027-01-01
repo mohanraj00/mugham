@@ -12,6 +12,14 @@ Give `revisions` in the action binding of a form, a form card or a data grid. Th
 
 Do not go back to release 1.5.0 while an action with a token waits in the offline queue, because release 1.5.0 does not read its record.
 
+### 2. Give new values to a mounted form (optional)
+
+If your page gives a new fill for each changed value, a person loses the started edits. Call `element.update(values, sequence)` of the form, the form card or the data grid in place of the new fill, with a sequence number that increases. Show each error of the returned list to your developers, because an update with an error changes nothing. [Updates of a mounted form](../catalog/README.md#updates-of-a-mounted-form) gives the rules. For a bound value, call `updateValues(values, sequence)` of the surface.
+
+### 3. Check the list of files of your service worker
+
+If your service worker lists the kit files, add `src/update-order.js` and `src/components/mounted-update.js`.
+
 ## Upgrade from release 1.4.0 to release 1.5.0
 
 Release 1.5.0 is a minor release. It removes no stable item of release 1.4.0, and it changes no stable shape. A page that uses the kit as the docs say needs no change. The steps below tell what to check. Each step says if it is necessary.

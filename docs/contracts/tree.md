@@ -230,7 +230,20 @@ Two bindings can have the same meaning, for example the amount due of two loans.
 
 In a surface with `values`, a card shows the caption "Model text" before its summary, its status, its collapsed summary and each fact that is not bound. A bound value has no caption. This also applies to each card that a fill puts in a `card-grid`. A surface with no `values` shows no caption.
 
-The bound values of a surface do not change. For a new value, the page calls `surface()` again. The page owns the correctness of each value and the access check before it binds the value.
+The page owns the correctness of each value and the access check before it binds the value.
+
+### The update of a bound value
+
+A mounted surface shows new bound values after `surface.updateValues(values, sequence)`. An element of `mount()` with the option `values` has the same function: `element.updateValues(values, sequence)`. The map `values` goes from the binding name to the full new binding. A name that is not in the map keeps its binding.
+
+1. `sequence` has the rules of [the update of a form](../../catalog/README.md#updates-of-a-mounted-form): it is a safe integer of 1 or more, and a late update changes nothing and returns no error. It belongs to the surface or to the mounted element for its full life.
+2. The call returns a list of errors. With an error, nothing changes and the sequence stays.
+3. Each name must already have a binding. For a new name, the page calls `surface()` again.
+4. The checks of a binding apply again, and the check of the meaning also. If a mounted field does not accept the meaning of the new binding, the kit refuses the full update. Two bindings never change places because of a new meaning.
+5. Each mounted element that shows a changed binding shows the new value. It stays the same element, and its focus and its collapsed state stay. Each later arrange or compose fill uses the new values.
+6. A surface that a newer surface replaced, or whose values belong to an earlier session, refuses the update. An element with a pending action or an open confirm step that shows a changed binding also refuses it. Give the update again after the action ends.
+
+The `fill` of an element names the binding, so it does not change.
 
 ## View operations
 

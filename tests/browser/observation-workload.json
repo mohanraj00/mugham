@@ -124,7 +124,6 @@
     },
     {
       "id": "fresh-update",
-      "needs": "mohanraj00/mugham#359",
       "steps": ["Mount the form", "Give the page update with sequence 2 and value 16"],
       "visible": "16 shows and the field stays base.",
       "must_emit": [["update", "applied"]],
@@ -133,7 +132,6 @@
     },
     {
       "id": "stale-update",
-      "needs": "mohanraj00/mugham#359",
       "pair": "fresh-update",
       "steps": ["Repeat fresh-update", "Give the page update with sequence 1 and value 14"],
       "visible": "16 stays visible.",

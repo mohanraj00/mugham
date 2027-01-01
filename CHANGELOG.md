@@ -7,6 +7,7 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 ### Added
 
 - Revision tokens: the binding key `revisions` of `editable-form`, `form-card` and `data-grid` gives an opaque token for the value of each field or cell. The request of an edit sends back the token that the value had when the person started the edit, in `base_revision` of a typed edit or in the map `base_revisions`. The offline queue keeps the token for each retry. The kit does not compare a token, and a binding with no token gives the same request as before (#355).
+- Updates of a mounted form: `update(values, sequence)` of `editable-form`, `form-card` and `data-grid` gives new values and their revision tokens, and each edit that a person started stays. If the value below an edit changed, the field shows the new value with the choices `Keep my choice` and `Use {value}`. A pending field holds the newest update until its receipt. A late sequence changes nothing. `updateValues(values, sequence)` of a surface or a mounted element gives new bound values in the same way (#359).
 
 ### Fixed
 

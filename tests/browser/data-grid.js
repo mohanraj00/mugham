@@ -299,6 +299,69 @@ async function browserChecks() {
   const tokenFill = budget();
   tokenFill.data.rows[0].data.cells[1].data.base_revision = 'r-9';
   check('revision: a fill with a token is refused', mount(tokenFill).dataset.state === 'refused');
+  {
+    // The expected results come from "Updates" in src/components/data-grid.md and "Updates of a mounted form" (#359).
+    const grid = mount(budget(), revised('r-7'));
+    const cellAt = (row = 'rent', column = 'jan') => at(grid, row, column);
+    const shown = (row, column) => cellAt(row, column).querySelector('[part="value"]')?.textContent;
+    const button = (part) => root(grid).querySelector(`[part="${part}"]`);
+    const give = (value, revision, sequence) => grid.update({ rent: { jan: { value, ...(revision === null ? {} : { revision }) } } }, sequence);
+    const sentToken = () => JSON.stringify(last(grid).base_revisions ?? null);
+    check('update: a cell with no edit shows the new value', give(920, 'r-8', 1).length === 0 && shown() === '920' && cellAt().dataset.fieldState === 'base', shown());
+    check('update: a read-only cell takes a value and no token', grid.update({ total: { jan: { value: 1320 } } }, 2).length === 0 && shown('total', 'jan') === '1320'
+      && grid.update({ total: { jan: { value: 1, revision: 't-1' } } }, 3).length === 1, shown('total', 'jan'));
+    const bad = [give('920', null, 3), give(1, '', 3), give(1, null, 0), grid.update({ rent: { none: { value: 1 } } }, 3), grid.update({ none: { jan: { value: 1 } } }, 3),
+      grid.update({ rent: { kind: { value: 'Other' } } }, 3), grid.update({ rent: 4 }, 3), grid.update(null, 3), grid.update({ rent: { jan: { value: 5 }, due: { value: 'soon' } } }, 3)];
+    check('update: each bad update gives an error and changes nothing', bad.every((errors) => errors.length > 0) && shown() === '920', JSON.stringify(bad));
+    check('update: a late update changes nothing', give(1, null, 2).length === 0 && shown() === '920', shown());
+    edit(grid, 'rent', 'jan', '950');
+    check('update: the next edit has the new token', grid.requests.length === 1 && sentToken() === '{"jan":"r-8"}', sentToken());
+    give(930, 'r-9', 3);
+    check('update: a pending cell holds the update', cellAt().dataset.fieldState === 'pending' && shown() === '950' && !button('base-keep'), shown());
+    edit(grid, 'food', 'jan', '410');
+    grid.update({ food: { jan: { value: 405, revision: 'f-2' } } }, 4);
+    answer(grid, false);
+    check('update: after the receipt the cell shows the choices', shown() === '950' && cellAt().querySelector('[part="base-changed"]')?.textContent.includes('Now 930'), cellAt().textContent);
+    check('update: a waiting change does not go out before the choice', grid.requests.length === 1 && shown('food', 'jan') === '410'
+      && root(grid).querySelectorAll('[part="base-choices"]').length === 2, String(grid.requests.length));
+    const [rent, food] = root(grid).querySelectorAll('[part="base-choices"]');
+    const names = [rent, food].map((each) => each.getAttribute('aria-label'));
+    check('update: each group of choices names its cell', names.some((name) => name.startsWith('Rent, January')) && names.some((name) => name.startsWith('Food, January')), names.join());
+    const of = (name, part) => [...root(grid).querySelectorAll('[part="base-choices"]')].find((each) => each.getAttribute('aria-label').startsWith(name)).querySelector(`[part="${part}"]`);
+    of('Rent', 'base-keep').focus();
+    of('Rent', 'base-keep').click();
+    check('update: Keep my choice sends the change with the new token', grid.requests.length === 2 && last(grid).arguments.value === 950 && sentToken() === '{"jan":"r-9"}'
+      && where(grid) === 'rent jan', JSON.stringify(last(grid)));
+    answer(grid, true);
+    of('Food', 'base-use').click();
+    check('update: Use shows the new value and sends nothing', grid.requests.length === 2 && shown('food', 'jan') === '405' && cellAt('food', 'jan').dataset.fieldState === 'base'
+      && !button('base-choices') && where(grid) === 'food jan', shown('food', 'jan'));
+    edit(grid, 'rent', 'jan', '960');
+    give(940, 'r-11', 5);
+    answer(grid, true);
+    check('update: after a good receipt a different held value shows as not current', shown() === '940' && cellAt().dataset.fieldState === 'stale', cellAt().dataset.fieldState);
+    give(960, 'r-12', 6);
+    check('update: the next update removes that mark', shown() === '960' && cellAt().dataset.fieldState === 'base', cellAt().dataset.fieldState);
+    cellAt().focus();
+    press(grid, 'Enter');
+    const open = editor(grid);
+    give(970, 'r-13', 7);
+    check('update: an open editor with no edit shows the new value', editor(grid) === open && open.value === '970' && active(grid) === open
+      && open.selectionStart === 0 && open.selectionEnd === 3, `${open.value} ${open.selectionStart} ${open.selectionEnd}`);
+    open.value = '980';
+    give(975, 'r-14', 8);
+    check('update: an open editor keeps its text', editor(grid) === open && open.value === '980' && active(grid) === open && Boolean(button('base-keep')));
+    press(grid, 'Escape');
+    check('update: Escape shows the new value', shown() === '975' && !button('base-keep') && cellAt().dataset.fieldState === 'base', shown());
+    grid.fill = budget();
+    check('update: the same fill again keeps the new values', shown() === '975', shown());
+    grid.fill = budget(901);
+    check('update: new fill data removes them', shown() === '901', shown());
+    edit(grid, 'rent', 'jan', '990');
+    check('update: new fill data removes the tokens of the updates', sentToken() === '{"jan":"r-7"}', sentToken());
+    check('update: a grid with no choices has no space for them', getComputedStyle(root(grid).querySelector('.choices')).display === 'none');
+    grid.remove();
+  }
   // The runner reads the accessibility tree after the refusal. The next call removes the grid.
   let shown = null;
   window.muRefusedField = (kind) => {

@@ -1927,6 +1927,424 @@ const cardStatus = (node) => node.shadowRoot.querySelector('[part="status"]').te
     && mount('form-card', { title: 'Change a loan', submit_label: 'Save', sections: [section('Loan', [line(bad)])] }).dataset.state === 'refused');
 }
 {
+  // The expected results come from "Updates of a mounted form" in catalog/README.md (#359). Only due_date needs an edit type.
+  const labels = { branch: 'Branch', due_date: 'Due date', note: 'Note' };
+  const names = Object.keys(labels);
+  const start = { branch: 'North', due_date: '2027-03-01', note: 'Quiet' };
+  const item = (name) => fill('field', { name, label: labels[name], value: start[name], ...(name === 'due_date' ? { typed: true } : {}) });
+  const binding = (more = {}) => ({ tool: 'library.update_loan', label: 'Save', title: 'Change a loan', arguments: { loan_id: 'L-1' }, editable: labels,
+    typed: ['due_date'], editor: { type: 'human', id: 'person-ana' }, revisions: { branch: 'r-7', due_date: 'd-7', note: 'n-7' }, ...more });
+  const judge = (root) => root.querySelector('fieldset input[value="judgment"]').click();
+  const visible = (nodes) => [...nodes].find((node) => !node.hidden && !node.closest('[hidden]')) ?? null;
+  const form = () => {
+    const node = mount('editable-form', { title: 'Change a loan', submit_label: 'Save', fields: names.map(item) });
+    const at = (name) => node.shadowRoot.querySelectorAll('mu-field')[names.indexOf(name)];
+    const input = (name) => at(name).shadowRoot.querySelector('input');
+    const near = (name, part) => node.shadowRoot.querySelectorAll(`[part="${part}"]`)[names.indexOf(name)];
+    return { node, host: at, value: (name) => input(name).value, state: (name) => at(name).dataset.fieldState,
+      type: (name, value) => typeIn(input(name), value), judge: (name) => judge(at(name).shadowRoot), end: () => {},
+      button: (name, part) => visible(near(name, 'base-choices').querySelectorAll(`[part="${part}"]`)),
+      mark: (name) => visible([near(name, 'base-changed')])?.textContent ?? '', focused: (name) => node.shadowRoot.activeElement === at(name),
+      submit: () => node.shadowRoot.querySelector('form').requestSubmit(), why: () => node.shadowRoot.querySelector('.field-error').textContent };
+  };
+  const card = () => {
+    const node = mount('form-card', { title: 'Change a loan', submit_label: 'Save', sections: [section('Loan', names.map((name) => line(item(name))))] });
+    const at = (name) => lineOf(node, name);
+    return { node, host: (name) => at(name).row, value: (name) => (at(name).root?.querySelector('input').value ?? at(name).value.textContent),
+      state: (name) => at(name).row.dataset.fieldState,
+      type: (name, value) => { if (!at(name).save) at(name).value.click(); typeIn(at(name).root.querySelector('input'), value); },
+      judge: (name) => judge(at(name).root), end: (name) => at(name).save.click(),
+      button: (name, part) => visible(at(name).row.querySelectorAll(`[part="${part}"]`)),
+      mark: (name) => at(name).row.querySelector('[part="base-changed"]')?.textContent ?? '', focused: (name) => node.shadowRoot.activeElement === at(name).value,
+      submit: () => cardSubmit(node), why: () => node.shadowRoot.querySelector('[part="note"]').textContent };
+  };
+  for (const [kind, make] of [['editable form', form], ['form card', card]]) {
+    const begin = (more) => {
+      const view = make();
+      const sent = [];
+      view.node.addEventListener('mu-action', (event) => sent.push(event.detail));
+      view.node.action = binding(more);
+      const change = (name, value) => { view.type(name, value); if (name === 'due_date') view.judge(name); view.end(name); };
+      const answer = (ok) => view.node.receipt({ id: sent.at(-1).id, ok, message: ok ? '' : 'The loan changed.' });
+      return { ...view, sent, change, answer };
+    };
+    const told = (name, ok, detail) => check(`update, ${kind}: ${name}`, ok, typeof detail === 'string' ? detail : JSON.stringify(detail));
+    const same = (one, two) => JSON.stringify(one) === JSON.stringify(two);
+    {
+      const view = begin();
+      const host = view.host('branch');
+      const filled = JSON.stringify(view.node.fill);
+      const none = view.node.update({ branch: { value: 'East', revision: 'r-8' } }, 2);
+      told('a field with no edit shows the new value', same(none, []) && view.value('branch') === 'East' && view.state('branch') === 'base'
+        && view.host('branch') === host && view.value('note') === 'Quiet' && !view.button('branch', 'base-keep'), view.value('branch'));
+      told('the fill does not change', JSON.stringify(view.node.fill) === filled);
+      const late = [view.node.update({ branch: { value: 'South' } }, 1), view.node.update({ branch: { value: 'South' } }, 2)];
+      told('a late or an equal sequence changes nothing and is no error', same(late, [[], []]) && view.value('branch') === 'East', late);
+      view.change('branch', 'West');
+      view.submit();
+      told('the next edit has the new token', view.sent.length === 1 && view.sent[0].base_revisions?.branch === 'r-8' && view.sent[0].arguments.branch === 'West', view.sent[0]);
+      view.node.remove();
+    }
+    {
+      const view = begin();
+      const bad = [[{ branch: { value: 5 } }, 3], [{ other: { value: 'East' } }, 3], [{ branch: { value: 'East' }, note: { value: 'x'.repeat(5000) } }, 3],
+        [{ branch: { value: 'East', revision: '' } }, 3], [{ branch: { value: 'East', source: 'model' } }, 3], [{ branch: 'East' }, 3], [null, 3], [[], 3],
+        [{ branch: { revision: 'r-8' } }, 3], [{ branch: { value: 'East' } }, 0], [{ branch: { value: 'East' } }, 1.5], [{ branch: { value: 'East' } }, '3'], [{ branch: { value: 'East' } }]];
+      const counts = bad.map(([values, sequence]) => view.node.update(values, sequence).length);
+      told('each bad update gives an error and changes nothing', counts.every((count) => count > 0) && names.every((name) => view.value(name) === start[name]), counts);
+      told('a refused update keeps the sequence', same(view.node.update({ branch: { value: 'East' } }, 3), []) && view.value('branch') === 'East', view.value('branch'));
+      view.change('branch', 'West');
+      view.submit();
+      told('an update with no revision gives an edit with no token', view.sent.length === 1 && !('branch' in (view.sent[0].base_revisions ?? {})), view.sent[0]);
+      view.node.remove();
+    }
+    {
+      const view = begin();
+      view.change('branch', 'West');
+      view.node.update({ branch: { value: 'East', revision: 'r-8' } }, 1);
+      told('an edit keeps its text and shows the new value with two choices', view.value('branch') === 'West' && view.state('branch') === 'changed'
+        && view.mark('branch').includes('Base changed') && view.mark('branch').includes('Now East')
+        && view.button('branch', 'base-keep')?.textContent === 'Keep my choice' && view.button('branch', 'base-use')?.textContent === 'Use East', view.mark('branch'));
+      told('the choices are announced', view.node.shadowRoot.querySelector('.field-announcement').textContent.includes('Now East'));
+      view.submit();
+      told('the form can go out with no choice and has the starting token', view.sent.length === 1 && view.sent[0].base_revisions.branch === 'r-7'
+        && view.state('branch') === 'pending' && !view.button('branch', 'base-keep'), view.sent[0]);
+      view.answer(false);
+      told('the choices show again after a refusal', view.state('branch') === 'refused' && Boolean(view.button('branch', 'base-keep')), view.state('branch'));
+      view.button('branch', 'base-keep').click();
+      told('Keep my choice keeps the text and removes the mark', view.value('branch') === 'West' && view.state('branch') === 'changed' && view.mark('branch') === ''
+        && !view.button('branch', 'base-keep') && view.focused('branch') && view.sent.length === 1, view.state('branch'));
+      view.submit();
+      told('the kept edit has the new token', view.sent.length === 2 && view.sent[1].base_revisions.branch === 'r-8' && view.sent[1].arguments.branch === 'West', view.sent[1]);
+      view.node.remove();
+    }
+    {
+      const view = begin();
+      view.change('branch', 'West');
+      view.node.update({ branch: { value: 'East', revision: 'r-8' } }, 1);
+      view.button('branch', 'base-use').click();
+      told('Use removes the edit', view.value('branch') === 'East' && view.state('branch') === 'base' && view.mark('branch') === '' && view.focused('branch')
+        && view.sent.length === 0, view.value('branch'));
+      view.change('branch', 'South');
+      view.submit();
+      told('an edit after Use has the new token', view.sent.at(-1)?.base_revisions.branch === 'r-8', view.sent.at(-1));
+      view.node.remove();
+    }
+    {
+      const view = begin();
+      view.change('due_date', '2027-03-15');
+      view.node.update({ due_date: { value: '2027-03-08', revision: 'd-8' } }, 12);
+      view.button('due_date', 'base-keep').click();
+      view.submit();
+      const [edit] = view.sent[0]?.edits ?? [];
+      told('a kept typed edit has the new old value, its type and the new token', edit?.old_value === '2027-03-08' && edit.new_value === '2027-03-15'
+        && edit.type === 'judgment' && edit.base_revision === 'd-8', view.sent[0]);
+      view.node.remove();
+    }
+    {
+      const view = begin();
+      view.change('branch', 'West');
+      view.node.update({ branch: { value: 'East', revision: 'r-8' } }, 1);
+      view.node.update({ branch: { value: 'North', revision: 'r-9' } }, 2);
+      told('the starting value again removes the choices', view.state('branch') === 'changed' && view.mark('branch') === '' && !view.button('branch', 'base-keep'));
+      view.submit();
+      told('the edit then has the token of the value that the person saw', view.sent[0].base_revisions.branch === 'r-9', view.sent[0]);
+      view.node.remove();
+    }
+    {
+      const view = begin();
+      view.change('branch', 'West');
+      view.node.update({ branch: { value: 'West', revision: 'r-8' } }, 1);
+      told('a new value that is equal to the text ends the edit', view.state('branch') === 'base' && view.value('branch') === 'West' && view.mark('branch') === '', view.state('branch'));
+      view.change('branch', 'South');
+      view.node.update({ branch: { value: 'East', revision: 'r-9' } }, 2);
+      view.change('branch', 'East');
+      told('a text that becomes equal to the new value ends the edit', view.state('branch') === 'base' && view.value('branch') === 'East' && view.mark('branch') === ''
+        && !view.button('branch', 'base-keep'), view.state('branch'));
+      view.node.remove();
+    }
+    {
+      const view = begin();
+      view.change('branch', 'West');
+      view.node.update({ branch: { value: 'East', revision: 'r-8' } }, 1);
+      view.change('branch', 'North');
+      view.submit();
+      told('the old value again needs a choice', view.sent.length === 0 && view.why() === 'The base value changed. Select the value to keep first.'
+        && view.node.shadowRoot.activeElement === view.button('branch', 'base-keep'), view.why());
+      view.button('branch', 'base-keep').click();
+      view.submit();
+      told('the old value goes out after the choice', view.sent.length === 1 && view.sent[0].arguments.branch === 'North' && view.sent[0].base_revisions.branch === 'r-8', view.sent[0]);
+      view.node.remove();
+    }
+    {
+      const view = begin();
+      view.change('branch', 'West');
+      view.submit();
+      view.node.update({ branch: { value: 'South', revision: 'r-8' } }, 1);
+      view.node.update({ branch: { value: 'East', revision: 'r-9' } }, 2);
+      told('a pending field holds the update', view.state('branch') === 'pending' && view.value('branch') === 'West' && view.mark('branch') === '', view.state('branch'));
+      view.answer(false);
+      told('a refused receipt gives the newest held value', view.value('branch') === 'West' && view.mark('branch').includes('Now East'), view.mark('branch'));
+      view.button('branch', 'base-keep').click();
+      view.submit();
+      view.node.update({ branch: { value: 'South', revision: 'r-10' } }, 3);
+      view.answer(true);
+      told('after a good receipt a different held value shows as not current', view.value('branch') === 'South' && view.state('branch') === 'stale', view.state('branch'));
+      view.node.update({ branch: { value: 'West', revision: 'r-11' } }, 4);
+      told('the next update removes that mark', view.value('branch') === 'West' && view.state('branch') === 'base', view.state('branch'));
+      view.change('branch', 'East');
+      view.submit();
+      view.node.update({ branch: { value: 'East', revision: 'r-12' } }, 5);
+      view.answer(true);
+      told('a held value that is the sent value shows as current', view.value('branch') === 'East' && view.state('branch') === 'base', view.state('branch'));
+      view.change('branch', 'South');
+      view.submit();
+      view.node.update({ branch: { value: 'North', revision: 'r-13' } }, 6);
+      view.node.noReceipt(view.sent.at(-1).id);
+      view.node.cancel(view.sent.at(-1).key);
+      told('a cancel gives the held value', view.value('branch') === 'South' && view.mark('branch').includes('Now North'), view.mark('branch'));
+      view.node.remove();
+    }
+    {
+      // The value of a good receipt is the value below the next edit, also for a field with an edit type.
+      const view = begin();
+      view.change('due_date', '2027-03-08');
+      view.submit();
+      view.answer(true);
+      view.change('due_date', '2027-03-15');
+      view.node.update({ due_date: { value: '2027-03-08', revision: 'd-9' } }, 1);
+      told('an update with the received value gives its token to the edit and no choice', view.value('due_date') === '2027-03-15' && !view.button('due_date', 'base-keep'));
+      view.submit();
+      const [edit] = view.sent[1]?.edits ?? [];
+      told('that typed edit has the received value as its old value', edit?.old_value === '2027-03-08' && edit.new_value === '2027-03-15' && edit.base_revision === 'd-9', view.sent[1]);
+      view.node.remove();
+    }
+    {
+      const view = begin({ confirm: { message: 'Save the loan?', label: 'Save now' } });
+      view.change('branch', 'West');
+      view.submit();
+      const asked = view.node.dataset.state;
+      view.node.update({ note: { value: 'Quiet' } }, 1);
+      const kept = view.node.dataset.state;
+      view.node.update({ note: { value: 'Loud' } }, 2);
+      told('a changed field closes the confirm step', asked === 'confirm' && kept === 'confirm' && view.node.dataset.state === 'default' && view.sent.length === 0,
+        [asked, kept, view.node.dataset.state]);
+      view.node.remove();
+    }
+    {
+      const view = begin();
+      view.node.update({ branch: { value: 'East', revision: 'r-8' } }, 5);
+      view.node.action = binding({ revisions: { branch: 'r-9' } });
+      told('a new binding keeps the new value', view.value('branch') === 'East', view.value('branch'));
+      view.change('branch', 'West');
+      view.submit();
+      told('a new binding gives the newest token', view.sent[0].base_revisions.branch === 'r-9', view.sent[0]);
+      view.node.noReceipt(view.sent[0].id);
+      view.node.cancel(view.sent[0].key);
+      view.node.fill = structuredClone(view.node.fill);
+      view.node.update({ branch: { value: 'South' } }, 5);
+      told('a new fill shows its values and keeps the sequence', view.value('branch') === 'North' && view.state('branch') === 'base', view.value('branch'));
+      view.node.mark('branch', 'stale');
+      view.node.update({ branch: { value: 'North' } }, 6);
+      told('an update removes a page mark', view.state('branch') === 'base', view.state('branch'));
+      view.node.remove();
+    }
+  }
+  {
+    // The focus and an open editor stay (rule 8).
+    const view = form();
+    view.node.action = binding();
+    const input = () => view.host('branch').shadowRoot.activeElement;
+    view.host('branch').focus();
+    input().setSelectionRange(2, 2);
+    view.node.update({ branch: { value: 'Northeast' } }, 1);
+    check('update, editable form: the focus and the caret stay', view.node.shadowRoot.activeElement === view.host('branch') && input()?.value === 'Northeast'
+      && input().selectionStart === 2 && input().selectionEnd === 2, input()?.selectionStart);
+    typeIn(input(), 'West');
+    const typed = input();
+    view.node.update({ branch: { value: 'East' } }, 2);
+    check('update, editable form: a typed text keeps its input', input() === typed && typed.value === 'West');
+    view.node.remove();
+    const lines = card();
+    lines.node.action = binding();
+    lineOf(lines.node, 'branch').value.click();
+    const { editor } = lineOf(lines.node, 'branch');
+    lines.node.update({ branch: { value: 'East', revision: 'r-8' } }, 1);
+    check('update, form card: an open editor with no edit shows the new value and keeps the focus', lineOf(lines.node, 'branch').editor === editor
+      && lines.value('branch') === 'East' && lineOf(lines.node, 'branch').root.activeElement?.localName === 'input', lines.value('branch'));
+    lines.type('branch', 'West');
+    lines.node.update({ branch: { value: 'South', revision: 'r-9' } }, 2);
+    check('update, form card: an open editor with a text shows the choices', lineOf(lines.node, 'branch').editor === editor && lines.value('branch') === 'West'
+      && lines.mark('branch').includes('Now South') && Boolean(lines.button('branch', 'base-use')));
+    lineOf(lines.node, 'branch').cancel.click();
+    check('update, form card: Cancel shows the new value', lines.value('branch') === 'South' && lines.state('branch') === 'base' && lines.mark('branch') === '', lines.value('branch'));
+    // The person types, gets a choice, and then types the base value again. The newest value of the page is the one that stays.
+    lineOf(lines.node, 'branch').value.click();
+    lines.type('branch', 'West');
+    lines.node.update({ branch: { value: 'East', revision: 'r-10' } }, 3);
+    lines.type('branch', 'South');
+    lines.node.update({ branch: { value: 'North', revision: 'r-11' } }, 4);
+    check('update, form card: an editor with its base value again takes the newest value and shows no choices', lines.value('branch') === 'North'
+      && lines.mark('branch') === '' && !lines.button('branch', 'base-use')?.checkVisibility(), `${lines.value('branch')} ${lines.mark('branch')}`);
+    lineOf(lines.node, 'branch').cancel.click();
+    check('update, form card: the editor closes with the newest value, not with an older one', lines.value('branch') === 'North', lines.value('branch'));
+    lines.node.remove();
+  }
+  {
+    // A read-only line and a disabled field take a value and no token. The rule of the bound values applies.
+    const data = { title: 'Fee', submit_label: 'Save', sections: [section('Fee', [line(fill('field', { name: 'note', label: 'Note' })),
+      line(fill('number-field', { name: 'total', label: 'Total', value: 4 }), { read_only: true }),
+      line(fill('number-field', { name: 'days', label: 'Days', value: 2 }), { read_only: true })])] };
+    const node = mount('form-card', data);
+    node.action = { tool: 'fee.save', label: 'Save', title: 'Fee', arguments: { days: 2 }, editable: { note: 'Note' } };
+    const errors = [node.update({ total: { value: 5, revision: 't-1' } }, 1), node.update({ days: { value: 3 } }, 1)];
+    check('update, form card: a read-only line takes no token and keeps a bound value', errors.every((list) => list.length === 1), JSON.stringify(errors));
+    check('update, form card: a read-only line shows its new value', node.update({ total: { value: 5 } }, 1).length === 0 && lineOf(node, 'total').value.textContent === '5',
+      lineOf(node, 'total').value?.textContent);
+    node.remove();
+  }
+  {
+    // A repeated group with the edits of the person: a changed item, an added item and an item that the page removed.
+    const members = (title, copies) => [fill('field', { name: 'title', label: 'Title', ...(title === undefined ? {} : { value: title }) }),
+      fill('number-field', { name: 'copies', label: 'Copies', ...(copies === undefined ? {} : { value: copies }) })];
+    const books = (...items) => ({ kind: 'group', items: items.map(([id, title, copies]) => ({ id, fields: { title, copies } })) });
+    const node = mount('editable-form', { title: 'Order', submit_label: 'Save', fields: [fill('field-group', { name: 'books', label: 'Books', item_label: 'Book', minimum: 0, maximum: 5, typed: true,
+      fields: members(), items: [fill('group-item', { id: 'b-1', fields: members('Fern', 1) }), fill('group-item', { id: 'b-2', fields: members('Moss', 2) })] })] });
+    node.action = { tool: 'order.save', label: 'Save', title: 'Order', arguments: {}, editable: { books: 'Books' }, typed: ['books'], editor: { type: 'human', id: 'person-ana' },
+      groups: { books: { item_label: 'Book', minimum: 0, maximum: 5, fields: { title: 'Title', copies: 'Copies' } } }, revisions: { books: 'g-1' } };
+    const sent = [];
+    node.addEventListener('mu-action', (event) => sent.push(event.detail));
+    const group = () => node.shadowRoot.querySelector('mu-field-group');
+    const member = (id, tag) => group().shadowRoot.querySelector(`[data-item="${id}"] ${tag}`);
+    member('b-2', 'mu-field').focus();
+    node.update({ books: { value: books(['b-3', 'Ivy', 1], ['b-1', 'Fern', 1], ['b-2', 'Moss', 2]), revision: 'g-2' } }, 1);
+    check('update, field group: the focus stays in its item', group().shadowRoot.activeElement === member('b-2', 'mu-field')
+      && group().shadowRoot.querySelectorAll('[data-item]').length === 3, group().shadowRoot.activeElement?.closest('[data-item]')?.dataset.item);
+    typeIn(member('b-1', 'mu-number-field').shadowRoot.querySelector('input'), '4');
+    member('b-1', 'mu-number-field').shadowRoot.querySelector('input[value="correction"]').click();
+    node.update({ books: { value: books(['b-1', 'Fern', 2], ['b-3', 'Ivy', 1], ['b-4', 'Reed', 1]), revision: 'g-3' } }, 2);
+    const text = [...node.shadowRoot.querySelectorAll('[part="base-changed"]')].map((each) => each.textContent).join();
+    check('update, field group: an edit shows the new group and keeps its text', text.includes('Reed') && member('b-1', 'mu-number-field').value === 4
+      && node.shadowRoot.querySelector('[part="base-use"]').textContent === 'Use the new value', text);
+    node.shadowRoot.querySelector('[part="base-keep"]').click();
+    node.shadowRoot.querySelector('form').requestSubmit();
+    const edits = (sent[0]?.edits ?? []).map(({ item: id, op, member: name, old_value: old, base_revision: token }) => [id, op, name ?? null, old?.title ?? old ?? null, token]);
+    check('update, field group: the kept group gives its differences from the new value', JSON.stringify(edits.sort()) === JSON.stringify([
+      ['b-1', 'set', 'copies', 2, 'g-3'], ['b-2', 'add', null, null, 'g-3'], ['b-4', 'remove', null, 'Reed', 'g-3']]), JSON.stringify([edits, node.shadowRoot.querySelector('.field-error').textContent]));
+    node.remove();
+  }
+  {
+    // The binding gives the IDs of the saved items, so an update with a different ID changes nothing (rule 2).
+    const items = (...ids) => ids.map((id) => fill('group-item', { id, fields: [fill('field', { name: 'title', label: 'Title', value: 'Fern' })] }));
+    const node = mount('editable-form', { title: 'Order', submit_label: 'Save', fields: [fill('field-group', { name: 'books', label: 'Books', item_label: 'Book', minimum: 0, maximum: 5,
+      fields: [fill('field', { name: 'title', label: 'Title' })], items: items('b-1') })] });
+    const action = (bound) => ({ tool: 'order.save', label: 'Save', title: 'Order', arguments: {}, editable: { books: 'Books' },
+      groups: { books: { item_label: 'Book', minimum: 0, maximum: 5, fields: { title: 'Title' }, items: bound } } });
+    node.action = action(['b-1']);
+    const books = (...ids) => ({ books: { value: { kind: 'group', items: ids.map((id) => ({ id, fields: { title: 'Moss' } })) } } });
+    const ids = () => [...node.shadowRoot.querySelector('mu-field-group').shadowRoot.querySelectorAll('[data-item]')].map((each) => each.dataset.item).join();
+    const refused = node.update(books('b-1', 'b-2'), 1);
+    check('update, field group: an item with no bound ID refuses the update', refused.join() === 'books: the item b-2 is not an item of the application' && ids() === 'b-1', `${refused} ${ids()}`);
+    node.action = action(['b-1', 'b-2']);
+    check('update, field group: a bound item is valid with the same sequence', node.update(books('b-1', 'b-2'), 1).length === 0 && ids() === 'b-1,b-2', ids());
+    const sent = [];
+    node.addEventListener('mu-action', (event) => sent.push(event.detail));
+    node.shadowRoot.querySelector('form').requestSubmit();
+    check('update, field group: the new items go in the request', sent[0]?.arguments.books.items.length === 2, JSON.stringify(sent));
+    node.remove();
+  }
+  {
+    // The control normalizes CRLF, so the new value is no edit.
+    const node = mount('editable-form', { title: 'Note', submit_label: 'Save', fields: [fill('long-text-field', { name: 'note', label: 'Note', value: 'One' })] });
+    node.action = { tool: 'note.save', label: 'Save', title: 'Note', arguments: {}, editable: { note: 'Note' } };
+    node.update({ note: { value: 'One\r\nTwo' } }, 1);
+    check('update, editable form: a text that the control changes is no edit', node.shadowRoot.querySelector('mu-long-text-field').dataset.fieldState === 'base');
+    node.update({ note: { value: '' } }, 2);
+    check('update, editable form: an empty text removes the value', node.values().note === '' && node.shadowRoot.querySelector('mu-long-text-field').dataset.fieldState === 'base');
+    node.remove();
+  }
+  {
+    // One question with a saved answer.
+    const node = mount('editable-form', { title: 'Loan', submit_label: 'Save', question: true,
+      fields: [fill('choice-field', { name: 'branch', label: 'Branch', choices: ['North', 'East', 'West'], value: 'North' })] });
+    node.action = { tool: 'loan.save', label: 'Save', title: 'Loan', arguments: {}, editable: { branch: 'Branch' }, saved: true };
+    const sent = [];
+    node.addEventListener('mu-action', (event) => sent.push(event.detail));
+    const part = (name) => node.shadowRoot.querySelector(`[part="${name}"]`);
+    node.update({ branch: { value: 'East' } }, 1);
+    check('update, question: the line shows the new saved answer', !part('answer').hidden && part('answer').textContent.includes('East'), part('answer').textContent);
+    part('change').click();
+    node.shadowRoot.querySelector('mu-choice-field').shadowRoot.querySelector('input[value="West"], select')?.focus();
+    const control = node.shadowRoot.querySelector('mu-choice-field').shadowRoot;
+    const radio = [...control.querySelectorAll('input')].find((each) => each.value === 'West');
+    radio.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }));
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change', { bubbles: true }));
+    node.update({ branch: { value: 'North' } }, 2);
+    check('update, question: an answer that is not sent keeps its text and shows the choices', node.values().branch === 'West' && !part('base-choices').hidden
+      && part('base-use').textContent === 'Use North' && sent.length === 0, part('base-changed').textContent);
+    part('base-use').click();
+    check('update, question: Use shows the saved line', !part('answer').hidden && part('answer').textContent.includes('North') && part('base-choices').hidden, part('answer').textContent);
+    node.remove();
+  }
+}
+{
+  // The expected results come from "The update of a bound value" in docs/contracts/tree.md (#359).
+  const { mount: mountBound, surface } = await import('../../src/kit.js');
+  const actor = { type: 'agent', id: 'desk-helper' };
+  const due = (value, more = {}) => ({ value, label: 'Amount due', meaning: 'amount-due', unit: 'EUR', subject: 'loan L-1', ...more });
+  const fee = (value) => ({ value, label: 'Fee before waiver', meaning: 'fee-before-waiver' });
+  const bound = { 'fact.value': ['amount-due'] };
+  const data = (title, name) => ({ title, collapsible: true, facts: [fill('fact', { value: { bind: name } })] });
+  const host = document.createElement('div');
+  host.innerHTML = '<section data-mu-region="balance"></section><section data-mu-region="fees"></section>';
+  document.body.append(host);
+  const place = surface(host, { regions: [{ name: 'balance', allow: ['card', 'card-grid'], max: 3, bound }, { name: 'fees', allow: ['card'], max: 1, bound: { 'fact.value': ['fee-before-waiver'] } }],
+    values: { due: due('80.00'), other: due('5.00', { subject: 'loan L-2' }), fee: fee('120.00') }, actor });
+  const arranged = [place.arrange({ arrange: 'balance', items: [fill('card', data('Loan L-1', 'due')), fill('card', data('Loan L-2', 'other')),
+    fill('card-grid', { label: 'Loans', cards: [fill('card', data('Loan L-1 again', 'due'))] })] }),
+  place.arrange({ arrange: 'fees', items: [fill('card', data('Fee', 'fee'))] })];
+  const shown = () => [...host.querySelectorAll('mu-card')].concat([...host.querySelector('mu-card-grid').shadowRoot.querySelectorAll('mu-card')])
+    .map((each) => each.shadowRoot.querySelector('[part="bound"] > span').textContent).join();
+  const first = host.querySelector('mu-card');
+  const inner = host.querySelector('mu-card-grid').shadowRoot.querySelector('mu-card');
+  check('bound update: the start', arranged.flat().length === 0 && shown() === '80.00,5.00,120.00,80.00', JSON.stringify([arranged, shown()]));
+  first.collapsed = true;
+  inner.collapsed = true;
+  first.shadowRoot.querySelector('[part="toggle"]').focus();
+  const good = place.updateValues({ due: due('60.00') }, 2);
+  check('bound update: each field of the binding shows the new value', good.length === 0 && shown() === '60.00,5.00,120.00,60.00', JSON.stringify([good, shown()]));
+  check('bound update: the elements, the focus and the collapsed state stay', host.querySelector('mu-card') === first && first.collapsed && inner.collapsed
+    && host.querySelector('mu-card-grid').shadowRoot.querySelector('mu-card') === inner && first.shadowRoot.activeElement?.getAttribute('part') === 'toggle');
+  check('bound update: a late sequence changes nothing', place.updateValues({ due: due('1.00') }, 1).length === 0 && shown() === '60.00,5.00,120.00,60.00');
+  const wrong = [place.updateValues({ due: due('1.00', { meaning: 'fee-before-waiver' }) }, 3), place.updateValues({ fee: fee('1.00'), due: fee('1.00') }, 3),
+    place.updateValues({ next: due('1.00') }, 3), place.updateValues({ due: { value: '1.00' } }, 3), place.updateValues({ due: due('1.00') }, 0), place.updateValues(null, 3)];
+  check('bound update: a wrong meaning, name, binding or sequence refuses the full update', wrong.every((list) => list.length > 0) && shown() === '60.00,5.00,120.00,60.00', JSON.stringify(wrong));
+  const kept = place.updateValues({ fee: fee('90.00') }, 3);
+  check('bound update: a refused update keeps the sequence', kept.length === 0 && shown() === '60.00,5.00,90.00,60.00', JSON.stringify([kept, shown()]));
+  const second = place.updateValues({ due: due('55.00') }, 4);
+  check('bound update: a second update of the same binding reaches each card', second.length === 0 && shown() === '55.00,5.00,90.00,55.00', JSON.stringify([second, shown()]));
+  place.updateValues({ due: due('60.00') }, 5);
+  const later = place.arrange({ arrange: 'balance', items: [fill('card', data('Loan L-1', 'due')), fill('card', data('New', 'due')), fill('card-grid', { label: 'Loans', cards: [fill('card', data('Loan L-1 again', 'due'))] })] });
+  check('bound update: a later fill uses the new values', later.length === 0 && shown() === '60.00,60.00,90.00,60.00' && host.querySelector('mu-card') === first, shown());
+  surface(host, { regions: [{ name: 'balance', allow: ['card'], max: 1 }], actor });
+  check('bound update: an older surface is refused', place.updateValues({ due: due('1.00') }, 6).length === 1 && shown() === '60.00,60.00,90.00,60.00');
+  host.remove();
+  const single = mountBound('card', data('Loan L-1', 'due'), { values: { due: due('80.00') }, bound, actor, parent: document.body });
+  const text = () => single.shadowRoot.querySelector('[part="bound"] > span').textContent;
+  check('bound update: a mounted element shows the new value', single.updateValues({ due: due('70.00') }, 1).length === 0 && text() === '70.00'
+    && single.updateValues({ due: fee('1.00') }, 2).length > 0 && text() === '70.00', text());
+  check('bound update: an element with no bound values has no such call', mountBound('card', { title: 'Plain' }, { actor }).updateValues === undefined);
+  const cards = mountBound('card-grid', { label: 'Loans', cards: [fill('card', data('Loan L-1', 'due'))] }, { values: { due: due('80.00') }, bound, actor, parent: document.body });
+  const amounts = ['70.00', '60.00', '50.00'].map((value, index) => {
+    cards.updateValues({ due: due(value) }, index + 1);
+    return cards.shadowRoot.querySelector('mu-card').shadowRoot.querySelector('[part="bound"] > span').textContent;
+  });
+  check('bound update: a mounted card grid shows each later update', amounts.join() === '70.00,60.00,50.00', amounts.join());
+  cards.remove();
+  single.remove();
+}
+{
   // With no change, a submit sends no action, and the card tells why.
   const { node, sent } = formCard();
   cardSubmit(node);

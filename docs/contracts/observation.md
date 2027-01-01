@@ -1,6 +1,6 @@
 # UI observation (draft for #399)
 
-This is a proposed host contract. The `observeUI` export is experimental in both the kit module and the one-file entry module. The observer is in `src/observation.js`. It covers the fill validation and the rendering of each element, and the action, receipt and field paths of the elements in [Connected paths](#connected-paths). The phase `update` has no source yet. The browser cases are in `tests/browser/observation.html`, and `tests/browser/observation.mjs` runs the paired comparison.
+This is a proposed host contract. The `observeUI` export is experimental in both the kit module and the one-file entry module. The observer is in `src/observation.js`. It covers the fill validation and the rendering of each element, and the action, receipt and field paths of the elements in [Connected paths](#connected-paths). The browser cases are in `tests/browser/observation.html`, and `tests/browser/observation.mjs` runs the paired comparison.
 
 ## Page API
 
@@ -43,16 +43,16 @@ The dispatch observation checks that its same try is still waiting after the dis
 | --- | --- |
 | Each element with a fill | `validation` and `render` of the fill |
 | `action-button`, `approval-queue` | `action` and `receipt` |
-| `editable-form` | `action` and `receipt`, `validation` of a submit, and `interaction` of each field |
-| `form-card` | `action` and `receipt`, `validation` of a saved line and of a submit that cannot go out, and `interaction` of each line |
-| `data-grid` | `action` and `receipt` of each sent cell, `validation` of a saved cell, and `interaction` of each cell |
+| `editable-form` | `action`, `receipt` and `update`, `validation` of a submit, and `interaction` of each field |
+| `form-card` | `action`, `receipt` and `update`, `validation` of a saved line and of a submit that cannot go out, and `interaction` of each line |
+| `data-grid` | `update`, `action` and `receipt` of each sent cell, `validation` of a saved cell, and `interaction` of each cell |
 | `upload` | `action` and `receipt` of each file, and `validation` of each selection of files. A file has no field state, so there is no `interaction` |
 
 A field gives an `interaction` record only when its displayed state changes. A field that renders at `base` gives no record, so a mount of a long form does not fill the buffer. A new rendering of a field with a different state gives that state again. The page mark `base-changed` gives one record for each accepted call. In a form card and a grid, a person who closes an editor with Cancel or Escape gives `interaction/canceled`. An attempt to edit a read-only cell, or a line of a pending card, gives `interaction/blocked`.
 
 In a grid, a positive receipt for an earlier value of a cell with a newer change gives `receipt/stale`. A change that a view holds because it is not current ([freshness](freshness.md)) gives `action/blocked` one time.
 
-The phase `update` is reserved for the update of a mounted form ([issue 359](https://github.com/mohanraj00/mugham/issues/359)). The kit gives no `update` record now. A follow-up and a skipped question give no record of their own. Each other element gives only the `validation` and `render` records of its fill.
+The calls `update` of a form, a form card and a grid, and `updateValues` of a surface or a mounted element, give one `update` record for each call. `applied` shows that each value applies now. `deferred` shows that one or more values wait for a receipt. When these values apply after the receipt or the cancel, the element gives one more `applied`. `stale` is a late sequence, and `refused` is a call with an error. A choice of the person gives the new field state and no `update` record. A follow-up and a skipped question give no record of their own. Each other element gives only the `validation` and `render` records of its fill.
 
 ## Limits
 

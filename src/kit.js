@@ -2,11 +2,12 @@ import FILL_SCHEMA from '../catalog/schema/fill.schema.json' with { type: 'json'
 import CONTRACT_SCHEMA from '../catalog/schema/contract.schema.json' with { type: 'json' };
 import { deliverReceipt, refuseAction } from './actions/action.js';
 import { withUIObservationParent } from './observation.js';
+import { UpdateOrder } from './update-order.js';
 export { observeUI } from './observation.js';
 import { formatWords } from './format.js';
 import { BRAND, CONTRACTS, registeredTag } from './render/registry.js';
 import { actorErrors, fillDiagnostics, fillErrors, versionKey } from './render/validate.js';
-import { BOUND_CONTEXT, boundDiagnostics, contextOf, fieldBinding, resolveBindings, valuesOf } from './render/bind.js';
+import { BOUND_CONTEXT, BOUND_VALUES, REBIND, boundDiagnostics, contextOf, fieldBinding, resolveBindings, valuesOf } from './render/bind.js';
 import { correctionText, diagnostic, errorTexts } from './render/diagnostics.js';
 import { arrangeErrors, declarationErrors, operationOf, stable } from './render/arrange.js';
 import { briefText } from './render/brief.js';
@@ -53,7 +54,66 @@ export function createKit({ actor } = {}) {
 // values and bound give the values that the page bound for this fill (docs/contracts/tree.md, "The meaning of a bound
 // value"). The element keeps a frozen copy of them, and it checks each later fill against that copy too.
 export function mount(name, data, { values, bound, ...options } = {}) {
-  return mountFill(name, data, options, contextOf(values, bound, CONTRACTS, 'mount'));
+  const context = contextOf(values, bound, CONTRACTS, 'mount');
+  const element = mountFill(name, data, options, context);
+  if (context) {
+    const order = new UpdateOrder();
+    // New bound values for this element (docs/contracts/tree.md, "The update of a bound value"). Returns the errors.
+    element.updateValues = (given, sequence) => order.run(element, sequence, () => readValues(element[BOUND_CONTEXT].values, given, [element]), ({ shown }) => showValues(shown));
+  }
+  return element;
+}
+
+// The checks of new bound values against each bound map and each element that shows one. Returns { errors, entries }. entries has
+// the new values, and shown with the new context of each element and if the element shows a changed value. It changes nothing.
+function readValues(current, given, elements, maps = []) {
+  let values;
+  try {
+    values = valuesOf(given, 'values');
+  } catch (error) {
+    return { errors: [error.message] };
+  }
+  const names = Object.keys(values);
+  const missing = names.filter((name) => !Object.hasOwn(current, name));
+  if (missing.length) return { errors: missing.map((name) => `values.${name}: no value has this binding name`) };
+  const next = Object.freeze(Object.assign(Object.create(null), current, values));
+  const errors = [];
+  const shown = [];
+  const contexts = new Map();
+  const contextFor = (bound) => {
+    if (!contexts.has(bound)) {
+      contextOf(next, bound, CONTRACTS, 'values');
+      // The context keeps the object of each binding that did not change, so the next update finds the elements that show it.
+      contexts.set(bound, Object.freeze({ values: next, bound }));
+    }
+    return contexts.get(bound);
+  };
+  try {
+    for (const bound of maps) contextFor(bound);
+    for (const element of elements) {
+      const before = element[BOUND_CONTEXT];
+      const context = contextFor(before.bound);
+      const old = new Set(names.map((name) => before.values[name]));
+      const shows = element.fill !== null && [...element[BOUND_VALUES]?.values() ?? []].some((binding) => old.has(binding));
+      if (shows) {
+        const found = boundDiagnostics(element.fill, CONTRACTS, context);
+        errors.push(...(found.errors.length ? errorTexts(found.errors) : element.check(found.fill.data)).map((error) => `${element.fill.component}: ${error}`));
+        if (hasBusy(element)) errors.push(`${element.fill.component}: the element has a pending action or an open confirm step`);
+      }
+      shown.push({ element, context, shows });
+    }
+  } catch (error) {
+    return { errors: [error.message] };
+  }
+  return { errors, entries: { values: next, shown } };
+}
+
+function showValues(shown) {
+  for (const { element, context, shows } of shown) {
+    if (shows) element[REBIND](context);
+    else element[BOUND_CONTEXT] = context;
+  }
+  return false;
 }
 
 function mountFill(name, data, { actor = null, parent, slot, action, ...options }, context) {
@@ -428,6 +488,9 @@ export function surface(root, declaration) {
     return !root.contains(place) || place.dataset.muRegion !== name
       ? { code: 'page-state', detail: `the ${kind} ${name} is not below the root of this surface` } : null;
   };
+  // The newest bound values of the page, and the order of their updates.
+  let current = bounds.values;
+  const order = new UpdateOrder();
   return Object.freeze({
     regions: Object.freeze(bounds.regions.map(({ name }) => name)),
     areas: Object.freeze(bounds.compose.map(({ name }) => name)),
@@ -474,7 +537,7 @@ export function surface(root, declaration) {
       // on the page during the checks of the elements, and no event of a refused element reaches the page.
       const holder = document.createElement('div');
       const { bound } = bounds.regions.find(({ name }) => name === value.arrange);
-      const context = bounds.values ? Object.freeze({ values: bounds.values, bound }) : null;
+      const context = current ? Object.freeze({ values: current, bound }) : null;
       try {
         value.items.forEach(({ action, component, version, data, slots }, index) => {
           if (nodes[index]) return;
@@ -498,6 +561,23 @@ export function surface(root, declaration) {
       // The code of a page component can change the session during the mount or the connect.
       const stays = () => sessionStays(place, session);
       return placeNodes(place, nodes, stays) && stays() ? [] : late();
+    },
+    // Give new bound values (docs/contracts/tree.md, "The update of a bound value"). Each element that shows a changed value
+    // shows the new one. Returns a list of errors. With an error, nothing changes.
+    updateValues(values, sequence) {
+      return order.run(root, sequence, () => {
+        if (!current) return { errors: ['(updateValues): the surface has no bound values'] };
+        for (const [name] of places) {
+          const block = blocked(name, bounds.compose.some((area) => area.name === name) ? 'area' : 'region', 'update its values');
+          if (block) return { errors: [`(updateValues): ${block.detail}`] };
+        }
+        const elements = [...places.values()].flatMap((place) => [...place.querySelectorAll('*')])
+          .filter((element) => arranged.get(element)?.owner === owner && element[BOUND_CONTEXT]);
+        return readValues(current, values, elements, [...bounds.regions, ...bounds.compose].map(({ bound }) => bound));
+      }, (entries) => {
+        current = entries.values;
+        return showValues(entries.shown);
+      });
     },
     // Set the freshness state of the page for a region or an area (docs/contracts/freshness.md): a record, or null for
     // no statement. A fill cannot set it. Throws a TypeError for a record that is not valid, after the place shows the
@@ -562,7 +642,7 @@ export function surface(root, declaration) {
       // As for arrange, the kit fills each new element in a container that is not on the page.
       const holder = document.createElement('div');
       const { bound } = bounds.compose.find(({ name }) => name === value.compose);
-      const context = bounds.values ? Object.freeze({ values: bounds.values, bound }) : null;
+      const context = current ? Object.freeze({ values: current, bound }) : null;
       try {
         for (const entry of entries) {
           if (entry.element) continue;
