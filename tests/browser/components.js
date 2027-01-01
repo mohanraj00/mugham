@@ -1641,6 +1641,102 @@ const cardStatus = (node) => node.shadowRoot.querySelector('[part="status"]').te
   node.remove();
 }
 {
+  // A refused receipt with a field list shows each reason at its field. The list is not in the order of the form.
+  const names = ['title', 'due_date', 'shelf'];
+  const labels = { title: 'Title', due_date: 'Due date', shelf: 'Shelf' };
+  const entry = (name, code, message) => ({ field: name, code, message });
+  const shelf = entry('shelf', 'range', 'Shelf codes go from A1 to F9.');
+  const due = entry('due_date', 'closed-day', 'The desk is closed on that day');
+  const form = () => {
+    const node = mount('editable-form', { title: 'Move a book', submit_label: 'Save', fields: names.map((name) => field(name, labels[name], 'A')) });
+    const sent = [];
+    node.addEventListener('mu-action', (event) => sent.push(event.detail));
+    node.action = { tool: 'library.move', label: 'Save', title: 'Move a book', arguments: { book: 'B-1' }, editable: labels };
+    const nodes = Object.fromEntries([...node.shadowRoot.querySelectorAll('mu-field')].map((item, index) => [names[index], item]));
+    const input = (name) => nodes[name].shadowRoot.querySelector('input');
+    return { node, sent, input, state: (name) => nodes[name].dataset.fieldState, marker: (name) => nodes[name].nextElementSibling,
+      described: (name) => input(name).getAttribute('aria-description') ?? '', focused: () => names.find((name) => node.shadowRoot.activeElement === nodes[name]),
+      change: (name, value) => typeIn(input(name), value), submit: () => node.shadowRoot.querySelector('form').requestSubmit() };
+  };
+  const card = () => {
+    const node = mount('form-card', { title: 'Move a book', submit_label: 'Save', sections: [
+      section('Book', names.map((name) => line(field(name, labels[name], 'A'))))] });
+    const sent = [];
+    node.addEventListener('mu-action', (event) => sent.push(event.detail));
+    node.action = { tool: 'library.move', label: 'Save', title: 'Move a book', arguments: { book: 'B-1' }, editable: labels };
+    return { node, sent, state: (name) => lineOf(node, name).row.dataset.fieldState,
+      marker: (name) => lineOf(node, name).row.querySelector('[part="field-state"]'),
+      described: (name) => lineOf(node, name).value.getAttribute('aria-description') ?? '',
+      focused: () => names.find((name) => node.shadowRoot.activeElement === lineOf(node, name).value),
+      change: (name, value) => {
+        lineOf(node, name).value.click();
+        typeIn(lineOf(node, name).root.querySelector('input'), value);
+        lineOf(node, name).save.click();
+      },
+      submit: () => cardSubmit(node) };
+  };
+  for (const [kind, make] of [['editable form', form], ['form card', card]]) {
+    const view = make();
+    const { node, sent, state } = view;
+    const words = (name, text) => visibleFieldMarker(view.marker(name), text) && view.described(name).includes(text);
+    const unnamed = (name) => state(name) === 'changed' && !view.described(name).includes('Not done');
+    for (const name of names) view.change(name, 'B');
+    view.submit();
+    const receipt = (more) => node.receipt({ id: sent.at(-1).id, ok: false, message: 'The move was refused.', ...more });
+    const pending = () => node.dataset.state === 'pending' && names.every((name) => state(name) === 'pending');
+    check(`field refusal, ${kind}: a list with an unknown field, a repeated field, a fixed argument or ok true is refused`,
+      !receipt({ fields: [shelf, entry('room', 'range', 'No.')] }) && pending() && !receipt({ fields: [shelf, shelf] }) && pending()
+      && !receipt({ fields: [entry('book', 'range', 'No.')] }) && pending() && !receipt({ ok: true, fields: [shelf] }) && pending());
+    check(`field refusal, ${kind}: one field shows its reason and its code`, receipt({ fields: [shelf] }) && state('shelf') === 'refused'
+      && words('shelf', 'Not done') && words('shelf', 'Shelf codes go from A1 to F9.') && words('shelf', 'Code: range.'),
+    view.described('shelf'));
+    check(`field refusal, ${kind}: the other fields show no reason`, unnamed('title') && unnamed('due_date'));
+    check(`field refusal, ${kind}: the status keeps the message of the receipt`, cardStatus(node) === 'Not done: The move was refused.', cardStatus(node));
+    check(`field refusal, ${kind}: the focus goes to the field`, view.focused() === 'shelf', view.focused());
+    view.submit();
+    check(`field refusal, ${kind}: two fields show their reasons`, receipt({ fields: [shelf, due] }) && state('title') === 'changed'
+      && words('due_date', 'The desk is closed on that day. Code: closed-day.') && words('shelf', 'Code: range.'), view.described('due_date'));
+    check(`field refusal, ${kind}: the focus goes to the first field in the order of the form`, view.focused() === 'due_date', view.focused());
+    view.change('due_date', 'C');
+    check(`field refusal, ${kind}: an edit clears only the reason of its field`, unnamed('due_date') && state('shelf') === 'refused');
+    view.submit();
+    receipt({ fields: [due] });
+    check(`field refusal, ${kind}: a later list replaces the earlier reasons`, state('due_date') === 'refused' && unnamed('shelf'));
+    view.submit();
+    node.shadowRoot.activeElement?.blur();
+    receipt();
+    check(`field refusal, ${kind}: a receipt with no list marks each sent field and moves no focus`,
+      names.every((name) => state(name) === 'refused' && words(name, 'The move was refused.')) && view.focused() === undefined);
+    view.submit();
+    node.receipt({ id: sent.at(-1).id, ok: true });
+    check(`field refusal, ${kind}: a good receipt clears each reason`, names.every((name) => state(name) === 'base' && !view.described(name)));
+    node.remove();
+  }
+  {
+    const view = form();
+    view.change('shelf', 'B');
+    view.change('due_date', 'B');
+    view.submit();
+    view.change('due_date', 'C');
+    view.node.receipt({ id: view.sent[0].id, ok: false, message: 'No.', fields: [due, shelf] });
+    check('field refusal, editable form: an edit after the send keeps its own state and the focus goes to the next reason',
+      view.state('due_date') === 'changed' && view.state('shelf') === 'refused' && view.focused() === 'shelf', view.focused());
+    view.node.remove();
+  }
+  // The runner reads the accessibility tree after the refusal. The next call removes the element.
+  let shown = null;
+  window.muRefusedField = (kind) => {
+    shown?.remove();
+    shown = null;
+    if (!kind) return true;
+    const view = (kind === 'form' ? form : card)();
+    shown = view.node;
+    for (const name of names) view.change(name, 'B');
+    view.submit();
+    return shown.receipt({ id: view.sent[0].id, ok: false, message: 'The move was refused.', fields: [shelf] });
+  };
+}
+{
   // With no change, a submit sends no action, and the card tells why.
   const { node, sent } = formCard();
   cardSubmit(node);

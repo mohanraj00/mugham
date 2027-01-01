@@ -222,6 +222,44 @@ async function browserChecks() {
   check('field state: model fill cannot mark a field', mount(badFill).dataset.state === 'refused');
   markedGrid.remove();
 
+  // A refused receipt with a field list names the sent cell by its row and its column.
+  const listed = mount(budget());
+  const named = (row, column) => [{ field: { row, column }, code: 'range', message: 'Give an amount up to 950.' }];
+  const rent = () => at(listed, 'rent', 'jan');
+  edit(listed, 'rent', 'jan', '990');
+  check('field refusal: a list with a different cell, a repeated cell or ok true is refused', !answer(listed, false, { fields: named('food', 'jan') })
+    && !answer(listed, false, { fields: [...named('rent', 'jan'), ...named('rent', 'jan')] }) && !answer(listed, true, { fields: named('rent', 'jan') })
+    && rent().dataset.fieldState === 'pending');
+  at(listed, 'food', 'jan').focus();
+  check('field refusal: the cell shows its reason and its code', answer(listed, false, { message: 'Not saved.', fields: named('rent', 'jan') })
+    && rent().dataset.fieldState === 'refused' && rent().querySelector('[part="changed"]').textContent.includes('Not done')
+    && rent().getAttribute('aria-description').includes('Give an amount up to 950. Code: range.'), rent().getAttribute('aria-description'));
+  check('field refusal: the status keeps the message of the receipt', status(listed).endsWith('Not saved.'), status(listed));
+  check('field refusal: the focus goes to the cell', where(listed) === 'rent jan', where(listed));
+  edit(listed, 'rent', 'jan', '980');
+  at(listed, 'food', 'jan').focus();
+  press(listed, 'Enter');
+  editor(listed).value = '415';
+  answer(listed, false, { message: 'Not saved.', fields: named('rent', 'jan') });
+  check('field refusal: an open editor of a different cell keeps the focus and its text', rent().dataset.fieldState === 'refused'
+    && where(listed) === 'food jan' && editor(listed)?.value === '415', where(listed));
+  press(listed, 'Escape');
+  edit(listed, 'rent', 'jan', '970');
+  at(listed, 'food', 'jan').focus();
+  answer(listed, false, { message: 'Not saved.' });
+  check('field refusal: a receipt with no list gives its message to the cell and moves no focus', where(listed) === 'food jan'
+    && rent().getAttribute('aria-description').includes('Not saved.'), rent().getAttribute('aria-description'));
+  listed.remove();
+  // The runner reads the accessibility tree after the refusal. The next call removes the grid.
+  let shown = null;
+  window.muRefusedField = (kind) => {
+    shown?.remove();
+    shown = kind ? mount(budget()) : null;
+    if (!shown) return true;
+    edit(shown, 'rent', 'jan', '990');
+    return answer(shown, false, { message: 'Not saved.', fields: named('rent', 'jan') });
+  };
+
   // The grid has the roles of the ARIA grid pattern. Each header and each value is text.
   const grid = mount(budget());
   const table = root(grid).querySelector('table');

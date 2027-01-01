@@ -463,6 +463,15 @@ export class ActionState {
     return this.#fieldRefusals;
   }
 
+  // The reason that the last refused receipt gives for one sent value, as text. A receipt with a field list gives
+  // null for a value that the list does not name. Without a list, the reason is the one of the full request.
+  refusalOf(row, column) {
+    if (!this.#fieldRefusals) return this.outcome;
+    const found = this.#fieldRefusals.find(({ field }) => (column === undefined ? field === row
+      : field.row === row && field.column === column));
+    return found ? outcomeText(found.message, '', found.code) : null;
+  }
+
   // The message with the service name and the reason code of the receipt, as the element shows it.
   get outcome() {
     return this.outcomeParts.join('');
