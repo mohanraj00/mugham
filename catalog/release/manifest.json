@@ -625,7 +625,7 @@
   "queued-action": {
    "fields": {},
    "kind": "component",
-   "version": "1.0.0"
+   "version": "1.1.0"
   },
   "range-field": {
    "fields": {
@@ -856,7 +856,7 @@
  "digest": {
   "algorithm": "SHA-256",
   "serialization": "RFC 8785",
-  "value": "8db58cc574b1cc5756710e6b45785205603d9ea800d256b96d373f327ecf23f3"
+  "value": "6bdaae304545408f02404ef2861ae80bca219a2654d12912a8606d777d5c34d2"
  },
  "format": 1,
  "kit": "1.6.0"
