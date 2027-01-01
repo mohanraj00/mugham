@@ -103,6 +103,7 @@ async function browserChecks() {
   const { MuDataGrid } = await import('../../src/components/data-grid.js');
   const { define } = await import('../../src/thread/index.js');
   const { CATALOG } = await import('../../src/render/catalog.js');
+  const { declareSourceKinds } = await import('../../src/source-kinds.js');
   define();
 
   const results = [];
@@ -309,6 +310,27 @@ async function browserChecks() {
   edit(plain, 'rent', 'jan', '950');
   check('revision: a binding with no token gives a request with no new key', Object.keys(plain.requests[0]).join() === 'id,key,tool,arguments');
   plain.remove();
+  // The expected kinds come from "Source kinds" in catalog/README.md (#358).
+  declareSourceKinds([{ name: 'scanner', label: 'From the scanner' }]);
+  const scanned = { ...BINDING, sources: { rent: { jan: 'scanner' } } };
+  const kinds = mount(budget(), scanned);
+  const kindOf = (row) => at(kinds, row, 'jan').querySelector('[part="source"]')?.textContent ?? '';
+  const spoken = () => at(kinds, 'rent', 'jan').getAttribute('aria-description') ?? '';
+  check('source: the cell shows its kind and describes it', kindOf('rent') === 'From the scanner' && kindOf('food') === '' && spoken() === 'From the scanner', spoken());
+  edit(kinds, 'rent', 'jan', '950');
+  check('source: a value of a person has no kind', kindOf('rent') === '' && !spoken().includes('scanner') && !JSON.stringify(kinds.requests[0]).includes('scanner'), spoken());
+  answer(kinds, true);
+  check('source: a received value has no kind', kindOf('rent') === '', kindOf('rent'));
+  check('source: an update gives a kind', kinds.update({ rent: { jan: { value: 970, source: 'scanner' } } }, 1).length === 0 && kindOf('rent') === 'From the scanner', kindOf('rent'));
+  check('source: an update with an undeclared kind is an error', kinds.update({ rent: { jan: { value: 980, source: 'robot' } } }, 2).length === 1 && kindOf('rent') === 'From the scanner', kindOf('rent'));
+  kinds.fill = budget(975);
+  check('source: a later fill with a different value has no kind', kindOf('rent') === '', kindOf('rent'));
+  for (const sources of [null, { rent: 'scanner' }, { rent: { jan: 'robot' } }, { rent: { other: 'scanner' } }, { other: { jan: 'scanner' } }]) {
+    let error = null;
+    try { kinds.action = { ...BINDING, sources }; } catch (caught) { error = caught; }
+    check(`source: a binding with the kinds ${JSON.stringify(sources)} is refused`, error instanceof TypeError, error);
+  }
+  kinds.remove();
   const tokenFill = budget();
   tokenFill.data.rows[0].data.cells[1].data.base_revision = 'r-9';
   check('revision: a fill with a token is refused', mount(tokenFill).dataset.state === 'refused');
@@ -865,7 +887,7 @@ async function browserChecks() {
   check('binding: the keys move the focus in a read-only grid', where(unbound) === 'rent due');
   unbound.action = BINDING;
   check('binding: a binding makes the cells editable', unbound.dataset.state === 'default' && at(unbound, 'rent', 'jan').getAttribute('aria-readonly') === 'false');
-  const KEYS = 'a data grid accepts only tool, arguments, title, rows, columns, revisions, typed and editor';
+  const KEYS = 'a data grid accepts only tool, arguments, title, rows, columns, revisions, sources, typed and editor';
   const TITLE = 'title must be the title of the grid, with 1 to 120 characters';
   const ROWS = 'rows must map each editable row key to its label';
   const COLUMN_RULE = 'columns must map each editable column key to its label and its type, with the choices of a choice column';

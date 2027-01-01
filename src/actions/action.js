@@ -13,6 +13,7 @@ import { hasTimeZoneForm } from '../render/validate.js';
 import { compareAmounts, isAmount, isTypedValue, ITEM_ID, KIT_ITEM_ID, MAX_GROUP_FIELDS, MAX_GROUP_ITEMS, sameTypedData } from '../offline/typed-value.js';
 import { actionStays, discardResult, sessionCurrent, sessionToken } from '../session.js';
 import { beginUIObservation } from '../observation.js';
+import { isSourceKind } from '../source-kinds.js';
 import { bindReceiptFields, isLocalRefusal, isStopped, markLocalRefusal, markStopped, sentFieldAddresses } from '../field-refusals.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
@@ -257,10 +258,10 @@ function isKnownTimeZone(name) {
 const ACTION_KEYS = ['tool', 'arguments', 'label', 'confirm'];
 export const BINDING_KEYS = Object.freeze({
   'action-button': Object.freeze([...ACTION_KEYS, 'description', 'icon', 'display']),
-  'editable-form': Object.freeze([...ACTION_KEYS, 'title', 'icon', 'display', 'editable', 'time_zones', 'typed', 'editor', 'quantities', 'unknown', 'groups', 'saved', 'revisions']),
-  'form-card': Object.freeze([...ACTION_KEYS, 'title', 'editable', 'typed', 'editor', 'quantities', 'unknown', 'revisions']),
+  'editable-form': Object.freeze([...ACTION_KEYS, 'title', 'icon', 'display', 'editable', 'time_zones', 'typed', 'editor', 'quantities', 'unknown', 'groups', 'saved', 'revisions', 'sources']),
+  'form-card': Object.freeze([...ACTION_KEYS, 'title', 'editable', 'typed', 'editor', 'quantities', 'unknown', 'revisions', 'sources']),
   upload: Object.freeze(['tool', 'arguments', 'label', 'accept', 'max_size', 'max_files']),
-  'data-grid': Object.freeze(['tool', 'arguments', 'title', 'rows', 'columns', 'revisions', 'typed', 'editor']),
+  'data-grid': Object.freeze(['tool', 'arguments', 'title', 'rows', 'columns', 'revisions', 'sources', 'typed', 'editor']),
 });
 
 export function bindingErrors(binding) {
@@ -360,6 +361,12 @@ export function bindingErrors(binding) {
   const revisions = binding.revisions ?? {};
   if (!isPlainMap(revisions) || !Object.entries(revisions).every(([name, token]) => names.has(name) && isRevision(token))) {
     errors.push('revisions must map editable field names to a text of 1 to 128 characters');
+  }
+  // The application gives the source kinds for the same reason (catalog/README.md, "Source kinds").
+  const sources = binding.sources === undefined ? {} : binding.sources;
+  if (!isPlainMap(sources) || !Object.entries(sources).every(([name, kind]) => (names.has(name)
+    || (isPlainMap(binding.arguments) && Object.hasOwn(binding.arguments, name))) && isSourceKind(kind))) {
+    errors.push('sources must map field names to source kinds that the page declared');
   }
   const editor = binding.editor;
   const person = editor !== null && typeof editor === 'object' && !Array.isArray(editor)
@@ -611,6 +618,11 @@ export class ActionState {
     return this.#binding ? this.#binding.revisions : null;
   }
 
+  // The source kind of each field value that has one. Without a binding, the value is null.
+  get sources() {
+    return this.#binding ? this.#binding.sources : null;
+  }
+
   // True if the application says that the value of the fill is an answer that its API saved.
   get saved() {
     return this.#binding ? this.#binding.saved : false;
@@ -653,6 +665,7 @@ export class ActionState {
           ...(group.items ? { items: Object.freeze([...group.items]) } : {}) })])))),
       saved: binding.saved === true,
       revisions: Object.freeze(Object.assign(Object.create(null), binding.revisions ?? {})),
+      sources: Object.freeze(Object.assign(Object.create(null), binding.sources ?? {})),
       editor: binding.editor ? Object.freeze({ type: binding.editor.type, id: binding.editor.id }) : null,
       confirm: binding.confirm ? Object.freeze({ message: binding.confirm.message, label: binding.confirm.label }) : null });
     this.renew();

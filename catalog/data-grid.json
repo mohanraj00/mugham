@@ -34,6 +34,7 @@
     {"name": "retry", "description": "Button that tries the pending edit again.", "guardrail": true},
     {"name": "scroll", "description": "Scroll area of the grid.", "guardrail": false},
     {"name": "sort", "description": "Select that sorts the rows of a bound source.", "guardrail": false},
+    {"name": "source", "description": "Source kind of a value, as the page declared it.", "guardrail": true},
     {"name": "source-rows", "description": "Area that shows the rows of a bound source.", "guardrail": false},
     {"name": "status", "description": "Result or state of a grid edit.", "guardrail": true},
     {"name": "title", "description": "Title of the grid.", "guardrail": true},

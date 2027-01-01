@@ -1,7 +1,7 @@
 // In-page checks of the catalog components. Each expected result comes from the contracts in catalog/
 // and from the constitution: an action shows as done only after its receipt comes back.
 import { define } from '../../src/components/index.js';
-import { mount as kitMount, observeUI, onAction } from '../../src/kit.js';
+import { declareSourceKinds, mount as kitMount, observeUI, onAction } from '../../src/kit.js';
 import { refuseAction } from '../../src/actions/action.js';
 import { indexedDbStore, openQueue, queueFill } from '../../src/offline/queue.js';
 import { CATALOG } from '../../src/render/catalog.js';
@@ -1988,7 +1988,7 @@ const cardStatus = (node) => node.shadowRoot.querySelector('[part="status"]').te
     {
       const view = begin();
       const bad = [[{ branch: { value: 5 } }, 3], [{ other: { value: 'East' } }, 3], [{ branch: { value: 'East' }, note: { value: 'x'.repeat(5000) } }, 3],
-        [{ branch: { value: 'East', revision: '' } }, 3], [{ branch: { value: 'East', source: 'model' } }, 3], [{ branch: 'East' }, 3], [null, 3], [[], 3],
+        [{ branch: { value: 'East', revision: '' } }, 3], [{ branch: { value: 'East', kind: 'model' } }, 3], [{ branch: 'East' }, 3], [null, 3], [[], 3],
         [{ branch: { revision: 'r-8' } }, 3], [{ branch: { value: 'East' } }, 0], [{ branch: { value: 'East' } }, 1.5], [{ branch: { value: 'East' } }, '3'], [{ branch: { value: 'East' } }]];
       const counts = bad.map(([values, sequence]) => view.node.update(values, sequence).length);
       told('each bad update gives an error and changes nothing', counts.every((count) => count > 0) && names.every((name) => view.value(name) === start[name]), counts);
@@ -3040,6 +3040,74 @@ check('observer: a malformed fill shows refusal and only fixed observations', in
 }
 stopObservation();
 observationHost.remove();
+// Source kinds (catalog/README.md, "Source kinds"): the page gives the kind of one value, and a different value has none.
+declareSourceKinds([{ name: 'scanner', label: 'From the scanner' }, { name: 'staff', label: 'Typed by staff' }]);
+for (const kind of ['editable-form', 'form-card']) {
+  const card = kind === 'form-card';
+  const fillOf = (stock, more = {}) => {
+    const fields = [fill('field', { name: 'stock', label: 'Stock count', value: stock, ...more }), fill('field', { name: 'price', label: 'Price', value: '3.50' })];
+    return outer(kind, { title: 'Shelf B2', submit_label: 'Save', ...(card
+      ? { sections: [fill('form-section', { title: 'Count', lines: fields.map((item) => fill('form-line', { field: item })) })] } : { fields }) });
+  };
+  const binding = (sources) => ({ tool: 'shop.count', label: 'Save', title: 'Shelf B2', editable: { stock: 'Stock count', price: 'Price' }, ...(sources ? { sources } : {}) });
+  const node = document.createElement('mu-' + kind);
+  node.actor = AUTHOR;
+  stage.append(node);
+  node.action = binding({ stock: 'scanner', price: 'staff' });
+  node.fill = fillOf('14');
+  const sent = [];
+  node.addEventListener('mu-action', (event) => sent.push(event.detail));
+  const shown = () => [...node.shadowRoot.querySelectorAll('[part="source"]')].filter((item) => !item.hidden).map((item) => item.textContent).join();
+  const described = (index) => (card ? node.shadowRoot.querySelectorAll('button[part="value"]')[index]
+    : node.shadowRoot.querySelectorAll('mu-field')[index].shadowRoot.querySelector('input')).getAttribute('aria-description');
+  const change = (text) => {
+    if (card) node.shadowRoot.querySelectorAll('button[part="value"]')[0].click();
+    typeIn(node.shadowRoot.querySelector('mu-field').shadowRoot.querySelector('input'), text);
+    if (card) node.shadowRoot.querySelector('[part="save"]').click();
+  };
+  check(`source, ${kind}: each kind shows as text`, shown() === 'From the scanner,Typed by staff', shown());
+  check(`source, ${kind}: the accessible description has the kind`, described(0) === 'From the scanner' && described(1) === 'Typed by staff', `${described(0)} ${described(1)}`);
+  change('15');
+  check(`source, ${kind}: a value of a person shows no kind`, shown() === 'Typed by staff' && !described(0)?.includes('scanner'), `${shown()} ${described(0)}`);
+  change('14');
+  check(`source, ${kind}: the restored value shows its kind again`, shown() === 'From the scanner,Typed by staff', shown());
+  change('15');
+  node.shadowRoot.querySelector('form').requestSubmit();
+  check(`source, ${kind}: the request has no kind`, sent.length === 1 && !JSON.stringify(sent[0]).includes('scanner'), JSON.stringify(sent[0]));
+  node.receipt({ id: sent[0].id, ok: true });
+  check(`source, ${kind}: the received value has no kind`, shown() === 'Typed by staff', shown());
+  check(`source, ${kind}: an update gives a kind`, node.update({ stock: { value: '16', source: 'scanner' }, price: { value: '3.50' } }, 1).length === 0
+    && shown() === 'From the scanner', shown());
+  const errors = node.update({ stock: { value: '17', source: 'robot' } }, 2);
+  check(`source, ${kind}: an update with an undeclared kind changes nothing`, errors.length === 1 && shown() === 'From the scanner', errors.join());
+  node.fill = fillOf('99');
+  check(`source, ${kind}: a later fill with a different value has no kind`, shown() === '', shown());
+  node.action = binding({ stock: 'model' });
+  check(`source, ${kind}: the kind model has the label of model text`, shown() === 'Model text', shown());
+  let error = null;
+  try { node.action = binding({ stock: 'robot' }); } catch (caught) { error = caught; }
+  check(`source, ${kind}: an undeclared kind causes a TypeError and changes nothing`, error instanceof TypeError && shown() === 'Model text', `${error} ${shown()}`);
+  node.action = binding();
+  check(`source, ${kind}: a binding with no kind shows none`, shown() === '', shown());
+  node.fill = fillOf('14', { source: 'staff' });
+  check(`source, ${kind}: a fill that sets a kind is refused`, node.dataset.state === 'refused', node.dataset.state);
+  node.remove();
+}
+
+{
+  const values = { stock: { value: '14', label: 'Stock count', meaning: 'stock-count', source: 'scanner' } };
+  const given = (data) => ({ title: 'Shelf B2', facts: [fill('fact', data)] });
+  const options = { actor: AUTHOR, values, bound: { 'fact.value': ['stock-count'] } };
+  const card = kitMount('card', given({ value: { bind: 'stock' } }), options);
+  stage.append(card);
+  check('source, card: a bound fact shows its kind', card.shadowRoot.querySelector('[part="bound"] [part="source"]')?.textContent === 'From the scanner', card.shadowRoot.textContent);
+  card.remove();
+  const forged = kitMount('card', given({ value: { bind: 'stock', source: 'staff' } }), options);
+  stage.append(forged);
+  check('source, card: a fill that sets a kind is refused', forged.dataset.state === 'refused', forged.dataset.state);
+  forged.remove();
+}
+
 // The approval confirm and cancel checks moved the focus. Put the Tab start point before the keyboard target.
 const keyboardStart = document.createElement('span');
 keyboardStart.tabIndex = -1;

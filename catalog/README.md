@@ -221,9 +221,10 @@ A binding has these keys. Only `tool` is necessary.
 | `saved` | Optional. `true` if the API saved the value of the fill. Only a form with `question` shows it. See "One question". |
 | `editor` | The person who edits a typed form: `{ type: 'human', id }`. `id` has 1 to 128 characters. It is necessary if `typed` has a name. |
 | `revisions` | Optional. Maps names from `editable` to the revision token of their value, a text of 1 to 128 characters. See "Revision tokens". |
+| `sources` | Optional. Maps field names to the source kind of their value, for example `{ stock: 'scanner' }`. See "Source kinds". |
 | `confirm` | Optional. The confirm step: `{ message, label }`. `message` has 1 to 200 characters. `label` has 1 to 40 characters. |
 
-The binding of a `data-grid` has `tool`, `arguments`, `title`, `rows`, `columns` and `revisions`. The application gives the title of the grid, and the key, the label and the type of each row and column that a person can edit. [Data grid rules](../src/components/data-grid.md#action-and-receipt) gives the keys.
+The binding of a `data-grid` has `tool`, `arguments`, `title`, `rows`, `columns`, `revisions`, `sources`, `typed` and `editor`. The application gives the title of the grid, and the key, the label and the type of each row and column that a person can edit. [Data grid rules](../src/components/data-grid.md#action-and-receipt) gives the keys.
 
 The binding of an `upload` has `tool`, `arguments`, `label`, `accept`, `max_size` and `max_files`. The application gives the label, the accepted types, the size limit and the file count. A fill cannot set the limits, and a fill with a different label is refused. The control sends a `mu-upload` event for each file, and the application sends the file. [Upload rules](../src/components/upload.md#binding) gives the keys.
 
@@ -349,7 +350,7 @@ The page can give new values to a mounted form, and each edit that the person st
 const errors = form.update({ due_date: { value: '2027-03-08', revision: 'loan-L1-r5' } }, 12);
 ```
 
-An `editable-form` and a `form-card` have `update(values, sequence)`. The map `values` goes from the field name to an object with the new `value` and the optional `revision`. The value has the form that the request sends, and an empty text removes the value. A field that is not in the map does not change. The call does not change the title, the labels, the fields, the binding or the `fill` property. These are the rules:
+An `editable-form` and a `form-card` have `update(values, sequence)`. The map `values` goes from the field name to an object with the new `value`, the optional `revision` and the optional `source`. The value has the form that the request sends, and an empty text removes the value. A field that is not in the map does not change. The call does not change the title, the labels, the fields, the binding or the `fill` property. These are the rules:
 
 1. **The order.** `sequence` is a safe integer of 1 or more, and the page increases it with each update. The element changes nothing for a sequence that is equal to or less than the sequence of its last accepted update. This is not an error. The sequence belongs to the element: a new fill or a new binding does not start it again, and a session change does.
 2. **All or nothing.** The call returns a list of errors, which is empty for an accepted or a late update. If one name, value or token is not valid, the element changes nothing and keeps its sequence. The value must agree with the contract of its field. If the binding of a repeated group has `items`, each item of its new value must have one of these IDs. For a new saved item, give a new binding first. In a form card, a read-only line can get a new value, and the rule of the bound values applies. A field that a person cannot edit takes no `revision`.
@@ -366,6 +367,30 @@ An `editable-form` and a `form-card` have `update(values, sequence)`. The map `v
 A new fill removes the edits and each held update, and it shows the values of the fill. An application that sends many new values uses only `update()`.
 
 The data grid has `grid.update(values, sequence)` with the same rules. [Its document](../src/components/data-grid.md#updates) gives the differences. For the bound values of a surface or a mount, see [the update of a bound value](../docs/contracts/tree.md#the-update-of-a-bound-value).
+
+### Source kinds
+
+A person must know where a value comes from before the person confirms it. The page can give the source kind of each value, and the element shows it as text next to the value:
+
+```js
+import { declareSourceKinds } from 'mugham';
+
+declareSourceKinds([{ name: 'scanner', label: 'From the scanner' }, { name: 'staff', label: 'Typed by staff' }]);
+form.action = { tool: 'shop.count', label: 'Save', title: 'Shelf B2', editable: { stock: 'Stock count', price: 'Price' },
+  sources: { stock: 'scanner', price: 'staff' } };
+```
+
+These are the rules:
+
+1. **The page declares the kinds.** `declareSourceKinds(kinds)` takes a list of 1 to 20 kinds. Each kind has a `name`, which has the format `name` with 1 to 40 characters, and a `label` of 1 to 40 characters. A later call adds kinds. It can also give a new label to a declared kind, and the label shows at the next paint of the value. The page can declare 20 kinds in total. The page cannot remove a kind. A list that is not valid changes nothing and causes a `TypeError`.
+2. **The kind `model` is fixed.** It is always declared, and its text is the label of model text, `Model text`. A page that declares `model` gets a `TypeError`.
+3. **Only the page gives a kind.** The kind of a field value is in the binding key `sources`, and each name in it must be a name in `editable` or in `arguments`. A data grid maps a row key of `rows` to a map from a column key of `columns` to the kind. A [bound value](schema/README.md#model-text-and-bound-values) has the optional key `source`. A model can make a fill, so a fill with a kind is refused. A kind that the page did not declare causes a `TypeError`.
+4. **The kind belongs to one value.** The kit keeps the kind with the value that the fill has when the page gives the binding, or with the first value after it. If a later fill has a different value, the field shows no kind until a new binding or an update gives one. As with a token, the page must make sure that the value of a fill from a model is the value that it knows.
+5. **A value of a person shows no kind.** While a field has a different value from the person, the kind does not show. If the person restores the value, it shows again. After a receipt with `ok: true`, a value that the person changed has no kind until the page gives one.
+6. **An update can give a kind.** An entry of `update()` has the optional key `source`. An update with no `source` removes the kind of its field. A kind that the page did not declare is an error of the update.
+7. **The display.** The kind shows in the guardrail part `source`, and in the accessible description of the field or the cell. An empty value shows no kind. A field group has one kind for its list.
+
+The kind is a statement of the page. The kit does not check it, and a request does not contain it. The application decides if a source is permitted for a value.
 
 ### Typed values
 

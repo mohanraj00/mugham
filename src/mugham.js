@@ -1,6 +1,6 @@
 // This module names the public exports of the one-file kit.
 export {
-  bindFollowUp, bindSession, bindSource, brief, captureReplay, checkFill, correction, createKit, createRunSteps,
+  bindFollowUp, bindSession, bindSource, brief, captureReplay, checkFill, correction, createKit, createRunSteps, declareSourceKinds,
   describe, fill, formatValue, kitTexts, mount, observeUI, onAction, queueActions, receiptFromResponse, serviceHandler, setLocale, surface,
   toolSchema, validateArrange, validateCompose, validateComposition, validateFill, validateFollowUp, validateReplay
 } from './kit.js';

@@ -143,6 +143,7 @@
    "open": true,
    "provenance": true,
    "reason": true,
+   "source": true,
    "status": true,
    "subject": true,
    "title": false,
@@ -286,6 +287,7 @@
    "retry": true,
    "scroll": false,
    "sort": false,
+   "source": true,
    "source-rows": false,
    "status": true,
    "title": true,
@@ -428,6 +430,7 @@
    "retry": true,
    "show-form": true,
    "skip": true,
+   "source": true,
    "status": true,
    "tooltip": true
   },
@@ -523,6 +526,7 @@
    "retry": true,
    "save": false,
    "section": false,
+   "source": true,
    "status": true,
    "tooltip": true,
    "value": false

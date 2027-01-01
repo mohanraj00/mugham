@@ -24,6 +24,7 @@ import { FRESHNESS_CHANGED, heldReason } from '../render/freshness.js';
 import { fieldState, fieldStateKey, pageFieldState } from './field-state.js';
 import { BaseChoices, CHOICES_CSS, updateEntries, updateError } from './mounted-update.js';
 import { UpdateOrder } from '../update-order.js';
+import { isSourceKind, ValueSources } from '../source-kinds.js';
 
 // The key of the follow-up column. A symbol is never equal to the key of a column of a fill.
 const FOLLOW_UP = Symbol('follow-up');
@@ -97,6 +98,12 @@ function policyErrors(binding) {
   if (!revisions || (rows && columns && !revisions.every(([row, cells]) => Object.hasOwn(binding.rows, row) && isObject(cells)
     && Object.entries(cells).every(([column, token]) => Object.hasOwn(binding.columns, column) && isRevision(token))))) {
     errors.push('revisions must map editable row keys and column keys to a text of 1 to 128 characters');
+  }
+  // The application gives the source kind of each cell for the same reason.
+  const sources = binding.sources === undefined ? [] : isObject(binding.sources) ? Object.entries(binding.sources) : null;
+  if (!sources || (rows && columns && !sources.every(([row, cells]) => Object.hasOwn(binding.rows, row) && isObject(cells)
+    && Object.entries(cells).every(([column, kind]) => Object.hasOwn(binding.columns, column) && isSourceKind(kind))))) {
+    errors.push('sources must map editable row keys and column keys to source kinds that the page declared');
   }
   // Only the application makes a column typed. The action path checks the editor.
   const typed = binding.typed ?? [];
@@ -174,6 +181,7 @@ export class MuDataGrid extends MuElement {
     td:focus-visible, .editor:focus-visible { outline-offset: -2px; }
     .marker { display: block; font: var(--mu-type-caption); font-weight: var(--mu-type-weight-strong); }
     .field-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .marker.source { font-weight: inherit; color: var(--mu-color-text-muted); }
     td[data-state="error"] .marker, .status.error { color: var(--mu-color-danger); }
     .editor {
       font: inherit; color: var(--mu-color-text); background: var(--mu-color-surface); width: 100%; min-width: 4rem;
@@ -240,6 +248,7 @@ export class MuDataGrid extends MuElement {
   #next = new Map();
   #held = new Map();
   #order = new UpdateOrder();
+  #sources = new ValueSources();
   #choices = new Map();
   #choicesHost = null;
   #announcement = null;
@@ -290,7 +299,7 @@ export class MuDataGrid extends MuElement {
     if (binding === null) errors = this.#action.bind(null);
     else if (isObject(binding)) {
       errors = Object.keys(binding).every((key) => KEYS.includes(key))
-        ? policyErrors(binding) : ['a data grid accepts only tool, arguments, title, rows, columns, revisions, typed and editor'];
+        ? policyErrors(binding) : ['a data grid accepts only tool, arguments, title, rows, columns, revisions, sources, typed and editor'];
       // The policy is valid before the action changes, so a refused binding changes nothing.
       if (!errors.length) errors = this.#action.bind({ tool: binding.tool, arguments: binding.arguments, editable: SENT,
         ...(binding.typed?.length ? { typed: ['value'] } : {}), ...(binding.editor === undefined ? {} : { editor: binding.editor }) });
@@ -303,6 +312,7 @@ export class MuDataGrid extends MuElement {
     }
     if (errors.length) throw new TypeError('action: ' + errors.join('; '));
     this.#policy = policy;
+    this.#sources.bind(policy ? Object.entries(binding.sources ?? {}).flatMap(([row, cells]) => Object.entries(cells).map(([column, kind]) => [JSON.stringify([row, column]), kind])) : []);
     // A new binding is a new target, so no change of the old target stays.
     this.#forget();
     this.#updatePending();
@@ -332,6 +342,7 @@ export class MuDataGrid extends MuElement {
     this.#pending = null;
     this.#forget();
     this.#order.reset();
+    this.#sources.bind([]);
   }
 
   get patience() {
@@ -414,6 +425,7 @@ export class MuDataGrid extends MuElement {
     const latest = this.#changes.get(change.id) === change;
     if (ok) {
       this.#confirmed.set(change.id, change.value);
+      this.#sources.fill(change.id, change.value);
       if (latest) {
         this.#changes.delete(change.id);
         this.#marks.delete(change.id);
@@ -584,7 +596,10 @@ export class MuDataGrid extends MuElement {
     }
     // The state of the grid agrees with the changes that stay.
     this.dataset.state = this.state(data);
-    for (const row of this.#rows) for (const cell of row.cells) this.#paint(cell);
+    for (const row of this.#rows) for (const cell of row.cells) {
+      this.#sources.fill(cell.id, this.#base(cell));
+      this.#paint(cell);
+    }
     this.#status = el('p', { class: 'status', id: 'status', role: 'status', 'aria-live': 'polite', part: 'status' });
     this.#announcement = el('span', { class: 'field-announcement', role: 'status' });
     this.#reference = el('div', { class: 'reference-row' });
@@ -733,7 +748,10 @@ export class MuDataGrid extends MuElement {
       cells: data.columns.map(({ data: column }) => ({ component: `${column.type}-cell`,
         data: row[column.key] === null ? {} : { value: row[column.key] } })) } }));
     this.#table({ ...data, rows });
-    for (const row of this.#rows) for (const cell of row.cells) this.#paint(cell);
+    for (const row of this.#rows) for (const cell of row.cells) {
+      this.#sources.fill(cell.id, this.#base(cell));
+      this.#paint(cell);
+    }
     const body = this.#scroll.querySelector('tbody');
     const lines = [...body.rows];
     const canExpand = this.#source.canExpand;
@@ -852,7 +870,7 @@ export class MuDataGrid extends MuElement {
           || (['string', 'number'].includes(typeof entry.value) && parse(cell.column, String(entry.value)).value === entry.value ? ''
             : 'the value does not agree with the type of the column') : 'the grid has no cell with these keys';
         if (error) errors.push(`${row}.${column}: ${error}`);
-        else entries.push({ id: cell.id, row, column, value: entry.value, token: Object.hasOwn(entry, 'revision') ? { [column]: entry.revision } : {} });
+        else entries.push({ id: cell.id, row, column, value: entry.value, source: entry.source, token: Object.hasOwn(entry, 'revision') ? { [column]: entry.revision } : {} });
       }
     }
     return { errors, entries };
@@ -881,7 +899,8 @@ export class MuDataGrid extends MuElement {
   }
 
   // Gives one cell its new value and token, and shows it. Returns true if the person sees a change.
-  #rebase({ id, row, column, value, token }) {
+  #rebase({ id, row, column, value, token, source }) {
+    this.#sources.set(id, value, source);
     const cell = this.#find(row, column);
     const change = this.#changes.get(id);
     const editing = this.#editing?.cell === cell ? this.#editing : null;
@@ -997,8 +1016,10 @@ export class MuDataGrid extends MuElement {
     if (this.#choicesHost) this.#showChoices(cell, next && this.#sent?.id !== cell.id ? baseText : null);
     const reason = state === 'stalled' ? kitMessage(this.#action.message) : state === 'invalid' ? draft.reason : state === 'refused' ? change.reason : '';
     const choose = !input && state === 'changed' && change && this.#untyped(change) ? t('form.choose_type') : '';
-    this.#describe(cell, state, [marker, reason, choose, ...base]);
-    const markers = [marker ? el('span', { class: 'marker', part: 'changed' }, ...[marker, choose && '. ', choose].filter(Boolean)) : null,
+    const source = this.#sources.of(cell.id, draft ? draft.value : this.#shown(cell));
+    this.#describe(cell, state, [source, marker, reason, choose, ...base]);
+    const markers = [source ? el('span', { class: 'marker source', part: 'source' }, source) : null,
+      marker ? el('span', { class: 'marker', part: 'changed' }, ...[marker, choose && '. ', choose].filter(Boolean)) : null,
       base.length ? el('span', { class: 'marker', part: 'base-changed' }, ...base) : null].filter(Boolean);
     if (input) {
       // Preserve the focused editor when a page mark or wait changes.

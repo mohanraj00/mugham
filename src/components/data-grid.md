@@ -89,6 +89,7 @@ The application binds the action with the `action` property. The binding has the
 | `rows` | Maps the key of each row that a person can edit to its label. 200 rows maximum. |
 | `columns` | Maps the key of each column that a person can edit to `{ label, type }`. A choice column also has `choices`. 30 columns maximum. |
 | `revisions` | Optional. Maps a row key of `rows` to a map from a column key of `columns` to the revision token of that cell, for example `{ rent: { jan: 'r-7' } }`. A cell can have no token. Give a token only for a value that the page gave or compared ([rule 1](../../catalog/README.md#revision-tokens)). |
+| `sources` | Optional. Maps a row key of `rows` to a map from a column key of `columns` to the source kind of that value, for example `{ rent: { jan: 'scanner' } }`. The cell shows the label of the kind below its value. See [Source kinds](../../catalog/README.md#source-kinds). |
 | `typed` | Optional. A list of column keys of `columns`, each one time. An edit in such a column needs an edit type. See [Typed edits](#typed-edits). |
 | `editor` | The person who edits, as `{ type: 'human', id }`. It is necessary if `typed` has a key. |
 
