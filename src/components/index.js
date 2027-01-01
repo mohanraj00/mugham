@@ -20,7 +20,7 @@ import { sameRichTextValue } from '../render/rich-text.js';
 import { sameTypedData } from '../offline/typed-value.js';
 import { actorErrors, fillErrors } from '../render/validate.js';
 import { openLocator, safeLocator } from '../render/locator.js';
-import { BOUND_CONTEXT, BOUND_VALUES, REBIND } from '../render/bind.js';
+import { BOUND_CONTEXT, BOUND_VALUES, REBIND, resolveBindings } from '../render/bind.js';
 import TEXTS from '../locale/texts.json' with { type: 'json' };
 import { kitMessage, t, valueText } from '../locale.js';
 import { CONTRACTS, registeredTag } from '../render/registry.js';
@@ -1326,9 +1326,10 @@ export class MuCardGrid extends MuElement {
     return el('li', {}, card);
   }
 
-  // Each card keeps its element and its state.
+  // Each card keeps its element and its state. The next update finds the grid by the bindings that it shows now.
   [REBIND](context) {
     this[BOUND_CONTEXT] = context;
+    this[BOUND_VALUES] = resolveBindings(this.fill, CONTRACTS, context).bound;
     for (const card of this.#list?.querySelectorAll('mu-card') ?? []) if (card[BOUND_CONTEXT]) card[REBIND](context);
   }
 
