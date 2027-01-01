@@ -1943,7 +1943,7 @@ export class MuEditableForm extends ActionElement {
     if (!draft || sameFieldValue(value, current)) return this.#adopt(field, { value, data });
     const before = field.next;
     if (sameFieldValue(value, field.baseValue)) {
-      // After a good receipt, the old value of a typed edit is still the value of the fill. The update gives the newer one.
+      // A good receipt can leave an earlier old value, for example after a change of only the edit type. The update gives the newer one.
       if (data.typed && !sameFieldValue(value, field.initial)) {
         field.node[REBASE]?.(value);
         field.initial = value;
