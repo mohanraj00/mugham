@@ -36,3 +36,12 @@ test('a kit folder with no kit stops the run', () => {
   assert.equal(all.code, 2);
   assert.match(all.report.error, /the kit has no catalog folder/);
 });
+
+test('a run of one kind has the same cases as that kind in a run of all kinds', () => {
+  const all = run('--kit', '.').report.cases;
+  for (const kind of KINDS) {
+    const { code, report } = run('--kit', '.', '--kind', kind);
+    assert.equal(code, 0, kind);
+    assert.deepEqual(report.cases, { [kind]: all[kind] });
+  }
+});
