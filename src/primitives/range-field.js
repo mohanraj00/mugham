@@ -1,5 +1,5 @@
 // A native slider and number box for each value. The range field contract sets the step and the limits.
-import { FieldElement } from './fields.js';
+import { BoundFieldElement, FieldElement } from './fields.js';
 import { t } from '../locale.js';
 import { el, readingKey, sheet } from '../render/dom.js';
 import { copyPair, rangeEditProblem, sameValue, stepGrid } from '../render/range.js';
@@ -23,7 +23,7 @@ const RANGE_CSS = sheet(`
   .controls input:disabled { cursor: not-allowed; }
 `);
 
-export class MuRangeField extends FieldElement {
+export class MuRangeField extends BoundFieldElement {
   static component = 'range-field';
   static styles = [...FieldElement.styles, RANGE_CSS];
   static submitOnEnter = false;

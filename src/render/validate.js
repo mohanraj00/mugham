@@ -33,6 +33,10 @@ const shown = (key) => {
   return key;
 };
 const DATE = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
+// A decimal number with an optional exponent, as String() writes a number.
+export const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+// The types of the items of a list that can take a bound value.
+const BOUND_ITEMS = ['text', 'date', 'number'];
 const TIME = /^([01][0-9]|2[0-3]):([0-5][0-9])$/;
 const TIME_ZONE = /^[A-Za-z_][A-Za-z0-9_+-]*(\/[A-Za-z_][A-Za-z0-9_+-]*)+$/;
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
@@ -299,7 +303,20 @@ export function contractDiagnostics(contract, catalog) {
     }
     if (!own(field, 'bind')) continue;
     if (path.split('.').length !== 2) {
-      errors.push(diagnostic(path + '.bind', 'not-allowed-value', 'only a top-level text field can take a bound value'));
+      errors.push(diagnostic(path + '.bind', 'not-allowed-value', 'only a top-level field can take a bound value'));
+      continue;
+    }
+    if (field.type === 'list' && !BOUND_ITEMS.includes(field.items.type)) {
+      errors.push(diagnostic(path + '.bind', 'type-mismatch', `the items of a list with a bound value must be ${BOUND_ITEMS.join(' or ')}`));
+      continue;
+    }
+    // The cells of a data grid have no label of their own. The label of their column names the value.
+    if (own(field.bind, 'label_of')) {
+      if (own(field.bind, 'label')) errors.push(diagnostic(path + '.bind', 'conflicting-fields', 'must have only one of label and label_of'));
+      continue;
+    }
+    if (!own(field.bind, 'label')) {
+      errors.push(diagnostic(path + '.bind', 'missing-required', 'missing key label'));
       continue;
     }
     const name = field.bind.label;
@@ -428,12 +445,17 @@ function fieldHint(field) {
   }
 }
 
+// The errors of a value for a field of a contract, with no check of the source of the value.
+export const fieldErrors = (value, field, path) => valueErrors(value, field, path, {}, 0, new Set([path]));
+
 function valueErrors(value, field, path, catalog, depth, placed) {
   const fail = (code, detail) => [diagnostic(path, code, detail, { hint: fieldHint(field) })];
+  if (field.model_text === false && !placed?.has(path) && !(field.type === 'text' && typeof value !== 'string')) {
+    return [diagnostic(path, 'model-text-not-allowed', BOUND_ONLY)];
+  }
   switch (field.type) {
     case 'text':
       if (typeof value !== 'string') return fail('type-mismatch', 'must be a string');
-      if (field.model_text === false && !placed?.has(path)) return [diagnostic(path, 'model-text-not-allowed', BOUND_ONLY)];
       if (length(value, field.max_length) > field.max_length) return fail('too-long', `more than ${field.max_length} characters`);
       if (length(value, field.max_length) < (field.min_length ?? 0)) return fail('too-short', `fewer than ${field.min_length} characters`);
       if (field.format === 'name') return schemaDiagnostics(value, CONTRACT_SCHEMA.$defs.field_name, CONTRACT_SCHEMA, path);

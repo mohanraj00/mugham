@@ -147,10 +147,15 @@ const MAX_REVISION = 128;
 // An opaque revision token of the page (catalog/README.md, "Revision tokens"). The kit never reads its content.
 export const isRevision = (value) => shortText(value, MAX_REVISION) && value.length > 0;
 
-// True if an edit has the keys of its kind, with or without a revision token.
+// The name of the bound value that an edit changed (catalog/README.md, "Typed edits").
+const BINDING = /^[a-z][a-z0-9]*([_-][a-z0-9]+)*$/;
+const isBinding = (value) => shortText(value, 40) && BINDING.test(value);
+const OPTIONAL_KEYS = Object.freeze(['base_revision', 'binding']);
+
+// True if an edit has the keys of its kind, with or without a revision token and the name of a bound value.
 function editKeys(edit, keys, revisions) {
   const own = Object.keys(edit);
-  const extra = revisions && Object.hasOwn(edit, 'base_revision') ? 1 : 0;
+  const extra = revisions ? OPTIONAL_KEYS.filter((key) => Object.hasOwn(edit, key)).length : 0;
   return own.length === keys.length + extra && keys.every((key) => Object.hasOwn(edit, key));
 }
 
@@ -189,10 +194,10 @@ function sameData(first, second) {
 
 // The one check of the typed edits of a request. The action path uses it for a new request. The queue uses it
 // for a request, for a stored record and before each try. An edit has the six keys of the catalog rules, an
-// optional revision token and no other key. It names one argument of the request, one time, with an edit type, a person as the editor and a
+// optional revision token, an optional name of a bound value and no other key. It names one argument of the request, one time, with an edit type, a person as the editor and a
 // time. Its new value is the value of that argument, and it is not the old value. Give '' or the first error.
 // With typed set to false, as for a version 1 record, a typed value is not a value of an edit. With revisions and
-// cells set to false, as for a version 1 or 2 record, an edit has no revision token and names no cell.
+// cells set to false, as for a version 1 or 2 record, an edit has no revision token, names no bound value and names no cell.
 export function typedEditsError(edits, args, { typed = true, revisions = true, cells = true } = {}) {
   if (!Array.isArray(edits)) return 'edits: must be a list';
   if (edits.length > MAX_EDITS) return `edits: more than ${MAX_EDITS} items`;
@@ -206,6 +211,9 @@ export function typedEditsError(edits, args, { typed = true, revisions = true, c
     if (!isPlain(edit)) return `${at}: must be an object`;
     if (revisions && Object.hasOwn(edit, 'base_revision') && !isRevision(edit.base_revision)) {
       return `${at}.base_revision: must be a text of 1 to ${MAX_REVISION} characters`;
+    }
+    if (revisions && Object.hasOwn(edit, 'binding') && (Object.hasOwn(edit, 'op') || !isBinding(edit.binding))) {
+      return `${at}.binding: must be the name of a bound value of a field or a cell`;
     }
     if (Object.hasOwn(edit, 'op')) {
       const error = groupEditError(edit, at, args, { typed, revisions }, seen, added);
@@ -330,10 +338,10 @@ function editsOf(edits, args, rules) {
   return edits.map(copyEdit);
 }
 
-// A copy of one checked edit, with the keys of its operation in the order of the catalog rules. The token is last.
+// A copy of one checked edit, with the keys of its operation in the order of the catalog rules. The optional keys are last.
 export function copyEdit(edit) {
   const copy = copyEditContent(edit);
-  if (Object.hasOwn(edit, 'base_revision')) copy.base_revision = edit.base_revision;
+  for (const key of OPTIONAL_KEYS) if (Object.hasOwn(edit, key)) copy[key] = edit[key];
   return copy;
 }
 
@@ -437,9 +445,9 @@ function hasTypedValue(args, edits = []) {
   return Object.values(args).some(isTypedValue) || edits.some((edit) => isTypedValue(edit.old_value) || isTypedValue(edit.new_value));
 }
 
-// True if a request or a record has a revision token.
+// True if a request or a record has a revision token or an edit of a bound value.
 function hasRevision({ edits, base_revisions: map }) {
-  return map !== undefined || (Array.isArray(edits) && edits.some((edit) => isPlain(edit) && Object.hasOwn(edit, 'base_revision')));
+  return map !== undefined || (Array.isArray(edits) && edits.some((edit) => isPlain(edit) && OPTIONAL_KEYS.some((key) => Object.hasOwn(edit, key))));
 }
 
 // Makes the record from selected fields. Nothing else from the request goes into the store.

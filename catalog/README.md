@@ -316,7 +316,9 @@ If the binding has a `typed` list, the request has an `edits` list with one edit
 | `time` | The time of the last change of the value or the type, as an ISO 8601 text in UTC, for example `2026-11-15T09:30:00.000Z`. |
 | `base_revision` | Only if the page gave a revision token for the field. The token that the field had when the person started the edit. See "Revision tokens". |
 
-The action path and the offline queue check the edits of a request with one function, `typedEditsError` of `src/offline/queue.js`. An edit has the keys `field`, `type`, `old_value`, `new_value`, `actor` and `time`. It has `base_revision` only with a token, and `row` only for a cell. It has no other key. It names one argument of the request, one time. An edit with `row` is the only edit of its request. Its `field` and `row` are the arguments `column` and `row`, and its `new_value` is the argument `value`. The [data grid](../src/components/data-grid.md#typed-edits) gives the rules of its edits. The action path makes no request with an edit that breaks these rules. The queue refuses such a request, and it does not send a stored record with such an edit ([offline queue contract](../docs/contracts/offline-queue.md)).
+The action path and the offline queue check the edits of a request with one function, `typedEditsError` of `src/offline/queue.js`. An edit has the keys `field`, `type`, `old_value`, `new_value`, `actor` and `time`. It has `base_revision` only with a token, `row` only for a cell, and `binding` only for a bound value. It has no other key. It names one argument of the request, one time. An edit with `row` is the only edit of its request. Its `field` and `row` are the arguments `column` and `row`, and its `new_value` is the argument `value`. The [data grid](../src/components/data-grid.md#typed-edits) gives the rules of its edits. The action path makes no request with an edit that breaks these rules. The queue refuses such a request, and it does not send a stored record with such an edit ([offline queue contract](../docs/contracts/offline-queue.md)).
+
+If the old value is the value of a [bound value](#bind-points), the edit also has the key `binding` with the name of the binding, for example `"binding": "due_date"`. The name has the format `name` with 1 to 40 characters. After a saved edit, the value is a value of the person, so the next edit has no `binding`. An edit of a repeated group never has the key.
 
 A field that did not change has no edit. A disabled field has no edit, because the form does not send its value. A change of the edit type after a request also makes the values new, so the receipt of that request does not show `Done`.
 
@@ -391,6 +393,27 @@ These are the rules:
 7. **The display.** The kind shows in the guardrail part `source`, and in the accessible description of the field or the cell. An empty value shows no kind. A field group has one kind for its list.
 
 The kind is a statement of the page. The kit does not check it, and a request does not contain it. The application decides if a source is permitted for a value.
+
+### Bind points
+
+A page can bind a checked value, and a fill then only names it ([the guide](../docs/guides/adaptive.md#bind-a-checked-value)). These fields of the kit declare `bind`:
+
+| Field | Label of the binding | Typed `data` |
+|---|---|---|
+| `fact.value` | `fact.label` | Not used. The fact shows the text. |
+| `field.value`, `long-text-field.value`, `choice-field.value`, `select-field.value`, `time-field.value`, `date-time-field.value` | `label` of the field | Optional text |
+| `date-field.value` | `label` of the field | Optional date as text |
+| `number-field.value` | `label` of the field | Number, necessary |
+| `toggle-field.value` | `label` of the field | Boolean, necessary |
+| `range-field.value` | `label` of the field | Number or pair of numbers, necessary |
+| `date-range-field.value` | `label` of the field | List of 2 dates, necessary |
+| `multi-choice-field.value` | `label` of the field | List of texts, necessary |
+| `comparison-cell.value`, `comparison-cell.difference`, `comparison.pick`, `comparison.pick_reason` | See [the comparison](#comparison) | Not used |
+| `text-cell.value`, `choice-cell.value` | Label of the column | Optional text |
+| `date-cell.value` | Label of the column | Optional date as text |
+| `number-cell.value` | Label of the column | Number, necessary |
+
+`quantity-field`, `yes-no-field`, `rich-text-field` and `field-group` declare no `bind`. A field in a `field-group` takes no bound value.
 
 ### Typed values
 

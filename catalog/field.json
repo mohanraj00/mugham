@@ -6,6 +6,7 @@
   "ai_content": false,
   "field": true,
   "parts": [
+    {"name": "citation", "description": "Source of the content.", "guardrail": true},
     {"name": "copy", "description": "Button that copies text.", "guardrail": true},
     {"name": "copy-status", "description": "Result of the copy operation.", "guardrail": true},
     {"name": "details", "description": "Control and technical details of a refusal.", "guardrail": true},
@@ -14,14 +15,20 @@
     {"name": "explanation-toggle", "description": "Control that opens and closes a long explanation in a compact field.", "guardrail": true},
     {"name": "input", "description": "Input for the field value.", "guardrail": true},
     {"name": "label", "description": "Label of the field.", "guardrail": true},
+    {"name": "locator", "description": "Location in the source.", "guardrail": true},
     {"name": "next", "description": "Next step after a refusal.", "guardrail": true},
+    {"name": "open", "description": "Button that opens the source.", "guardrail": true},
     {"name": "problem", "description": "Reason that a field value is invalid.", "guardrail": true},
-    {"name": "reason", "description": "Reason for a refusal or an edit error.", "guardrail": true}
+    {"name": "provenance", "description": "Group that shows the author and the source.", "guardrail": true},
+    {"name": "reason", "description": "Reason for a refusal or an edit error.", "guardrail": true},
+    {"name": "source", "description": "Source kind of a bound value, as the page declared it.", "guardrail": true},
+    {"name": "subject", "description": "Subject of a value that the page bound.", "guardrail": true},
+    {"name": "unit", "description": "Unit of a value that the page bound.", "guardrail": true}
   ],
   "data": {
     "name": {"type": "text", "size": "short"},
     "label": {"type": "text", "required": true, "min_length": 1, "size": "summary"},
-    "value": {"type": "text", "size": "long", "editable": true},
+    "value": {"type": "text", "size": "long", "editable": true, "bind": {"label": "label"}},
     "hint": {"type": "text", "size": "summary"},
     "explanation": {"type": "text", "max_length": 600},
     "error": {"type": "text", "size": "summary"},

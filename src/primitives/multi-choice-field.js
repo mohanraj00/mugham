@@ -2,7 +2,7 @@ import { t } from '../locale.js';
 import { el, sheet } from '../render/dom.js';
 import { multiChoiceCountLimit } from '../render/validate.js';
 import { ChoiceList, CHOICE_LIST_CSS } from './choice-list.js';
-import { FieldElement } from './fields.js';
+import { BoundFieldElement, FieldElement } from './fields.js';
 
 const MULTI_CHOICE_CSS = sheet(`
   :host { min-inline-size: 0; overflow-wrap: anywhere; }
@@ -41,7 +41,7 @@ const MULTI_CHOICE_CSS = sheet(`
   }
 `);
 
-export class MuMultiChoiceField extends FieldElement {
+export class MuMultiChoiceField extends BoundFieldElement {
   static component = 'multi-choice-field';
   static styles = [...FieldElement.styles, CHOICE_LIST_CSS, MULTI_CHOICE_CSS];
   static submitOnEnter = false;

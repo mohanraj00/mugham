@@ -417,13 +417,13 @@ function editsOf(edits, binding, values) {
     if (Object.hasOwn(edit, 'row')) {
       // The edit of a grid cell. The grid binds its one value as typed, and the shared check compares the cell with the request.
       if (!binding.typed.includes('value') || Object.hasOwn(edit, 'new_value') || Object.hasOwn(edit, 'actor')) return null;
-      const { base_revision: token, field, row, type, old_value: old, time, ...rest } = edit;
+      const { base_revision: token, binding: name, field, row, type, old_value: old, time, ...rest } = edit;
       if (Object.keys(rest).length) return null;
       result.push(Object.freeze({ field, row, type, old_value: old, new_value: values.value, actor: binding.editor, time,
-        ...(Object.hasOwn(edit, 'base_revision') ? { base_revision: token } : {}) }));
+        ...(Object.hasOwn(edit, 'base_revision') ? { base_revision: token } : {}), ...(Object.hasOwn(edit, 'binding') ? { binding: name } : {}) }));
       continue;
     }
-    if (!Object.keys(edit).every((key) => ['field', 'type', 'old_value', 'time', 'base_revision'].includes(key))) return null;
+    if (!Object.keys(edit).every((key) => ['field', 'type', 'old_value', 'time', 'base_revision', 'binding'].includes(key))) return null;
     const { field, type, old_value: old, time } = edit;
     if (!binding.typed.includes(field) || !Object.hasOwn(values, field)) return null;
     const next = values[field];
@@ -437,7 +437,7 @@ function editsOf(edits, binding, values) {
       if (richTextValueErrors(old, RICH_TEXT_SCHEMES).length || next?.component !== 'rich-text' || sameRichTextValue(old, next)) return null;
     } else if (!scalar(old) && !isTypedValue(old)) return null;
     result.push(Object.freeze({ field, type, old_value: copyValue(old), new_value: next, actor: binding.editor, time,
-      ...(Object.hasOwn(edit, 'base_revision') ? { base_revision: edit.base_revision } : {}) }));
+      ...(Object.hasOwn(edit, 'base_revision') ? { base_revision: edit.base_revision } : {}), ...(Object.hasOwn(edit, 'binding') ? { binding: edit.binding } : {}) }));
   }
   // The queue and the action path use one check of the full edits: the keys, the edit type, the editor, the
   // time, one edit for each field, and a new value that is the value of the request.

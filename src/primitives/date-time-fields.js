@@ -1,7 +1,7 @@
 import { t } from '../locale.js';
 import { el, sheet } from '../render/dom.js';
 import { dateRangeProblem, isLocalDateTime, timeProblem } from '../render/validate.js';
-import { FieldElement } from './fields.js';
+import { BoundFieldElement, FieldElement } from './fields.js';
 
 const DATE_TIME_CSS = sheet(`
   input:is([type="date"], [type="time"], [type="datetime-local"]) {
@@ -27,7 +27,7 @@ function nativeInput(field, id, type, value, data) {
   return input;
 }
 
-class NativeDateTimeField extends FieldElement {
+class NativeDateTimeField extends BoundFieldElement {
   static styles = STYLES;
   static submitOnEnter = false;
 
@@ -45,7 +45,7 @@ class NativeDateTimeField extends FieldElement {
   }
 }
 
-export class MuDateRangeField extends FieldElement {
+export class MuDateRangeField extends BoundFieldElement {
   static component = 'date-range-field';
   static styles = STYLES;
   static submitOnEnter = false;

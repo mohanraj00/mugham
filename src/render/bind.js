@@ -4,9 +4,9 @@
 // The functions never change their arguments.
 import CONTRACT_SCHEMA from '../../catalog/schema/contract.schema.json' with { type: 'json' };
 import { citationErrors } from './locator.js';
-import { diagnostic, textHint } from './diagnostics.js';
+import { diagnostic, errorTexts, textHint } from './diagnostics.js';
 import { isSourceKind } from '../source-kinds.js';
-import { BOUND_ONLY, MAX_DEPTH, append, fillDiagnostics, schemaErrors, targets } from './validate.js';
+import { BOUND_ONLY, MAX_DEPTH, NUMBER, append, dateRangeProblem, fieldErrors, fillDiagnostics, isLocalDateTime, schemaErrors, targets, timeProblem } from './validate.js';
 
 // The context { values, bound } of an element with bound values. The kit sets it before the fill, and a fill cannot
 // set it. The element checks each fill against it, also a later one.
@@ -25,7 +25,7 @@ const MEANING = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const MAX_NAME = 40;
 // The rule of a text field with the format name.
 const NAME_FORMAT = CONTRACT_SCHEMA.$defs.field_name;
-const KEYS = new Set(['value', 'label', 'unit', 'subject', 'citation', 'meaning', 'source']);
+const KEYS = new Set(['value', 'data', 'label', 'unit', 'subject', 'citation', 'meaning', 'source']);
 // The limits of the text keys of a binding: [necessary, maximum number of characters].
 const TEXTS = { value: [true, 200], label: [true, 80], unit: [false, 16], subject: [false, 80] };
 
@@ -47,6 +47,35 @@ const limitProblem = (text, { min_length = 0, max_length = Infinity }) => {
 };
 const either = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list[list.length - 1]}` : list[0]);
 
+// The display text of a list has this text between its items.
+const SEPARATOR = ', ';
+const MAX_ITEMS = 500;
+
+// True if the display text of a binding gives its typed value again (catalog/schema/README.md, "Typed bound values").
+function readsAs(text, data) {
+  if (typeof data === 'string') return text === data;
+  if (typeof data === 'number') return NUMBER.test(text) && Number(text) === data;
+  if (typeof data === 'boolean') return text === String(data);
+  if (!Array.isArray(data) || data.length > MAX_ITEMS) return false;
+  const items = text.split(SEPARATOR);
+  const scalar = data.every((item) => typeof item === 'string') || (data.length === 2 && data.every(Number.isFinite));
+  return scalar && items.length === data.length && data.every((item, index) => readsAs(items[index], item));
+}
+
+// The value that a field of a contract gets from a binding: the display text for a text field, else the typed value.
+export const boundValue = (binding, field) => (['text', 'enum'].includes(field.type) || !own(binding, 'data')
+  ? (['text', 'enum', 'date'].includes(field.type) ? binding.value : undefined) : binding.data);
+
+// What a control of the kit can keep. A value that the control changes or refuses would not be the value of the page.
+const CONTROL_RULES = {
+  'field.value': (value) => (/[\r\n]/.test(value) ? 'must have no line break' : ''),
+  'text-cell.value': (value) => (/[\r\n]/.test(value) ? 'must have no line break' : ''),
+  'long-text-field.value': (value) => (value.includes('\r') ? 'must have no carriage return' : ''),
+  'time-field.value': (value) => timeProblem(value, {}) ?? '',
+  'date-time-field.value': (value) => (isLocalDateTime(value) ? '' : 'must be a date and time as YYYY-MM-DDTHH:MM'),
+  'date-range-field.value': (value) => (dateRangeProblem(value, {}) ? 'the end date is before the start date' : ''),
+};
+
 // A value of a field that names a binding: an object with the key bind.
 export const isBindValue = (value) => isObject(value) && own(value, 'bind');
 
@@ -63,6 +92,9 @@ export function bindingErrors(binding, path) {
     if (typeof text !== 'string' || text.trim() === '' || count(text) > limit) {
       errors.push(`${path}.${key}: must be text of 1 to ${limit} characters`);
     }
+  }
+  if (own(binding, 'data') && !(typeof binding.value === 'string' && readsAs(binding.value, binding.data))) {
+    errors.push(`${path}.data: must be the typed value that the text in value gives`);
   }
   if (!own(binding, 'meaning')) errors.push(`${path}.meaning: a required field is missing`);
   else if (!isName(binding.meaning, MEANING)) errors.push(`${path}.meaning: must be a lowercase name of 1 to ${MAX_NAME} characters`);
@@ -90,7 +122,8 @@ export function valuesOf(values, label) {
     if (!isName(name, BINDING_NAME)) errors.push(`${path}: the name must be a lowercase name of 1 to ${MAX_NAME} characters`);
     const found = bindingErrors(binding, path);
     errors.push(...found);
-    if (!found.length) result[name] = Object.freeze({ ...binding, ...(own(binding, 'citation') ? { citation: Object.freeze(binding.citation) } : {}) });
+    if (!found.length) result[name] = Object.freeze({ ...binding, ...(own(binding, 'citation') ? { citation: Object.freeze(binding.citation) } : {}),
+      ...(Array.isArray(binding.data) ? { data: Object.freeze(binding.data) } : {}) });
   }
   if (errors.length) throw new TypeError(`${label}: ${errors.join('; ')}`);
   return Object.freeze(result);
@@ -154,7 +187,7 @@ function fitErrors({ values, bound }, catalog) {
     for (const [key, field] of Object.entries(contract.data)) {
       const meanings = field.bind ? meaningsOf(bound, name, key, field) : null;
       if (!meanings) continue;
-      const pairs = [['value', key], ['label', field.bind.label]];
+      const pairs = [...(field.type === 'text' ? [['value', key]] : []), ...(field.bind.label ? [['label', field.bind.label]] : [])];
       for (const [id, binding] of Object.entries(values)) {
         if (!meanings.includes(binding.meaning)) continue;
         for (const [part, target] of pairs) {
@@ -165,6 +198,10 @@ function fitErrors({ values, bound }, catalog) {
             errors.push(`values.${id}.${part}: must fit ${name}.${target}. Give lowercase words with _ between them, at most ${NAME_FORMAT.maxLength} characters.`);
           }
         }
+        const typed = boundValue(binding, field);
+        const problem = field.type !== 'text' && typed === undefined ? `data.${key}: give the typed value of the type ${field.type}`
+          : (field.type === 'text' ? [] : errorTexts(fieldErrors(typed, field, `data.${key}`)))[0] ?? CONTROL_RULES[`${name}.${key}`]?.(typed);
+        if (problem) errors.push(`values.${id}.${field.type === 'text' || !own(binding, 'data') && typed !== undefined ? 'value' : 'data'}: must fit ${name}.${key}: ${problem}`);
       }
     }
   }
@@ -202,46 +239,55 @@ export function resolveBindings(fill, catalog, { values = {}, bound = {} } = {},
   const placed = new Map();
   const add = (...args) => append(errors, [diagnostic(...args)]);
 
-  const walkValue = (value, field, at, depth) => {
+  // scope gives what a fill takes from the fills around it: the columns of a grid, the label of the column of a cell, and
+  // group for a field in a repeated group.
+  const walkValue = (value, field, at, depth, scope) => {
     if (field?.type === 'component') {
       const name = isObject(value) ? value.component : undefined;
       if (typeof name !== 'string' || !own(catalog, name)) return value;
-      return (field.field ? catalog[name].field === true : targets(field).includes(name)) ? walkFill(value, at, depth + 1) : value;
+      return (field.field ? catalog[name].field === true : targets(field).includes(name)) ? walkFill(value, at, depth + 1, scope) : value;
     }
     if (field?.type === 'list' && Array.isArray(value) && value.length <= field.max_items) {
-      return value.map((each, index) => walkValue(each, field.items, `${at}[${index}]`, depth));
+      return value.map((each, index) => walkValue(each, field.items, `${at}[${index}]`, depth, scope.columns ? { ...scope, label: scope.columns[index]?.data?.label } : scope));
     }
-    if (field?.type === 'record' && isObject(value)) return walkData(value, field.fields, at + '.', depth);
+    if (field?.type === 'record' && isObject(value)) return walkData(value, field.fields, at + '.', depth, scope);
     return value;
   };
 
-  const walkData = (data, fields, prefix, depth) => {
+  const walkData = (data, fields, prefix, depth, scope) => {
     const copy = { ...data };
     for (const [key, field] of Object.entries(fields)) {
-      if (own(copy, key)) copy[key] = walkValue(copy[key], field, prefix + key, depth);
+      if (own(copy, key)) copy[key] = walkValue(copy[key], field, prefix + key, depth, scope);
     }
     return copy;
   };
 
-  const walkFill = (item, at, depth) => {
+  const walkFill = (item, at, depth, scope = {}) => {
     if (depth > MAX_DEPTH || !isObject(item) || !isObject(item.data) || typeof item.component !== 'string'
       || !own(catalog, item.component)) return item;
     const contract = catalog[item.component];
     const prefix = at ? at + '.' : '';
-    const data = walkData(item.data, contract.data, prefix + 'data.', depth);
+    const inner = item.component === 'data-grid' ? { columns: Array.isArray(item.data.columns) ? item.data.columns : [] }
+      : item.component === 'field-group' ? { group: true } : item.component === 'data-grid-row' ? scope : { group: scope.group };
+    const data = walkData(item.data, contract.data, prefix + 'data.', depth, inner);
     for (const [key, field] of Object.entries(contract.data)) {
-      if (field.type !== 'text' || !own(data, key)) continue;
+      if (!(field.type === 'text' || field.bind) || !own(data, key)) continue;
       const fieldPath = `${prefix}data.${key}`;
       const value = data[key];
       const meanings = meaningsOf(bound, item.component, key, field);
       if (!isBindValue(value)) {
-        if (typeof value === 'string' && isBoundOnly(bound, item.component, key, field)) {
+        if ((field.type !== 'text' || typeof value === 'string') && isBoundOnly(bound, item.component, key, field)) {
           add(fieldPath, 'model-text-not-allowed', BOUND_ONLY, { hint: bindingHint(values, meanings) });
         }
         continue;
       }
       if (!field.bind) {
         add(fieldPath, 'type-mismatch', 'this field does not take a bound value', { hint: 'Give text.' });
+        continue;
+      }
+      // A repeated group shows its fields with no place for the subject and the source of a binding.
+      if (scope.group) {
+        add(fieldPath, 'type-mismatch', 'a field of a repeated group does not take a bound value', { hint: 'Do not use a bound value here.' });
         continue;
       }
       const extra = Object.keys(value).filter((name) => name !== 'bind');
@@ -262,12 +308,21 @@ export function resolveBindings(fill, catalog, { values = {}, bound = {} } = {},
         add(fieldPath, 'meaning-mismatch', `the field accepts ${either(meanings)} here, not ${binding.meaning}`,
           { hint: bindingHint(values, meanings) });
       }
+      if (field.bind.label_of) {
+        // The label of the column is the label of the value, so it must be the label of the binding.
+        if (scope.label !== binding.label) {
+          add(fieldPath, 'label-mismatch', `the label of the column must be the label of the binding ${name}`, { hint: `Put the bound value in a column with the label ${JSON.stringify(binding.label)}.` });
+        }
+        data[key] = boundValue(binding, field);
+        placed.set(fieldPath.slice(path ? path.length + 1 : 0), binding);
+        continue;
+      }
       const label = field.bind.label;
       if (own(data, label) && data[label] !== binding.label) {
         add(`${prefix}data.${label}`, 'label-mismatch', `must be the label of the binding ${name}, or absent`,
           { hint: 'Remove the label. The kit shows the label of the bound value.' });
       }
-      data[key] = binding.value;
+      data[key] = boundValue(binding, field);
       data[label] = binding.label;
       placed.set(fieldPath.slice(path ? path.length + 1 : 0), binding);
     }

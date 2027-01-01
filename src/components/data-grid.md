@@ -148,6 +148,7 @@ The edit has the keys of the [typed edits](../../catalog/README.md#typed-edits),
 - `old_value` is the value that the cell had when the person started the edit. If that value came from a request that the service then refused, it is the value before that request.
 - After an update, `Keep my choice` keeps the type, and the new base value becomes `old_value`.
 - If the page gave a revision token for the cell, the edit has it in `base_revision`, and the request has no `base_revisions`.
+- If the old value is a [bound value](../../docs/contracts/tree.md#a-bound-value-in-a-form-or-a-grid), the edit has the name of the binding in `binding`.
 - A retry sends the same edit. After a cancel or a refusal, the editor opens with the type of the last edit.
 
 ### Pending actions

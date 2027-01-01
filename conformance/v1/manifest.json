@@ -1,10 +1,10 @@
 {
   "files": {
     "arrange/arranges.json": "df726caba640924da1111becd7cf16877b4b722f11cfcd62eeeca791707a2872",
-    "arrange/bound-values.json": "f973f10669c21de8ff01990e550413f0e5621386d476bef95deee37c9d88cd7a",
-    "catalog/contracts.json": "b8d57a29e770e2e5cebc81bbc3da77b12958dcc490d254bfa90fef8beaae0096",
+    "arrange/bound-values.json": "a860c2c703d0156ceae9eb95a3383ed8d608e25a6313d12d19ce24aee8373021",
+    "catalog/contracts.json": "07975cb126635c35335ad75e8d12ef9b2c19ac56c1b2ed86b8a9da1df41aadf9",
     "catalog/fills.json": "54279f24713b1d2f8d290007b4dbff4aec8994709031a4b85f1f235e18290aad",
-    "catalog/resolved.json": "d2de5519b27aa2fbd1689e16a10e9f19ad0cde3bd953a5af5e1d1a8e0833eec2",
+    "catalog/resolved.json": "91801c84ff260ae3a168b04321b9ff659d7ed45eda4345e19123c489e1577ba0",
     "catalog/short.json": "cbbced0d167875f0b58cabd6716754f5501dc27f855c1734de4db5570907df15",
     "compose/composes.json": "a27c6ea72c6f3deb8dce8110624ddabcb2ce0f8f55ce1acb485fcdbb1e1e7c24",
     "envelope/envelopes.json": "39d9fe5c8c0b7dfe3ff2940b720cbdbbe8cedad043ca20ae9bf1630b1aa8c4b9",
@@ -13,13 +13,13 @@
     "queue/records.json": "c0665bcc297b4caaa3cf940bf797b60c26c3f048e4ca9bd0922686a8341e5d3a",
     "surface/error-codes.json": "8d59520a3e28c0cfab4fc6d240edc6fd24e762bab40bddfd922c6684b1a9769b",
     "surface/exports.json": "676da8c8c10635fa5a49679628580c2862cab45a4f7e22d22bd4e5da731e2380",
-    "surface/parts.json": "5b1a7a68fd4443faf9164b942992cb63a771f4db4bf6f7760979b8a08b626af0",
+    "surface/parts.json": "4e58a98e385c9a63be3511e086b3f5a3cfbe8593e7363f273668ba457cff5a87",
     "surface/refusal.json": "13e1608b5c0c440ba3ee5f93afb73a4d91cd87d9f23f41d764969591617d3bf8",
     "surface/texts.json": "a713df930af89ab094067b4b1df5ed08fed7abec230fd0ac23a5c55dc7349f48",
     "surface/tokens.json": "b38068a2edcbf2a8bdf46e811b63dda510763190e9a216a2a7c0f07a7ace28c7",
     "view/operations.json": "8ebbd11a9d3debda15758758197852083e8b3c1b68256ca2a8dd6225c0b30afb"
   },
   "format": 1,
-  "kit": "1.5.0",
+  "kit": "1.6.0",
   "set": 1
 }

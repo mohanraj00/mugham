@@ -103,6 +103,8 @@ Each case has a `name` and a `since` key. `since` is the release that added the 
 - A security fix can change the expected result of a case. The case then gets a `changed` key with the release, and the changelog lists it.
 - `resolved.json` has no cases. It holds the full form of each contract of the kit catalog of the release that the manifest names.
 
+In `arrange/bound-values.json`, a case with the key `page` takes its `catalog` and its `surface` from that page in `pages`, and each other case takes them from the file.
+
 The runner makes one request for each case. The `kind` of the request tells what the validator must do.
 
 | Kind | File | Keys of the request | Keys of the answer |

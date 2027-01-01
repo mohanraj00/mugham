@@ -149,8 +149,9 @@ def load_cases(folder, manifest, kit=None):
     for name in ('arrange/arranges.json', 'arrange/bound-values.json'):
         arranges = read_json(folder / name)
         for index, item in enumerate(arranges['cases']):
+            page = arranges['pages'][item['page']] if 'page' in item else arranges
             add('arrange', name, index, item,
-                {'catalog': arranges['catalog'], 'surface': arranges['surface'], 'arrange': item['arrange']},
+                {'catalog': page['catalog'], 'surface': page['surface'], 'arrange': item['arrange']},
                 {'errors': item['errors']})
     composes = read_json(folder / 'compose/composes.json')
     for index, item in enumerate(composes['cases']):
