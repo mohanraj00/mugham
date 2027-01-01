@@ -2,7 +2,7 @@
 import { MuElement } from '../primitives/base.js';
 import { beginFieldObservation, beginUIObservation } from '../observation.js';
 import { isLocalRefusal } from '../field-refusals.js';
-import { COMPACT, DRAFT, FieldElement } from '../primitives/fields.js';
+import { COMPACT, DRAFT, FieldElement, REBASE } from '../primitives/fields.js';
 import { APPROVAL_MARK_CSS, approvalMark, badgeLabel } from '../primitives/badge.js';
 import { ReadMoreElement, READ_MORE_CSS } from '../primitives/read-more.js';
 import { define as definePrimitives, FIELDS } from '../primitives/index.js';
@@ -1550,6 +1550,8 @@ export class MuEditableForm extends ActionElement {
   #fields = [];
   #sent = null;
   #sentValues = null;
+  // The edit types of the request, to find a type that the person changed while the request was pending.
+  #sentTypes = null;
   #fieldAnnouncement = null;
   #error = null;
   #controls = null;
@@ -1812,6 +1814,8 @@ export class MuEditableForm extends ActionElement {
         if (current) field.refusal = this.action.refusalOf(field.data.name);
       } else {
         field.baseValue = acknowledged;
+        // The same value with a new edit type is still an edit, and the next request sends it.
+        if (!current || JSON.stringify(field.node.editState ?? field.node.editType) === this.#sentTypes.get(field)) this.#acknowledge(field, acknowledged);
         if (current) {
           field.start = null;
           field.pageState = 'base';
@@ -1830,6 +1834,16 @@ export class MuEditableForm extends ActionElement {
 
   canceled() {
     this.#sentValues = null;
+  }
+
+  // The value of a good receipt is the old value of the next typed edit. A group with a new item that the binding does not
+  // list keeps its earlier value, because no edit can change an item that the application does not bind.
+  #acknowledge(field, value) {
+    if (!field.data.typed) return;
+    const bound = this.action.groups?.[field.data.name]?.items;
+    if (bound && !value.items.every(({ id }) => bound.includes(id))) return;
+    field.initial = value;
+    field.node[REBASE]?.(value);
   }
 
   // A proposed answer to the question: { value, actor }, or null. Only page code gives it. The element shows it in its own
@@ -2074,6 +2088,7 @@ export class MuEditableForm extends ActionElement {
     this.send(values, () => {
       this.#sent = snapshot;
       this.#sentValues = values;
+      this.#sentTypes = new Map(this.#fields.map((field) => [field, JSON.stringify(field.node.editState ?? field.node.editType)]));
       for (const field of sent) {
         field.refusal = null;
         field.reason = '';

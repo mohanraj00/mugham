@@ -26,6 +26,8 @@ const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 export const COMPACT = Symbol('compact field');
 // Shows the value of data as an edit of the person. The value of the fill stays the old value of the edit.
 export const DRAFT = Symbol('draft of a field');
+// Gives a field a new old value and keeps what the person typed.
+export const REBASE = Symbol('old value of a field');
 // The form supplies the closed state description in addition to the field's own reason and help.
 export const FIELD_STATE_DESCRIPTION = Symbol('field state description');
 // In a compact field, an explanation with more characters than this starts closed.
@@ -378,6 +380,20 @@ export class FieldElement extends MuElement {
     this.#initial = initial;
     this.rendered();
     this.changedValue();
+  }
+
+  // typed tells if a change of the value asks for an edit type. A change that stays keeps its edit type.
+  [REBASE](value, typed = Boolean(this.#group)) {
+    this.#initial = value;
+    if (!typed) {
+      this.#group?.remove();
+      this.#group = null;
+    } else if (!this.#group) {
+      fieldCount += 1;
+      this.#group = this.#typeGroup('mu-field-' + fieldCount);
+      this.shadowRoot.querySelector('.box').append(this.#group);
+    }
+    this.#sync();
   }
 
   render(data) {
