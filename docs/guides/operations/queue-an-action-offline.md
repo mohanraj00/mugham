@@ -8,7 +8,7 @@ Keep each action on the device while the device is offline. Show it as pending, 
 
 ## API call
 
-- `openQueue({ send, principal, name, store, timeout, maxAge, retention })` from `src/offline/queue.js` opens the queue. `send(request, { signal, principal, queued })` is your transport. `queued` is the time when the action came into the queue. With `maxAge`, the queue does not send an action that is older than that number of milliseconds. With `retention`, the queue removes each record that is older than that number of milliseconds, also a record of a different person on a shared device. `principal` names the person whose credentials `send` uses. The default store is IndexedDB.
+- `openQueue({ send, principal, name, store, timeout, maxAge, retention })` from `src/offline/queue.js` opens the queue. `send(request, { signal, principal, queued })` is your transport. `queued` is the time when the action came into the queue. With `maxAge`, the queue does not send an action that is older than that number of milliseconds. This limit does not apply to an action for which `send` returned an unknown outcome, so `send` must check `queued` itself. With `retention`, the queue removes each record that is older than that number of milliseconds, also a record of a different person on a shared device. `principal` names the person whose credentials `send` uses. The default store is IndexedDB.
 - `queueActions(root, queue)` from `src/kit.js` sends each action below `root` through the queue, online and offline.
 - `queueFill(label, entries)` from `src/offline/queue.js` makes a fill of `mu-action-queue` from `queue.entries`.
 

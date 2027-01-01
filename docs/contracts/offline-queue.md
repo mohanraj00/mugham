@@ -73,7 +73,7 @@ To know which result the person saw, bind its id and its revision as arguments o
 
 **A stopped action.** The queue sends the action no more and continues with the next action:
 
-- If the page shows the element of the action, the element shows `Stopped: <reason>`, and the record leaves the queue. The action can start again only after a confirm step, also if its binding has none. An edit of a form does not remove this confirm step. A `data-grid` has no confirm step: the cell keeps its changed value as not done, and the person must save it again. The new action has a new key.
+- If the page shows the element of the action, the element shows `Stopped: <reason>`, and the record leaves the queue. The action can start again only after a confirm step, also if its binding has none. An edit of a form does not remove this confirm step. A new binding with the same `tool` does not remove it, and a thread and a step list keep it when they make a new element at the same place. A binding with a different `tool`, or `null`, removes it. If the page makes a new element itself, it must give the binding a `confirm`. A `data-grid` has no confirm step: the cell keeps its changed value as not done, and the person must save it again. The new action has a new key.
 - If the page has no element for the action, the action stays in the queue as `stopped` until a person dismisses it. The queue offers no retry. The person opens the result again and starts a new action there.
 - The promise of `perform` gives a receipt with `ok: false`, `stopped: true` and the reason as its message. The queue made this receipt. It is not an answer of the service.
 
@@ -162,7 +162,7 @@ The service worker does not keep an action and does not send one. It keeps only 
 
 ## The age limit
 
-An action can stay in the store for a long time, for example on a device that a person does not use for a month. With the option `maxAge`, the queue does not send an action that is older than the limit.
+An action can stay in the store for a long time, for example on a device that a person does not use for a month. With the option `maxAge`, the queue does not send an action that is older than the limit. An `unresolved` action has no age limit in the queue, so the send function must apply it. See "A result that changed".
 
 - The age of an action is the time on the device clock since the action came into the queue. An action is too old when its age is more than `maxAge`.
 - The queue checks the age when it loads, at each flush and before each try. It also does this check while the device is offline.

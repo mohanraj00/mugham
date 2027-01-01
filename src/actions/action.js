@@ -614,6 +614,7 @@ export class ActionState {
     }
     const errors = bindingErrors(binding);
     if (errors.length) return errors;
+    const stop = this.#stopped && this.#binding?.tool === binding.tool ? this.#stopReason : null;
     this.#binding = Object.freeze({ tool: binding.tool, label: binding.label ?? '', title: binding.title ?? '',
       description: binding.description ?? '', icon: binding.icon, display: binding.display,
       arguments: copyArgs(binding.arguments ?? {}),
@@ -634,7 +635,19 @@ export class ActionState {
       editor: binding.editor ? Object.freeze({ type: binding.editor.type, id: binding.editor.id }) : null,
       confirm: binding.confirm ? Object.freeze({ message: binding.confirm.message, label: binding.confirm.label }) : null });
     this.renew();
+    // A new binding of the same tool is not a confirmation, for example with the next revision of the result.
+    if (stop !== null) this.#stop(stop);
     return [];
+  }
+
+  #stop(reason) {
+    this.#stopped = true;
+    this.#stopReason = reason;
+  }
+
+  // A new element at the place of an old one takes the stop of the old action, if the tool is the same.
+  keepStop(from) {
+    if (from?.stopped && this.#binding && this.#binding.tool === from.#binding?.tool) this.#stop(from.#stopReason);
   }
 
   // Forget the request and the receipt, and keep the binding.

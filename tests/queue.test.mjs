@@ -2216,6 +2216,47 @@ test('the element of a stopped action asks for a confirmation before a new key (
   queue.close();
 });
 
+test('a new binding of the same tool keeps the confirm step of a stopped action (#354)', async () => {
+  const queue = await device({ answer: library({ revision: 4 }).answer }).open();
+  const plan = (revision) => ({ tool: 'plan.send', arguments: { plan: 'P-7', revision }, label: 'Send to the club' });
+  const stopped = async () => {
+    const action = new ActionState();
+    action.bind(plan(3));
+    action.receipt(await queue.perform(action.start()));
+    assert.equal(action.stopped, true);
+    return action;
+  };
+  const action = await stopped();
+  const { message } = action.confirm;
+  assert.match(message, /The fee schedule changed on 2 May\./);
+  // A binding that is not valid changes nothing.
+  assert.notDeepEqual(action.bind({ tool: 4 }), []);
+  assert.deepEqual(action.bind(plan(4)), []);
+  assert.deepEqual([action.state, action.start(), action.confirm.message], ['default', null, message]);
+  // A new element at the same place.
+  const next = new ActionState();
+  next.keepStop(action);
+  assert.equal(next.stopped, false);
+  next.bind(plan(4));
+  next.keepStop(undefined);
+  next.keepStop(action);
+  assert.deepEqual([next.start(), next.confirm.message], [null, message]);
+  assert.equal(next.start({}, true).arguments.revision, 4);
+  assert.equal(next.stopped, false);
+  // A different tool is a different action, and no binding is no action.
+  const other = new ActionState();
+  other.bind({ tool: 'plan.print', label: 'Print' });
+  other.keepStop(action);
+  assert.equal(other.stopped, false);
+  action.bind({ tool: 'plan.print', label: 'Print' });
+  assert.equal(action.confirm, null);
+  const cleared = await stopped();
+  cleared.bind(null);
+  cleared.bind(plan(4));
+  assert.equal(cleared.confirm, null);
+  queue.close();
+});
+
 test('an unresolved element offers a retry with the same key and no cancel (#354)', () => {
   const action = new ActionState();
   action.bind({ tool: 'plan.send', label: 'Send to the club' });
