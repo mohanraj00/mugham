@@ -11,12 +11,14 @@ import { isRevision } from '../offline/queue.js';
 import { beginFieldObservation, beginUIObservation } from '../observation.js';
 import { isLocalRefusal } from '../field-refusals.js';
 import { authorLine, between, el, readingKey, setText, sheet, showsText } from '../render/dom.js';
+import { REBIND } from '../render/bind.js';
+import { BOUND_CSS, BoundCellView, bindingAt, rebindValues, shownData } from '../render/bound-view.js';
 import { CONTRACTS } from '../render/registry.js';
 import { PLACE_ERRORS } from '../render/source.js';
 import { SourceView } from '../render/source-view.js';
 import { GROUP_VIEW_CSS, groupSelect, sourceViewRows } from '../render/group-view.js';
 import { checkFollowUp, followUpButton, markFollowUp, pressFollowUp, refText } from '../render/follow-up-view.js';
-import { isDate } from '../render/validate.js';
+import { isDate, NUMBER } from '../render/validate.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { REFERENCE_CSS, showReference } from './receipt.js';
 import { PERSON, sendAction, sessionClearing } from '../session.js';
@@ -28,7 +30,6 @@ import { isSourceKind, ValueSources } from '../source-kinds.js';
 
 // The key of the follow-up column. A symbol is never equal to the key of a column of a fill.
 const FOLLOW_UP = Symbol('follow-up');
-const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 // The maximum number of code points of a text value. It is the limit of catalog/text-cell.json.
 const MAX_TEXT = 500;
 // The maximum number of UTF-16 units that a person can type in an editor.
@@ -147,7 +148,7 @@ function parse(column, raw) {
 
 export class MuDataGrid extends MuElement {
   static component = 'data-grid';
-  static styles = [REFERENCE_CSS, CHOICES_CSS, sheet(`
+  static styles = [REFERENCE_CSS, CHOICES_CSS, BOUND_CSS, sheet(`
     :host { display: block; min-width: 0; }
     .grid { color: var(--mu-color-text); font: var(--mu-type-body); display: flex; flex-direction: column; gap: var(--mu-space-2); }
     /* The frame fits the columns. A wide grid scrolls in the frame. */
@@ -181,7 +182,10 @@ export class MuDataGrid extends MuElement {
     td:focus-visible, .editor:focus-visible { outline-offset: -2px; }
     .marker { display: block; font: var(--mu-type-caption); font-weight: var(--mu-type-weight-strong); }
     .field-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .marker.source { font-weight: inherit; color: var(--mu-color-text-muted); }
+    .marker.bound { display: flex; }
+    td.number .marker.bound { justify-content: flex-end; }
+    .marker.bound[hidden] { display: none; }
+    .marker.source, .marker.bound { font-weight: inherit; color: var(--mu-color-text-muted); }
     td[data-state="error"] .marker, .status.error { color: var(--mu-color-danger); }
     .editor {
       font: inherit; color: var(--mu-color-text); background: var(--mu-color-surface); width: 100%; min-width: 4rem;
@@ -249,6 +253,8 @@ export class MuDataGrid extends MuElement {
   #held = new Map();
   #order = new UpdateOrder();
   #sources = new ValueSources();
+  // The view of each cell with a bound value, by cell id.
+  #bound = new Map();
   #choices = new Map();
   #choicesHost = null;
   #announcement = null;
@@ -320,6 +326,7 @@ export class MuDataGrid extends MuElement {
   }
 
   #forget() {
+    this.#bound.clear();
     this.#changes.clear();
     this.#confirmed.clear();
     this.#marks.clear();
@@ -425,6 +432,7 @@ export class MuDataGrid extends MuElement {
     const latest = this.#changes.get(change.id) === change;
     if (ok) {
       this.#confirmed.set(change.id, change.value);
+      this.#find(change.row, change.column)?.bound?.base(change.value);
       this.#sources.fill(change.id, change.value);
       if (latest) {
         this.#changes.delete(change.id);
@@ -575,6 +583,7 @@ export class MuDataGrid extends MuElement {
     const json = JSON.stringify(data);
     const fresh = json !== this.#seen;
     if (fresh) {
+      this.#bound.clear();
       this.#confirmed.clear();
       this.#marks.clear();
       this.#baseChanges.clear();
@@ -646,7 +655,7 @@ export class MuDataGrid extends MuElement {
     const component = followUp ? refText(data.label) : '';
     if (followUp) this.#columns.push({ key: FOLLOW_UP, label: followUp.label, type: 'follow-up', locked: true, choices: [], followUp: true });
     const body = el('tbody');
-    this.#rows = data.rows.map(({ data: item }) => {
+    this.#rows = data.rows.map(({ data: item }, at) => {
       const row = { key: item.key, label: item.label, cells: [] };
       const line = el('tr', {}, el('th', { scope: 'row' }, item.label));
       for (const [index, column] of this.#columns.entries()) {
@@ -666,6 +675,10 @@ export class MuDataGrid extends MuElement {
         const editable = bound && Object.hasOwn(policy.rows, row.key) && !column.locked && source.read_only !== true;
         const td = el('td', { class: column.type, part: 'cell', tabindex: '-1', 'aria-readonly': editable ? 'false' : 'true' });
         const cell = { id: JSON.stringify([row.key, column.key]), row, column, td, editable, value: source.value ?? '', given: source.value };
+        cell.path = `data.rows[${at}].data.cells[${index}].data.value`;
+        const found = bindingAt(this, cell.path);
+        cell.bound = this.#bound.get(cell.id) ?? (found && new BoundCellView(found, item.cells[index].component));
+        if (cell.bound) this.#bound.set(cell.id, cell.bound);
         row.cells.push(cell);
         line.append(td);
       }
@@ -838,20 +851,35 @@ export class MuDataGrid extends MuElement {
   // New values of the page for the shown cells, as { row: { column: { value, revision } } }, with the edits of the person kept
   // (src/components/data-grid.md, "Updates"). Returns the errors.
   update(values, sequence) {
-    return this.#order.run(this, sequence, () => this.#readUpdate(values), (entries) => {
-      let waits = false;
-      const changed = [];
-      for (const entry of entries) {
-        if (this.#sent?.id === entry.id) {
-          this.#held.set(entry.id, entry);
-          waits = true;
-        } else if (this.#rebase(entry)) changed.push(entry);
-      }
-      this.#announceNext(changed);
-      this.#flush();
-      this.#sync();
-      return waits;
-    });
+    return this.#order.run(this, sequence, () => this.#readUpdate(values), (entries) => this.#apply(entries));
+  }
+
+  #apply(entries) {
+    let waits = false;
+    const changed = [];
+    for (const entry of entries) {
+      if (this.#sent?.id === entry.id) {
+        this.#held.set(entry.id, entry);
+        waits = true;
+      } else if (this.#rebase(entry)) changed.push(entry);
+    }
+    this.#announceNext(changed);
+    this.#flush();
+    this.#sync();
+    return waits;
+  }
+
+  // New bound values are an update of the cells that show them. The edits of the person stay.
+  [REBIND](context) {
+    const next = rebindValues(this, context);
+    this.#seen = JSON.stringify(shownData(this));
+    this.#apply(this.#rows.flatMap((row) => row.cells.flatMap((cell) => {
+      const binding = next.get(cell.path);
+      if (!cell.bound || cell.bound.binding === binding) return [];
+      cell.bound.rebind(binding);
+      const { value } = cell.bound;
+      return [{ id: cell.id, row: row.key, column: cell.column.key, value, token: value === this.#base(cell) ? this.#revision(cell) : {} }];
+    })));
   }
 
   #readUpdate(values) {
@@ -944,6 +972,7 @@ export class MuDataGrid extends MuElement {
 
   #setBase(cell, value) {
     this.#confirmed.set(cell.id, value);
+    cell.bound?.base(value);
     this.#next.delete(cell.id);
     for (const each of cell.row.cells) if (each.button) markFollowUp(each.button);
   }
@@ -1017,8 +1046,10 @@ export class MuDataGrid extends MuElement {
     const reason = state === 'stalled' ? kitMessage(this.#action.message) : state === 'invalid' ? draft.reason : state === 'refused' ? change.reason : '';
     const choose = !input && state === 'changed' && change && this.#untyped(change) ? t('form.choose_type') : '';
     const source = this.#sources.of(cell.id, draft ? draft.value : this.#shown(cell));
-    this.#describe(cell, state, [source, marker, reason, choose, ...base]);
-    const markers = [source ? el('span', { class: 'marker source', part: 'source' }, source) : null,
+    cell.bound?.paint(draft ? draft.value : this.#shown(cell));
+    this.#describe(cell, state, [cell.bound?.text, source, marker, reason, choose, ...base]);
+    cell.bound?.node.classList.add('marker');
+    const markers = [cell.bound?.node, source ? el('span', { class: 'marker source', part: 'source' }, source) : null,
       marker ? el('span', { class: 'marker', part: 'changed' }, ...[marker, choose && '. ', choose].filter(Boolean)) : null,
       base.length ? el('span', { class: 'marker', part: 'base-changed' }, ...base) : null].filter(Boolean);
     if (input) {
@@ -1364,7 +1395,7 @@ export class MuDataGrid extends MuElement {
       const { row, column, value, start } = change;
       const typed = this.#policy.typed.includes(column);
       const edits = !this.#policy.typed.length ? undefined : !typed ? [] : [{ field: column, row, type: change.edit, old_value: change.old,
-        time: change.time ?? new Date().toISOString(), ...(Object.hasOwn(start, column) ? { base_revision: start[column] } : {}) }];
+        time: change.time ?? new Date().toISOString(), ...(Object.hasOwn(start, column) ? { base_revision: start[column] } : {}), ...this.#bound.get(change.id)?.edit(change.old) }];
       const request = this.#action.start({ row, column, value }, false, edits, 'grid', typed ? {} : start);
       if (!request) return;
       change.state = 'pending';

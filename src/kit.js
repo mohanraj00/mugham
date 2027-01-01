@@ -98,6 +98,11 @@ function readValues(current, given, elements, maps = []) {
       if (shows) {
         const found = boundDiagnostics(element.fill, CONTRACTS, context);
         errors.push(...(found.errors.length ? errorTexts(found.errors) : element.check(found.fill.data)).map((error) => `${element.fill.component}: ${error}`));
+        // A form and a grid keep their fields and the edits of the person, so a label that the person read stays.
+        const shownLabels = element[BOUND_VALUES];
+        for (const [path, { label }] of typeof element.update === 'function' ? found.bound : []) {
+          if (shownLabels.get(path)?.label !== label) errors.push(`${element.fill.component}: ${path}: the label of a bound value in a mounted form does not change`);
+        }
         if (hasBusy(element)) errors.push(`${element.fill.component}: the element has a pending action or an open confirm step`);
       }
       shown.push({ element, context, shows });
@@ -777,7 +782,11 @@ function contractSchema({ name, data, exactly_one }, reference, context) {
     const changes = [];
     if (!only) changes.push((form) => form);
     if (names.length) {
-      changes.push(({ [field.bind.label]: _, ...form }) => ({ ...form, [key]: { type: 'binding', label, required: true, names } }));
+      changes.push((given) => {
+        const form = { ...given, [key]: { type: 'binding', label, required: true, names } };
+        delete form[field.bind.label];
+        return form;
+      });
     }
     if (only && !(required && names.length)) changes.push((form) => ({ ...form, [key]: { type: 'absent', required } }));
     forms = forms.flatMap((form) => changes.map((change) => change(form)));

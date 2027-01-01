@@ -24,9 +24,15 @@ Give `typed` and `editor` in the action binding of a data grid. Each request the
 
 Call `declareSourceKinds` one time before the first binding, and give `sources` in the action binding. Give a kind only for a value that your page knows. [Source kinds](../catalog/README.md#source-kinds) gives the rules. A page that gives no kind needs no change.
 
-### 5. Check the list of files of your service worker
+### 5. Bind the values of a form in a page with a model (optional)
 
-If your service worker lists the kit files, add `src/source-kinds.js`, `src/update-order.js` and `src/components/mounted-update.js`.
+If a model makes the fill of a form, give each checked value in `values`, and give `bound` for its field type. The fill then names the value and cannot write it. For a number, a boolean, a pair or a list, give the typed value in `data`. Change the API first, so that it accepts the key `binding` in a typed edit. [Bind the value of a form field](guides/adaptive.md#bind-the-value-of-a-form-field) gives an example.
+
+Do not go back to release 1.5.0 while an action with `binding` waits in the offline queue, because release 1.5.0 does not read its record.
+
+### 6. Check the list of files of your service worker
+
+If your service worker lists the kit files, add `src/render/bound-view.js`, `src/source-kinds.js`, `src/update-order.js` and `src/components/mounted-update.js`.
 
 ## Upgrade from release 1.4.0 to release 1.5.0
 

@@ -331,6 +331,58 @@ async function browserChecks() {
     check(`source: a binding with the kinds ${JSON.stringify(sources)} is refused`, error instanceof TypeError, error);
   }
   kinds.remove();
+  {
+    // The expected results come from "The meaning of a bound value" and "The update of a bound value" in docs/contracts/tree.md (#363).
+    const { mount: kitMount } = await import('../../src/kit.js');
+    const rentOf = (text, more = {}) => ({ value: text, data: Number(text), label: 'January', meaning: 'month-cost', unit: 'EUR', subject: 'flat 4', source: 'scanner',
+      citation: { source: 'Bank feed', locator: 'https://example.org/feed' }, ...more });
+    const data = structuredClone(budget().data);
+    data.rows[0].data.cells[1].data.value = { bind: 'rent' };
+    for (const line of data.rows.slice(1)) line.data.cells[1].data = line.data.cells[1].data.read_only ? { read_only: true } : {};
+    for (const line of data.rows) delete line.data.cells[4].data.value;
+    const options = { actor: AUTHOR, parent: stage, action: { ...BINDING, typed: ['jan'], editor: { type: 'human', id: 'person-ana' } }, values: { rent: rentOf('900.00') }, bound: { 'number-cell.value': ['month-cost'] } };
+    const grid = kitMount('data-grid', data, options);
+    grid.requests = [];
+    grid.addEventListener('mu-action', (event) => grid.requests.push(event.detail));
+    const note = () => [...at(grid, 'rent', 'jan').querySelectorAll('.bound > [part]')].filter((item) => !item.hidden).map((item) => item.textContent).join('|');
+    const shownValue = () => at(grid, 'rent', 'jan').querySelector('[part="value"]').textContent;
+    const change = (text) => {
+      at(grid, 'rent', 'jan').focus();
+      press(grid, 'Enter');
+      editor(grid).value = text;
+      editor(grid).dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+      root(grid).querySelector('fieldset input[value="correction"]').click();
+      press(grid, 'Enter');
+    };
+    const ORIGIN = 'EUR|flat 4|From the scanner|Source: Bank feed';
+    check('bound: the cell shows its unit, subject, kind and source', note() === ORIGIN, `${grid.dataset.state} ${note()} ${refusal(grid)}`);
+    check('bound: the cell describes the same content and has no second Tab stop', (at(grid, 'rent', 'jan').getAttribute('aria-description') ?? '').startsWith('EUR flat 4 From the scanner Source: Bank feed')
+      && !at(grid, 'rent', 'jan').querySelector('button, a'), at(grid, 'rent', 'jan').getAttribute('aria-description'));
+    change('950');
+    check('bound: a value of a person keeps the unit and the subject only', note() === 'EUR|flat 4', note());
+    check('bound: the edit of the cell names the binding', last(grid)?.edits[0].binding === 'rent' && last(grid).edits[0].old_value === 900, JSON.stringify(last(grid)));
+    answer(grid, true);
+    check('bound: the saved value of a person has no source', note() === 'EUR|flat 4', note());
+    change('960');
+    check('bound: a later edit does not name the binding', !('binding' in last(grid).edits[0]), JSON.stringify(last(grid).edits[0]));
+    answer(grid, true);
+    at(grid, 'rent', 'jan').focus();
+    check('bound: an update shows the new value with its source and keeps the focus', grid.updateValues({ rent: rentOf('970') }, 1).length === 0 && note() === ORIGIN
+      && shownValue() === '970' && where(grid) === 'rent jan', `${note()} ${shownValue()} ${where(grid)}`);
+    at(grid, 'rent', 'jan').focus();
+    press(grid, 'Enter');
+    editor(grid).value = '975';
+    editor(grid).dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    const during = grid.updateValues({ rent: rentOf('980') }, 2);
+    check('bound: an update during an edit keeps the draft', during.length === 0 && editor(grid)?.value === '975', `${during} ${editor(grid)?.value}`);
+    press(grid, 'Escape');
+    check('bound: the cell then shows the bound value', shownValue() === '980' && note() === ORIGIN, `${shownValue()} ${note()}`);
+    check('bound: an update with a different label is refused', grid.updateValues({ rent: rentOf('990', { label: 'February' }) }, 3).length > 0 && shownValue() === '980', shownValue());
+    grid.remove();
+    const other = kitMount('data-grid', data, { ...options, values: { rent: rentOf('900.00', { label: 'February' }) } });
+    check('bound: a cell in a column with a different label is refused', other.dataset.state === 'refused', other.dataset.state);
+    other.remove();
+  }
   const tokenFill = budget();
   tokenFill.data.rows[0].data.cells[1].data.base_revision = 'r-9';
   check('revision: a fill with a token is refused', mount(tokenFill).dataset.state === 'refused');

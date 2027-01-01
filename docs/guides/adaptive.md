@@ -190,19 +190,20 @@ items[1].action: the fill names the action renew-due two times
 
 ## Bind a checked value
 
-A model can write a figure as text, and the text can look like a value that the page checked. Thus the page binds each checked value in code, and a fill only names it. This part is experimental in release 1.3.
+A model can write a figure as text, and the text can look like a value that the page checked. Thus the page binds each checked value in code, and a fill only names it. The bound values of a fill, an arrange fill and `mount()` are stable from the next release. `updateValues`, the brief and the compose fill are experimental.
 
 The page gives the bound values in the key `values` of the declaration. Each key is a binding name: 1 to 40 lowercase letters and digits, with single `_` or `-` between groups. Each value is a binding:
 
 | Key | Value |
 |---|---|
 | `value` | The checked value as text, 1 to 200 characters. The page formats it. Necessary. |
+| `data` | The same value with its type: a text, a number, a boolean, a pair of numbers or a list of texts. Necessary for a number, a boolean, a pair or a list field. [Typed bound values](../../catalog/schema/README.md#typed-bound-values) gives the exact form of `value` for each type. Optional for the other fields. |
 | `label` | The label of the value, 1 to 80 characters. Necessary. |
 | `meaning` | A lowercase name, for example `amount-due`. A field accepts only the meanings that the page declared for it. Necessary. |
 | `unit` | The unit, 1 to 16 characters, for example `EUR`. Optional. |
 | `subject` | The thing that the value is about, 1 to 80 characters, for example `loan L-1`. Optional. |
 | `citation` | The source of the value: `source` and `locator`, with the rules of the [citation slot](contracts.md#the-citation-slot). Optional. |
-| `source` | The name of a [source kind](../../catalog/README.md#source-kinds) that the page declared, for example `scanner`. The card shows the label of the kind after the value. Optional. |
+| `source` | The name of a [source kind](../../catalog/README.md#source-kinds) that the page declared, for example `scanner`. The element shows the label of the kind after the value. Optional. |
 
 A region can give the key `bound`: an object that maps `<component>.<field>` to a list of 1 to 20 meanings, for example `{ "fact.value": ["amount-due"] }`. In that region, the field takes only a binding with one of these meanings. A region with no `bound` works as in release 1.2. The kit keeps a frozen copy of the values and of each `bound` map, so a later change of the page object changes nothing. For a new value, call [`surface.updateValues(values, sequence)`](../contracts/tree.md#the-update-of-a-bound-value). A binding that is not valid, or a citation that the card provenance refuses, causes a `TypeError`.
 
@@ -265,10 +266,66 @@ The check refuses a fill if one of these is true:
 - A field that takes only a bound value has a literal, for example `"value": "80.00"`.
 - A fill names a binding that the page did not bind.
 - The meaning of the binding is not in the list of the field.
-- The label beside a binding is not the label of the binding.
+- The label beside a binding is not the label of the binding. For a cell of a grid, this is the label of its column.
 - The bind object has a key other than `bind`, or a field that takes no bound value has a bind object.
 
 Two bindings can have the same meaning, for example the amount due of two loans. The kit cannot know which loan a card names, so a model could put the value of one loan in a card about the other loan. Thus if two or more bindings have the same meaning, set `subject` on each. The kit always shows the subject next to the value.
+
+### Bind the value of a form field
+
+The `value` of a form field and of a grid cell can also name a binding ([list of bind points](../../catalog/README.md#bind-points)). Then a model selects the field and its place, and it cannot write the value. This synthetic library desk binds the due date of a loan:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "regions": [
+    { "name": "loan", "allow": ["editable-form"], "max": 1, "bound": { "date-field.value": ["loan-due-date"] } }
+  ],
+  "actions": {
+    "change-loan": { "tool": "library.update_loan", "label": "Save", "title": "Change a loan", "editable": { "due_date": "Due date" },
+      "typed": ["due_date"], "editor": { "type": "human", "id": "staff-1" } }
+  },
+  "values": {
+    "due_date": { "value": "2027-03-01", "data": "2027-03-01", "label": "Due date", "meaning": "loan-due-date", "subject": "loan L-1" }
+  },
+  "actor": { "type": "agent", "id": "desk-helper", "name": "Desk helper" }
+}
+```
+
+The fill names the binding. The field takes its label from the binding:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "loan",
+  "items": [
+    { "component": "editable-form", "version": "1.0.0", "action": "change-loan", "data": { "title": "Change a loan", "submit_label": "Save",
+      "fields": [{ "component": "date-field", "version": "1.0.0", "data": { "name": "due_date", "typed": true, "value": { "bind": "due_date" } } }] } }
+  ]
+}
+```
+
+The kit refuses a fill that writes the date, because the region accepts only the meaning `loan-due-date`:
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```json
+{
+  "arrange": "loan",
+  "items": [
+    { "component": "editable-form", "version": "1.0.0", "action": "change-loan", "data": { "title": "Change a loan", "submit_label": "Save",
+      "fields": [{ "component": "date-field", "version": "1.0.0", "data": { "name": "due_date", "label": "Due date", "typed": true, "value": "2027-04-01" } }] } }
+  ]
+}
+```
+
+<!-- source: tests/adaptive-guide.test.mjs -->
+```text
+items[0].data.fields[0].data.value: this field takes only a value that the page bound, as { "bind": "<name>" }
+```
+
+The person can change the date. The typed edit of the request then has the typed value of the binding in `old_value` and the name of the binding in `binding` ([typed edits](../../catalog/README.md#typed-edits)). [The composition tree](../contracts/tree.md#a-bound-value-in-a-form-or-a-grid) tells what the field shows before and after the edit.
+
+A form and a grid do not show the caption `Model text`. A field with no binding can have a value from the model. Thus give `bound` for each field type whose value must come from the page.
 
 The page owns the correctness of each value, label, unit, subject, citation and meaning, and the access check before it binds a value. The kit only places a binding and refuses a misplaced one.
 

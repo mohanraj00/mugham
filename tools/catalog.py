@@ -365,7 +365,18 @@ def contract_errors(contract, filename=None, catalog=None, invalid=()):
         if 'bind' not in field:
             continue
         if path.count('.') != 1:
-            errors.append(path + '.bind: only a top-level text field can take a bound value')
+            errors.append(path + '.bind: only a top-level field can take a bound value')
+            continue
+        if field['type'] == 'list' and field['items']['type'] not in BOUND_ITEMS:
+            errors.append('%s.bind: the items of a list with a bound value must be %s' % (path, ' or '.join(BOUND_ITEMS)))
+            continue
+        # The cells of a data grid have no label of their own. The label of their column names the value.
+        if 'label_of' in field['bind']:
+            if 'label' in field['bind']:
+                errors.append(path + '.bind: must have only one of label and label_of')
+            continue
+        if 'label' not in field['bind']:
+            errors.append(path + '.bind: missing key label')
             continue
         name = field['bind']['label']
         sibling = contract['data'].get(name)
@@ -427,6 +438,8 @@ def is_date(value):
 # Use the same code points and grammar as navigationHref in src/render/validate.js.
 NAVIGATION_FORBIDDEN = re.compile(r'[\x00-\x20\x7f-\x9f\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff\\]')
 NAVIGATION_HTTPS = re.compile(r'https://([^:/?#]+)(?::([0-9]{1,5}))?(?:[/?#].*)?', re.IGNORECASE | re.ASCII)
+# The types of the items of a list that can take a bound value.
+BOUND_ITEMS = ('text', 'date', 'number')
 DNS_LABEL = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?')
 
 
@@ -444,12 +457,12 @@ def is_navigation_href(value):
 
 def value_errors(value, field, path, catalog, depth):
     kind = field['type']
+    # Only the kit puts a bound value in such a field. A fill has no bound values here.
+    if field.get('model_text') is False and not (kind == 'text' and not isinstance(value, str)):
+        return [path + ': this field takes only a value that the page bound, as { "bind": "<name>" }']
     if kind == 'text':
         if not isinstance(value, str):
             return [path + ': must be a string']
-        # Only the kit puts a bound value in such a field. A fill has no bound values here.
-        if field.get('model_text') is False:
-            return [path + ': this field takes only a value that the page bound, as { "bind": "<name>" }']
         if len(value) > field['max_length']:
             return ['%s: more than %d characters' % (path, field['max_length'])]
         if len(value) < field.get('min_length', 0):

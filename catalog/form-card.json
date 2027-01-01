@@ -38,7 +38,9 @@
     {"name": "section", "description": "Group of related fields.", "guardrail": false},
     {"name": "source", "description": "Source kind of a value, as the page declared it.", "guardrail": true},
     {"name": "status", "description": "State of the action.", "guardrail": true},
+    {"name": "subject", "description": "Subject of a value that the page bound.", "guardrail": true},
     {"name": "tooltip", "description": "Name of a confirm or exit control on hover or focus in icon display.", "guardrail": true},
+    {"name": "unit", "description": "Unit of a value that the page bound.", "guardrail": true},
     {"name": "value", "description": "Value of a form line.", "guardrail": false}
   ],
   "data": {

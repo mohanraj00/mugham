@@ -4,8 +4,9 @@
 import { MuElement } from './base.js';
 import { t } from '../locale.js';
 import { el, setText, sheet } from '../render/dom.js';
+import { BOUND_CSS, BoundView, bindingAt } from '../render/bound-view.js';
 import { CATALOG } from '../render/catalog.js';
-import { isDate } from '../render/validate.js';
+import { isDate, NUMBER } from '../render/validate.js';
 import { PERSON } from '../session.js';
 import { sameTypedData } from '../offline/typed-value.js';
 
@@ -17,9 +18,6 @@ const TYPES = [
   ['correction', 'form.correction', 'form.correction_help'],
   ['override', 'form.override', 'form.override_help'],
 ];
-
-// A decimal number with an optional exponent, as String() writes a number.
-const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 
 // The form and the field group set this property to true on each field of a compact group (catalog/README.md, "Compact
 // questions"). A fill of a choice field or of a yes or no field can also ask for it with data.compact.
@@ -234,7 +232,7 @@ const TOGGLE_CSS = sheet(`
 // is not valid. The value of a refused field is null, because a refused field keeps no data.
 export class FieldElement extends MuElement {
   static focus = true;
-  static styles = [FIELD_CSS];
+  static styles = [FIELD_CSS, BOUND_CSS];
   // Enter in a single-line text, number or date control submits the form that contains the field.
   static submitOnEnter = true;
 
@@ -247,6 +245,8 @@ export class FieldElement extends MuElement {
   #shown = false;
   #group = null;
   #reason = null;
+  // The binding of a field that the page mounted with no form, or null. A form shows the binding itself.
+  #bound = null;
 
   // With no control, the value is null. The next render makes a new control with the value of the fill.
   [PERSON]() {
@@ -369,6 +369,7 @@ export class FieldElement extends MuElement {
   // Call this after each change of the value.
   changedValue() {
     this.#editedAt = new Date().toISOString();
+    this.#bound?.paint(this.value);
     this.#check();
     this.#sync();
     this.dispatchEvent(new CustomEvent('mu-edit', { bubbles: true, composed: true, detail: { field: 'value', value: this.value } }));
@@ -405,7 +406,10 @@ export class FieldElement extends MuElement {
     this.#fieldStateText = el('span', { id: id + '-field-state' });
     this.#fieldStateText.hidden = true;
     const { node, targets, labelled, descriptionIds = [] } = this.control(data, id);
-    this.#described = [data.explanation ? id + '-explanation' : '', ...descriptionIds, data.hint ? id + '-hint' : '', data.error ? id + '-error' : ''].filter(Boolean);
+    const found = bindingAt(this, 'data.value');
+    this.#bound = found && this.bindingView(found);
+    if (this.#bound) this.#bound.node.id = id + '-bound';
+    this.#described = [this.#bound ? id + '-bound' : '', data.explanation ? id + '-explanation' : '', ...descriptionIds, data.hint ? id + '-hint' : '', data.error ? id + '-error' : ''].filter(Boolean);
     this.#targets = targets;
     // The browser can change the value when the control shows it, for example CRLF to LF in a text area.
     // The old value is the value that the control shows, so such a change is not an edit.
@@ -425,11 +429,17 @@ export class FieldElement extends MuElement {
       labelled ? null : el('label', { for: targets[0].id, part: 'label' }, data.label),
       labelled ? null : explanation,
       node,
+      this.#bound?.node ?? null,
       labelled && !placed ? explanation : null,
       data.hint ? el('span', { id: id + '-hint', class: 'hint' }, data.hint) : null,
       data.error ? el('span', { id: id + '-error', class: 'error' }, data.error) : null,
       this.#problem, this.#fieldStateText,
       this.#group)];
+  }
+
+  // The view of the binding of the value, for a field that takes one.
+  bindingView() {
+    return null;
   }
 
   // Puts the explanation into a control that has its own label. Returns false if it goes after the control.
@@ -542,7 +552,14 @@ function textControl(element, node, limit) {
   return node;
 }
 
-export class MuField extends FieldElement {
+// A field whose contract declares bind for its value.
+export class BoundFieldElement extends FieldElement {
+  bindingView(found) {
+    return new BoundView(found, this.constructor.component);
+  }
+}
+
+export class MuField extends BoundFieldElement {
   static component = 'field';
   #input = null;
 
@@ -558,7 +575,7 @@ export class MuField extends FieldElement {
   }
 }
 
-export class MuLongTextField extends FieldElement {
+export class MuLongTextField extends BoundFieldElement {
   static component = 'long-text-field';
   static submitOnEnter = false;
   #input = null;
@@ -582,7 +599,7 @@ function range(low, high, [between, min, max]) {
   return low !== undefined ? t(min, { low: String(low) }) : t(max, { high: String(high) });
 }
 
-export class MuNumberField extends FieldElement {
+export class MuNumberField extends BoundFieldElement {
   static component = 'number-field';
   #input = null;
 
@@ -626,7 +643,7 @@ export class MuNumberField extends FieldElement {
   }
 }
 
-export class MuDateField extends FieldElement {
+export class MuDateField extends BoundFieldElement {
   static component = 'date-field';
   #input = null;
 
@@ -668,7 +685,7 @@ export class MuDateField extends FieldElement {
   }
 }
 
-export class MuChoiceField extends FieldElement {
+export class MuChoiceField extends BoundFieldElement {
   static component = 'choice-field';
   static styles = [...FieldElement.styles, COMPACT_CSS];
   static submitOnEnter = false;
@@ -711,7 +728,7 @@ export class MuChoiceField extends FieldElement {
   }
 }
 
-export class MuToggleField extends FieldElement {
+export class MuToggleField extends BoundFieldElement {
   static component = 'toggle-field';
   static styles = [...FieldElement.styles, TOGGLE_CSS];
   static submitOnEnter = false;

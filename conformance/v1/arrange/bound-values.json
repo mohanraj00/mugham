@@ -1,5 +1,5 @@
 {
-  "note": "Each case checks one arrange fill against the surface declaration of this file, which has bound values. A case with no error is an arrange fill that the kit shows. docs/contracts/tree.md, \"The meaning of a bound value\", gives the rules.",
+  "note": "Each case checks one arrange fill against the surface declaration of this file, which has bound values. A case with no error is an arrange fill that the kit shows. A case with the key page uses the catalog and the surface of that page in pages, with no part names in its contracts. docs/contracts/tree.md, \"The meaning of a bound value\", gives the rules.",
   "catalog": {
     "card": {
       "format": 2,
@@ -1000,6 +1000,4046 @@
       "errorCodes": [
         "unknown-binding"
       ]
+    },
+    {
+      "name": "a bound field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "field"
+                    }
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a field that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Checked field",
+                    "value": "Ben Ode"
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound long-text-field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "long-text-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "long_text_field"
+                    }
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a long-text-field that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "long-text-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Checked long text field",
+                    "value": "Write first."
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound number-field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "number-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "number_field"
+                    }
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a number-field that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "number-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Checked number field",
+                    "value": 81
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound date-field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "date-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "date_field"
+                    }
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a date-field that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "date-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Checked date field",
+                    "value": "2027-04-01"
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound date-range-field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "date-range-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "date_range_field"
+                    }
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a date-range-field that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "date-range-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Checked date range field",
+                    "value": [
+                      "2027-03-02",
+                      "2027-03-15"
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound time-field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "time-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "time_field"
+                    }
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a time-field that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "time-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Checked time field",
+                    "value": "10:30"
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound date-time-field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "date-time-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "date_time_field"
+                    },
+                    "time_zone": "Europe/Madrid"
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a date-time-field that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "date-time-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Checked date time field",
+                    "value": "2027-03-01T10:30",
+                    "time_zone": "Europe/Madrid"
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound choice-field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "choice-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "choice_field"
+                    },
+                    "choices": [
+                      "Short",
+                      "Long"
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a choice-field that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "choice-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Checked choice field",
+                    "value": "Short",
+                    "choices": [
+                      "Short",
+                      "Long"
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound toggle-field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "toggle-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "toggle_field"
+                    }
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a toggle-field that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "toggle-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Checked toggle field",
+                    "value": false
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound range-field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "range-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "range_field"
+                    },
+                    "minimum": 0,
+                    "maximum": 100,
+                    "step": 5
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a range-field that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "range-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Checked range field",
+                    "value": [
+                      15,
+                      20
+                    ],
+                    "minimum": 0,
+                    "maximum": 100,
+                    "step": 5
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound select-field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "select-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "select_field"
+                    },
+                    "choices": [
+                      "Short",
+                      "Long"
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a select-field that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "select-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Checked select field",
+                    "value": "Short",
+                    "choices": [
+                      "Short",
+                      "Long"
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound multi-choice-field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "multi-choice-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "multi_choice_field"
+                    },
+                    "choices": [
+                      "Short",
+                      "Long",
+                      "Other"
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a multi-choice-field that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "multi-choice-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Checked multi choice field",
+                    "value": [
+                      "Short"
+                    ],
+                    "choices": [
+                      "Short",
+                      "Long",
+                      "Other"
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a literal in a field of a region with no bound map",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "open",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "date-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Due date",
+                    "value": "2027-04-01"
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a bound field with the label of its binding",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "date-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Checked date field",
+                    "value": {
+                      "bind": "date_field"
+                    }
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a bound field with a different label",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "date-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "label": "Return date",
+                    "value": {
+                      "bind": "date_field"
+                    }
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.label: must be the label of the binding date_field, or absent"
+      ],
+      "errorCodes": [
+        "label-mismatch"
+      ]
+    },
+    {
+      "name": "a binding with a different meaning in a field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "date-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "other"
+                    }
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: the field accepts checked-date-field here, not return-date"
+      ],
+      "errorCodes": [
+        "meaning-mismatch"
+      ]
+    },
+    {
+      "name": "a binding that the page did not give in a field",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "form",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "date-field",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "checked",
+                    "value": {
+                      "bind": "missing"
+                    }
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.value: no value has the binding name missing"
+      ],
+      "errorCodes": [
+        "unknown-binding"
+      ]
+    },
+    {
+      "name": "a literal in a field of a repeated group",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "open",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "field-group",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "loans",
+                    "label": "Loans",
+                    "item_label": "Loan",
+                    "minimum": 0,
+                    "maximum": 2,
+                    "fields": [
+                      {
+                        "component": "date-field",
+                        "version": "1.1.0",
+                        "data": {
+                          "name": "due",
+                          "label": "Checked date field"
+                        }
+                      }
+                    ],
+                    "items": [
+                      {
+                        "component": "group-item",
+                        "version": "1.0.0",
+                        "data": {
+                          "id": "l1",
+                          "fields": [
+                            {
+                              "component": "date-field",
+                              "version": "1.1.0",
+                              "data": {
+                                "name": "due",
+                                "label": "Checked date field",
+                                "value": "2027-03-01"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a bound value in a field of a repeated group",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "open",
+        "items": [
+          {
+            "component": "editable-form",
+            "version": "1.1.0",
+            "data": {
+              "title": "Change a loan",
+              "submit_label": "Save",
+              "fields": [
+                {
+                  "component": "field-group",
+                  "version": "1.1.0",
+                  "data": {
+                    "name": "loans",
+                    "label": "Loans",
+                    "item_label": "Loan",
+                    "minimum": 0,
+                    "maximum": 2,
+                    "fields": [
+                      {
+                        "component": "date-field",
+                        "version": "1.1.0",
+                        "data": {
+                          "name": "due",
+                          "label": "Checked date field"
+                        }
+                      }
+                    ],
+                    "items": [
+                      {
+                        "component": "group-item",
+                        "version": "1.0.0",
+                        "data": {
+                          "id": "l1",
+                          "fields": [
+                            {
+                              "component": "date-field",
+                              "version": "1.1.0",
+                              "data": {
+                                "name": "due",
+                                "label": "Checked date field",
+                                "value": {
+                                  "bind": "date_field"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "save"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.fields[0].data.items[0].data.fields[0].data.value: a field of a repeated group does not take a bound value"
+      ],
+      "errorCodes": [
+        "type-mismatch"
+      ]
+    },
+    {
+      "name": "a bound text-cell in the column with its label",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "grid",
+        "items": [
+          {
+            "component": "data-grid",
+            "version": "1.2.0",
+            "data": {
+              "label": "Loans",
+              "columns": [
+                {
+                  "component": "data-grid-column",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "value",
+                    "label": "Checked text cell",
+                    "type": "text"
+                  }
+                }
+              ],
+              "rows": [
+                {
+                  "component": "data-grid-row",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "l1",
+                    "label": "Loan L-1",
+                    "cells": [
+                      {
+                        "component": "text-cell",
+                        "version": "1.0.0",
+                        "data": {
+                          "value": {
+                            "bind": "text_cell"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "cell"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a text-cell that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "grid",
+        "items": [
+          {
+            "component": "data-grid",
+            "version": "1.2.0",
+            "data": {
+              "label": "Loans",
+              "columns": [
+                {
+                  "component": "data-grid-column",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "value",
+                    "label": "Checked text cell",
+                    "type": "text"
+                  }
+                }
+              ],
+              "rows": [
+                {
+                  "component": "data-grid-row",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "l1",
+                    "label": "Loan L-1",
+                    "cells": [
+                      {
+                        "component": "text-cell",
+                        "version": "1.0.0",
+                        "data": {
+                          "value": "Moss"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "cell"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.rows[0].data.cells[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound number-cell in the column with its label",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "grid",
+        "items": [
+          {
+            "component": "data-grid",
+            "version": "1.2.0",
+            "data": {
+              "label": "Loans",
+              "columns": [
+                {
+                  "component": "data-grid-column",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "value",
+                    "label": "Checked number cell",
+                    "type": "number"
+                  }
+                }
+              ],
+              "rows": [
+                {
+                  "component": "data-grid-row",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "l1",
+                    "label": "Loan L-1",
+                    "cells": [
+                      {
+                        "component": "number-cell",
+                        "version": "1.0.0",
+                        "data": {
+                          "value": {
+                            "bind": "number_cell"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "cell"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a number-cell that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "grid",
+        "items": [
+          {
+            "component": "data-grid",
+            "version": "1.2.0",
+            "data": {
+              "label": "Loans",
+              "columns": [
+                {
+                  "component": "data-grid-column",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "value",
+                    "label": "Checked number cell",
+                    "type": "number"
+                  }
+                }
+              ],
+              "rows": [
+                {
+                  "component": "data-grid-row",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "l1",
+                    "label": "Loan L-1",
+                    "cells": [
+                      {
+                        "component": "number-cell",
+                        "version": "1.0.0",
+                        "data": {
+                          "value": 4
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "cell"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.rows[0].data.cells[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound date-cell in the column with its label",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "grid",
+        "items": [
+          {
+            "component": "data-grid",
+            "version": "1.2.0",
+            "data": {
+              "label": "Loans",
+              "columns": [
+                {
+                  "component": "data-grid-column",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "value",
+                    "label": "Checked date cell",
+                    "type": "date"
+                  }
+                }
+              ],
+              "rows": [
+                {
+                  "component": "data-grid-row",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "l1",
+                    "label": "Loan L-1",
+                    "cells": [
+                      {
+                        "component": "date-cell",
+                        "version": "1.0.0",
+                        "data": {
+                          "value": {
+                            "bind": "date_cell"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "cell"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a date-cell that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "grid",
+        "items": [
+          {
+            "component": "data-grid",
+            "version": "1.2.0",
+            "data": {
+              "label": "Loans",
+              "columns": [
+                {
+                  "component": "data-grid-column",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "value",
+                    "label": "Checked date cell",
+                    "type": "date"
+                  }
+                }
+              ],
+              "rows": [
+                {
+                  "component": "data-grid-row",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "l1",
+                    "label": "Loan L-1",
+                    "cells": [
+                      {
+                        "component": "date-cell",
+                        "version": "1.0.0",
+                        "data": {
+                          "value": "2027-04-01"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "cell"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.rows[0].data.cells[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound choice-cell in the column with its label",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "grid",
+        "items": [
+          {
+            "component": "data-grid",
+            "version": "1.2.0",
+            "data": {
+              "label": "Loans",
+              "columns": [
+                {
+                  "component": "data-grid-column",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "value",
+                    "label": "Checked choice cell",
+                    "type": "choice",
+                    "choices": [
+                      "Short",
+                      "Long"
+                    ]
+                  }
+                }
+              ],
+              "rows": [
+                {
+                  "component": "data-grid-row",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "l1",
+                    "label": "Loan L-1",
+                    "cells": [
+                      {
+                        "component": "choice-cell",
+                        "version": "1.0.0",
+                        "data": {
+                          "value": {
+                            "bind": "choice_cell"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "cell"
+          }
+        ]
+      },
+      "errors": [],
+      "errorCodes": []
+    },
+    {
+      "name": "a literal in a choice-cell that takes only a bound value",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "grid",
+        "items": [
+          {
+            "component": "data-grid",
+            "version": "1.2.0",
+            "data": {
+              "label": "Loans",
+              "columns": [
+                {
+                  "component": "data-grid-column",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "value",
+                    "label": "Checked choice cell",
+                    "type": "choice",
+                    "choices": [
+                      "Short",
+                      "Long"
+                    ]
+                  }
+                }
+              ],
+              "rows": [
+                {
+                  "component": "data-grid-row",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "l1",
+                    "label": "Loan L-1",
+                    "cells": [
+                      {
+                        "component": "choice-cell",
+                        "version": "1.0.0",
+                        "data": {
+                          "value": "Short"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "cell"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.rows[0].data.cells[0].data.value: this field takes only a value that the page bound, as { \"bind\": \"<name>\" }"
+      ],
+      "errorCodes": [
+        "model-text-not-allowed"
+      ]
+    },
+    {
+      "name": "a bound cell in a column with a different label",
+      "since": "1.6.0",
+      "page": "forms",
+      "arrange": {
+        "arrange": "grid",
+        "items": [
+          {
+            "component": "data-grid",
+            "version": "1.2.0",
+            "data": {
+              "label": "Loans",
+              "columns": [
+                {
+                  "component": "data-grid-column",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "value",
+                    "label": "Return date",
+                    "type": "date"
+                  }
+                }
+              ],
+              "rows": [
+                {
+                  "component": "data-grid-row",
+                  "version": "1.0.0",
+                  "data": {
+                    "key": "l1",
+                    "label": "Loan L-1",
+                    "cells": [
+                      {
+                        "component": "date-cell",
+                        "version": "1.0.0",
+                        "data": {
+                          "value": {
+                            "bind": "date_cell"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "action": "cell"
+          }
+        ]
+      },
+      "errors": [
+        "items[0].data.rows[0].data.cells[0].data.value: the label of the column must be the label of the binding date_cell"
+      ],
+      "errorCodes": [
+        "label-mismatch"
+      ]
     }
-  ]
+  ],
+  "pages": {
+    "forms": {
+      "catalog": {
+        "editable-form": {
+          "format": 2,
+          "name": "editable-form",
+          "version": "1.1.0",
+          "kind": "component",
+          "description": "A form with up to 20 kit or registered fields. The form sends the values and the edit types as one action. A pending action offers retry and cancel. The binding can ask for an icon save control, with the submit label as its name and tooltip. A form can show one field as a question.",
+          "ai_content": true,
+          "slots": {
+            "authorship": {
+              "required": true
+            }
+          },
+          "parts": [],
+          "data": {
+            "title": {
+              "type": "text",
+              "label": "Title",
+              "required": true,
+              "min_length": 1,
+              "max_length": 120
+            },
+            "fields": {
+              "type": "list",
+              "label": "Fields",
+              "required": true,
+              "max_items": 20,
+              "items": {
+                "type": "component",
+                "label": "Field",
+                "required": true,
+                "field": true
+              }
+            },
+            "submit_label": {
+              "type": "text",
+              "label": "Submit label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 40
+            },
+            "compact": {
+              "type": "boolean",
+              "label": "Compact",
+              "required": false
+            },
+            "question": {
+              "type": "boolean",
+              "label": "Question",
+              "required": false
+            }
+          },
+          "states": [
+            "default",
+            "disabled",
+            "confirm",
+            "pending",
+            "done",
+            "error"
+          ],
+          "tokens": [
+            "color.surface",
+            "color.text",
+            "color.text-muted",
+            "color.border",
+            "color.accent",
+            "color.on-accent",
+            "color.danger",
+            "color.success",
+            "color.focus",
+            "space.1",
+            "space.2",
+            "space.3",
+            "space.4",
+            "radius.2",
+            "type.body",
+            "type.caption",
+            "type.weight-strong",
+            "motion.fast",
+            "size.control",
+            "radius.1",
+            "color.on-success",
+            "size.icon",
+            "size.field"
+          ],
+          "accessibility": {
+            "role": "form",
+            "name": {
+              "field": "title"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "Enter",
+              "Space"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "data-grid": {
+          "format": 2,
+          "name": "data-grid",
+          "version": "1.2.0",
+          "kind": "component",
+          "description": "A grid with typed cells and closed field states. With no receipt, the grid offers Retry and Cancel. Cancel keeps the sent edit Changed if it is the last edit. Done shows a good receipt. A read-only grid can group or open rows of a bound source. The kit computes no formula.",
+          "ai_content": true,
+          "slots": {
+            "authorship": {
+              "required": true
+            }
+          },
+          "parts": [],
+          "data": {
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 120
+            },
+            "columns": {
+              "type": "list",
+              "label": "Columns",
+              "required": true,
+              "max_items": 30,
+              "items": {
+                "type": "component",
+                "label": "Column",
+                "required": true,
+                "name": "data-grid-column"
+              }
+            },
+            "rows": {
+              "type": "list",
+              "label": "Rows",
+              "required": false,
+              "max_items": 200,
+              "items": {
+                "type": "component",
+                "label": "Row",
+                "required": true,
+                "name": "data-grid-row"
+              }
+            },
+            "source": {
+              "type": "source",
+              "label": "Bound source",
+              "required": false,
+              "operations": [
+                "sort",
+                "filter",
+                "group",
+                "page",
+                "expand"
+              ]
+            },
+            "follow_up": {
+              "type": "follow_up",
+              "label": "Follow-up action",
+              "required": false
+            }
+          },
+          "exactly_one": [
+            [
+              "rows",
+              "source"
+            ]
+          ],
+          "states": [
+            "default",
+            "empty",
+            "loading",
+            "disabled",
+            "pending",
+            "error",
+            "refused"
+          ],
+          "tokens": [
+            "color.text",
+            "color.text-muted",
+            "color.surface",
+            "color.border",
+            "color.danger",
+            "color.success",
+            "space.1",
+            "space.2",
+            "space.3",
+            "radius.1",
+            "type.body",
+            "type.caption",
+            "type.weight-strong",
+            "size.control",
+            "color.border-subtle",
+            "color.surface-subtle",
+            "radius.2"
+          ],
+          "accessibility": {
+            "role": "group",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "Enter",
+              "Escape",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Home",
+              "End",
+              "Space"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "data-grid-column": {
+          "format": 2,
+          "name": "data-grid-column",
+          "version": "1.0.0",
+          "kind": "component",
+          "description": "One column of a data grid: a key, a header label, the type of its cells and an optional read-only flag. A choice column gives its choices.",
+          "ai_content": true,
+          "slots": {
+            "authorship": {
+              "required": true
+            }
+          },
+          "parts": [],
+          "data": {
+            "key": {
+              "type": "text",
+              "label": "Key",
+              "required": true,
+              "min_length": 1,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 80
+            },
+            "type": {
+              "type": "enum",
+              "label": "Cell type",
+              "required": true,
+              "values": [
+                "text",
+                "number",
+                "date",
+                "choice"
+              ]
+            },
+            "read_only": {
+              "type": "boolean",
+              "label": "Read-only",
+              "required": false
+            },
+            "choices": {
+              "type": "list",
+              "label": "Choices",
+              "required": false,
+              "max_items": 20,
+              "items": {
+                "type": "text",
+                "label": "Choice",
+                "required": true,
+                "min_length": 1,
+                "max_length": 80
+              }
+            }
+          },
+          "states": [
+            "default"
+          ],
+          "tokens": [
+            "color.text",
+            "color.border",
+            "color.surface",
+            "type.body",
+            "type.weight-strong"
+          ],
+          "accessibility": {
+            "role": "none",
+            "keyboard": [],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "data-grid-row": {
+          "format": 2,
+          "name": "data-grid-row",
+          "version": "1.0.0",
+          "kind": "component",
+          "description": "One row of a data grid: a key, a header label and one cell for each column.",
+          "ai_content": true,
+          "slots": {
+            "authorship": {
+              "required": true
+            }
+          },
+          "parts": [],
+          "data": {
+            "key": {
+              "type": "text",
+              "label": "Key",
+              "required": true,
+              "min_length": 1,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 80
+            },
+            "cells": {
+              "type": "list",
+              "label": "Cells",
+              "required": true,
+              "max_items": 30,
+              "items": {
+                "type": "component",
+                "label": "Cell",
+                "required": true,
+                "names": [
+                  "text-cell",
+                  "number-cell",
+                  "date-cell",
+                  "choice-cell"
+                ]
+              }
+            }
+          },
+          "states": [
+            "default"
+          ],
+          "tokens": [
+            "color.text",
+            "color.border",
+            "color.surface",
+            "type.body",
+            "type.weight-strong"
+          ],
+          "accessibility": {
+            "role": "none",
+            "keyboard": [],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "field-group": {
+          "format": 2,
+          "name": "field-group",
+          "version": "1.1.0",
+          "kind": "primitive",
+          "description": "A labeled group of fields that a person can repeat: up to 20 items with up to 8 fields each. A person adds an item, changes it and removes it. Each item keeps its ID.",
+          "ai_content": false,
+          "field": true,
+          "parts": [],
+          "data": {
+            "name": {
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 200
+            },
+            "item_label": {
+              "type": "text",
+              "label": "Item label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 40
+            },
+            "minimum": {
+              "type": "integer",
+              "label": "Minimum",
+              "required": true,
+              "minimum": 0,
+              "maximum": 20
+            },
+            "maximum": {
+              "type": "integer",
+              "label": "Maximum",
+              "required": true,
+              "minimum": 1,
+              "maximum": 20
+            },
+            "fields": {
+              "type": "list",
+              "label": "Fields",
+              "required": true,
+              "min_items": 1,
+              "max_items": 8,
+              "items": {
+                "type": "component",
+                "label": "Field of an item",
+                "required": true,
+                "names": [
+                  "field",
+                  "long-text-field",
+                  "number-field",
+                  "date-field",
+                  "choice-field",
+                  "select-field",
+                  "toggle-field",
+                  "quantity-field",
+                  "yes-no-field"
+                ]
+              }
+            },
+            "items": {
+              "type": "list",
+              "label": "Items",
+              "required": false,
+              "editable": true,
+              "max_items": 20,
+              "items": {
+                "type": "component",
+                "label": "Item",
+                "required": true,
+                "name": "group-item"
+              }
+            },
+            "hint": {
+              "type": "text",
+              "label": "Hint",
+              "required": false,
+              "max_length": 200
+            },
+            "explanation": {
+              "type": "text",
+              "label": "Explanation",
+              "required": false,
+              "max_length": 600
+            },
+            "error": {
+              "type": "text",
+              "label": "Error",
+              "required": false,
+              "max_length": 200
+            },
+            "typed": {
+              "type": "boolean",
+              "label": "Typed",
+              "required": false
+            },
+            "compact": {
+              "type": "boolean",
+              "label": "Compact",
+              "required": false
+            }
+          },
+          "states": [
+            "default",
+            "error"
+          ],
+          "tokens": [
+            "color.surface",
+            "color.text",
+            "color.text-muted",
+            "color.border",
+            "color.focus",
+            "color.danger",
+            "space.1",
+            "space.2",
+            "space.3",
+            "radius.1",
+            "type.body",
+            "type.caption",
+            "type.weight-strong",
+            "size.control",
+            "size.field"
+          ],
+          "accessibility": {
+            "role": "group",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "Enter",
+              "Space"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "group-item": {
+          "format": 2,
+          "name": "group-item",
+          "version": "1.0.0",
+          "kind": "component",
+          "description": "One item of a repeated group: its ID and its fields with their values.",
+          "ai_content": true,
+          "slots": {
+            "authorship": {
+              "required": true
+            }
+          },
+          "parts": [],
+          "data": {
+            "id": {
+              "type": "text",
+              "label": "Id",
+              "required": true,
+              "min_length": 1,
+              "max_length": 40
+            },
+            "fields": {
+              "type": "list",
+              "label": "Fields",
+              "required": true,
+              "min_items": 1,
+              "max_items": 8,
+              "items": {
+                "type": "component",
+                "label": "Field",
+                "required": true,
+                "names": [
+                  "field",
+                  "long-text-field",
+                  "number-field",
+                  "date-field",
+                  "choice-field",
+                  "select-field",
+                  "toggle-field",
+                  "quantity-field",
+                  "yes-no-field"
+                ]
+              }
+            }
+          },
+          "states": [
+            "default"
+          ],
+          "tokens": [
+            "color.text",
+            "color.border",
+            "space.2",
+            "space.3",
+            "type.body"
+          ],
+          "accessibility": {
+            "role": "none",
+            "keyboard": [],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "field": {
+          "format": 2,
+          "name": "field",
+          "version": "1.1.0",
+          "kind": "primitive",
+          "description": "A labeled text input. A person edits the value. If the field is typed, the person also gives the type of each edit.",
+          "ai_content": false,
+          "field": true,
+          "parts": [],
+          "data": {
+            "name": {
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 200
+            },
+            "value": {
+              "type": "text",
+              "label": "Value",
+              "required": false,
+              "max_length": 2000,
+              "editable": true,
+              "bind": {
+                "label": "label"
+              }
+            },
+            "hint": {
+              "type": "text",
+              "label": "Hint",
+              "required": false,
+              "max_length": 200
+            },
+            "explanation": {
+              "type": "text",
+              "label": "Explanation",
+              "required": false,
+              "max_length": 600
+            },
+            "error": {
+              "type": "text",
+              "label": "Error",
+              "required": false,
+              "max_length": 200
+            },
+            "disabled": {
+              "type": "boolean",
+              "label": "Disabled",
+              "required": false
+            },
+            "typed": {
+              "type": "boolean",
+              "label": "Typed",
+              "required": false
+            }
+          },
+          "states": [
+            "default",
+            "disabled",
+            "error"
+          ],
+          "tokens": [
+            "color.surface",
+            "color.text",
+            "color.text-muted",
+            "color.border",
+            "color.focus",
+            "color.danger",
+            "space.1",
+            "space.2",
+            "radius.1",
+            "type.body",
+            "type.caption",
+            "motion.fast"
+          ],
+          "accessibility": {
+            "role": "textbox",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Space"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "long-text-field": {
+          "format": 2,
+          "name": "long-text-field",
+          "version": "1.1.0",
+          "kind": "primitive",
+          "description": "A labeled input for long text in more than one line. A person edits the text.",
+          "ai_content": false,
+          "field": true,
+          "parts": [],
+          "data": {
+            "name": {
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 200
+            },
+            "value": {
+              "type": "text",
+              "label": "Value",
+              "required": false,
+              "max_length": 10000,
+              "editable": true,
+              "bind": {
+                "label": "label"
+              }
+            },
+            "hint": {
+              "type": "text",
+              "label": "Hint",
+              "required": false,
+              "max_length": 200
+            },
+            "explanation": {
+              "type": "text",
+              "label": "Explanation",
+              "required": false,
+              "max_length": 600
+            },
+            "error": {
+              "type": "text",
+              "label": "Error",
+              "required": false,
+              "max_length": 200
+            },
+            "disabled": {
+              "type": "boolean",
+              "label": "Disabled",
+              "required": false
+            },
+            "typed": {
+              "type": "boolean",
+              "label": "Typed",
+              "required": false
+            }
+          },
+          "states": [
+            "default",
+            "disabled",
+            "error"
+          ],
+          "tokens": [
+            "color.surface",
+            "color.text",
+            "color.text-muted",
+            "color.border",
+            "color.focus",
+            "color.danger",
+            "space.1",
+            "space.2",
+            "radius.1",
+            "type.body",
+            "type.caption",
+            "motion.fast"
+          ],
+          "accessibility": {
+            "role": "textbox",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Space"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "number-field": {
+          "format": 2,
+          "name": "number-field",
+          "version": "1.1.0",
+          "kind": "primitive",
+          "description": "A labeled number input. A person edits the number. The input refuses a value that is not a number or that is outside the range.",
+          "ai_content": false,
+          "field": true,
+          "parts": [],
+          "data": {
+            "name": {
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 200
+            },
+            "value": {
+              "type": "number",
+              "label": "Value",
+              "required": false,
+              "editable": true,
+              "bind": {
+                "label": "label"
+              }
+            },
+            "minimum": {
+              "type": "number",
+              "label": "Minimum",
+              "required": false
+            },
+            "maximum": {
+              "type": "number",
+              "label": "Maximum",
+              "required": false
+            },
+            "hint": {
+              "type": "text",
+              "label": "Hint",
+              "required": false,
+              "max_length": 200
+            },
+            "explanation": {
+              "type": "text",
+              "label": "Explanation",
+              "required": false,
+              "max_length": 600
+            },
+            "error": {
+              "type": "text",
+              "label": "Error",
+              "required": false,
+              "max_length": 200
+            },
+            "disabled": {
+              "type": "boolean",
+              "label": "Disabled",
+              "required": false
+            },
+            "typed": {
+              "type": "boolean",
+              "label": "Typed",
+              "required": false
+            }
+          },
+          "states": [
+            "default",
+            "disabled",
+            "error"
+          ],
+          "tokens": [
+            "color.surface",
+            "color.text",
+            "color.text-muted",
+            "color.border",
+            "color.focus",
+            "color.danger",
+            "space.1",
+            "space.2",
+            "radius.1",
+            "type.body",
+            "type.caption",
+            "motion.fast"
+          ],
+          "accessibility": {
+            "role": "textbox",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Space"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "date-field": {
+          "format": 2,
+          "name": "date-field",
+          "version": "1.1.0",
+          "kind": "primitive",
+          "description": "A labeled date input as YYYY-MM-DD. A person edits the date. The input refuses a date that does not exist or that is outside the range.",
+          "ai_content": false,
+          "field": true,
+          "parts": [],
+          "data": {
+            "name": {
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 200
+            },
+            "value": {
+              "type": "date",
+              "label": "Value",
+              "required": false,
+              "editable": true,
+              "bind": {
+                "label": "label"
+              }
+            },
+            "earliest": {
+              "type": "date",
+              "label": "Earliest",
+              "required": false
+            },
+            "latest": {
+              "type": "date",
+              "label": "Latest",
+              "required": false
+            },
+            "hint": {
+              "type": "text",
+              "label": "Hint",
+              "required": false,
+              "max_length": 200
+            },
+            "explanation": {
+              "type": "text",
+              "label": "Explanation",
+              "required": false,
+              "max_length": 600
+            },
+            "error": {
+              "type": "text",
+              "label": "Error",
+              "required": false,
+              "max_length": 200
+            },
+            "disabled": {
+              "type": "boolean",
+              "label": "Disabled",
+              "required": false
+            },
+            "typed": {
+              "type": "boolean",
+              "label": "Typed",
+              "required": false
+            }
+          },
+          "states": [
+            "default",
+            "disabled",
+            "error"
+          ],
+          "tokens": [
+            "color.surface",
+            "color.text",
+            "color.text-muted",
+            "color.border",
+            "color.focus",
+            "color.danger",
+            "space.1",
+            "space.2",
+            "radius.1",
+            "type.body",
+            "type.caption",
+            "motion.fast"
+          ],
+          "accessibility": {
+            "role": "textbox",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Space"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "date-range-field": {
+          "format": 2,
+          "name": "date-range-field",
+          "version": "1.1.0",
+          "kind": "primitive",
+          "description": "Two native date inputs in a named group. The required value is a pair of dates as YYYY-MM-DD, start then end. Both dates must exist and stay within the optional limits. The end date can equal the start date or come after it.",
+          "ai_content": false,
+          "field": true,
+          "parts": [],
+          "data": {
+            "name": {
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 200
+            },
+            "value": {
+              "type": "list",
+              "label": "Value",
+              "required": true,
+              "editable": true,
+              "bind": {
+                "label": "label"
+              },
+              "min_items": 2,
+              "max_items": 2,
+              "items": {
+                "type": "date",
+                "label": "Date",
+                "required": true
+              }
+            },
+            "earliest": {
+              "type": "date",
+              "label": "Earliest",
+              "required": false
+            },
+            "latest": {
+              "type": "date",
+              "label": "Latest",
+              "required": false
+            },
+            "hint": {
+              "type": "text",
+              "label": "Hint",
+              "required": false,
+              "max_length": 200
+            },
+            "explanation": {
+              "type": "text",
+              "label": "Explanation",
+              "required": false,
+              "max_length": 600
+            },
+            "error": {
+              "type": "text",
+              "label": "Error",
+              "required": false,
+              "max_length": 200
+            },
+            "disabled": {
+              "type": "boolean",
+              "label": "Disabled",
+              "required": false
+            },
+            "typed": {
+              "type": "boolean",
+              "label": "Typed",
+              "required": false
+            }
+          },
+          "states": [
+            "default",
+            "disabled",
+            "error"
+          ],
+          "tokens": [
+            "color.surface",
+            "color.text",
+            "color.text-muted",
+            "color.border",
+            "color.focus",
+            "color.danger",
+            "space.1",
+            "space.2",
+            "radius.1",
+            "type.body",
+            "type.caption",
+            "motion.fast"
+          ],
+          "accessibility": {
+            "role": "group",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Space"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "time-field": {
+          "format": 2,
+          "name": "time-field",
+          "version": "1.1.0",
+          "kind": "primitive",
+          "description": "A labeled native time input with a required value as HH:MM in 24-hour form. The time must exist and stay within the optional limits. The optional step is in minutes from the earliest time, or from 00:00 when there is no earliest time. The default step is one minute.",
+          "ai_content": false,
+          "field": true,
+          "parts": [],
+          "data": {
+            "name": {
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 200
+            },
+            "value": {
+              "type": "text",
+              "label": "Value",
+              "required": true,
+              "editable": true,
+              "bind": {
+                "label": "label"
+              },
+              "min_length": 5,
+              "max_length": 5
+            },
+            "earliest": {
+              "type": "text",
+              "label": "Earliest",
+              "required": false,
+              "min_length": 5,
+              "max_length": 5
+            },
+            "latest": {
+              "type": "text",
+              "label": "Latest",
+              "required": false,
+              "min_length": 5,
+              "max_length": 5
+            },
+            "step": {
+              "type": "integer",
+              "label": "Step",
+              "required": false,
+              "minimum": 1
+            },
+            "hint": {
+              "type": "text",
+              "label": "Hint",
+              "required": false,
+              "max_length": 200
+            },
+            "explanation": {
+              "type": "text",
+              "label": "Explanation",
+              "required": false,
+              "max_length": 600
+            },
+            "error": {
+              "type": "text",
+              "label": "Error",
+              "required": false,
+              "max_length": 200
+            },
+            "disabled": {
+              "type": "boolean",
+              "label": "Disabled",
+              "required": false
+            },
+            "typed": {
+              "type": "boolean",
+              "label": "Typed",
+              "required": false
+            }
+          },
+          "states": [
+            "default",
+            "disabled",
+            "error"
+          ],
+          "tokens": [
+            "color.surface",
+            "color.text",
+            "color.text-muted",
+            "color.border",
+            "color.focus",
+            "color.danger",
+            "space.1",
+            "space.2",
+            "radius.1",
+            "type.body",
+            "type.caption",
+            "motion.fast"
+          ],
+          "accessibility": {
+            "role": "textbox",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Space"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "date-time-field": {
+          "format": 2,
+          "name": "date-time-field",
+          "version": "1.1.0",
+          "kind": "primitive",
+          "description": "A labeled native input with a required date and time as YYYY-MM-DDTHH:MM. The calendar date and clock time must exist. The required time zone name has the form Area/Location and shows as fixed text. The value has no offset.",
+          "ai_content": false,
+          "field": true,
+          "parts": [],
+          "data": {
+            "name": {
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 200
+            },
+            "value": {
+              "type": "text",
+              "label": "Value",
+              "required": true,
+              "editable": true,
+              "bind": {
+                "label": "label"
+              },
+              "min_length": 16,
+              "max_length": 16
+            },
+            "time_zone": {
+              "type": "text",
+              "label": "Time zone",
+              "required": true,
+              "max_length": 80
+            },
+            "hint": {
+              "type": "text",
+              "label": "Hint",
+              "required": false,
+              "max_length": 200
+            },
+            "explanation": {
+              "type": "text",
+              "label": "Explanation",
+              "required": false,
+              "max_length": 600
+            },
+            "error": {
+              "type": "text",
+              "label": "Error",
+              "required": false,
+              "max_length": 200
+            },
+            "disabled": {
+              "type": "boolean",
+              "label": "Disabled",
+              "required": false
+            },
+            "typed": {
+              "type": "boolean",
+              "label": "Typed",
+              "required": false
+            }
+          },
+          "states": [
+            "default",
+            "disabled",
+            "error"
+          ],
+          "tokens": [
+            "color.surface",
+            "color.text",
+            "color.text-muted",
+            "color.border",
+            "color.focus",
+            "color.danger",
+            "space.1",
+            "space.2",
+            "radius.1",
+            "type.body",
+            "type.caption",
+            "motion.fast"
+          ],
+          "accessibility": {
+            "role": "textbox",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Space"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "choice-field": {
+          "format": 2,
+          "name": "choice-field",
+          "version": "1.1.0",
+          "kind": "primitive",
+          "description": "A labeled group of choices. A person selects one choice. The value must be one of the choices. A compact field shows two to four short choices side by side.",
+          "ai_content": false,
+          "field": true,
+          "parts": [],
+          "data": {
+            "name": {
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 200
+            },
+            "value": {
+              "type": "text",
+              "label": "Value",
+              "required": false,
+              "max_length": 160,
+              "editable": true,
+              "bind": {
+                "label": "label"
+              }
+            },
+            "choices": {
+              "type": "list",
+              "label": "Choices",
+              "required": true,
+              "max_items": 20,
+              "items": {
+                "type": "text",
+                "label": "Choice",
+                "required": true,
+                "min_length": 1,
+                "max_length": 160
+              }
+            },
+            "hint": {
+              "type": "text",
+              "label": "Hint",
+              "required": false,
+              "max_length": 200
+            },
+            "explanation": {
+              "type": "text",
+              "label": "Explanation",
+              "required": false,
+              "max_length": 600
+            },
+            "error": {
+              "type": "text",
+              "label": "Error",
+              "required": false,
+              "max_length": 200
+            },
+            "disabled": {
+              "type": "boolean",
+              "label": "Disabled",
+              "required": false
+            },
+            "typed": {
+              "type": "boolean",
+              "label": "Typed",
+              "required": false
+            },
+            "compact": {
+              "type": "boolean",
+              "label": "Compact",
+              "required": false
+            }
+          },
+          "states": [
+            "default",
+            "disabled",
+            "error"
+          ],
+          "tokens": [
+            "color.surface",
+            "color.text",
+            "color.text-muted",
+            "color.border",
+            "color.focus",
+            "color.danger",
+            "color.accent",
+            "size.control",
+            "space.1",
+            "space.2",
+            "radius.1",
+            "type.body",
+            "type.caption",
+            "motion.fast"
+          ],
+          "accessibility": {
+            "role": "group",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Space",
+              "Enter"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "toggle-field": {
+          "format": 2,
+          "name": "toggle-field",
+          "version": "1.1.0",
+          "kind": "primitive",
+          "description": "A labeled yes or no field. The switch display adds role=\"switch\" to the same native checkbox and shows On or Off. The value is false if the fill does not give it.",
+          "ai_content": false,
+          "field": true,
+          "parts": [],
+          "data": {
+            "name": {
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 200
+            },
+            "value": {
+              "type": "boolean",
+              "label": "Value",
+              "required": false,
+              "editable": true,
+              "bind": {
+                "label": "label"
+              }
+            },
+            "hint": {
+              "type": "text",
+              "label": "Hint",
+              "required": false,
+              "max_length": 200
+            },
+            "explanation": {
+              "type": "text",
+              "label": "Explanation",
+              "required": false,
+              "max_length": 600
+            },
+            "error": {
+              "type": "text",
+              "label": "Error",
+              "required": false,
+              "max_length": 200
+            },
+            "disabled": {
+              "type": "boolean",
+              "label": "Disabled",
+              "required": false
+            },
+            "typed": {
+              "type": "boolean",
+              "label": "Typed",
+              "required": false
+            },
+            "display": {
+              "type": "enum",
+              "label": "Display",
+              "required": false,
+              "values": [
+                "checkbox",
+                "switch"
+              ]
+            }
+          },
+          "states": [
+            "default",
+            "disabled",
+            "error"
+          ],
+          "tokens": [
+            "color.text",
+            "color.border",
+            "type.body",
+            "color.surface",
+            "color.text-muted",
+            "color.accent",
+            "color.on-accent",
+            "color.focus",
+            "color.danger",
+            "space.1",
+            "space.2",
+            "radius.1",
+            "type.caption",
+            "motion.fast"
+          ],
+          "accessibility": {
+            "role": "checkbox",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "Space"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "range-field": {
+          "format": 2,
+          "name": "range-field",
+          "version": "1.1.0",
+          "kind": "primitive",
+          "description": "One or two named sliders each have a named number box. A native label names the first slider. A pair has a named group. Values use steps from the minimum and stay in range and in order. An invalid edit keeps the last value and shows the reason, with the limits for a number outside the range.",
+          "ai_content": false,
+          "field": true,
+          "parts": [],
+          "data": {
+            "name": {
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 200
+            },
+            "value": {
+              "type": "number-or-pair",
+              "label": "Value",
+              "required": true,
+              "editable": true,
+              "bind": {
+                "label": "label"
+              }
+            },
+            "minimum": {
+              "type": "number",
+              "label": "Minimum",
+              "required": true
+            },
+            "maximum": {
+              "type": "number",
+              "label": "Maximum",
+              "required": true
+            },
+            "step": {
+              "type": "number",
+              "label": "Step",
+              "required": true
+            },
+            "hint": {
+              "type": "text",
+              "label": "Hint",
+              "required": false,
+              "max_length": 200
+            },
+            "explanation": {
+              "type": "text",
+              "label": "Explanation",
+              "required": false,
+              "max_length": 600
+            },
+            "error": {
+              "type": "text",
+              "label": "Error",
+              "required": false,
+              "max_length": 200
+            },
+            "disabled": {
+              "type": "boolean",
+              "label": "Disabled",
+              "required": false
+            },
+            "typed": {
+              "type": "boolean",
+              "label": "Typed",
+              "required": false
+            }
+          },
+          "states": [
+            "default",
+            "disabled",
+            "error"
+          ],
+          "tokens": [
+            "color.text",
+            "color.border",
+            "type.body",
+            "color.surface",
+            "color.text-muted",
+            "color.accent",
+            "color.focus",
+            "color.danger",
+            "space.1",
+            "space.2",
+            "radius.1",
+            "type.caption"
+          ],
+          "accessibility": {
+            "role": "slider",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Home",
+              "End",
+              "PageUp",
+              "PageDown"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "select-field": {
+          "format": 2,
+          "name": "select-field",
+          "version": "1.1.0",
+          "kind": "primitive",
+          "description": "A labeled combobox for one choice. Each choice is unique, and a given value must be one of the choices. A list of more than seven choices has a search box. The search matches text in any part of a choice and ignores case. The field announces when there is no match.",
+          "ai_content": false,
+          "field": true,
+          "parts": [],
+          "data": {
+            "name": {
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 200
+            },
+            "value": {
+              "type": "text",
+              "label": "Value",
+              "required": false,
+              "max_length": 160,
+              "editable": true,
+              "bind": {
+                "label": "label"
+              }
+            },
+            "choices": {
+              "type": "list",
+              "label": "Choices",
+              "required": true,
+              "max_items": 500,
+              "items": {
+                "type": "text",
+                "label": "Choice",
+                "required": true,
+                "min_length": 1,
+                "max_length": 160
+              }
+            },
+            "hint": {
+              "type": "text",
+              "label": "Hint",
+              "required": false,
+              "max_length": 200
+            },
+            "explanation": {
+              "type": "text",
+              "label": "Explanation",
+              "required": false,
+              "max_length": 600
+            },
+            "error": {
+              "type": "text",
+              "label": "Error",
+              "required": false,
+              "max_length": 200
+            },
+            "disabled": {
+              "type": "boolean",
+              "label": "Disabled",
+              "required": false
+            },
+            "typed": {
+              "type": "boolean",
+              "label": "Typed",
+              "required": false
+            }
+          },
+          "states": [
+            "default",
+            "disabled",
+            "error"
+          ],
+          "tokens": [
+            "color.text",
+            "color.border",
+            "type.body",
+            "color.surface",
+            "color.text-muted",
+            "color.focus",
+            "color.danger",
+            "space.1",
+            "space.2",
+            "radius.1",
+            "type.caption",
+            "type.weight-strong",
+            "motion.fast"
+          ],
+          "accessibility": {
+            "role": "combobox",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "Enter",
+              "Space",
+              "Escape",
+              "ArrowUp",
+              "ArrowDown",
+              "Home",
+              "End"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "multi-choice-field": {
+          "format": 2,
+          "name": "multi-choice-field",
+          "version": "1.1.0",
+          "kind": "primitive",
+          "description": "A labeled field for more than one choice. Up to seven choices show as checkboxes. Longer lists use removable tags and a search box. Give unique values in choice order within the optional count limits. An omitted value gives an empty list.",
+          "ai_content": false,
+          "field": true,
+          "parts": [],
+          "data": {
+            "name": {
+              "type": "text",
+              "label": "Name",
+              "required": false,
+              "max_length": 40
+            },
+            "label": {
+              "type": "text",
+              "label": "Label",
+              "required": true,
+              "min_length": 1,
+              "max_length": 200
+            },
+            "value": {
+              "type": "list",
+              "label": "Value",
+              "required": false,
+              "editable": true,
+              "bind": {
+                "label": "label"
+              },
+              "max_items": 500,
+              "unique_items": true,
+              "items": {
+                "type": "text",
+                "label": "Choice",
+                "required": true,
+                "min_length": 1,
+                "max_length": 160
+              }
+            },
+            "choices": {
+              "type": "list",
+              "label": "Choices",
+              "required": true,
+              "min_items": 1,
+              "max_items": 500,
+              "unique_items": true,
+              "items": {
+                "type": "text",
+                "label": "Choice",
+                "required": true,
+                "min_length": 1,
+                "max_length": 160
+              }
+            },
+            "min_items": {
+              "type": "integer",
+              "label": "Min items",
+              "required": false,
+              "minimum": 0,
+              "maximum": 500
+            },
+            "max_items": {
+              "type": "integer",
+              "label": "Max items",
+              "required": false,
+              "minimum": 0,
+              "maximum": 500
+            },
+            "hint": {
+              "type": "text",
+              "label": "Hint",
+              "required": false,
+              "max_length": 200
+            },
+            "explanation": {
+              "type": "text",
+              "label": "Explanation",
+              "required": false,
+              "max_length": 600
+            },
+            "error": {
+              "type": "text",
+              "label": "Error",
+              "required": false,
+              "max_length": 200
+            },
+            "disabled": {
+              "type": "boolean",
+              "label": "Disabled",
+              "required": false
+            },
+            "typed": {
+              "type": "boolean",
+              "label": "Typed",
+              "required": false
+            }
+          },
+          "states": [
+            "default",
+            "disabled",
+            "error"
+          ],
+          "tokens": [
+            "color.text",
+            "color.border",
+            "type.body",
+            "color.surface",
+            "color.text-muted",
+            "color.accent",
+            "color.focus",
+            "color.danger",
+            "space.1",
+            "space.2",
+            "radius.1",
+            "type.caption",
+            "type.weight-strong",
+            "motion.fast"
+          ],
+          "accessibility": {
+            "role": "group",
+            "name": {
+              "field": "label"
+            },
+            "keyboard": [
+              "Tab",
+              "Shift+Tab",
+              "Enter",
+              "Space",
+              "Escape",
+              "ArrowUp",
+              "ArrowDown",
+              "Home",
+              "End"
+            ],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "text-cell": {
+          "format": 2,
+          "name": "text-cell",
+          "version": "1.0.0",
+          "kind": "component",
+          "description": "A cell of a data grid with a text value. A cell with no value is empty.",
+          "ai_content": true,
+          "slots": {
+            "authorship": {
+              "required": true
+            }
+          },
+          "parts": [],
+          "data": {
+            "value": {
+              "type": "text",
+              "label": "Value",
+              "required": false,
+              "min_length": 0,
+              "max_length": 500,
+              "bind": {
+                "label_of": "column"
+              }
+            },
+            "read_only": {
+              "type": "boolean",
+              "label": "Read-only",
+              "required": false
+            }
+          },
+          "states": [
+            "default"
+          ],
+          "tokens": [
+            "color.text",
+            "color.border",
+            "type.body"
+          ],
+          "accessibility": {
+            "role": "none",
+            "keyboard": [],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "number-cell": {
+          "format": 2,
+          "name": "number-cell",
+          "version": "1.0.0",
+          "kind": "component",
+          "description": "A cell of a data grid with a number value. A cell with no value is empty.",
+          "ai_content": true,
+          "slots": {
+            "authorship": {
+              "required": true
+            }
+          },
+          "parts": [],
+          "data": {
+            "value": {
+              "type": "number",
+              "label": "Value",
+              "required": false,
+              "bind": {
+                "label_of": "column"
+              }
+            },
+            "read_only": {
+              "type": "boolean",
+              "label": "Read-only",
+              "required": false
+            }
+          },
+          "states": [
+            "default"
+          ],
+          "tokens": [
+            "color.text",
+            "color.border",
+            "type.body"
+          ],
+          "accessibility": {
+            "role": "none",
+            "keyboard": [],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "date-cell": {
+          "format": 2,
+          "name": "date-cell",
+          "version": "1.0.0",
+          "kind": "component",
+          "description": "A cell of a data grid with a date value as YYYY-MM-DD. A cell with no value is empty.",
+          "ai_content": true,
+          "slots": {
+            "authorship": {
+              "required": true
+            }
+          },
+          "parts": [],
+          "data": {
+            "value": {
+              "type": "date",
+              "label": "Value",
+              "required": false,
+              "bind": {
+                "label_of": "column"
+              }
+            },
+            "read_only": {
+              "type": "boolean",
+              "label": "Read-only",
+              "required": false
+            }
+          },
+          "states": [
+            "default"
+          ],
+          "tokens": [
+            "color.text",
+            "color.border",
+            "type.body"
+          ],
+          "accessibility": {
+            "role": "none",
+            "keyboard": [],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        },
+        "choice-cell": {
+          "format": 2,
+          "name": "choice-cell",
+          "version": "1.0.0",
+          "kind": "component",
+          "description": "A cell of a data grid with one of the choices of its column. A cell with no value is empty.",
+          "ai_content": true,
+          "slots": {
+            "authorship": {
+              "required": true
+            }
+          },
+          "parts": [],
+          "data": {
+            "value": {
+              "type": "text",
+              "label": "Value",
+              "required": false,
+              "min_length": 1,
+              "max_length": 80,
+              "bind": {
+                "label_of": "column"
+              }
+            },
+            "read_only": {
+              "type": "boolean",
+              "label": "Read-only",
+              "required": false
+            }
+          },
+          "states": [
+            "default"
+          ],
+          "tokens": [
+            "color.text",
+            "color.border",
+            "type.body"
+          ],
+          "accessibility": {
+            "role": "none",
+            "keyboard": [],
+            "forced_colors": true,
+            "reduced_motion": true
+          }
+        }
+      },
+      "surface": {
+        "regions": [
+          {
+            "name": "form",
+            "allow": [
+              "editable-form"
+            ],
+            "max": 1,
+            "bound": {
+              "field.value": [
+                "checked-field"
+              ],
+              "long-text-field.value": [
+                "checked-long-text-field"
+              ],
+              "number-field.value": [
+                "checked-number-field"
+              ],
+              "date-field.value": [
+                "checked-date-field"
+              ],
+              "date-range-field.value": [
+                "checked-date-range-field"
+              ],
+              "time-field.value": [
+                "checked-time-field"
+              ],
+              "date-time-field.value": [
+                "checked-date-time-field"
+              ],
+              "choice-field.value": [
+                "checked-choice-field"
+              ],
+              "toggle-field.value": [
+                "checked-toggle-field"
+              ],
+              "range-field.value": [
+                "checked-range-field"
+              ],
+              "select-field.value": [
+                "checked-select-field"
+              ],
+              "multi-choice-field.value": [
+                "checked-multi-choice-field"
+              ],
+              "text-cell.value": [
+                "checked-text-cell"
+              ],
+              "number-cell.value": [
+                "checked-number-cell"
+              ],
+              "date-cell.value": [
+                "checked-date-cell"
+              ],
+              "choice-cell.value": [
+                "checked-choice-cell"
+              ]
+            }
+          },
+          {
+            "name": "grid",
+            "allow": [
+              "data-grid"
+            ],
+            "max": 1,
+            "bound": {
+              "field.value": [
+                "checked-field"
+              ],
+              "long-text-field.value": [
+                "checked-long-text-field"
+              ],
+              "number-field.value": [
+                "checked-number-field"
+              ],
+              "date-field.value": [
+                "checked-date-field"
+              ],
+              "date-range-field.value": [
+                "checked-date-range-field"
+              ],
+              "time-field.value": [
+                "checked-time-field"
+              ],
+              "date-time-field.value": [
+                "checked-date-time-field"
+              ],
+              "choice-field.value": [
+                "checked-choice-field"
+              ],
+              "toggle-field.value": [
+                "checked-toggle-field"
+              ],
+              "range-field.value": [
+                "checked-range-field"
+              ],
+              "select-field.value": [
+                "checked-select-field"
+              ],
+              "multi-choice-field.value": [
+                "checked-multi-choice-field"
+              ],
+              "text-cell.value": [
+                "checked-text-cell"
+              ],
+              "number-cell.value": [
+                "checked-number-cell"
+              ],
+              "date-cell.value": [
+                "checked-date-cell"
+              ],
+              "choice-cell.value": [
+                "checked-choice-cell"
+              ]
+            }
+          },
+          {
+            "name": "open",
+            "allow": [
+              "editable-form"
+            ],
+            "max": 1
+          }
+        ],
+        "actions": {
+          "save": {
+            "tool": "library.update_loan",
+            "label": "Save",
+            "title": "Change a loan",
+            "editable": {
+              "checked": "Checked value"
+            }
+          },
+          "cell": {
+            "tool": "library.set_cell",
+            "title": "Loans",
+            "rows": {
+              "l1": "Loan L-1"
+            },
+            "columns": {
+              "value": {
+                "label": "Checked value",
+                "type": "text"
+              }
+            }
+          }
+        },
+        "values": {
+          "field": {
+            "value": "Ana Ruiz",
+            "label": "Checked field",
+            "meaning": "checked-field",
+            "subject": "loan L-1"
+          },
+          "long_text_field": {
+            "value": "Call first.\nThen write.",
+            "label": "Checked long text field",
+            "meaning": "checked-long-text-field",
+            "subject": "loan L-1"
+          },
+          "number_field": {
+            "value": "80.00",
+            "data": 80,
+            "label": "Checked number field",
+            "meaning": "checked-number-field",
+            "subject": "loan L-1"
+          },
+          "date_field": {
+            "value": "2027-03-01",
+            "data": "2027-03-01",
+            "label": "Checked date field",
+            "meaning": "checked-date-field",
+            "subject": "loan L-1"
+          },
+          "date_range_field": {
+            "value": "2027-03-01, 2027-03-15",
+            "data": [
+              "2027-03-01",
+              "2027-03-15"
+            ],
+            "label": "Checked date range field",
+            "meaning": "checked-date-range-field",
+            "subject": "loan L-1"
+          },
+          "time_field": {
+            "value": "09:30",
+            "label": "Checked time field",
+            "meaning": "checked-time-field",
+            "subject": "loan L-1"
+          },
+          "date_time_field": {
+            "value": "2027-03-01T09:30",
+            "label": "Checked date time field",
+            "meaning": "checked-date-time-field",
+            "subject": "loan L-1"
+          },
+          "choice_field": {
+            "value": "Long",
+            "label": "Checked choice field",
+            "meaning": "checked-choice-field",
+            "subject": "loan L-1"
+          },
+          "toggle_field": {
+            "value": "true",
+            "data": true,
+            "label": "Checked toggle field",
+            "meaning": "checked-toggle-field",
+            "subject": "loan L-1"
+          },
+          "range_field": {
+            "value": "10, 20",
+            "data": [
+              10,
+              20
+            ],
+            "label": "Checked range field",
+            "meaning": "checked-range-field",
+            "subject": "loan L-1"
+          },
+          "select_field": {
+            "value": "Long",
+            "label": "Checked select field",
+            "meaning": "checked-select-field",
+            "subject": "loan L-1"
+          },
+          "multi_choice_field": {
+            "value": "Short, Long",
+            "data": [
+              "Short",
+              "Long"
+            ],
+            "label": "Checked multi choice field",
+            "meaning": "checked-multi-choice-field",
+            "subject": "loan L-1"
+          },
+          "text_cell": {
+            "value": "Atlas",
+            "label": "Checked text cell",
+            "meaning": "checked-text-cell",
+            "subject": "loan L-1"
+          },
+          "number_cell": {
+            "value": "3",
+            "data": 3,
+            "label": "Checked number cell",
+            "meaning": "checked-number-cell",
+            "subject": "loan L-1"
+          },
+          "date_cell": {
+            "value": "2027-03-01",
+            "data": "2027-03-01",
+            "label": "Checked date cell",
+            "meaning": "checked-date-cell",
+            "subject": "loan L-1"
+          },
+          "choice_cell": {
+            "value": "Long",
+            "label": "Checked choice cell",
+            "meaning": "checked-choice-cell",
+            "subject": "loan L-1"
+          },
+          "other": {
+            "value": "2027-05-01",
+            "data": "2027-05-01",
+            "label": "Return date",
+            "meaning": "return-date"
+          }
+        },
+        "actor": {
+          "type": "agent",
+          "id": "desk-helper",
+          "name": "Desk helper"
+        }
+      }
+    }
+  }
 }

@@ -45,7 +45,7 @@ The page declares a surface in code, with `surface(root, { regions, actions, act
 | `regions` | A list of 1 to 20 regions. Necessary, if the declaration has no `compose`. |
 | `actions` | An object. Each key is an action id, a lowercase name of 1 to 40 characters, and each value is an action binding (`tool`, `label` and the other keys of a binding). 40 actions at most. Optional. |
 | `actor` | The trusted actor of the model, with its `type`, `id` and optional `name`. Necessary if a permitted component declares an authorship slot. |
-| `values` | An object. Each key is a binding name, and each value is a value that the page checked (see "The meaning of a bound value"). 100 values at most. Optional, and experimental in release 1.3. |
+| `values` | An object. Each key is a binding name, and each value is a value that the page checked (see "The meaning of a bound value"). 100 values at most. Optional. |
 
 A region has these keys:
 
@@ -55,7 +55,7 @@ A region has these keys:
 | `allow` | The list of the permitted components. Each must have a contract in the registry with `ai_content: true`, or be `action-button`. A different component with no model content, for example `steps`, `badge` or `empty-state`, shows its text as content of the page with no actor, so a model cannot arrange it. |
 | `max` | The maximum number of items, an integer from 1 to 20. |
 | `width` | The declared width of the region: `narrow`, `medium` or `wide`. Optional. The rule `grid-columns` of the [composition rules](composition.md) reads it. |
-| `bound` | An object that maps `<component>.<field>` to a list of 1 to 20 meanings, for example `{ "fact.value": ["amount-due"] }`. In this region, the field takes only a bound value with one of these meanings. It needs `values`. Optional, and experimental in release 1.3. |
+| `bound` | An object that maps `<component>.<field>` to a list of 1 to 20 meanings, for example `{ "fact.value": ["amount-due"] }`. In this region, the field takes only a bound value with one of these meanings. It needs `values`. Optional. |
 
 Each region is one element below `root` with the attribute `data-mu-region` and the name of the region. The children of that element are the default content of the page. An invalid declaration, a region with no element or with more than one element, or a region element that holds another element with `data-mu-region` causes a `TypeError`. A fill of a region removes its earlier content, so a fill of an outer region would remove an inner region from the page. The kit keeps a copy of the declaration, so a later change of the page object does not change the bounds.
 
@@ -209,28 +209,39 @@ A node with an action also keeps its element at a different path. A new element 
 
 ## The meaning of a bound value
 
-This section applies to Arrange and Compose from release 1.3. The keys `values`, `bound`, `bind` and `model_text` are experimental.
+This section applies to Arrange and Compose from release 1.3. The keys `values`, `bound`, `bind` and `model_text` are stable from the next release for a fill and for Arrange. Compose and `updateValues` are experimental.
 
 The page binds each checked value with its label, its meaning, its unit and its subject, and with its citation where one applies. A fill names the binding as `{ "bind": "<name>" }`. The kit shows that binding as one unit, from a frozen copy. A fill cannot place the value alone under a different label. [The adaptive screens guide](../guides/adaptive.md#bind-a-checked-value) gives the keys and the limits of a binding.
 
-A contract field declares with `bind` that it takes a bound value, and with `model_text: false` that it takes no model text ([the contract format](../../catalog/schema/README.md#model-text-and-bound-values)). In the kit catalog, only `fact.value` declares `bind`. The meanings that a field accepts come from the `bound` map of the region or the area, else from the contract. The kit refuses the full fill if one of these is true:
+A contract field declares with `bind` that it takes a bound value, and with `model_text: false` that it takes no model text ([the contract format](../../catalog/schema/README.md#model-text-and-bound-values)). [The catalog README](../../catalog/README.md#bind-points) lists the fields of the kit that declare `bind`. The meanings that a field accepts come from the `bound` map of the region or the area, else from the contract. The kit refuses the full fill if one of these is true:
 
 | Condition | Code |
 |---|---|
 | The field takes only a bound value, and the fill gives text. | `model-text-not-allowed` |
 | The page did not bind a value with the name. | `unknown-binding` |
 | The meaning of the binding is not in the list of the field, or the field has no list. | `meaning-mismatch` |
-| The fill gives a label beside the binding that is not the label of the binding. An absent label is valid. | `label-mismatch` |
+| The fill gives a label beside the binding that is not the label of the binding. An absent label is valid. For a cell of a grid: the label of its column is not the label of the binding. | `label-mismatch` |
 | The bind object has a key other than `bind`. | `unknown-field` |
-| The field takes no bound value, and the fill gives a bind object. | `type-mismatch` |
+| The field takes no bound value, and the fill gives a bind object. This is also true for each field in a repeated group, because the group has no place for the subject and the source of a value. | `type-mismatch` |
 
 Example: a page binds `fee_before_waiver` with the label "Fee before waiver" and the meaning `fee-before-waiver`. The kit refuses that binding in a field that accepts only `amount-due`.
 
 Two bindings can have the same meaning, for example the amount due of two loans. The kit cannot know which loan the text of a card names. Thus if two or more bindings have the same meaning, the page sets `subject` on each, and the kit always shows the subject with the value.
 
-In a surface with `values`, a card shows the caption "Model text" before its summary, its status, its collapsed summary and each fact that is not bound. A bound value has no caption. This also applies to each card that a fill puts in a `card-grid`. A surface with no `values` shows no caption.
+In a surface with `values`, a card shows the caption "Model text" before its summary, its status, its collapsed summary and each fact that is not bound. A bound value has no caption. This also applies to each card that a fill puts in a `card-grid`. A surface with no `values` shows no caption. A form and a grid show no caption.
 
 The page owns the correctness of each value and the access check before it binds the value.
+
+### A bound value in a form or a grid
+
+These rules apply to the bind points of the form fields and the grid cells:
+
+1. **The value.** The field gets [the typed value of the binding](../../catalog/schema/README.md#typed-bound-values), and the label of the binding. The control and the request use it as each other value.
+2. **The unit and the subject** always show next to the control, in the guardrail parts `unit` and `subject`. Thus the person knows the unit of a new value.
+3. **The source kind and the citation** are about the value of the page. They show only while the control shows that value. If the person restores the value, they show again. After a receipt or an `update()` gives a different value, they do not show until the page gives a new binding. A cell shows the name of the source as text, with no `Open source` button, because a cell has one Tab stop.
+4. **The description** of the control for a screen reader has the same texts.
+5. **The edit.** A typed edit of a value of the binding has the name of the binding in the key `binding`. Its `old_value` is the typed value. A field with no edit type has no edit in the request, so the request does not name its binding.
+6. **The binding of the action.** A bound value and the action binding are independent. The form still checks its title, its labels and its fields against the action binding.
 
 ### The update of a bound value
 
@@ -242,6 +253,9 @@ A mounted surface shows new bound values after `surface.updateValues(values, seq
 4. The checks of a binding apply again, and the check of the meaning also. If a mounted field does not accept the meaning of the new binding, the kit refuses the full update. Two bindings never change places because of a new meaning.
 5. Each mounted element that shows a changed binding shows the new value. It stays the same element, and its focus and its collapsed state stay. Each later arrange or compose fill uses the new values.
 6. A surface that a newer surface replaced, or whose values belong to an earlier session, refuses the update. An element with a pending action or an open confirm step that shows a changed binding also refuses it. Give the update again after the action ends.
+
+7. In a form, a form card and a grid, the update follows rules 4 to 8 of [the update of a form](../../catalog/README.md#updates-of-a-mounted-form), so each edit that a person started stays. A field with a changed value has no revision token until the page gives one with a new action binding or with `update()`. A field with the same value keeps its token. The label of a bound value in such an element cannot change, and the kit refuses an update that changes it.
+8. A single field of `mount()` shows the new value, and an edit in it is lost. Put a field in a form to keep the edit.
 
 The `fill` of an element names the binding, so it does not change.
 

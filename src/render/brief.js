@@ -127,12 +127,13 @@ function section(contract, part, scope) {
     }
     const { only, names } = binding;
     names.forEach(take);
-    const value = names.map((each) => `{ "bind": ${JSON.stringify(each)} }`).join(' or ');
+    const value = names.map((each) => `{ "bind": ${JSON.stringify(each)} }${field.bind.label_of ? ` in a column with the label ${quote(context.values[each].label)}` : ''}`).join(' or ');
     if (!names.length) {
       lines.set(key, `- ${nameWords(key, field)}, only a bound value, and the page gives none, so do not use ${field.required ? name : 'this field'}`);
     } else {
       lines.set(key, only ? `- ${nameWords(key, field)}, only a bound value, no text: ${value}`
         : `- ${fieldWords(key, field, scope)}, or a bound value: ${value}`);
+      if (!field.bind.label) continue;
       if (only && field.required) hidden.add(field.bind.label);
       else notes.push(`With a bound value in ${key}, do not give ${field.bind.label}.`);
     }

@@ -3,7 +3,7 @@
   "description": "A cell of a data grid with a number value. A cell with no value is empty.",
   "parts": [],
   "data": {
-    "value": {"type": "number"},
+    "value": {"type": "number", "bind": {"label_of": "column"}},
     "read_only": {"type": "boolean", "label": "Read-only"}
   }
 }

@@ -41,7 +41,7 @@ NO_KEY = {
     'src/narration/check.js': (1, 'A type name of JavaScript.'),
     'src/offline/queue.js': (11, 'The errors of a request that the page code made. The invalid-record error shares one text.'),
     'src/primitives/rich-text-field.js': (2, 'The values of aria-keyshortcuts.'),
-    'src/render/bind.js': (5, 'The hints of a fill check.'),
+    'src/render/bind.js': (7, 'The hints of a fill check.'),
     'src/render/brief.js': (7, 'The brief of a model.'),
     'src/render/compose.js': (6, 'The hints of a tree check.'),
     'src/render/diagnostics.js': (2, 'The hints of a fill check.'),

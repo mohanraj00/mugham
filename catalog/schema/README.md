@@ -74,14 +74,40 @@ A field with `editable: true` is a form input. A component field cannot be edita
 
 ### Model text and bound values
 
-A top-level `text` field can declare two optional keys. They are experimental in release 1.3.
+A top-level field of the type `text`, `number`, `integer`, `number-or-pair`, `boolean`, `date` or `enum` can declare two optional keys. A `list` of texts, dates or numbers can also declare them. The keys are stable from the next release. Releases 1.3 to 1.5 had them as experimental keys of a `text` field.
 
 | Key | Value |
 |---|---|
 | `model_text` | `false`: a model fill cannot give a literal in this field. It gives only a value that the page bound, as `{ "bind": "<name>" }`. An absent key or `true` permits model text, as in release 1.2. |
-| `bind` | `{ "label": "<field>", "meanings": ["<meaning>", ...] }`: the field can take a value that the page bound. `label` names a different top-level `text` field of the same contract, which shows the label of the binding. `meanings` is an optional list of 1 to 20 lowercase names. The page can give a list for a region in its place. |
+| `bind` | `{ "label": "<field>", "meanings": ["<meaning>", ...] }`: the field can take a value that the page bound. `label` names a different top-level `text` field of the same contract, which shows the label of the binding. In place of `label`, a cell of a grid has `"label_of": "column"`: the label of its column must be equal to the label of the binding. A `bind` has exactly one of `label` and `label_of`. `meanings` is an optional list of 1 to 20 lowercase names. The page can give a list for a region in its place. |
 
-A field with `model_text: false` needs `bind`, because it can take nothing else. With a bound value, the `label` field of the binding is optional, and if the fill gives it, it must be equal to the label of the binding. `fact.value` declares `bind` with the label field `label`. It does not declare `model_text`, so it still takes model text. [The adaptive screens guide](../../docs/guides/adaptive.md#bind-a-checked-value) gives the binding of the page and the checks. A binding can also give the [source kind](../README.md#source-kinds) of its value.
+A field with `model_text: false` needs `bind`, because it can take nothing else. With a bound value, the `label` field of the binding is optional, and if the fill gives it, it must be equal to the label of the binding. [The catalog README](../README.md#bind-points) lists each field of the kit that declares `bind`. No field of the kit declares `model_text`, so each one still takes model text, until a page bounds it. [The adaptive screens guide](../../docs/guides/adaptive.md#bind-a-checked-value) gives the binding of the page and the checks. A binding can also give the [source kind](../README.md#source-kinds) of its value.
+
+#### Typed bound values
+
+A binding has the display text `value`. The optional key `data` gives the same value with the type of the field. The display text must give the typed value again in exactly this form:
+
+| Type of `data` | Display text in `value` | Example |
+|---|---|---|
+| Text, or a date as text | The same text | `2027-03-01` for `"2027-03-01"` |
+| Number | A decimal number with no space, no group separator and no unit | `80.00` for `80` |
+| Boolean | `true` or `false` | `true` for `true` |
+| Pair of numbers, or list of texts | The items in their order, with a comma and one space between two items | `10, 20` for `[10, 20]` |
+
+These are the rules:
+
+1. The kit checks the form when the page gives the values. A binding with a `data` that the text does not give causes a `TypeError`.
+2. A field gets its value by its type:
+
+   | Type of the field | The value of the field |
+   |---|---|
+   | `text`, `enum` | The display text |
+   | `date` | `data`, or the display text if the binding has no `data` |
+   | `number`, `integer`, `number-or-pair`, `boolean`, `list` | `data`, which is necessary |
+
+3. The value must fit each field that accepts its meaning: its type, its limits and the rules of its control. For example, a `time-field` needs a valid time, a date range needs its start before its end, and a `field` takes no line break. A value that does not fit causes a `TypeError`.
+4. The control shows the value of the field in its own form. For example, a `number-field` shows `80` for the text `80.00`. The unit is in the key `unit` and not in the text.
+5. The text has 1 to 200 characters. Thus an empty list, an empty text and a longer text cannot be a bound value. An item with a comma and a space is not permitted in a list.
 
 ### Actions
 
@@ -122,7 +148,7 @@ A contract with `ai_content` set to `true` must declare the authorship slot with
 8. In the short form, a list of `states` or `tokens` has the `+` mark on each item or on no item.
 9. Each part name occurs only once in a contract.
 10. A field with `model_text` set to `false` declares `bind`.
-11. Only a top-level `text` field declares `bind`. Its `label` names a different top-level `text` field of the contract, which does not declare `bind`. That label field is not in an `exactly_one` group, and no other `bind` names it.
+11. Only a top-level field declares `bind`, and its type is `text`, `number`, `integer`, `number-or-pair`, `boolean`, `date`, `enum`, or `list` with items of the type `text`, `date` or `number`. Its `label` names a different top-level `text` field of the contract, which does not declare `bind`. That label field is not in an `exactly_one` group, and no other `bind` names it. A `bind` with `label_of` has no `label`.
 
 ## Short form (format 3)
 

@@ -3094,6 +3094,92 @@ for (const kind of ['editable-form', 'form-card']) {
   node.remove();
 }
 
+// Bound values of form fields (docs/contracts/tree.md, "The meaning of a bound value" and "The update of a bound value").
+for (const kind of ['editable-form', 'form-card']) {
+  const card = kind === 'form-card';
+  const dueOf = (date, more = {}) => ({ value: date, data: date, label: 'Due date', meaning: 'loan-due-date', subject: 'loan L-1', source: 'scanner',
+    citation: { source: 'Loan register', locator: 'https://example.org/loans/L-1' }, ...more });
+  const feeOf = (text, more = {}) => ({ value: text, data: Number(text), label: 'Fee', meaning: 'loan-fee', unit: 'EUR', ...more });
+  const fields = [fill('date-field', { name: 'due', typed: true, value: { bind: 'due' } }), fill('number-field', { name: 'fee', typed: true, value: { bind: 'fee' } }),
+    fill('field', { name: 'note', label: 'Note', value: 'Call first' })];
+  const data = { title: 'Loan L-1', submit_label: 'Save', ...(card
+    ? { sections: [fill('form-section', { title: 'Loan', lines: fields.map((item) => fill('form-line', { field: item })) })] } : { fields }) };
+  const action = { tool: 'library.update', label: 'Save', title: 'Loan L-1', editable: { due: 'Due date', fee: 'Fee', note: 'Note' }, typed: ['due', 'fee'],
+    editor: { type: 'human', id: 'person-ana' } };
+  const node = kitMount(kind, data, { actor: AUTHOR, action, parent: stage, values: { due: dueOf('2027-03-01'), fee: feeOf('80.00') },
+    bound: { 'date-field.value': ['loan-due-date'], 'number-field.value': ['loan-fee'] } });
+  const sent = [];
+  node.addEventListener('mu-action', (event) => sent.push(event.detail));
+  const inside = (selector) => [...node.shadowRoot.querySelectorAll(selector)];
+  const visible = (item) => !item.hidden && !item.closest('.bound > [hidden], .bound[hidden]');
+  const notes = () => inside('.bound').map((each) => [...each.querySelectorAll('[part]')].filter((item) => visible(item) && item.getAttribute('part') !== 'provenance')
+    .map((item) => item.textContent).join('|')).join(' ; ');
+  const ORIGIN = 'loan L-1|From the scanner|Source: Loan register|https://example.org/loans/L-1|Open source';
+  const control = (index) => (card ? inside('button[part="value"]')[index] : inside('mu-date-field, mu-number-field, mu-field')[index].shadowRoot.querySelector('input'));
+  const change = (index, text) => {
+    if (card) control(index).click();
+    const editor = inside('mu-date-field, mu-number-field, mu-field')[card ? 0 : index].shadowRoot;
+    typeIn(editor.querySelector('input'), text);
+    if (!editor.querySelector('fieldset')?.hidden) editor.querySelector('fieldset input[value="correction"]')?.click();
+    if (card) inside('[part="save"]')[0].click();
+  };
+  const values = () => (card ? inside('button[part="value"]').map((item) => item.textContent).join('|') : JSON.stringify(node.values()));
+  const names = (request) => request.edits.map((edit) => `${edit.field}:${edit.binding ?? ''}`).join();
+
+  check(`bound, ${kind}: each bound field shows its subject, unit, kind and citation`, node.dataset.state === 'default' && notes() === `${ORIGIN} ; EUR`, `${node.dataset.state} ${notes()} ${node.shadowRoot.textContent.slice(0, 200)}`);
+  check(`bound, ${kind}: the label comes from the binding`, node.shadowRoot.textContent.includes('Due date') || !!inside('mu-date-field')[0]?.shadowRoot.textContent.includes('Due date'));
+  const said = () => control(0).getAttribute('aria-description') ?? '';
+  check(`bound, ${kind}: the accessible description has the same content`, said().startsWith('loan L-1 From the scanner Source: Loan register') && (control(1).getAttribute('aria-description') ?? '').includes('EUR'), said());
+  change(0, '2027-03-08');
+  check(`bound, ${kind}: a value of a person keeps the subject and has no source`, notes() === 'loan L-1 ; EUR' && !said().includes('register'), `${notes()} ${said()}`);
+  change(0, '2027-03-01');
+  check(`bound, ${kind}: the restored value has its source again`, notes() === `${ORIGIN} ; EUR`, notes());
+  change(0, '2027-03-08');
+  change(2, 'Call again');
+  node.shadowRoot.querySelector('form').requestSubmit();
+  check(`bound, ${kind}: the typed edit names the binding`, sent.length === 1 && names(sent[0]) === 'due:due' && sent[0].edits[0].old_value === '2027-03-01', JSON.stringify(sent[0]));
+  node.receipt({ id: sent[0].id, ok: true });
+  check(`bound, ${kind}: the saved value of a person has no source`, notes() === 'loan L-1 ; EUR', notes());
+  change(0, '2027-03-09');
+  node.shadowRoot.querySelector('form').requestSubmit();
+  check(`bound, ${kind}: a later edit does not name the binding`, sent.length === 2 && names(sent[1]) === 'due:', JSON.stringify(sent[1]));
+  node.receipt({ id: sent[1].id, ok: true });
+
+  // A new bound value: the edit of the person stays, and the page value is the base of the field.
+  change(1, '85');
+  const good = node.updateValues({ due: dueOf('2027-04-01'), fee: feeOf('90.00') }, 1);
+  check(`bound, ${kind}: an update shows the new value with its source`, good.length === 0 && notes() === `${ORIGIN} ; EUR`, `${good} ${notes()}`);
+  check(`bound, ${kind}: an update keeps the edit of the person`, values().includes('85') && !values().includes('90'), values());
+  const before = `${values()} ${notes()}`;
+  const wrong = [node.updateValues({ due: dueOf('2027-05-01', { label: 'Return date' }) }, 2), node.updateValues({ due: dueOf('soon', { data: 'soon' }) }, 2),
+    node.updateValues({ fee: feeOf('1', { data: undefined }) }, 2), node.updateValues({ due: dueOf('2027-05-01', { meaning: 'loan-fee' }) }, 2)];
+  check(`bound, ${kind}: a different label, a wrong type and a wrong meaning change nothing`, wrong.every((list) => list.length > 0) && `${values()} ${notes()}` === before, JSON.stringify(wrong));
+  node.shadowRoot.querySelector('form').requestSubmit();
+  check(`bound, ${kind}: an edit that started before the update has its old value and its binding`, sent.length === 3 && names(sent[2]) === 'fee:fee' && sent[2].edits[0].old_value === 80, JSON.stringify(sent[2]));
+  node.action = action;
+  check(`bound, ${kind}: a new action binding keeps the bound fields`, node.dataset.state !== 'refused', node.dataset.state);
+  node.remove();
+
+  const literal = kitMount(kind, { ...data, ...(card ? { sections: [fill('form-section', { title: 'Loan', lines: [fill('form-line', { field: fill('number-field', { name: 'fee', label: 'Fee', value: 80 }) })] })] }
+    : { fields: [fill('number-field', { name: 'fee', label: 'Fee', value: 80 })] }) }, { actor: AUTHOR, parent: stage, values: { fee: feeOf('80.00') }, bound: { 'number-field.value': ['loan-fee'] } });
+  check(`bound, ${kind}: a literal is refused and its value does not show`, literal.dataset.state === 'refused' && !literal.shadowRoot.querySelector('mu-number-field'), literal.dataset.state);
+  literal.remove();
+}
+
+{
+  // A single field shows its own binding.
+  const values = { fee: { value: '80.00', data: 80, label: 'Fee', meaning: 'loan-fee', unit: 'EUR', citation: { source: 'Fee schedule', locator: 'https://example.org/fees' } } };
+  const single = kitMount('number-field', { name: 'fee', value: { bind: 'fee' } }, { values, bound: { 'number-field.value': ['loan-fee'] }, parent: stage });
+  const part = (name) => single.shadowRoot.querySelector(`[part="${name}"]`);
+  const input = single.shadowRoot.querySelector('input');
+  const spoken = () => input.getAttribute('aria-describedby')?.split(' ').map((id) => single.shadowRoot.getElementById(id)?.textContent).join(' ') ?? '';
+  check('bound, field: it shows the value, the unit and the source', single.value === 80 && part('unit')?.textContent === 'EUR' && !part('provenance')?.hidden && spoken().includes('Fee schedule'), `${single.value} ${spoken()}`);
+  typeIn(input, '81');
+  check('bound, field: a value of a person has no source', part('provenance').hidden && part('unit').textContent === 'EUR');
+  check('bound, field: an update shows the new value', single.updateValues({ fee: { ...values.fee, value: '90.00', data: 90 } }, 1).length === 0 && single.value === 90 && !part('provenance').hidden, single.value);
+  single.remove();
+}
+
 {
   const values = { stock: { value: '14', label: 'Stock count', meaning: 'stock-count', source: 'scanner' } };
   const given = (data) => ({ title: 'Shelf B2', facts: [fill('fact', data)] });

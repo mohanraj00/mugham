@@ -151,12 +151,28 @@ class ContractTest(unittest.TestCase):
             'data.title.bind.label: the contract has no other text field amount with no bind',
             'data.amount.bind.label: the contract has no other text field title with no bind'])
         nested = changed(LOAN, ('data', 'facts', 'items', 'bind'), {'label': 'title'})
-        self.assertEqual(self.errors(nested), ['data.facts.items.bind: only a top-level text field can take a bound value'])
+        self.assertEqual(self.errors(nested), ['data.facts.items.bind: only a top-level field can take a bound value'])
         self.assertEqual(self.errors(changed(bound, ('data', 'amount', 'bind', 'meanings'), ['Amount due'])),
                          ['data.amount.bind.meanings[0]: does not agree with the pattern ^[a-z][a-z0-9]*(-[a-z0-9]+)*$'])
         self.assertEqual(self.errors(changed(bound, ('data', 'amount', 'bind', 'label'), KeyError)),
                          ['data.amount.bind: missing key label'])
-        self.assertTrue(self.errors(changed(LOAN, ('data', 'due', 'bind'), {'label': 'title'})))
+        # Each scalar type takes a binding, and a list of scalars also.
+        self.assertEqual(self.errors(changed(LOAN, ('data', 'due', 'bind'), {'label': 'title'})), [])
+        self.assertEqual(self.errors(changed(LOAN, ('data', 'due', 'bind'), {'label_of': 'column'})), [])
+        self.assertEqual(self.errors(changed(LOAN, ('data', 'due', 'bind'), {'label': 'title', 'label_of': 'column'})),
+                         ['data.due.bind: must have only one of label and label_of'])
+        self.assertTrue(self.errors(changed(LOAN, ('data', 'due', 'bind'), {'label_of': 'row'})))
+        dates = {'type': 'list', 'label': 'Dates', 'required': False, 'max_items': 2, 'bind': {'label': 'title'},
+                 'items': {'type': 'date', 'label': 'Date', 'required': True}}
+        self.assertEqual(self.errors(changed(LOAN, ('data', 'dates'), dates)), [])
+        self.assertEqual(self.errors(changed(LOAN, ('data', 'dates'), dict(dates, items={'type': 'boolean', 'label': 'Flag', 'required': True}))),
+                         ['data.dates.bind: the items of a list with a bound value must be text or date or number'])
+
+    def test_a_number_field_with_model_text_false_refuses_a_literal(self):
+        bound = changed(changed(LOAN, ('data', 'renewals', 'bind'), {'label': 'title'}), ('data', 'renewals', 'model_text'), False)
+        self.assertEqual(self.errors(bound), [])
+        self.assertEqual(catalog.value_errors(2, bound['data']['renewals'], 'data.renewals', {}, 0),
+                         ['data.renewals: this field takes only a value that the page bound, as { "bind": "<name>" }'])
 
     def test_the_slots_of_a_contract(self):
         self.assertEqual(self.errors(changed(LOAN, ('slots',), {})), ['slots: fewer than 1 keys'])

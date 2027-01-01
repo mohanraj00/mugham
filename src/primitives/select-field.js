@@ -1,7 +1,7 @@
 import { t } from '../locale.js';
 import { el, sheet } from '../render/dom.js';
 import { ChoiceList, CHOICE_LIST_CSS } from './choice-list.js';
-import { FieldElement } from './fields.js';
+import { BoundFieldElement, FieldElement } from './fields.js';
 
 const SELECT_CSS = sheet(`
   :host { min-inline-size: 0; overflow-wrap: anywhere; }
@@ -28,7 +28,7 @@ const SELECT_CSS = sheet(`
   }
 `);
 
-export class MuSelectField extends FieldElement {
+export class MuSelectField extends BoundFieldElement {
   static component = 'select-field';
   static styles = [...FieldElement.styles, CHOICE_LIST_CSS, SELECT_CSS];
   static submitOnEnter = false;

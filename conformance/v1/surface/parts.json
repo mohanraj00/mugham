@@ -198,6 +198,7 @@
    "answer-status": true,
    "choice": true,
    "choices": true,
+   "citation": true,
    "clear": true,
    "copy": true,
    "copy-status": true,
@@ -206,9 +207,15 @@
    "explanation": true,
    "explanation-toggle": true,
    "label": true,
+   "locator": true,
    "next": true,
+   "open": true,
    "problem": true,
-   "reason": true
+   "provenance": true,
+   "reason": true,
+   "source": true,
+   "subject": true,
+   "unit": true
   },
   "mu-citation": {
    "authorship": true,
@@ -290,12 +297,15 @@
    "source": true,
    "source-rows": false,
    "status": true,
+   "subject": true,
    "title": true,
+   "unit": true,
    "value": false,
    "view-controls": false,
    "view-status": true
   },
   "mu-date-field": {
+   "citation": true,
    "copy": true,
    "copy-status": true,
    "details": true,
@@ -304,27 +314,41 @@
    "explanation-toggle": true,
    "input": true,
    "label": true,
+   "locator": true,
    "next": true,
+   "open": true,
    "problem": true,
-   "reason": true
+   "provenance": true,
+   "reason": true,
+   "source": true,
+   "subject": true,
+   "unit": true
   },
   "mu-date-range-field": {
+   "citation": true,
    "copy": true,
    "copy-status": true,
    "date-label": true,
    "details": true,
    "edit-type": true,
    "end": true,
-   "group": true,
    "explanation": true,
    "explanation-toggle": true,
+   "group": true,
    "label": true,
+   "locator": true,
    "next": true,
+   "open": true,
    "problem": true,
+   "provenance": true,
    "reason": true,
-   "start": true
+   "source": true,
+   "start": true,
+   "subject": true,
+   "unit": true
   },
   "mu-date-time-field": {
+   "citation": true,
    "copy": true,
    "copy-status": true,
    "details": true,
@@ -333,10 +357,16 @@
    "explanation-toggle": true,
    "input": true,
    "label": true,
+   "locator": true,
    "next": true,
+   "open": true,
    "problem": true,
+   "provenance": true,
    "reason": true,
-   "time-zone": true
+   "source": true,
+   "subject": true,
+   "time-zone": true,
+   "unit": true
   },
   "mu-dialog": {
    "body": true,
@@ -421,10 +451,10 @@
    "locator": true,
    "next": true,
    "open": true,
-   "provenance": true,
    "proposal": true,
    "proposal-refuse": true,
    "proposal-use": true,
+   "provenance": true,
    "reason": true,
    "reference": true,
    "retry": true,
@@ -432,7 +462,9 @@
    "skip": true,
    "source": true,
    "status": true,
-   "tooltip": true
+   "subject": true,
+   "tooltip": true,
+   "unit": true
   },
   "mu-empty-state": {
    "action": true,
@@ -463,6 +495,7 @@
    "span": false
   },
   "mu-field": {
+   "citation": true,
    "copy": true,
    "copy-status": true,
    "details": true,
@@ -471,9 +504,15 @@
    "explanation-toggle": true,
    "input": true,
    "label": true,
+   "locator": true,
    "next": true,
+   "open": true,
    "problem": true,
-   "reason": true
+   "provenance": true,
+   "reason": true,
+   "source": true,
+   "subject": true,
+   "unit": true
   },
   "mu-field-group": {
    "add": true,
@@ -528,7 +567,9 @@
    "section": false,
    "source": true,
    "status": true,
+   "subject": true,
    "tooltip": true,
+   "unit": true,
    "value": false
   },
   "mu-grid": {
@@ -556,6 +597,7 @@
    "status": true
   },
   "mu-long-text-field": {
+   "citation": true,
    "copy": true,
    "copy-status": true,
    "details": true,
@@ -564,9 +606,15 @@
    "explanation-toggle": true,
    "input": true,
    "label": true,
+   "locator": true,
    "next": true,
+   "open": true,
    "problem": true,
-   "reason": true
+   "provenance": true,
+   "reason": true,
+   "source": true,
+   "subject": true,
+   "unit": true
   },
   "mu-menu": {
    "copy": true,
@@ -581,28 +629,36 @@
   "mu-multi-choice-field": {
    "checkbox": true,
    "checkbox-label": true,
+   "citation": true,
    "copy": true,
    "copy-status": true,
    "details": true,
    "edit-type": true,
-   "group": true,
    "explanation": true,
    "explanation-toggle": true,
+   "group": true,
    "label": true,
    "listbox": true,
+   "locator": true,
    "next": true,
+   "open": true,
    "option": true,
    "popup": true,
    "problem": true,
+   "provenance": true,
    "reason": true,
    "remove": true,
    "search": true,
+   "source": true,
    "status": true,
+   "subject": true,
    "tag": false,
    "tag-text": true,
-   "tags": false
+   "tags": false,
+   "unit": true
   },
   "mu-number-field": {
+   "citation": true,
    "copy": true,
    "copy-status": true,
    "details": true,
@@ -611,9 +667,15 @@
    "explanation-toggle": true,
    "input": true,
    "label": true,
+   "locator": true,
    "next": true,
+   "open": true,
    "problem": true,
-   "reason": true
+   "provenance": true,
+   "reason": true,
+   "source": true,
+   "subject": true,
+   "unit": true
   },
   "mu-pagination": {
    "copy": true,
@@ -668,21 +730,28 @@
    "unknown": true
   },
   "mu-range-field": {
+   "citation": true,
    "controls": true,
    "copy": true,
    "copy-status": true,
    "details": true,
    "edit-type": true,
-   "group": true,
-   "handle-label": true,
    "explanation": true,
    "explanation-toggle": true,
+   "group": true,
+   "handle-label": true,
    "label": true,
+   "locator": true,
    "next": true,
    "number": true,
+   "open": true,
    "problem": true,
+   "provenance": true,
    "reason": true,
-   "slider": true
+   "slider": true,
+   "source": true,
+   "subject": true,
+   "unit": true
   },
   "mu-rich-text": {
    "approval-mark": true,
@@ -742,6 +811,7 @@
    "tool": true
   },
   "mu-select-field": {
+   "citation": true,
    "control": true,
    "copy": true,
    "copy-status": true,
@@ -751,13 +821,19 @@
    "explanation-toggle": true,
    "label": true,
    "listbox": true,
+   "locator": true,
    "next": true,
+   "open": true,
    "option": true,
    "popup": true,
    "problem": true,
+   "provenance": true,
    "reason": true,
    "search": true,
+   "source": true,
    "status": true,
+   "subject": true,
+   "unit": true,
    "value": true
   },
   "mu-service-status": {
@@ -918,6 +994,7 @@
    "stream": true
   },
   "mu-time-field": {
+   "citation": true,
    "copy": true,
    "copy-status": true,
    "details": true,
@@ -926,9 +1003,15 @@
    "explanation-toggle": true,
    "input": true,
    "label": true,
+   "locator": true,
    "next": true,
+   "open": true,
    "problem": true,
-   "reason": true
+   "provenance": true,
+   "reason": true,
+   "source": true,
+   "subject": true,
+   "unit": true
   },
   "mu-toast": {
    "close": true,
@@ -941,6 +1024,7 @@
    "toast": true
   },
   "mu-toggle-field": {
+   "citation": true,
    "copy": true,
    "copy-status": true,
    "details": true,
@@ -949,11 +1033,17 @@
    "explanation-toggle": true,
    "input": true,
    "label": true,
+   "locator": true,
    "next": true,
+   "open": true,
    "problem": true,
+   "provenance": true,
    "reason": true,
+   "source": true,
    "state": true,
-   "target": false
+   "subject": true,
+   "target": false,
+   "unit": true
   },
   "mu-tooltip": {
    "copy": true,
