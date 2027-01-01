@@ -11,7 +11,7 @@ const run = (...args) => {
     { cwd: ROOT, encoding: 'utf8', timeout: 120000 });
   return { code: result.status, report: JSON.parse(result.stdout) };
 };
-const KINDS = ['fill', 'contract', 'short', 'resolve', 'envelope', 'stream', 'record', 'arrange', 'compose'];
+const KINDS = ['fill', 'contract', 'short', 'resolve', 'envelope', 'stream', 'record', 'arrange', 'compose', 'catalog'];
 
 for (const [name, mode] of [
   ['paths', []], ['texts', ['--full-text']], ['paths and codes', ['--codes']], ['texts and codes', ['--full-text', '--codes']],
@@ -35,4 +35,13 @@ test('a kit folder with no kit stops the run', () => {
   const all = run('--kit', 'docs');
   assert.equal(all.code, 2);
   assert.match(all.report.error, /the kit has no catalog folder/);
+});
+
+test('a run of one kind has the same cases as that kind in a run of all kinds', () => {
+  const all = run('--kit', '.').report.cases;
+  for (const kind of KINDS) {
+    const { code, report } = run('--kit', '.', '--kind', kind);
+    assert.equal(code, 0, kind);
+    assert.deepEqual(report.cases, { [kind]: all[kind] });
+  }
 });

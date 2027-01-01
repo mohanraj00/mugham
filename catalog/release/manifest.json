@@ -1,0 +1,863 @@
+{
+ "actions": {
+  "action-button": {
+   "binding": [
+    "tool",
+    "arguments",
+    "label",
+    "confirm",
+    "description",
+    "icon",
+    "display"
+   ]
+  },
+  "data-grid": {
+   "accepts": [
+    "choice-cell",
+    "date-cell",
+    "number-cell",
+    "text-cell"
+   ],
+   "binding": [
+    "tool",
+    "arguments",
+    "title",
+    "rows",
+    "columns",
+    "revisions",
+    "sources",
+    "typed",
+    "editor"
+   ]
+  },
+  "editable-form": {
+   "accepts": [
+    "choice-field",
+    "date-field",
+    "date-range-field",
+    "date-time-field",
+    "field",
+    "field-group",
+    "long-text-field",
+    "multi-choice-field",
+    "number-field",
+    "quantity-field",
+    "range-field",
+    "select-field",
+    "time-field",
+    "toggle-field",
+    "yes-no-field"
+   ],
+   "binding": [
+    "tool",
+    "arguments",
+    "label",
+    "confirm",
+    "title",
+    "icon",
+    "display",
+    "editable",
+    "time_zones",
+    "typed",
+    "editor",
+    "quantities",
+    "unknown",
+    "groups",
+    "saved",
+    "revisions",
+    "sources"
+   ]
+  },
+  "form-card": {
+   "accepts": [
+    "choice-field",
+    "date-field",
+    "field",
+    "long-text-field",
+    "number-field",
+    "quantity-field",
+    "yes-no-field"
+   ],
+   "binding": [
+    "tool",
+    "arguments",
+    "label",
+    "confirm",
+    "title",
+    "editable",
+    "typed",
+    "editor",
+    "quantities",
+    "unknown",
+    "revisions",
+    "sources"
+   ]
+  },
+  "upload": {
+   "binding": [
+    "tool",
+    "arguments",
+    "label",
+    "accept",
+    "max_size",
+    "max_files"
+   ]
+  }
+ },
+ "bound_value": {
+  "max_length": 200,
+  "min_length": 1
+ },
+ "contracts": {
+  "accordion": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "action-button": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "action-queue": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "app-shell": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "approval-queue": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "avatar": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "badge": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "breadcrumbs": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "button": {
+   "fields": {},
+   "kind": "primitive",
+   "version": "1.0.0"
+  },
+  "card": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.1.0"
+  },
+  "card-grid": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.1.0"
+  },
+  "chart": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.1.0"
+  },
+  "chart-series": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "choice-cell": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label_of": "column"
+     },
+     "editable": false,
+     "max_length": 80,
+     "min_length": 1,
+     "model_text": true,
+     "required": false,
+     "type": "text"
+    }
+   },
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "choice-field": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": true,
+     "limited_by": [
+      "choices"
+     ],
+     "max_length": 160,
+     "model_text": true,
+     "required": false,
+     "type": "text"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "citation": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "comparison": {
+   "fields": {
+    "pick": {
+     "bind": {
+      "label": "pick_label"
+     },
+     "editable": false,
+     "max_length": 40,
+     "min_length": 1,
+     "model_text": true,
+     "required": false,
+     "type": "text"
+    },
+    "pick_reason": {
+     "bind": {
+      "label": "pick_reason_label"
+     },
+     "editable": false,
+     "max_length": 200,
+     "min_length": 1,
+     "model_text": true,
+     "required": false,
+     "type": "text"
+    }
+   },
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "comparison-cell": {
+   "fields": {
+    "difference": {
+     "bind": {
+      "label": "difference_label"
+     },
+     "editable": false,
+     "max_length": 40,
+     "min_length": 1,
+     "model_text": true,
+     "required": false,
+     "type": "text"
+    },
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": false,
+     "max_length": 40,
+     "min_length": 1,
+     "model_text": true,
+     "required": false,
+     "type": "text"
+    }
+   },
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "comparison-row": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "data-grid": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.2.0"
+  },
+  "data-grid-column": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "data-grid-row": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "date-cell": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label_of": "column"
+     },
+     "editable": false,
+     "model_text": true,
+     "required": false,
+     "type": "date"
+    }
+   },
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "date-field": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": true,
+     "limited_by": [
+      "earliest",
+      "latest"
+     ],
+     "model_text": true,
+     "required": false,
+     "type": "date"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "date-range-field": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": true,
+     "items": {
+      "required": true,
+      "type": "date"
+     },
+     "limited_by": [
+      "earliest",
+      "latest"
+     ],
+     "max_items": 2,
+     "min_items": 2,
+     "model_text": true,
+     "required": true,
+     "type": "list"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "date-time-field": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": true,
+     "max_length": 16,
+     "min_length": 16,
+     "model_text": true,
+     "required": true,
+     "type": "text"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "dialog": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "diff": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "diff-change": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "diff-part": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "drawer": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "editable-form": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.1.0"
+  },
+  "empty-state": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "excerpt": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "fact": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": false,
+     "max_length": 200,
+     "model_text": true,
+     "required": true,
+     "type": "text"
+    }
+   },
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "field": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": true,
+     "max_length": 2000,
+     "model_text": true,
+     "required": false,
+     "type": "text"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "field-group": {
+   "fields": {
+    "items": {
+     "accepts": [
+      "choice-field",
+      "date-field",
+      "field",
+      "long-text-field",
+      "number-field",
+      "quantity-field",
+      "select-field",
+      "toggle-field",
+      "yes-no-field"
+     ],
+     "editable": true,
+     "items": {
+      "name": "group-item",
+      "required": true,
+      "type": "component"
+     },
+     "limited_by": [
+      "maximum",
+      "minimum"
+     ],
+     "max_items": 20,
+     "model_text": true,
+     "required": false,
+     "type": "list"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "form-card": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "form-line": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.1.0"
+  },
+  "form-section": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "grid": {
+   "fields": {},
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "group-item": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "image": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "long-text-field": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": true,
+     "max_length": 10000,
+     "model_text": true,
+     "required": false,
+     "type": "text"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "menu": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "multi-choice-field": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": true,
+     "items": {
+      "max_length": 160,
+      "min_length": 1,
+      "required": true,
+      "type": "text"
+     },
+     "limited_by": [
+      "choices",
+      "max_items",
+      "min_items"
+     ],
+     "max_items": 500,
+     "model_text": true,
+     "required": false,
+     "type": "list",
+     "unique_items": true
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "number-cell": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label_of": "column"
+     },
+     "editable": false,
+     "model_text": true,
+     "required": false,
+     "type": "number"
+    }
+   },
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "number-field": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": true,
+     "limited_by": [
+      "maximum",
+      "minimum"
+     ],
+     "model_text": true,
+     "required": false,
+     "type": "number"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "pagination": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "plan": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "progress": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "quantity-field": {
+   "fields": {
+    "value": {
+     "editable": true,
+     "limited_by": [
+      "currency",
+      "decimals",
+      "kind",
+      "maximum",
+      "minimum",
+      "unit"
+     ],
+     "max_length": 40,
+     "min_length": 1,
+     "model_text": true,
+     "required": false,
+     "type": "text"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "queued-action": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.1.0"
+  },
+  "range-field": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": true,
+     "limited_by": [
+      "maximum",
+      "minimum",
+      "step"
+     ],
+     "model_text": true,
+     "required": true,
+     "type": "number-or-pair"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "rich-code": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "rich-heading": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "rich-link": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "rich-list": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "rich-paragraph": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "rich-quote": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "rich-span": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "rich-text": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "rich-text-field": {
+   "fields": {},
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "run-steps": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "select-field": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": true,
+     "limited_by": [
+      "choices"
+     ],
+     "max_length": 160,
+     "model_text": true,
+     "required": false,
+     "type": "text"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "service-status": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "skeleton": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "source-status": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "stack": {
+   "fields": {},
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "status": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "step-list": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "steps": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "table": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.3.0"
+  },
+  "table-row": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "tabs": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.1.0"
+  },
+  "text": {
+   "fields": {},
+   "kind": "primitive",
+   "version": "1.0.0"
+  },
+  "text-cell": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label_of": "column"
+     },
+     "editable": false,
+     "max_length": 500,
+     "min_length": 0,
+     "model_text": true,
+     "required": false,
+     "type": "text"
+    }
+   },
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "time-field": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": true,
+     "limited_by": [
+      "earliest",
+      "latest",
+      "step"
+     ],
+     "max_length": 5,
+     "min_length": 5,
+     "model_text": true,
+     "required": true,
+     "type": "text"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "toast": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "toggle-field": {
+   "fields": {
+    "value": {
+     "bind": {
+      "label": "label"
+     },
+     "editable": true,
+     "model_text": true,
+     "required": false,
+     "type": "boolean"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  },
+  "tooltip": {
+   "fields": {},
+   "kind": "primitive",
+   "version": "1.0.0"
+  },
+  "upload": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
+  "yes-no-field": {
+   "fields": {
+    "value": {
+     "editable": true,
+     "model_text": true,
+     "required": false,
+     "type": "boolean"
+    }
+   },
+   "kind": "primitive",
+   "version": "1.1.0"
+  }
+ },
+ "digest": {
+  "algorithm": "SHA-256",
+  "serialization": "RFC 8785",
+  "value": "6bdaae304545408f02404ef2861ae80bca219a2654d12912a8606d777d5c34d2"
+ },
+ "format": 1,
+ "kit": "1.6.0"
+}

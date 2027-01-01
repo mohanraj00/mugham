@@ -38,7 +38,7 @@ test('the public bundle includes the kit helpers and the export snapshots', asyn
   assert.deepEqual([...expected].filter((name) => !Object.hasOwn(publicKit, name)), [], 'missing one-file exports');
   assert.deepEqual(inlineKit, publicKit);
   for (const name of ['arrangeDiagnostics', 'arrangeErrors', 'composeDiagnostics', 'contractDiagnostics',
-    'contractErrors', 'fillDiagnostics', 'resolveContract', 'resolveContractDiagnostics']) {
+    'contractErrors', 'digestOf', 'fillDiagnostics', 'resolveContract', 'resolveContractDiagnostics']) {
     assert(!Object.hasOwn(publicKit, name), name + ' is private to the conformance check');
   }
 });
@@ -62,6 +62,7 @@ Path(sys.argv[1]).write_text(bundle.javascript(files), encoding='utf-8')
 `, out, `
 export { arrangeDiagnostics, arrangeErrors } from './render/arrange.js';
 export { composeDiagnostics } from './render/compose.js';
+export { digestOf } from './render/digest.js';
 export { contractDiagnostics, contractErrors, fillDiagnostics } from './render/validate.js';
 export { resolveContract, resolveContractDiagnostics } from './render/resolve.js';
 `]);

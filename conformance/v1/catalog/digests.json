@@ -1,0 +1,87 @@
+{
+  "note": "Each case gives contracts in the full form and their digest. docs/contracts/catalog-manifest.md, \"The digest\", gives the serialization. The runner adds two cases from manifest.json: the digest of resolved.json, and the digest that the kit gives for its own catalog.",
+  "cases": [
+    {
+      "name": "the serialization of each type of value",
+      "since": "1.6.0",
+      "contracts": {
+        "a": {
+          "empty": {},
+          "list": [
+            1,
+            1.5,
+            1e-05,
+            1e-07,
+            1e+21,
+            -0.5,
+            0,
+            100
+          ],
+          "none": null,
+          "ok": true
+        },
+        "b": {
+          "text": "\u20ac \u0001\n\"\\/\u2028\u001f"
+        },
+        "\ud83d\ude00": 1,
+        "\ue000": 2
+      },
+      "digest": "648d5195e82f14057f67457ec8f1e6f75a6fdf785373171dd678c8b13c33cbde"
+    },
+    {
+      "name": "a different order of the keys and a different form of the numbers give the same digest",
+      "since": "1.6.0",
+      "contracts": {
+        "\ue000": 2.0,
+        "b": {
+          "text": "\u20ac \u0001\n\"\\/\u2028\u001f"
+        },
+        "\ud83d\ude00": 1,
+        "a": {
+          "ok": true,
+          "none": null,
+          "list": [
+            1.0,
+            1.5,
+            1e-05,
+            1e-07,
+            1000000000000000000000,
+            -0.5,
+            -0.0,
+            100.0
+          ],
+          "empty": {}
+        }
+      },
+      "digest": "648d5195e82f14057f67457ec8f1e6f75a6fdf785373171dd678c8b13c33cbde"
+    },
+    {
+      "name": "a contract with a short text",
+      "since": "1.6.0",
+      "contracts": {
+        "fact": {
+          "description": "One fact.",
+          "version": "1.0.0"
+        }
+      },
+      "digest": "811f98af862c60b0f24bed3653bd549212ee49e0cb2283446d30971f9ea4d6e2"
+    },
+    {
+      "name": "one changed character gives a different digest",
+      "since": "1.6.0",
+      "contracts": {
+        "fact": {
+          "description": "One fact!",
+          "version": "1.0.0"
+        }
+      },
+      "digest": "ad4f0b5752f57b729364706a235d9381b0203f23ac6d19bd66568806ec564f3e"
+    },
+    {
+      "name": "no contract",
+      "since": "1.6.0",
+      "contracts": {},
+      "digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    }
+  ]
+}

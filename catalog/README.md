@@ -505,7 +505,7 @@ An editable form accepts the fifteen kit field contracts below and each register
 
 | Contract | Value | Other data | The request sends |
 |---|---|---|---|
-| `field` | Text of 200 characters at most. | | A string. |
+| `field` | Text of 2000 characters at most. | | A string. |
 | `long-text-field` | Text of 10000 characters at most, with line breaks. | | A string. |
 | `number-field` | A number. | `minimum` and `maximum`, both optional. | A number, for example `12.5`. |
 | `date-field` | A date as `YYYY-MM-DD`. | `earliest` and `latest`, both optional. | A string, for example `2026-12-01`. |

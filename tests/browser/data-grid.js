@@ -382,6 +382,23 @@ async function browserChecks() {
     const other = kitMount('data-grid', data, { ...options, values: { rent: rentOf('900.00', { label: 'February' }) } });
     check('bound: a cell in a column with a different label is refused', other.dataset.state === 'refused', other.dataset.state);
     other.remove();
+    // A new fill can name a different binding with the same value and label.
+    const garage = structuredClone(data);
+    garage.rows[0].data.cells[1].data.value = { bind: 'garage' };
+    const two = kitMount('data-grid', data, { ...options, values: { rent: rentOf('900.00'), garage: rentOf('900.00', { subject: 'garage 2', citation: { source: 'Lease', locator: 'https://example.org/lease' } }) } });
+    const requests = [];
+    two.addEventListener('mu-action', (event) => requests.push(event.detail));
+    const cellNote = () => [...at(two, 'rent', 'jan').querySelectorAll('.bound > [part]')].filter((item) => !item.hidden).map((item) => item.textContent).join('|');
+    two.fill = { ...two.fill, data: garage };
+    check('bound: a new fill with a different binding of the same value shows the new subject and source', cellNote() === 'EUR|garage 2|From the scanner|Source: Lease', `${two.dataset.state} ${cellNote()}`);
+    at(two, 'rent', 'jan').focus();
+    press(two, 'Enter');
+    editor(two).value = '950';
+    editor(two).dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    root(two).querySelector('fieldset input[value="correction"]').click();
+    press(two, 'Enter');
+    check('bound: an edit after the new fill names the new binding', requests.at(-1)?.edits[0].binding === 'garage', JSON.stringify(requests.at(-1)?.edits));
+    two.remove();
   }
   const tokenFill = budget();
   tokenFill.data.rows[0].data.cells[1].data.base_revision = 'r-9';

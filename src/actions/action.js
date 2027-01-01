@@ -3,6 +3,7 @@
 // The state is pending until a receipt of the action comes back. An action has one key for all its tries, and each
 // try has a new request id. A pending action with no receipt has an exit: a retry or a cancel. It never shows done.
 // docs/contracts/offline-queue.md gives the rules.
+import KEYS_OF_BINDING from './binding-keys.json' with { type: 'json' };
 import actionButton from '../../catalog/action-button.json' with { type: 'json' };
 import TEXTS from '../locale/texts.json' with { type: 'json' };
 import { KitText, kitMessage, t } from '../locale.js';
@@ -255,14 +256,8 @@ function isKnownTimeZone(name) {
 // The keys of an action binding that each action component uses. This is the one list: the binding check of
 // each component and the check of an arrange fill read it. A binding with a key that a component does not use
 // is not a binding of that component, for example a form binding with editable fields on an action button.
-const ACTION_KEYS = ['tool', 'arguments', 'label', 'confirm'];
-export const BINDING_KEYS = Object.freeze({
-  'action-button': Object.freeze([...ACTION_KEYS, 'description', 'icon', 'display']),
-  'editable-form': Object.freeze([...ACTION_KEYS, 'title', 'icon', 'display', 'editable', 'time_zones', 'typed', 'editor', 'quantities', 'unknown', 'groups', 'saved', 'revisions', 'sources']),
-  'form-card': Object.freeze([...ACTION_KEYS, 'title', 'editable', 'typed', 'editor', 'quantities', 'unknown', 'revisions', 'sources']),
-  upload: Object.freeze(['tool', 'arguments', 'label', 'accept', 'max_size', 'max_files']),
-  'data-grid': Object.freeze(['tool', 'arguments', 'title', 'rows', 'columns', 'revisions', 'sources', 'typed', 'editor']),
-});
+// The catalog manifest gives the same list to a build tool (docs/contracts/catalog-manifest.md).
+export const BINDING_KEYS = Object.freeze(Object.fromEntries(Object.entries(KEYS_OF_BINDING).map(([name, keys]) => [name, Object.freeze([...keys])])));
 
 export function bindingErrors(binding) {
   if (binding === null || typeof binding !== 'object' || Array.isArray(binding)) return ['the action must be an object'];

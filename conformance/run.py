@@ -17,7 +17,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 MANIFEST = 'manifest.json'
 MANIFEST_FORMAT = 1
-KINDS = ['fill', 'contract', 'short', 'resolve', 'envelope', 'stream', 'record', 'arrange', 'compose']
+KINDS = ['fill', 'contract', 'short', 'resolve', 'envelope', 'stream', 'record', 'arrange', 'compose', 'catalog']
 # The kinds that need the files of a kit: the input of each case is a contract file of the kit catalog.
 KIT_KINDS = ['resolve']
 VERSION = re.compile(r'(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})')
@@ -127,7 +127,14 @@ def load_cases(folder, manifest, kit=None):
             expected['resolved'] = item['resolved']
         add('short', 'catalog/short.json', index, item, {'catalog': short['catalog'], 'contract': item['contract']},
             expected)
+    for index, item in enumerate(read_json(folder / 'catalog/digests.json')['cases']):
+        add('catalog', 'catalog/digests.json', index, item, {'contracts': item['contracts']}, {'digest': item['digest']})
+    # The digest belongs to the release of the set, as the full form of each contract does.
+    digest = {'digest': read_json(folder / 'catalog/manifest.json')['digest']['value']}
+    add('catalog', 'catalog/manifest.json', 0, {'name': 'the digest of the full form of each catalog contract', 'since': manifest['kit']},
+        {'contracts': read_json(folder / 'catalog/resolved.json')}, digest)
     if kit is not None:
+        add('catalog', 'catalog/manifest.json', 1, {'name': 'the digest that the kit gives for its catalog', 'since': manifest['kit']}, {}, digest)
         # The full form of each catalog contract belongs to the release of the set, not to an earlier release.
         resolved, files = read_json(folder / 'catalog/resolved.json'), kit_contracts(kit)
         for index, name in enumerate(sorted(set(resolved) | set(files))):
@@ -269,7 +276,8 @@ def run(folder, command, kit=None, since=None, kinds=None, full_text=False, time
     skipped = {}
     if kit is None:
         skipped = {kind: 'this kind needs --kit' for kind in kinds if kind in KIT_KINDS}
-    needs_kit = any(kind in KIT_KINDS for kind in kinds)
+    # The catalog kind also runs with no kit. With a kit, it has one more case: the digest that the kit gives.
+    needs_kit = any(kind in KIT_KINDS or kind == 'catalog' for kind in kinds)
     cases = [case for case in load_cases(folder, manifest, kit if needs_kit else None) if case['kind'] in kinds]
     if limit:
         cases = [case for case in cases if version(case['since']) <= limit]

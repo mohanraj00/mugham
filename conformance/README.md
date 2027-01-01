@@ -18,6 +18,8 @@ conformance/
       fills.json       fills, with the expected errors
       short.json       contracts in the short form, with the full form and the expected errors
       resolved.json    the full form of each contract of the kit catalog
+      digests.json     contracts, with their digest
+      manifest.json    a copy of the catalog manifest of the kit release, with the digest of resolved.json
     envelope/
       envelopes.json   envelopes, with the result of the reader
       streams.json     event streams, with the result of the reader
@@ -118,6 +120,7 @@ The runner makes one request for each case. The `kind` of the request tells what
 | `record` | `queue/records.json` | `record` | `state` |
 | `arrange` | `arrange/arranges.json` and `arrange/bound-values.json` | `catalog`, `surface`, `arrange` | `errors` |
 | `compose` | `compose/composes.json` | `catalog`, `surface`, `compose` | `errors` |
+| `catalog` | `catalog/digests.json`, and `catalog/manifest.json` with `catalog/resolved.json` | optional `contracts` | `digest` |
 
 - `fill`: validate `fill` against the contracts in `catalog`. `errors` is the list of the errors.
 - `contract`: validate `contract` as a contract in the full form. `catalog` holds the contracts that it can refer to.
@@ -128,6 +131,7 @@ The runner makes one request for each case. The `kind` of the request tells what
 - `record`: open an offline queue on a store that holds only `record`, for the principal of the record and with no connection. `state` is the state of the entry that the queue shows: `queued` for a record that stays a pending action, and `unreadable` for a record that the queue does not send. A record with rich text of the contract version `0.1.0` stays `queued`, because an earlier kit stored that version.
 - `arrange`: check the arrange fill `arrange` against the surface declaration `surface` and the contracts in `catalog`. `errors` is the list of the errors. The [tree contract](../docs/contracts/tree.md) gives the rules.
 - `compose`: check the compose tree `compose` against the surface declaration `surface` and the contracts in `catalog`. `errors` is the list of the errors. The [tree contract](../docs/contracts/tree.md#compose) gives the rules. The kind is new in release 1.3.0 and experimental.
+- `catalog`: calculate the digest of `contracts`, which maps each name to a contract in the full form. [The catalog manifest](../docs/contracts/catalog-manifest.md#the-digest) gives the serialization. `digest` has 64 lowercase hexadecimal digits. A request with no `contracts` asks for the digest that the kit gives for its own catalog. The runner sends that request only with `--kit`. The digest of `resolved.json` belongs to the release of the set. The kind is new in release 1.6.0.
 
 A validator that does not have a reader for a kind cannot pass that kind. Select the kinds that it has with `--kind`.
 

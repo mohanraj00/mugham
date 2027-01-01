@@ -24,6 +24,7 @@
  "functions": {
   "src/kit.js": [
    "bindSource",
+   "catalogDigest",
    "checkFill",
    "correction",
    "createKit",

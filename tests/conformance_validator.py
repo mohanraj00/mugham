@@ -2,7 +2,7 @@
 """A second validator for conformance/run.py: the Python validator of tools/catalog.py.
 
 It reads one request on each input line and writes one answer line, as conformance/README.md says. It has no
-envelope reader, so it answers only the kinds fill, contract, short and resolve. tests/test_conformance.py runs it.
+envelope reader, so it answers only the kinds fill, contract, short and resolve, and the kind catalog for given contracts. tests/test_conformance.py runs it.
 With --reword, it changes the words after the path of each error. With --empty, it gives no error.
 """
 import json
@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import catalog  # noqa: E402
+import manifest  # noqa: E402
 
 
 def resolved(item, checked):
@@ -25,6 +26,7 @@ ANSWERS = {
     'contract': lambda item: {'errors': catalog.contract_errors(item['contract'], None, item['catalog'])},
     'short': lambda item: resolved(item, True),
     'resolve': lambda item: resolved(item, False),
+    'catalog': lambda item: {'digest': manifest.digest(item['contracts'])},
 }
 
 

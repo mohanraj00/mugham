@@ -29,6 +29,9 @@ const loadLater = (path) => bundled || lstatSync(new URL(path, kit), { throwIfNo
 const { arrangeDiagnostics, arrangeErrors } = await loadLater('src/render/arrange.js');
 const { composeDiagnostics } = await loadLater('src/render/compose.js');
 
+// A kit before release 1.6.0 has no digest of its catalog.
+const { catalogDigest, digestOf } = await loadLater('src/render/digest.js');
+
 const coded = (issues) => ({
   errors: issues.map(({ message }) => message),
   errorCodes: issues.map(({ code }) => code),
@@ -67,6 +70,8 @@ const ANSWERS = {
   stream: (item) => ({ result: readStream(item.events) }),
   record: (item) => recordState(item.record),
   arrange: (item) => answerFor(arrangeDiagnostics, arrangeErrors, item.arrange, item.surface, item.catalog),
+  // With no contracts, the kit gives the digest of its own catalog.
+  catalog: async (item) => ({ digest: item.contracts ? await digestOf(item.contracts) : (await catalogDigest()).catalog }),
   compose: (item) => coded(composeDiagnostics(item.compose, item.surface, item.catalog)),
 };
 

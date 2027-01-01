@@ -818,8 +818,14 @@ def main():
         lines = ['  %s: %s' % (json.dumps(name), json.dumps(contracts[name])) for name in sorted(contracts)]
         print('{\n%s\n}' % ',\n'.join(lines))
         return 1 if errors else 0
+    if not errors:
+        import manifest
+        text = (ROOT / manifest.FILES[0])
+        errors = manifest.manifest_errors(contracts)
+        errors += schema_errors(parse_json(text.read_text(encoding='utf-8')), load_schema('manifest.schema.json'),
+                                label='(manifest)') if text.is_file() else []
     print(json.dumps({'passed': not errors, 'contracts': sorted(contracts), 'errors': errors,
-                      'scope': 'The contract files in catalog/ against contract formats 2 and 3. No browser result.'},
+                      'scope': 'The contract files in catalog/ against contract formats 2 and 3, and the catalog manifest. No browser result.'},
                      indent=2))
     return 1 if errors else 0
 

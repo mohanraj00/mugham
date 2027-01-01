@@ -8,7 +8,8 @@ From release 1.0.0, the [compatibility statement](../../docs/COMPATIBILITY.md) t
 - [short.schema.json](short.schema.json): the shape of a contract in the short form, which is format 3, and the shape of the defaults file.
 - [defaults.json](defaults.json): the defaults of the catalog for the short form.
 - [fill.schema.json](fill.schema.json): the outer shape of a fill. A fill is the data that a model, a service or an application sends for one component.
-- `tools/catalog.py` validates each contract and each fill. The rules below that a JSON schema cannot give are in that tool.
+- [manifest.schema.json](manifest.schema.json): the shape of the [catalog manifest](../../docs/contracts/catalog-manifest.md) of a release, which a build tool reads.
+- `tools/catalog.py` validates each contract and each fill, and it checks the catalog manifest. The rules below that a JSON schema cannot give are in that tool.
 
 A contract file has the short form or the full form. The short form states only what is special about a component, and a resolver gives its full form. Each rule of the "Contract" section and of the "Fill" section applies to the full form. [Short form](#short-form-format-3) gives the defaults and the override rules.
 
