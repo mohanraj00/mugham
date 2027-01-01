@@ -53,6 +53,10 @@ const TOO_OLD_AFTER_TRY = 'The action waited too long. The device does not send 
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 // The result of a try that did not leave the device, because the queue closed first or its session does not agree now.
 const UNSENT = Symbol('unsent');
+// The number of passes and of writes of a new action that run now, in all queues of this page.
+let active = 0;
+// True while a queue of this page stores or sends an action. src/offline/update.js does not load the page again in that time.
+export const isActive = () => active > 0;
 
 const isPlain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
   && [Object.prototype, null].includes(Object.getPrototypeOf(value));
@@ -660,6 +664,7 @@ export class ActionQueue {
       return '';
     });
     this.#adds = add.catch(() => {});
+    active += 1;
     // The waiter is in the map before the record is in the store, so a retry or a cancel in that time finds it.
     if (typeof key === 'string') this.#waiters.set(key, waiter);
     const added = (error) => {
@@ -671,7 +676,7 @@ export class ActionQueue {
       this.flush();
       this.#changed();
     };
-    add.then(added, () => added(NOT_KEPT));
+    add.then(added, () => added(NOT_KEPT)).finally(() => { active -= 1; });
     return waiter.promise;
   }
 
@@ -680,6 +685,7 @@ export class ActionQueue {
     if (this.#closed) return this.#running ?? Promise.resolve();
     this.#again = true;
     this.#running ??= (async () => {
+      active += 1;
       try {
         while (this.#again && !this.#closed) {
           this.#again = false;
@@ -687,6 +693,7 @@ export class ActionQueue {
         }
       } finally {
         this.#running = null;
+        active -= 1;
         if (this.#closed) this.#releaseOwner();
       }
     })();

@@ -39,6 +39,8 @@ Run it with `python3 -B tools/queue_server.py`, then open the URL that the serve
 2. After the device reconnects, the queue sends the actions in order.
 3. The button shows `Done` only after the receipt comes back.
 
+To load a new version of the page files with no cut of an action, use [the update helper](../../contracts/offline-queue.md#the-update-helper).
+
 ## Security
 
 The queue does not check the session. Your application must do these steps:

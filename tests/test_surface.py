@@ -221,9 +221,10 @@ class OtherRuleTest(unittest.TestCase):
         snapshot = surface.read('exports.json')
         names = ['bindFollowUp', 'bindSession', 'brief', 'captureReplay', 'formatValue', 'kitTexts', 'observeUI',
                  'setLocale', 'validateCompose', 'validateFollowUp', 'validateReplay']
-        self.assertEqual(snapshot['experimental'], {'src/kit.js': names, 'src/mugham.js': ['observeUI']})
+        self.assertEqual(snapshot['experimental'], {'src/kit.js': names, 'src/mugham.js': ['observeUI', 'watchUpdate'],
+                                                    'src/offline/update.js': ['watchUpdate']})
         for module, exports in snapshot['experimental'].items():
-            self.assertFalse(set(exports) & set(snapshot['functions'][module]))
+            self.assertFalse(set(exports) & set(snapshot['functions'].get(module, [])))
             self.assertLessEqual(set(exports), set(surface.exports_of(module)))
         snapshot['experimental']['src/kit.js'] += ['removedTrial', 'describe']
         self.assertEqual(surface.export_errors(snapshot),

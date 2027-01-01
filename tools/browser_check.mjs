@@ -19,6 +19,7 @@ import { reviewQueueChecks } from '../tests/browser/review-queue.js';
 import { snapshotChecks } from '../tests/browser/snapshots.js';
 import { UPLOAD_FILES, uploadExampleChecks, uploadKeyboardChecks } from '../tests/browser/upload.js';
 import { plannedErrors, queueExampleChecks } from '../tests/browser/queue.js';
+import { updateChecks } from '../tests/browser/update.js';
 import { DIALOG_PAGE, dialogExampleChecks } from '../tests/browser/dialog.js';
 import { POPOVER_PAGE, popoverExampleChecks } from '../tests/browser/popovers.js';
 import { SETTINGS_PAGE, settingsExampleChecks } from '../tests/browser/settings.js';
@@ -1355,6 +1356,8 @@ async function main() {
     report.examples.push(...await snapshotChecks(session, sessionId, base, { evaluate, open, sleep }));
     report.examples.push(...await uploadExample(session, sessionId, report));
     report.examples.push(...await queueExample(session, sessionId, report, problems));
+    report.examples.push(...await updateChecks(session, base, { evaluate, newPage, open, sleep }));
+    await session.send('Page.bringToFront', {}, sessionId);
     report.examples.push(...await appPages(session, sessionId, report));
     report.examples.push(...await coverSteps(session, sessionId));
     for (const item of report.accessibility) if (!item.ok) report.errors.push(`accessibility: ${item.where}: no ${item.role} named ${item.name}`);

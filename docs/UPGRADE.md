@@ -36,7 +36,7 @@ If your build tool knows which values go to which fields, read `catalog/release/
 
 ### 7. Check the list of files of your service worker
 
-If your service worker lists the kit files, add `src/actions/binding-keys.json`, `src/render/bound-view.js`, `src/render/digest.js`, `src/source-kinds.js`, `src/update-order.js` and `src/components/mounted-update.js`.
+If your service worker lists the kit files, add `src/actions/binding-keys.json`, `src/render/bound-view.js`, `src/render/digest.js`, `src/offline/update.js`, `src/source-kinds.js`, `src/update-order.js` and `src/components/mounted-update.js`.
 
 ## Upgrade from release 1.4.0 to release 1.5.0
 
