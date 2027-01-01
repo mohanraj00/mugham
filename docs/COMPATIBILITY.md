@@ -281,7 +281,7 @@ A more specific refusal sentence of one component is provisional.
 - The function `update(values, sequence)` of `editable-form`, `form-card` and `data-grid`, its error list, its order rule and the two choices of the person ([updates of a mounted form](../catalog/README.md#updates-of-a-mounted-form)). The texts of the errors are not stable.
 - The function `declareSourceKinds(kinds)`, the binding key `sources` and the key `source` of an update ([source kinds](../catalog/README.md#source-kinds)).
 - The [typed values](../catalog/README.md#typed-values) and the edits of a [repeated group](../catalog/README.md#repeated-groups).
-- `data-state="pending"` and `data-wait` with the values `sent`, `queued` and `stalled`.
+- `data-state="pending"` and `data-wait` with the values `sent`, `queued`, `stalled` and `unresolved`.
 - The events `mu-action`, `mu-action-cancel`, `mu-receipt`, `mu-edit`, `mu-open`, `mu-queue-step`, `mu-upload`, `mu-question-skip` and `mu-question-form`, with their `detail` keys.
 - `element.proposal` of a form with one question, and `thread.propose(messageId, proposal, options)`.
 - `element.receipt(...)`, `element.hold(...)`, `element.cancel(key)` and `element.patience`. A change of the default of `patience` needs a minor release and a changelog entry.
@@ -301,7 +301,7 @@ The number value of a revision is provisional. Compare two revisions only for eq
 - The rule for a new record version: the kit also reads each earlier record version of the same major version.
 - The send function `send(request, { signal, principal, queued })` and its results.
 - The `openQueue` options, including the optional age limit `maxAge` and the optional retention time `retention`, the queue methods, the store methods, `memoryStore` and `indexedDbStore`.
-- The queue states `queued`, `sent`, `stalled`, `rejected` and `unreadable`, with their exits.
+- The queue states `queued`, `sent`, `stalled`, `unresolved`, `stopped`, `rejected` and `unreadable`, with their exits.
 - The limits: 100 actions, 200000 characters for each record and the credential name guard.
 - The service worker function `serve(self, { version, files })`.
 

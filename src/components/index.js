@@ -6,7 +6,7 @@ import { COMPACT, DRAFT, FieldElement, REBASE } from '../primitives/fields.js';
 import { APPROVAL_MARK_CSS, approvalMark, badgeLabel } from '../primitives/badge.js';
 import { ReadMoreElement, READ_MORE_CSS } from '../primitives/read-more.js';
 import { define as definePrimitives, FIELDS } from '../primitives/index.js';
-import { ActionState, BINDING_KEYS, bindingErrors, copyActionValue, isActionValue, isEditType } from '../actions/action.js';
+import { ActionState, BINDING_KEYS, bindingErrors, canRetry, copyActionValue, isActionValue, isEditType } from '../actions/action.js';
 import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { fieldState, fieldStateKey, localFieldState, pageFieldState } from './field-state.js';
 import { BaseChoices, CHOICES_CSS, updateEntries, updateError } from './mounted-update.js';
@@ -104,7 +104,7 @@ const CARD_CSS = sheet(`
   dd { margin: 0; }
   .actions { display: flex; flex-wrap: wrap; gap: var(--mu-space-2); }
   /* The confirm step and the exits of an action go on a row of their own below the actions, at the start of the row. */
-  ::slotted(mu-action-button:is([data-state="confirm"], [data-wait="queued"], [data-wait="stalled"]):not([hidden])) { display: contents; }
+  ::slotted(mu-action-button:is([data-state="confirm"], [data-wait="queued"], [data-wait="stalled"], [data-wait="unresolved"]):not([hidden])) { display: contents; }
   .provenance p { margin: 0; overflow-wrap: anywhere; }
   .provenance button {
     font: var(--mu-type-caption); min-height: var(--mu-size-control); padding: 0 var(--mu-space-2); cursor: pointer;
@@ -143,7 +143,7 @@ const ACTION_CSS = sheet(`
   .copy { border-radius: var(--mu-radius-2); }
   .step { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mu-space-2); }
   /* In a card, the host of an action with a step has no box. These parts then go after all the actions of the card. */
-  :host(mu-action-button:is([data-state="confirm"], [data-wait="queued"], [data-wait="stalled"])) :is(.confirm-area, .result, .muted) {
+  :host(mu-action-button:is([data-state="confirm"], [data-wait="queued"], [data-wait="stalled"], [data-wait="unresolved"])) :is(.confirm-area, .result, .muted) {
     order: 1; flex-basis: 100%;
   }
   .step p { flex-basis: 100%; min-inline-size: 0; margin: 0; overflow-wrap: anywhere; }
@@ -285,13 +285,13 @@ class ActionElement extends MuElement {
     this.#patience = patienceOf(value);
   }
 
-  // Sets the detail of the pending action: { key, wait, tries, message }, where wait is sent, queued or stalled
+  // Sets the detail of the pending action: { key, wait, tries, message }, where wait is sent, queued, stalled or unresolved
   // (docs/contracts/offline-queue.md). The offline queue calls it. The state stays pending.
   hold(update) {
     const waiting = this.#action.wait;
     const before = waiting + this.#action.message;
     if (!this.#action.hold(update)) return false;
-    if (waiting !== 'stalled' && this.#action.wait === 'stalled') this.#stall();
+    if (!canRetry(waiting) && canRetry(this.#action.wait)) this.#stall();
     // The same detail again changes nothing, so the status does not say its text a second time.
     else if (this.#action.wait + this.#action.message !== before) this.#update();
     return true;
@@ -445,7 +445,7 @@ class ActionElement extends MuElement {
     sendAction(this, new CustomEvent('mu-action', { bubbles: true, composed: true, detail: request }));
   }
 
-  // A new try of a stalled action: the same key and a new id.
+  // A new try of a stalled or unresolved action: the same key and a new id.
   #retry() {
     const request = this.#action.retry();
     if (!request) return;
@@ -463,9 +463,9 @@ class ActionElement extends MuElement {
   }
 
   // The exits of a pending action: a cancel while it waits for a connection, a retry and a cancel after a try
-  // with no receipt. The group stays the same node while the detail stays the same, so the focus stays.
+  // with no receipt, and only a retry while the outcome is unknown. The group stays the same node while the detail stays the same, so the focus stays.
   #exits(wait) {
-    const kind = wait === 'queued' || wait === 'stalled' ? wait : '';
+    const kind = wait === 'queued' || canRetry(wait) ? wait : '';
     if (kind === this.#exit) return;
     const focused = Boolean(this.#exit) && this.#area.contains(this.shadowRoot.activeElement);
     this.#exit = kind;
@@ -478,19 +478,20 @@ class ActionElement extends MuElement {
     }
     const name = this.shownLabel(this.fill.data[this.constructor.labelField]);
     const icons = this.#stepIcons('exit');
-    const retry = kind === 'stalled' ? el('button', { type: 'button', part: 'retry', 'aria-label': t('action.retry_name', { name }),
+    const retry = canRetry(kind) ? el('button', { type: 'button', part: 'retry', 'aria-label': t('action.retry_name', { name }),
       'data-icon': icons ? 'retry' : null }, t('action.retry')) : null;
-    const cancel = el('button', { type: 'button', part: 'cancel', 'aria-label': t('action.cancel_name', { name }),
+    // A cancel permits a new action with a new key. That is not safe while the outcome is unknown.
+    const cancel = kind === 'unresolved' ? null : el('button', { type: 'button', part: 'cancel', 'aria-label': t('action.cancel_name', { name }),
       'data-icon': icons ? 'cross' : null }, t('action.cancel'));
     const nameControl = this[APPROVAL_CONTROL]?.nameControl;
     if (retry) nameControl?.(retry, t('action.retry_name', { name }));
-    nameControl?.(cancel, t('action.cancel_name', { name }));
+    if (cancel) nameControl?.(cancel, t('action.cancel_name', { name }));
     retry?.addEventListener('click', () => this.#retry());
-    cancel.addEventListener('click', () => this.#cancel());
+    cancel?.addEventListener('click', () => this.#cancel());
     const step = el('div', { class: 'step', role: 'group', 'aria-label': t('action.state_name', { state: t('action.pending'), name }), part: 'exit' }, retry, cancel);
     this.#compactStep(step, icons && [
       ...(retry ? [{ button: retry, label: t('action.retry'), graphic: icon('retry') }] : []),
-      { button: cancel, label: t('action.cancel'), graphic: icon('cross') },
+      ...(cancel ? [{ button: cancel, label: t('action.cancel'), graphic: icon('cross') }] : []),
     ]);
     this.#area.replaceChildren(step);
     if (focused) (retry ?? cancel).focus();
@@ -541,14 +542,14 @@ class ActionElement extends MuElement {
     const state = this.#asking ? 'confirm' : this.#action.state;
     this.#held = state === 'default' || state === 'error' ? this.#heldNow() : null;
     this.dataset.state = state;
-    // The detail of a pending action: sent, queued or stalled. A stalled or queued action has an exit.
+    // The detail of a pending action: sent, queued, stalled or unresolved. Each one but sent has an exit.
     const wait = this.#action.wait;
     if (wait) this.dataset.wait = wait;
     else delete this.dataset.wait;
     this.#exits(wait);
     this.#timer.watch(wait, this.#patience, () => this.hold({ key: this.#action.key, wait: 'stalled' }));
     this.#updateControl(state);
-    const label = STATUS[state] ? t(STATUS[state]) : '';
+    const label = state === 'error' && this.#action.stopped ? t('action.stopped') : STATUS[state] ? t(STATUS[state]) : '';
     const message = state === 'confirm' ? [] : this.#action.outcomeParts;
     const shown = label && message.length ? [t('action.status', { state: label, message })] : label ? [label] : message;
     const held = this.#held === null ? [] : [t('freshness.not_permitted', { reason: this.#held })];
@@ -1847,14 +1848,14 @@ export class MuEditableForm extends ActionElement {
     const pending = this.action.state === 'pending' && this.#sentValues && Object.hasOwn(this.#sentValues, data.name)
       && sameFieldValue(this.#sentValues[data.name], value);
     const invalid = field.reason || (field.touched && node.validationMessage);
-    const local = localFieldState({ pending, stalled: this.action.wait === 'stalled', invalid,
+    const local = localFieldState({ pending, stalled: canRetry(this.action.wait), invalid,
       refused: field.refusal !== null, draft });
     const pageState = this.#question && this.#proposal ? 'proposed' : field.pageState;
     const state = fieldState(local, pageState);
     const observation = beginFieldObservation(this, node.dataset.fieldState, state);
     const key = fieldStateKey[state];
     const label = key ? t(key) : '';
-    const reason = state === 'invalid' ? invalid : state === 'stalled' ? t('action.no_receipt')
+    const reason = state === 'invalid' ? invalid : state === 'stalled' ? kitMessage(this.action.message)
       : state === 'refused' ? field.refusal : '';
     const changed = field.next ? field.next.value : field.baseChanged;
     const baseText = changed === undefined ? '' : markedBaseText(field.fill, node.constructor, changed,
@@ -2840,6 +2841,8 @@ export class MuFormCard extends ActionElement {
     if (!change && !typing) {
       const same = sameFieldValue(this.#base[name], value);
       this.#setBase(name, value);
+      // This value is newer than a value that waited for the choice of the person.
+      line.next = null;
       if (same) {
         if (editor) editor.start = start;
         return false;
@@ -3013,13 +3016,13 @@ export class MuFormCard extends ActionElement {
     const invalid = editor && (editor.node.changed || editor.checked)
       ? editor.node.validationMessage || editor.typeReason : '';
     const pending = this.action.state === 'pending' && this.#pending && Object.hasOwn(this.#pending, name);
-    const local = localFieldState({ pending, stalled: this.action.wait === 'stalled', invalid,
+    const local = localFieldState({ pending, stalled: canRetry(this.action.wait), invalid,
       refused: line.refusal !== null && !editor?.node.changed, draft });
     const state = fieldState(local, line.pageState);
     const observation = beginFieldObservation(this, line.row.dataset.fieldState, state);
     const key = fieldStateKey[state];
     const label = key ? t(key) : '';
-    const reason = state === 'invalid' ? invalid : state === 'stalled' ? t('action.no_receipt')
+    const reason = state === 'invalid' ? invalid : state === 'stalled' ? kitMessage(this.action.message)
       : state === 'refused' ? line.refusal : '';
     const changed = line.next ? line.next.value : line.baseChanged;
     const baseText = changed === undefined ? '' : this.#text(changed, name);
@@ -3442,7 +3445,7 @@ export class MuSourceStatus extends MuElement {
 
 // The key of each state of an action in the offline queue, and of its note. No state shows as done.
 const QUEUE_STATES = Object.freeze({ queued: 'action.pending', sent: 'action.pending', stalled: 'action.pending',
-  rejected: 'action.not_done', unreadable: 'queue.unreadable' });
+  unresolved: 'action.pending', stopped: 'action.stopped', rejected: 'action.not_done', unreadable: 'queue.unreadable' });
 const QUEUE_NOTES = Object.freeze({ queued: 'action.waiting', stalled: 'action.no_receipt', rejected: 'queue.rejected' });
 // The actions of the offline queue of the application (docs/contracts/offline-queue.md). The application fills it
 // with queueFill in src/offline/queue.js after each change of its queue. The thread does not show it. A button
@@ -3454,6 +3457,8 @@ export class MuActionQueue extends MuElement {
     queued: [[{ part: 'cancel' }, 'action.cancel', 'action.cancel_name']],
     sent: [],
     stalled: [[{ part: 'retry' }, 'action.retry', 'action.retry_name'], [{ part: 'cancel' }, 'action.cancel', 'action.cancel_name']],
+    unresolved: [[{ part: 'retry' }, 'action.retry', 'action.retry_name']],
+    stopped: [[{ part: 'dismiss' }, 'queue.dismiss', 'queue.dismiss_name']],
     rejected: [[{ part: 'dismiss' }, 'queue.dismiss', 'queue.dismiss_name']],
     unreadable: [[{ part: 'dismiss' }, 'queue.dismiss', 'queue.dismiss_name']],
   });
@@ -3469,7 +3474,7 @@ export class MuActionQueue extends MuElement {
     li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mu-space-1) var(--mu-space-2); overflow-wrap: anywhere; }
     .name { font-weight: var(--mu-type-weight-strong); }
     .muted { font: var(--mu-type-caption); color: var(--mu-color-text-muted); }
-    li:is([data-state="rejected"], [data-state="unreadable"]) .state { color: var(--mu-color-danger); }
+    li:is([data-state="rejected"], [data-state="stopped"], [data-state="unreadable"]) .state { color: var(--mu-color-danger); }
     button {
       font: var(--mu-type-body); min-height: var(--mu-size-control); min-width: var(--mu-size-control); padding: var(--mu-space-1) var(--mu-space-3);
       border-radius: var(--mu-radius-2); border: 1px solid var(--mu-color-accent); background: transparent;
@@ -3477,7 +3482,7 @@ export class MuActionQueue extends MuElement {
     }
     @media (forced-colors: active) {
       .queue { border-color: CanvasText; }
-      .muted, li:is([data-state="rejected"], [data-state="unreadable"]) .state { color: CanvasText; }
+      .muted, li:is([data-state="rejected"], [data-state="stopped"], [data-state="unreadable"]) .state { color: CanvasText; }
       button { background: ButtonFace; color: ButtonText; border-color: ButtonText; forced-color-adjust: none; }
     }
   `)];
@@ -3496,7 +3501,7 @@ export class MuActionQueue extends MuElement {
 
   state(data) {
     const states = [...data.actions, ...(data.recovery ?? [])].map((item) => item.data.state);
-    if (states.includes('rejected') || states.includes('unreadable')) return 'error';
+    if (states.some((state) => ['rejected', 'stopped', 'unreadable'].includes(state))) return 'error';
     return states.length ? 'pending' : 'empty';
   }
 
@@ -3505,7 +3510,7 @@ export class MuActionQueue extends MuElement {
     const active = this.shadowRoot.activeElement;
     this.#focused = active?.dataset.step ? [active.dataset.key, active.dataset.step] : null;
     const entries = [...data.actions, ...(data.recovery ?? [])];
-    const rejected = entries.filter((item) => item.data.state === 'rejected').length;
+    const rejected = entries.filter((item) => ['rejected', 'stopped'].includes(item.data.state)).length;
     const unreadable = entries.filter((item) => item.data.state === 'unreadable').length;
     const waiting = entries.length - rejected - unreadable;
     const counts = [[waiting, 'queue.count_pending'], [rejected, 'queue.count_not_done'], [unreadable, 'queue.count_unreadable']]

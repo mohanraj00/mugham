@@ -107,3 +107,10 @@ export function markLocalRefusal(receipt) {
   return receipt;
 }
 export const isLocalRefusal = (receipt) => localRefusals.has(receipt);
+// A local refusal of an action that the send function stopped (docs/contracts/offline-queue.md, "A result that changed").
+const stops = new WeakSet();
+export function markStopped(receipt) {
+  stops.add(receipt);
+  return markLocalRefusal(receipt);
+}
+export const isStopped = (receipt) => stops.has(receipt);
