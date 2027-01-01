@@ -22,7 +22,7 @@ const SRC = [
   'render/arrange.js', 'render/bind.js', 'render/brief.js', 'render/catalog.js', 'render/compose.js', 'render/diagnostics.js', 'render/dom.js', 'render/error-codes.json',
   'render/locator.js', 'render/range.js', 'render/registry.js', 'render/resolve.js',
   'render/rich-text-value.js', 'render/rich-text.js', 'render/rules.js', 'render/validate.js', 'styles/page.css', 'thread/index.js', 'tokens/tokens.css',
-  'observation.js', 'update-order.js',
+  'observation.js', 'source-kinds.js', 'update-order.js',
   'render/source.js',
   'render/source-view.js',
   'render/group.js',

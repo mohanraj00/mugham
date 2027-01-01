@@ -81,7 +81,7 @@ A top-level `text` field can declare two optional keys. They are experimental in
 | `model_text` | `false`: a model fill cannot give a literal in this field. It gives only a value that the page bound, as `{ "bind": "<name>" }`. An absent key or `true` permits model text, as in release 1.2. |
 | `bind` | `{ "label": "<field>", "meanings": ["<meaning>", ...] }`: the field can take a value that the page bound. `label` names a different top-level `text` field of the same contract, which shows the label of the binding. `meanings` is an optional list of 1 to 20 lowercase names. The page can give a list for a region in its place. |
 
-A field with `model_text: false` needs `bind`, because it can take nothing else. With a bound value, the `label` field of the binding is optional, and if the fill gives it, it must be equal to the label of the binding. `fact.value` declares `bind` with the label field `label`. It does not declare `model_text`, so it still takes model text. [The adaptive screens guide](../../docs/guides/adaptive.md#bind-a-checked-value) gives the binding of the page and the checks.
+A field with `model_text: false` needs `bind`, because it can take nothing else. With a bound value, the `label` field of the binding is optional, and if the fill gives it, it must be equal to the label of the binding. `fact.value` declares `bind` with the label field `label`. It does not declare `model_text`, so it still takes model text. [The adaptive screens guide](../../docs/guides/adaptive.md#bind-a-checked-value) gives the binding of the page and the checks. A binding can also give the [source kind](../README.md#source-kinds) of its value.
 
 ### Actions
 

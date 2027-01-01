@@ -35,6 +35,7 @@
     {"name": "retry", "description": "Button that tries the pending action again.", "guardrail": true},
     {"name": "show-form", "description": "Button that asks the page for all the questions as a form.", "guardrail": true},
     {"name": "skip", "description": "Button that leaves the question with no answer.", "guardrail": true},
+    {"name": "source", "description": "Source kind of a value, as the page declared it.", "guardrail": true},
     {"name": "status", "description": "State of the action.", "guardrail": true},
     {"name": "tooltip", "description": "Submit label on hover or focus in icon display. Escape closes it.", "guardrail": true}
   ],

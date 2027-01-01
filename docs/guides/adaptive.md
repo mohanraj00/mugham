@@ -202,6 +202,7 @@ The page gives the bound values in the key `values` of the declaration. Each key
 | `unit` | The unit, 1 to 16 characters, for example `EUR`. Optional. |
 | `subject` | The thing that the value is about, 1 to 80 characters, for example `loan L-1`. Optional. |
 | `citation` | The source of the value: `source` and `locator`, with the rules of the [citation slot](contracts.md#the-citation-slot). Optional. |
+| `source` | The name of a [source kind](../../catalog/README.md#source-kinds) that the page declared, for example `scanner`. The card shows the label of the kind after the value. Optional. |
 
 A region can give the key `bound`: an object that maps `<component>.<field>` to a list of 1 to 20 meanings, for example `{ "fact.value": ["amount-due"] }`. In that region, the field takes only a binding with one of these meanings. A region with no `bound` works as in release 1.2. The kit keeps a frozen copy of the values and of each `bound` map, so a later change of the page object changes nothing. For a new value, call [`surface.updateValues(values, sequence)`](../contracts/tree.md#the-update-of-a-bound-value). A binding that is not valid, or a citation that the card provenance refuses, causes a `TypeError`.
 
@@ -257,7 +258,7 @@ items[0].data.facts[0].data.value: the field accepts amount-due here, not fee-be
 items[0].data.facts[0].data.label: must be the label of the binding fee_before_waiver, or absent
 ```
 
-The kit shows the full binding as one unit, from its frozen copy: the label, the value, the unit, the subject and the source with its `Open source` button. A fill cannot set one of them. The fill can leave out the label of the fact. If it gives the label, the label must be equal to the label of the binding. In a card with bound values, the kit shows the caption `Model text` before each text that the model wrote: the summary, the status, the collapsed summary and each fact that is not bound. A bound value has no caption. Each card of a `card-grid` in the fill shows its bindings and captions in the same way. A card that the grid makes from a source row has no caption, because the page gives the row.
+The kit shows the full binding as one unit, from its frozen copy: the label, the value, the unit, the subject, the source kind and the source with its `Open source` button. A fill cannot set one of them. The fill can leave out the label of the fact. If it gives the label, the label must be equal to the label of the binding. In a card with bound values, the kit shows the caption `Model text` before each text that the model wrote: the summary, the status, the collapsed summary and each fact that is not bound. A bound value has no caption. Each card of a `card-grid` in the fill shows its bindings and captions in the same way. A card that the grid makes from a source row has no caption, because the page gives the row.
 
 The check refuses a fill if one of these is true:
 

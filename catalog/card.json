@@ -26,6 +26,7 @@
     {"name": "open", "description": "Button that opens the source.", "guardrail": true},
     {"name": "provenance", "description": "Group that shows the author and the source.", "guardrail": true},
     {"name": "reason", "description": "Reason for a refusal or an edit error.", "guardrail": true},
+    {"name": "source", "description": "Source kind of a bound value, as the page declared it.", "guardrail": true},
     {"name": "status", "description": "State text of the card.", "guardrail": true},
     {"name": "subject", "description": "Subject of a value that the page bound.", "guardrail": true},
     {"name": "title", "description": "Title of the card.", "guardrail": false},

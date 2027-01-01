@@ -834,6 +834,7 @@ export { formatValue, kitTexts, setLocale } from './locale.js';
 export { createRunSteps } from './envelope/run-steps-events.js';
 export { receiptFromResponse, serviceHandler } from './actions/service.js';
 export { bindSource } from './render/source.js';
+export { declareSourceKinds } from './source-kinds.js';
 export { bindFollowUp, validateFollowUp } from './actions/follow-up.js';
 // The session of a page part, and the discard of the late results of an old session (#314).
 export { bindSession } from './session.js';

@@ -20,9 +20,13 @@ If your page gives a new fill for each changed value, a person loses the started
 
 Give `typed` and `editor` in the action binding of a data grid. Each request then has the list `edits`. Change the API first, so that it accepts an edit with the key `row`. [Typed edits](../src/components/data-grid.md#typed-edits) gives the rules.
 
-### 4. Check the list of files of your service worker
+### 4. Show where a value comes from (optional)
 
-If your service worker lists the kit files, add `src/update-order.js` and `src/components/mounted-update.js`.
+Call `declareSourceKinds` one time before the first binding, and give `sources` in the action binding. Give a kind only for a value that your page knows. [Source kinds](../catalog/README.md#source-kinds) gives the rules. A page that gives no kind needs no change.
+
+### 5. Check the list of files of your service worker
+
+If your service worker lists the kit files, add `src/source-kinds.js`, `src/update-order.js` and `src/components/mounted-update.js`.
 
 ## Upgrade from release 1.4.0 to release 1.5.0
 

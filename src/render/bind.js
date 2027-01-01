@@ -5,6 +5,7 @@
 import CONTRACT_SCHEMA from '../../catalog/schema/contract.schema.json' with { type: 'json' };
 import { citationErrors } from './locator.js';
 import { diagnostic, textHint } from './diagnostics.js';
+import { isSourceKind } from '../source-kinds.js';
 import { BOUND_ONLY, MAX_DEPTH, append, fillDiagnostics, schemaErrors, targets } from './validate.js';
 
 // The context { values, bound } of an element with bound values. The kit sets it before the fill, and a fill cannot
@@ -24,7 +25,7 @@ const MEANING = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const MAX_NAME = 40;
 // The rule of a text field with the format name.
 const NAME_FORMAT = CONTRACT_SCHEMA.$defs.field_name;
-const KEYS = new Set(['value', 'label', 'unit', 'subject', 'citation', 'meaning']);
+const KEYS = new Set(['value', 'label', 'unit', 'subject', 'citation', 'meaning', 'source']);
 // The limits of the text keys of a binding: [necessary, maximum number of characters].
 const TEXTS = { value: [true, 200], label: [true, 80], unit: [false, 16], subject: [false, 80] };
 
@@ -49,7 +50,7 @@ const either = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} or 
 // A value of a field that names a binding: an object with the key bind.
 export const isBindValue = (value) => isObject(value) && own(value, 'bind');
 
-// The errors of one binding { value, label, unit, subject, citation, meaning }. path starts each error.
+// The errors of one binding { value, label, unit, subject, citation, meaning, source }. path starts each error.
 export function bindingErrors(binding, path) {
   if (!isObject(binding)) return [`${path}: must be an object`];
   const errors = Object.keys(binding).filter((key) => !KEYS.has(key)).map((key) => `${path}.${shown(key)}: unknown key`);
@@ -65,6 +66,7 @@ export function bindingErrors(binding, path) {
   }
   if (!own(binding, 'meaning')) errors.push(`${path}.meaning: a required field is missing`);
   else if (!isName(binding.meaning, MEANING)) errors.push(`${path}.meaning: must be a lowercase name of 1 to ${MAX_NAME} characters`);
+  if (own(binding, 'source') && !isSourceKind(binding.source)) errors.push(`${path}.source: must be a source kind that the page declared`);
   if (own(binding, 'citation')) errors.push(...citationErrors(binding.citation, `${path}.citation`));
   return errors;
 }

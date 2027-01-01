@@ -36,6 +36,7 @@
     {"name": "retry", "description": "Button that tries the pending action again.", "guardrail": true},
     {"name": "save", "description": "Button that saves a field edit.", "guardrail": false},
     {"name": "section", "description": "Group of related fields.", "guardrail": false},
+    {"name": "source", "description": "Source kind of a value, as the page declared it.", "guardrail": true},
     {"name": "status", "description": "State of the action.", "guardrail": true},
     {"name": "tooltip", "description": "Name of a confirm or exit control on hover or focus in icon display.", "guardrail": true},
     {"name": "value", "description": "Value of a form line.", "guardrail": false}
