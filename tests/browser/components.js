@@ -2119,6 +2119,16 @@ const cardStatus = (node) => node.shadowRoot.querySelector('[part="status"]').te
       && lines.mark('branch').includes('Now South') && Boolean(lines.button('branch', 'base-use')));
     lineOf(lines.node, 'branch').cancel.click();
     check('update, form card: Cancel shows the new value', lines.value('branch') === 'South' && lines.state('branch') === 'base' && lines.mark('branch') === '', lines.value('branch'));
+    // The person types, gets a choice, and then types the base value again. The newest value of the page is the one that stays.
+    lineOf(lines.node, 'branch').value.click();
+    lines.type('branch', 'West');
+    lines.node.update({ branch: { value: 'East', revision: 'r-10' } }, 3);
+    lines.type('branch', 'South');
+    lines.node.update({ branch: { value: 'North', revision: 'r-11' } }, 4);
+    check('update, form card: an editor with its base value again takes the newest value and shows no choices', lines.value('branch') === 'North'
+      && lines.mark('branch') === '' && !lines.button('branch', 'base-use')?.checkVisibility(), `${lines.value('branch')} ${lines.mark('branch')}`);
+    lineOf(lines.node, 'branch').cancel.click();
+    check('update, form card: the editor closes with the newest value, not with an older one', lines.value('branch') === 'North', lines.value('branch'));
     lines.node.remove();
   }
   {

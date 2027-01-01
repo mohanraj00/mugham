@@ -2778,6 +2778,8 @@ export class MuFormCard extends ActionElement {
     if (!change && !typing) {
       const same = sameFieldValue(this.#base[name], value);
       this.#base[name] = value;
+      // This value is newer than a value that waited for the choice of the person.
+      line.next = null;
       if (same) {
         if (editor) editor.start = start;
         return false;

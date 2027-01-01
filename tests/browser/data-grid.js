@@ -481,6 +481,29 @@ async function browserChecks() {
     edit(plain, 'rent', 'jan', '950');
     check('typed edit: a binding with no typed column asks no type and sends no list', plain.requests.length === 1 && !('edits' in plain.requests[0]));
     plain.remove();
+    // The person opens the cell again while its request is pending, and the request fails before the save.
+    for (const [name, fail] of [['a refusal', (view) => answer(view, false)], ['a cancel', (view) => {
+      view.noReceipt(last(view).id);
+      view.cancel(last(view).key);
+    }]]) {
+      const again = mount(budget(), TYPED);
+      const save = (text, kind) => {
+        at(again, 'rent', 'jan').focus();
+        press(again, 'Enter');
+        editor(again).value = text;
+        editor(again).dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+        root(again).querySelector(`[part="edit-type"] input[value="${kind}"]`).click();
+      };
+      save('950', 'correction');
+      press(again, 'Enter');
+      save('960', 'judgment');
+      fail(again);
+      press(again, 'Enter');
+      const [edit] = last(again).edits;
+      check(`typed edit: an editor that is open during ${name} starts from the received value`, again.requests.length === 2
+        && edit.old_value === 900 && edit.new_value === 960 && edit.type === 'judgment', JSON.stringify([again.requests.length, edit]));
+      again.remove();
+    }
     window.muTypedCell = (kind) => {
       window.muTypedGrid?.remove();
       window.muTypedGrid = null;

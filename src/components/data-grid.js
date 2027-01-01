@@ -1239,8 +1239,10 @@ export class MuDataGrid extends MuElement {
   // A newer edit of the cell started from the value of a request. The receipt tells which value the cell has.
   #settleOld(sent, ok) {
     const cell = this.#find(sent.row, sent.column);
-    const edit = this.#changes.get(sent.id) ?? (cell && this.#editing?.cell === cell ? this.#editing : null);
-    if (!cell || !edit || edit === sent) return;
+    const change = this.#changes.get(sent.id);
+    // A refused or canceled request stays in the list of changes, and an open editor of the cell is the newer edit.
+    const edit = change && change !== sent ? change : (this.#editing && this.#editing.cell === cell ? this.#editing : null);
+    if (!cell || !edit) return;
     if (ok) this.#setOld(sent.id, sent.value);
     else if (edit.old === sent.value && edit.value !== this.#base(cell)) this.#setOld(sent.id, this.#base(cell));
   }
