@@ -127,6 +127,26 @@ async function cases() {
   queue.close();
   offline.remove();
 
+  // #354: a new binding of a step keeps the confirm step of a stopped action.
+  const ended = make();
+  shown(ended, ['a']);
+  const sent = [];
+  const ending = await openQueue({ principal: 'test-person', store: memoryStore(), online: () => true,
+    send: async (request) => { sent.push(request.key); return { outcome: 'stopped', reason: 'The room changed.' }; } });
+  const stopEnding = queueActions(ended, ending);
+  const firstStop = button(ended, 'Book the room');
+  press(firstStop);
+  await until(() => firstStop.dataset.state === 'error');
+  result.stopped = status(firstStop);
+  ended.declaration = { empty: 'No step now.', steps: steps({ action: { tool: 'club.book', label: 'Book room 2' } }) };
+  shown(ended, ['a']);
+  const secondStop = button(ended, 'Book the room');
+  press(secondStop);
+  result.stoppedRebound = [secondStop !== firstStop, secondStop.dataset.state, sent.length, secondStop.shadowRoot.textContent.includes('The room changed.')];
+  stopEnding();
+  ending.close();
+  ended.remove();
+
   // A receipt with ok false shows Not done, and the step keeps the state of the page.
   const refused = make();
   shown(refused, ['a']);
@@ -231,6 +251,8 @@ export async function stepListChecks(session, id, base, modes, { open, evaluate,
     check('A pending action offline shows its wait, and a fill that omits its step keeps the step after the others',
       JSON.stringify(more.offline) === JSON.stringify(['pending', 'queued', 'Pending: Waiting for a connection.'])
       && JSON.stringify(more.kept) === JSON.stringify(['Send the list', 'Book the room']) && more.sameButton, more);
+    check('A new binding of a step keeps the confirm step of a stopped action',
+      more.stopped === 'Stopped: The room changed.' && JSON.stringify(more.stoppedRebound) === JSON.stringify([true, 'confirm', 1, true]), more);
     check('A refused action shows Not done with its message, and the step keeps the state of the page',
       more.refused[0] === 'error' && more.refused[1].includes('Not done') && more.refused[1].includes('The room is not free.')
       && more.refused[2] === 'To do', more);

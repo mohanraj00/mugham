@@ -225,6 +225,11 @@ async function browserChecks() {
     && markedCell().getAttribute('aria-description').includes('The shelf is closed.'));
   edit(markedGrid, 'rent', 'jan', '965');
   markedGrid.hold({ key: last(markedGrid).key, wait: 'stalled' });
+  markedGrid.hold({ key: last(markedGrid).key, wait: 'unresolved', message: 'The list changed.' });
+  check('field state: an unknown outcome gives its reason and only a retry', markedState() === 'stalled'
+    && markedCell().getAttribute('aria-description').includes('The list changed.')
+    && !root(markedGrid).querySelector('[part="retry"]').hidden && root(markedGrid).querySelector('[part="cancel"]').hidden);
+  markedGrid.hold({ key: last(markedGrid).key, wait: 'stalled' });
   markedGrid.cancel(last(markedGrid).key);
   check('field state: a cancel keeps the draft changed', markedState() === 'changed' && markedCell().textContent.includes('965Changed'));
   edit(markedGrid, 'rent', 'jan', '965');
@@ -378,8 +383,12 @@ async function browserChecks() {
     give(970, 'r-13', 7);
     check('update: an open editor with no edit shows the new value', editor(grid) === open && open.value === '970' && active(grid) === open
       && open.selectionStart === 0 && open.selectionEnd === 3, `${open.value} ${open.selectionStart} ${open.selectionEnd}`);
+    open.setSelectionRange(3, 3);
+    give(9700, 'r-13', 8);
+    check('update: a caret at the end of an open editor selects nothing', open.value === '9700' && open.selectionStart === 3 && open.selectionEnd === 3,
+      `${open.value} ${open.selectionStart} ${open.selectionEnd}`);
     open.value = '980';
-    give(975, 'r-14', 8);
+    give(975, 'r-14', 9);
     check('update: an open editor keeps its text', editor(grid) === open && open.value === '980' && active(grid) === open && Boolean(button('base-keep')));
     press(grid, 'Escape');
     check('update: Escape shows the new value', shown() === '975' && !button('base-keep') && cellAt().dataset.fieldState === 'base', shown());
@@ -503,6 +512,29 @@ async function browserChecks() {
     edit(plain, 'rent', 'jan', '950');
     check('typed edit: a binding with no typed column asks no type and sends no list', plain.requests.length === 1 && !('edits' in plain.requests[0]));
     plain.remove();
+    // The person opens the cell again while its request is pending, and the request fails before the save.
+    for (const [name, fail] of [['a refusal', (view) => answer(view, false)], ['a cancel', (view) => {
+      view.noReceipt(last(view).id);
+      view.cancel(last(view).key);
+    }]]) {
+      const again = mount(budget(), TYPED);
+      const save = (text, kind) => {
+        at(again, 'rent', 'jan').focus();
+        press(again, 'Enter');
+        editor(again).value = text;
+        editor(again).dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+        root(again).querySelector(`[part="edit-type"] input[value="${kind}"]`).click();
+      };
+      save('950', 'correction');
+      press(again, 'Enter');
+      save('960', 'judgment');
+      fail(again);
+      press(again, 'Enter');
+      const [edit] = last(again).edits;
+      check(`typed edit: an editor that is open during ${name} starts from the received value`, again.requests.length === 2
+        && edit.old_value === 900 && edit.new_value === 960 && edit.type === 'judgment', JSON.stringify([again.requests.length, edit]));
+      again.remove();
+    }
     window.muTypedCell = (kind) => {
       window.muTypedGrid?.remove();
       window.muTypedGrid = null;

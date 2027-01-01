@@ -3,10 +3,10 @@
 // shows a text marker until the receipt comes back. The kit computes no formula: the application sends each
 // new value in a new fill. src/components/data-grid.md gives the rules. Instead of rows, a fill can name a
 // source that the page bound in code. Such a grid is read-only (mohanraj00/mugham#278).
-import { t, valueText } from '../locale.js';
+import { kitMessage, t, valueText } from '../locale.js';
 import { MuElement } from '../primitives/base.js';
 import { editTypeGroup } from '../primitives/fields.js';
-import { ActionState, BINDING_KEYS } from '../actions/action.js';
+import { ActionState, BINDING_KEYS, canRetry } from '../actions/action.js';
 import { isRevision } from '../offline/queue.js';
 import { beginFieldObservation, beginUIObservation } from '../observation.js';
 import { isLocalRefusal } from '../field-refusals.js';
@@ -356,7 +356,7 @@ export class MuDataGrid extends MuElement {
   hold(update) {
     const waiting = this.#action.wait;
     if (!this.#action.hold(update)) return false;
-    if (waiting !== 'stalled' && this.#action.wait === 'stalled') this.#stall();
+    if (!canRetry(waiting) && canRetry(this.#action.wait)) this.#stall();
     else this.#updatePending();
     return true;
   }
@@ -406,13 +406,15 @@ export class MuDataGrid extends MuElement {
     }
     const change = this.#sent;
     const ok = this.#action.state === 'done';
+    const failed = this.#action.stopped ? t('action.stopped') : t('action.not_done');
     const message = this.#action.outcomeParts;
     const reference = this.#action.reference;
     const listed = Boolean(this.#action.fieldRefusals);
     const refusal = ok || !change ? null : this.#action.refusalOf(change.row, change.column);
     this.#sent = null;
-    // The action can start again for the next change.
-    this.#action.reopen();
+    // The action can start again for the next change. The grid has one action for all its cells and no confirm step,
+    // so a stop of one change does not hold the next one.
+    this.#action.reopen('', true);
     this.#updatePending(change);
     if (!change) {
       observation?.(local ? 'blocked' : ok ? 'done' : 'refused');
@@ -449,7 +451,7 @@ export class MuDataGrid extends MuElement {
     const name = cell ? `${cell.row.label}, ${cell.column.label}.` : [t('grid.cell'), '.'];
     // If a newer change of this cell stays, its marker shows the current state.
     if (ok && this.#changes.has(change.id)) this.#say('');
-    else this.#say([t('action.status', { state: ok ? t('action.done') : t('action.not_done'), message: name }), ...(message.length ? [' ', ...message] : [])], ok ? 'done' : 'error', reference);
+    else this.#say([t('action.status', { state: ok ? t('action.done') : failed, message: name }), ...(message.length ? [' ', ...message] : [])], ok ? 'done' : 'error', reference);
     // A receipt with ok for an earlier value of the cell leaves the newer change open.
     observation?.(local ? 'blocked' : !ok ? 'refused' : this.#changes.has(change.id) ? 'stale' : 'done');
     this.#flush();
@@ -932,10 +934,10 @@ export class MuDataGrid extends MuElement {
     return seen;
   }
 
-  // The editor keeps its focus, and a text that was selected to its end stays selected to its end.
+  // The editor keeps its focus, and a text that was selected to its end stays selected to its end. A caret stays a caret.
   #fillEditor(input, value) {
     const { selectionStart: start, selectionEnd: end } = input;
-    const last = end === input.value.length;
+    const last = end > start && end === input.value.length;
     input.value = String(value);
     input.setSelectionRange(Math.min(start, input.value.length), last ? input.value.length : Math.min(end, input.value.length));
   }
@@ -1001,7 +1003,7 @@ export class MuDataGrid extends MuElement {
     if (input && this.#editing.types) this.#showType(draft);
     cell.td.dataset.state = change ? change.state : 'default';
     const saved = change?.state === 'error' ? 'refused'
-      : change === this.#sent && this.#action.wait === 'stalled' ? 'stalled' : change?.state ?? 'base';
+      : change === this.#sent && canRetry(this.#action.wait) ? 'stalled' : change?.state ?? 'base';
     const local = draft?.reason ? 'invalid' : draft && draft.value !== this.#shown(cell) ? 'changed' : saved;
     const state = fieldState(local, this.#marks.get(cell.id));
     const observation = beginFieldObservation(this, cell.td.dataset.fieldState, state);
@@ -1012,7 +1014,7 @@ export class MuDataGrid extends MuElement {
     const baseText = changed === '' ? t('common.no_value') : valueText(changed, { type: cell.column.type });
     const base = changed === undefined ? [] : [t('field.state_base_changed'), ' ', t('field.state_now', { value: baseText })];
     if (this.#choicesHost) this.#showChoices(cell, next && this.#sent?.id !== cell.id ? baseText : null);
-    const reason = state === 'stalled' ? t('action.no_receipt') : state === 'invalid' ? draft.reason : state === 'refused' ? change.reason : '';
+    const reason = state === 'stalled' ? kitMessage(this.#action.message) : state === 'invalid' ? draft.reason : state === 'refused' ? change.reason : '';
     const choose = !input && state === 'changed' && change && this.#untyped(change) ? t('form.choose_type') : '';
     const source = this.#sources.of(cell.id, draft ? draft.value : this.#shown(cell));
     this.#describe(cell, state, [source, marker, reason, choose, ...base]);
@@ -1076,9 +1078,9 @@ export class MuDataGrid extends MuElement {
     const words = wait ? (message.length ? t('action.status', { state, message }) : state) : '';
     if (!showsText(detail, words)) setText(detail, words);
     detail.hidden = !wait;
-    retry.hidden = wait !== 'stalled';
+    retry.hidden = !canRetry(wait);
     cancel.hidden = wait !== 'stalled' && wait !== 'queued';
-    exits.hidden = cancel.hidden;
+    exits.hidden = retry.hidden && cancel.hidden;
     retry.setAttribute('aria-label', t('action.retry_name', { name }));
     cancel.setAttribute('aria-label', t('action.cancel_name', { name }));
     if ((active === retry || active === cancel) && active.hidden) {
@@ -1260,8 +1262,10 @@ export class MuDataGrid extends MuElement {
   // A newer edit of the cell started from the value of a request. The receipt tells which value the cell has.
   #settleOld(sent, ok) {
     const cell = this.#find(sent.row, sent.column);
-    const edit = this.#changes.get(sent.id) ?? (cell && this.#editing?.cell === cell ? this.#editing : null);
-    if (!cell || !edit || edit === sent) return;
+    const change = this.#changes.get(sent.id);
+    // A refused or canceled request stays in the list of changes, and an open editor of the cell is the newer edit.
+    const edit = change && change !== sent ? change : (this.#editing && this.#editing.cell === cell ? this.#editing : null);
+    if (!cell || !edit) return;
     if (ok) this.#setOld(sent.id, sent.value);
     else if (edit.old === sent.value && edit.value !== this.#base(cell)) this.#setOld(sent.id, this.#base(cell));
   }

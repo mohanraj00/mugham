@@ -391,6 +391,9 @@ export class MuThread extends HTMLElement {
     if (!old || old.refused !== refused) {
       const entry = refused ? this.#refusedItem(message) : this.#messageItem(message);
       entry.json = json;
+      // A refused message in between does not remove the confirm step of a stopped action.
+      entry.stopped = new Map(old?.stopped);
+      old?.nodes?.forEach((node, index) => { if (node.action?.stopped) entry.stopped.set(index, node.action); });
       if (old) {
         for (const node of old.nodes ?? []) this.#dropText(node);
         old.node.replaceWith(entry.node);
@@ -528,6 +531,13 @@ export class MuThread extends HTMLElement {
       const node = this.#refill(old, part, message, bindingKey)
         ?? this.#refill(entry.completed.get(index), part, message, bindingKey)
         ?? this.#part(part, message, component, binding);
+      // The stop of an action stays at its place, also while a refusal shows there (docs/contracts/offline-queue.md).
+      const stopped = old?.action?.stopped ? old.action : entry.stopped.get(index);
+      if (stopped && node !== old) {
+        node.action?.keepStop?.(stopped);
+        entry.stopped.set(index, stopped);
+      }
+      if (node.action?.keepStop && node.dataset.state !== 'refused') entry.stopped.delete(index);
       if (node === old) {
         // The same element shows the new fill.
       } else if (old) {
@@ -561,6 +571,7 @@ export class MuThread extends HTMLElement {
         break;
       }
       const node = entry.nodes.pop();
+      if (node.action?.stopped) entry.stopped.set(index, node.action);
       this.#dropText(node);
       node.remove();
       entry.keys.pop();

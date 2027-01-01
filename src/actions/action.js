@@ -14,7 +14,7 @@ import { compareAmounts, isAmount, isTypedValue, ITEM_ID, KIT_ITEM_ID, MAX_GROUP
 import { actionStays, discardResult, sessionCurrent, sessionToken } from '../session.js';
 import { beginUIObservation } from '../observation.js';
 import { isSourceKind } from '../source-kinds.js';
-import { bindReceiptFields, isLocalRefusal, markLocalRefusal, sentFieldAddresses } from '../field-refusals.js';
+import { bindReceiptFields, isLocalRefusal, isStopped, markLocalRefusal, markStopped, sentFieldAddresses } from '../field-refusals.js';
 
 const TOOL = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 const MAX_MESSAGE = 200;
@@ -35,9 +35,13 @@ const MAX_CONFIRM_MESSAGE = 200;
 const MAX_CONFIRM_LABEL = 40;
 // An actor id has 128 characters at most.
 const MAX_ACTOR_ID = 128;
-// The detail of a pending action: a try is in flight, the action waits for a connection, or a try got no receipt.
+// The detail of a pending action: a try is in flight, the action waits for a connection, a try got no receipt,
+// or the send function does not know the outcome of an earlier try.
 // The state keeps the English sentences of the kit, and outcome shows them in the locale.
-const WAITS = Object.freeze({ sent: '', queued: TEXTS['action.waiting'], stalled: TEXTS['action.no_receipt'] });
+const WAITS = Object.freeze({ sent: '', queued: TEXTS['action.waiting'], stalled: TEXTS['action.no_receipt'],
+  unresolved: TEXTS['action.no_receipt'] });
+// The waits in which a person can try the action again.
+export const canRetry = (wait) => wait === 'stalled' || wait === 'unresolved';
 
 // Returns true if the text has more than max characters. The loop stops at max + 1, so a very long text
 // does not make a copy of all its characters.
@@ -101,7 +105,8 @@ export async function deliverReceipt(element, request, send) {
     if (!waiting) return;
     if (receipt) {
       if (receipt.id === undefined) receipt.id = request.id;
-      if (local) markLocalRefusal(receipt);
+      if (isStopped(result)) markStopped(receipt);
+      else if (local) markLocalRefusal(receipt);
       if (element.receipt(receipt) !== false) return;
     }
   } catch {
@@ -456,6 +461,10 @@ export class ActionState {
   #service = '';
   #code = '';
   #fieldRefusals = undefined;
+  // True after the send function stopped the action. The next start then needs a confirm step, which shows the
+  // reason. An edit keeps the two values, because the person did not confirm the new request.
+  #stopped = false;
+  #stopReason = '';
   // The detail of the pending state, the ids of the tries of the pending action and the number of tries that
   // left the device.
   #wait = '';
@@ -470,7 +479,12 @@ export class ActionState {
     return this.#message;
   }
 
-  // The detail of a pending action: sent, queued or stalled. If the action is not pending, the value is an empty text.
+  // True if the last action stopped because its result changed (docs/contracts/offline-queue.md).
+  get stopped() {
+    return this.#stopped;
+  }
+
+  // The detail of a pending action: sent, queued, stalled or unresolved. If the action is not pending, the value is an empty text.
   get wait() {
     return this.#state === 'pending' ? this.#wait : '';
   }
@@ -487,7 +501,7 @@ export class ActionState {
 
   // A dispatch observation names the current try only while the action still waits for its receipt.
   isWaitingFor(request) {
-    return this.isCurrent(request) && this.#wait !== 'stalled';
+    return this.isCurrent(request) && !canRetry(this.#wait);
   }
 
   // The reference of the last receipt, for example a record id. The element shows it only as text.
@@ -528,8 +542,11 @@ export class ActionState {
   }
 
   // The confirm step of the binding, as { message, label }. Without a binding or a confirm step, the value is null.
+  // After a stop, an action with no confirm step in its binding gets one from the kit.
   get confirm() {
-    return this.#binding ? this.#binding.confirm : null;
+    if (!this.#binding) return null;
+    if (this.#binding.confirm || !this.#stopped) return this.#binding.confirm;
+    return Object.freeze({ message: t('action.confirm_stopped', { reason: this.#stopReason }), label: this.#binding.label || t('action.send_again') });
   }
 
   // The label of the action. The application gives it in the binding. A binding with no label gives an empty
@@ -629,6 +646,7 @@ export class ActionState {
     }
     const errors = bindingErrors(binding);
     if (errors.length) return errors;
+    const stop = this.#stopped && this.#binding?.tool === binding.tool ? this.#stopReason : null;
     this.#binding = Object.freeze({ tool: binding.tool, label: binding.label ?? '', title: binding.title ?? '',
       description: binding.description ?? '', icon: binding.icon, display: binding.display,
       arguments: copyArgs(binding.arguments ?? {}),
@@ -651,12 +669,25 @@ export class ActionState {
       editor: binding.editor ? Object.freeze({ type: binding.editor.type, id: binding.editor.id }) : null,
       confirm: binding.confirm ? Object.freeze({ message: binding.confirm.message, label: binding.confirm.label }) : null });
     this.renew();
+    // A new binding of the same tool is not a confirmation, for example with the next revision of the result.
+    if (stop !== null) this.#stop(stop);
     return [];
+  }
+
+  #stop(reason) {
+    this.#stopped = true;
+    this.#stopReason = reason;
+  }
+
+  // A new element at the place of an old one takes the stop of the old action, if the tool is the same.
+  keepStop(from) {
+    if (from?.stopped && this.#binding && this.#binding.tool === from.#binding?.tool) this.#stop(from.#stopReason);
   }
 
   // Forget the request and the receipt, and keep the binding.
   renew() {
     this.#clear();
+    this.#stopped = false;
     this.#state = this.#binding ? 'default' : 'disabled';
     this.#message = '';
     this.#reference = '';
@@ -680,7 +711,9 @@ export class ActionState {
   // each changed name with no typed edit to the token that its value had at the start of the edit.
   start(extra = {}, confirmed = false, edits = undefined, fieldScope = undefined, revisions = {}) {
     if (!this.#binding || this.#state === 'pending' || this.#state === 'done') return null;
-    if (this.#binding.confirm && confirmed !== true) {
+    if ((this.#binding.confirm || this.#stopped) && confirmed !== true) {
+      // The reason of a stop stays for the confirm step.
+      if (this.#stopped) return null;
       this.#state = 'error';
       this.#message = TEXTS['action.unconfirmed'];
       this.#reference = '';
@@ -712,6 +745,7 @@ export class ActionState {
     // Such a request can still use the ordinary receipt rules, with no trusted field snapshot.
     bindReceiptFields(request, addresses);
     this.#clear();
+    this.#stopped = false;
     this.#request = request;
     this.#ids.add(this.#request.id);
     this.#state = 'pending';
@@ -726,7 +760,7 @@ export class ActionState {
   }
 
   // Sets the detail of the pending action: { key, wait, tries, message }. The key must be the key of the pending
-  // action, and wait is sent, queued or stalled. tries is the number of tries that left the device. Returns true
+  // action, and wait is sent, queued, stalled or unresolved. tries is the number of tries that left the device. Returns true
   // if the detail changed the state. The state stays pending.
   hold(update) {
     if (this.#state !== 'pending' || update === null || typeof update !== 'object') return false;
@@ -746,9 +780,9 @@ export class ActionState {
     return this.hold({ key: this.#request.key, wait: 'stalled' });
   }
 
-  // Returns the request of a new try of a stalled action, or null. The key stays the same, and the id is new.
+  // Returns the request of a new try of a stalled or unresolved action, or null. The key stays the same, and the id is new.
   retry() {
-    if (this.#state !== 'pending' || this.#wait !== 'stalled') return null;
+    if (this.#state !== 'pending' || !canRetry(this.#wait)) return null;
     const previous = this.#request;
     this.#request = Object.freeze({ ...previous, id: crypto.randomUUID() });
     bindReceiptFields(this.#request, sentFieldAddresses(previous));
@@ -760,11 +794,12 @@ export class ActionState {
     return this.#request;
   }
 
-  // Cancels a pending action that waits for a connection or that got no receipt. An action with a try in flight
+  // Cancels a pending action that waits for a connection or that got no receipt. An element offers no cancel of an
+  // unresolved action, but the queue cancels it after a clear. An action with a try in flight
   // cannot cancel. The action can start again. After a try, the kit does not know if the service did the action,
   // and the message says so.
   cancel() {
-    if (this.#state !== 'pending' || (this.#wait !== 'queued' && this.#wait !== 'stalled')) return false;
+    if (this.#state !== 'pending' || (this.#wait !== 'queued' && !canRetry(this.#wait))) return false;
     const sent = this.#tries > 0;
     this.#clear();
     this.#state = 'default';
@@ -777,9 +812,10 @@ export class ActionState {
   }
 
   // After done or error, the action can start again. The message says why. A pending action cannot reopen,
-  // because its receipt has not come back.
-  reopen(message = '') {
+  // because its receipt has not come back. A stop still needs its confirm step, unless forget is true.
+  reopen(message = '', forget = false) {
     if (this.#state !== 'done' && this.#state !== 'error') return false;
+    if (forget) this.#stopped = false;
     this.#state = 'default';
     this.#message = first(String(message), MAX_MESSAGE);
     this.#reference = '';
@@ -805,7 +841,9 @@ export class ActionState {
     const receipt = this.#matched(value);
     if (!receipt) return false;
     this.#state = receipt.ok ? 'done' : 'error';
+    this.#stopped = isStopped(value);
     this.#message = receipt.message ?? '';
+    this.#stopReason = this.#stopped ? this.#message : '';
     this.#reference = receipt.reference ?? '';
     this.#service = receipt.service ?? '';
     this.#code = receipt.code ?? '';
