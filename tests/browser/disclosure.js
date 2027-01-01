@@ -2,6 +2,7 @@
 import { define } from '../../src/components/index.js';
 import { define as defineThread } from '../../src/thread/index.js';
 import { bindSession, surface } from '../../src/kit.js';
+import { setFreshness } from '../../src/render/freshness.js';
 import DIGESTS from './disclosure-digests.json' with { type: 'json' };
 
 define();
@@ -210,9 +211,27 @@ async function run() {
     card.fill = fillOf({ ...DATA, purpose: 'Order a new card' });
     check('the focus goes to the purpose when the buttons go', card.shadowRoot.activeElement === part('label'));
   }
+  {
+    const place = document.createElement('div');
+    stage.append(place);
+    const { sent, agree, enabled, status } = await cardOf(DATA, { place });
+    try { setFreshness(place, { state: 'wrong' }, () => {}); } catch { /* The state is now unknown. */ }
+    agree().click();
+    check('a view with the state unknown holds the decision and gives the reason', sent.length === 0 && !enabled()[0] && !enabled()[1]
+      && status() !== 'Waiting for your decision', [enabled(), status()]);
+    setFreshness(place, null, () => {});
+    same('the hold ends with its state', [enabled(), status()], [[true, true], 'Waiting for your decision']);
+  }
   stage.replaceChildren();
-  const { card } = await cardOf(DATA, { place: document.querySelector('#keyboard') });
-  card.id = 'keyboard-card';
+  // The shared runner presses this button, and it reads the card in the accessibility tree.
+  const keyboard = document.querySelector('#keyboard');
+  const target = document.createElement('mu-button');
+  target.fill = { component: 'button', version: '1.0.0', data: { label: 'Keyboard target' } };
+  let presses = 0;
+  target.addEventListener('mu-press', () => { presses += 1; });
+  keyboard.append(target);
+  window.muPresses = () => presses;
+  await cardOf(DATA, { place: keyboard });
 }
 
 run().catch((error) => check('the page runs', false, String(error.stack))).finally(() => {
