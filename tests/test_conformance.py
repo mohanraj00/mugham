@@ -38,12 +38,20 @@ def call(*args):
 
 
 class ManifestTest(unittest.TestCase):
+    def test_each_action_case_is_in_the_table_of_rules(self):
+        readme = (ROOT / 'conformance/README.md').read_text(encoding='utf-8')
+        table = re.search(r'\n\| Rule \| Cases \|\n\|---\|---\|\n((?:\|.*\n)+)', readme).group(1)
+        listed = {(name, case) for name, cases in re.findall(r'`([a-z]+)\.json`: ([^`|]+)\.', table) for case in cases.split('; ')}
+        cases = {(name, item['name']) for name in ('edits', 'elements', 'receipts')
+                 for item in json.loads((SET / 'action' / (name + '.json')).read_text(encoding='utf-8'))['cases']}
+        self.assertEqual(listed, cases)
+
     def test_the_manifest_gives_the_sha256_of_each_file_of_the_set(self):
         manifest = json.loads((SET / 'manifest.json').read_text(encoding='utf-8'))
         self.assertEqual(sorted(manifest), ['files', 'format', 'kit', 'set'])
         self.assertEqual((manifest['format'], manifest['set']), (1, 1))
         self.assertEqual(sorted(manifest['files']),
-                         ['arrange/arranges.json', 'arrange/bound-values.json', 'catalog/contracts.json', 'catalog/digests.json',
+                         ['action/edits.json', 'action/elements.json', 'action/receipts.json', 'arrange/arranges.json', 'arrange/bound-values.json', 'catalog/contracts.json', 'catalog/digests.json',
                           'catalog/fills.json', 'catalog/manifest.json', 'catalog/resolved.json', 'catalog/short.json',
                           'compose/composes.json', 'envelope/envelopes.json', 'envelope/generate.py', 'envelope/streams.json',
                           'queue/records.json', 'surface/error-codes.json', 'surface/exports.json', 'surface/parts.json',

@@ -223,6 +223,7 @@ conformance/
       envelopes.json   from tests/vectors/envelope/envelopes.json
       streams.json     from tests/vectors/envelope/streams.json
       generate.py      from tests/vectors/envelope/generate.py
+    action/            from release 1.6.0: the requests, the receipts and the typed edits of an action
     surface/
       parts.json       each element, each declared part and its guardrail value, and the exported parts
       refusal.json     the refusal sentence, the next step and the disclosure label
@@ -235,6 +236,7 @@ These rules apply to the set:
 - A security fix can change the expected result of a case. The case then gets a `changed` key with the release, and the changelog lists it.
 - A major release starts a new folder, for example `v2/`. The old folder stays in the tree for one major release.
 - The kit tests read the set from `conformance/v1/`. `make check` runs them.
+- From release 1.6.0, the kind `action` has cases for the action path. Each case is data: the events of a person and the receipts of a service, and the requests and the states that follow. A case has no element name of the DOM, no part name and no kit text. A case that needs an element runs in a page. The runner says so if it does not run these cases.
 - The `surface/` files are snapshots. A test fails if a stable item in them disappears, gets a new name or gets a new guardrail value. A new item makes the test ask for an update of the snapshot, which a minor release can do.
 
 ### How a consumer runs the set against a pinned release

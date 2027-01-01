@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import re
 import shlex
@@ -17,9 +18,11 @@ import sys
 HERE = Path(__file__).resolve().parent
 MANIFEST = 'manifest.json'
 MANIFEST_FORMAT = 1
-KINDS = ['fill', 'contract', 'short', 'resolve', 'envelope', 'stream', 'record', 'arrange', 'compose', 'catalog']
+KINDS = ['fill', 'contract', 'short', 'resolve', 'envelope', 'stream', 'record', 'arrange', 'compose', 'catalog', 'action']
 # The kinds that need the files of a kit: the input of each case is a contract file of the kit catalog.
 KIT_KINDS = ['resolve']
+# A case of this file needs the elements of a kit in a page.
+PAGE_FILE = 'action/elements.json'
 VERSION = re.compile(r'(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})')
 SET = re.compile(r'v[1-9][0-9]{0,3}')
 # The names that a tool can leave in the set folder. They are not files of the set.
@@ -165,7 +168,20 @@ def load_cases(folder, manifest, kit=None):
         add('compose', 'compose/composes.json', index, item,
             {'catalog': composes['catalog'], 'surface': composes['surface'], 'compose': item['compose']},
             {'errors': item['errors']})
+    for name, keys in (('action/receipts.json', ('binding', 'events')), (PAGE_FILE, ('fill', 'binding', 'events')), ('action/edits.json', ('request',))):
+        for index, item in enumerate(read_json(folder / name)['cases']):
+            request = {key: item[key] for key in keys}
+            if 'copies' in item:
+                request = {'request': copied(item['request'], item['copies'])}
+            add('action', name, index, item, request, item['expected'])
     return cases
+
+
+def copied(request, count):
+    """Return a request with count arguments and count edits, each from the first edit."""
+    edit = request['edits'][0]
+    names = ['%s_%d' % (edit['field'], number) for number in range(1, count + 1)]
+    return {'arguments': {name: edit['new_value'] for name in names}, 'edits': [{**edit, 'field': name} for name in names]}
 
 
 def path_of(error):
@@ -212,12 +228,12 @@ def json_line(value):
     return json.dumps(value)
 
 
-def answers(command, cases, timeout):
+def answers(command, cases, timeout, browser=None):
     """Send each request on one input line of the command and return its answers by id."""
     lines = ''.join(json_line({'id': case['id'], 'kind': case['kind'], **case['request']}) + '\n' for case in cases)
     try:
         result = subprocess.run(command, input=lines.encode('utf-8'), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                timeout=timeout)
+                                timeout=timeout, env={**os.environ, 'MUGHAM_BROWSER': browser} if browser else None)
     except subprocess.TimeoutExpired:
         raise Stop('the command gave no result in %d seconds' % timeout)
     except OSError as error:
@@ -268,7 +284,8 @@ def failure(case, answer, full_text, codes=False):
     return {'id': case['id'], 'name': case['name'], 'expected': left, 'got': right}
 
 
-def run(folder, command, kit=None, since=None, kinds=None, full_text=False, timeout=120, codes=False):
+def run(folder, command, kit=None, since=None, kinds=None, full_text=False, timeout=120, codes=False, pages=True,
+        browser=None):
     """Run the set in folder and return the report."""
     manifest = read_manifest(folder)
     limit = version(since) if since else None
@@ -280,9 +297,13 @@ def run(folder, command, kit=None, since=None, kinds=None, full_text=False, time
     cases = [case for case in load_cases(folder, manifest, kit if needs_kit else None) if case['kind'] in kinds]
     if limit:
         cases = [case for case in cases if version(case['since']) <= limit]
+    count = sum(case['id'].startswith(PAGE_FILE) for case in cases)
+    if count and not pages:
+        skipped['action'] = 'the %d cases of %s need --browser' % (count, PAGE_FILE)
+        cases = [case for case in cases if not case['id'].startswith(PAGE_FILE)]
     if not cases:
         raise Stop('the run has no case. Change --since or --kind')
-    found = answers(command, cases, timeout)
+    found = answers(command, cases, timeout, browser)
     unknown = sorted(set(found) - {case['id'] for case in cases})
     if unknown:
         raise Stop('the command gave an answer for an id that is not in the run: %s' % unknown[0])
@@ -301,6 +322,7 @@ def main(argv=None):
     parser.add_argument('--kit', help='the folder of a kit, with its src and catalog folders')
     parser.add_argument('--bundle', help='run the kit driver with this conformance test bundle')
     parser.add_argument('--validator', help='the command of a second validator. It reads requests and writes answers')
+    parser.add_argument('--browser', help='a Chrome program, for the cases that need the elements of the kit in a page')
     parser.add_argument('--set', default='v1', help='the folder of the set, for example v1')
     parser.add_argument('--since', help='run only the cases of this release and the earlier releases')
     parser.add_argument('--kind', action='append', choices=KINDS, help='run only this kind. You can give it again')
@@ -323,6 +345,8 @@ def main(argv=None):
             return 0
         if args.bundle and (not args.kit or args.validator):
             raise Stop('give --kit with --bundle, without --validator')
+        if args.browser and (not args.kit or args.bundle or args.validator):
+            raise Stop('give --browser with --kit, without --bundle and --validator')
         if args.validator:
             command = shlex.split(args.validator)
             if not command:
@@ -335,7 +359,8 @@ def main(argv=None):
             raise Stop('give --kit, --validator or the two')
         if args.timeout < 1:
             raise Stop('the time limit must be 1 second or more')
-        report = run(folder, command, args.kit, args.since, args.kind, args.full_text, args.timeout, codes=args.codes)
+        report = run(folder, command, args.kit, args.since, args.kind, args.full_text, args.timeout, codes=args.codes,
+                     pages=bool(args.validator or args.browser), browser=args.browser)
     except Stop as stop:
         print(json.dumps({'passed': False, 'error': str(stop)}, indent=2))
         return 2

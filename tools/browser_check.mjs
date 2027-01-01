@@ -70,6 +70,7 @@ const MODES = {
 };
 // Each check page, and the roles and names that its accessibility tree must have in light mode.
 const PAGES = {
+  'tests/browser/action-cases.html': [['button', 'Keyboard target']],
   'tests/browser/read-more.html': [['button', 'Keyboard target'], ['button', 'Read more'],
     ['StaticText', 'Synthetic notes describe the east path and the small gate. '.repeat(16)
       + 'Last searchable sentence. Search target rich-text.']],
