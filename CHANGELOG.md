@@ -14,6 +14,9 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 - The catalog manifest `catalog/release/manifest.json`: one JSON file with each field that is editable or that takes a bound value, its type and limits, the binding keys of each action component, and the digest of the catalog. A build tool of an application can check its declaration with it. `catalogDigest()` gives the digest of the running kit, and a second digest that includes the registered contracts. The conformance set has the new kind `catalog` (#361).
 - The conformance set has the new kind `action`: 169 cases for the request of an action, the receipt, a retry, a cancel and the typed edits. A service or an adapter can use the cases as data. `conformance/run.py --browser` runs the cases that need an element in a page (#362).
 - The update helper `watchUpdate` (experimental): it reports one time when a new version of the application files waits, and `apply()` loads the page again one time when the application says so. It refuses while an offline queue of the page stores or sends an action, or if the check function of the application says no. Each other tab gets a report. `src/offline/worker.js` takes the activation message only from a page in its own scope (#367).
+- The component `disclosure-card`: one request of the application before it goes, with its purpose, its destination, its route and the exact data as fields or as text. The person agrees or declines. The request of that decision has the SHA-256 digest of the shown data, and the card shows `Agreed` only after the receipt (#364).
+- The contract key `page_only`: only page code can fill such a component. The thread, a surface, `mount`, `describe`, `toolSchema` and `brief` refuse it (#364).
+- The `max_length` of a text field in a contract can be 20000. The maximum was 10000 (#364).
 
 ### Fixed
 

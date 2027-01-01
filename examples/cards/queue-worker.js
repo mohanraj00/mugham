@@ -12,7 +12,7 @@ const EXAMPLES = [
 ];
 const SRC = [
   'actions/follow-up.js',
-  'actions/action.js', 'actions/service.js', 'components/chart.js', 'components/comparison.js', 'components/data-grid.js', 'components/dialog.js', 'components/field-state.js', 'components/image.js',
+  'actions/action.js', 'actions/service.js', 'components/chart.js', 'components/comparison.js', 'components/data-grid.js', 'components/dialog.js', 'components/disclosure-card.js', 'components/field-state.js', 'components/image.js',
   'components/index.js', 'components/mounted-update.js', 'components/navigation.js', 'components/page-states.js', 'components/panels.js', 'components/pending.js', 'components/popovers.js', 'components/progress.js', 'components/receipt.js', 'components/rich-text.js', 'components/run-steps.js', 'components/service-status.js', 'components/status.js', 'components/step-list.js',
   'components/table.js', 'components/upload.js', 'envelope/envelope.js', 'envelope/run-steps-events.js', 'kit.js', 'narration/check.js',
   'offline/queue.js', 'offline/source.js', 'offline/typed-value.js', 'offline/update.js', 'primitives/amount.js', 'primitives/badge.js', 'primitives/base.js', 'primitives/choice-list.js', 'primitives/date-time-fields.js', 'primitives/field-group.js',
@@ -40,7 +40,7 @@ const CATALOG = [
   'chart.json', 'choice-cell.json', 'choice-field.json', 'citation.json', 'comparison-cell.json', 'comparison-row.json', 'comparison.json',
   'data-grid-column.json',
   'data-grid-row.json', 'data-grid.json', 'date-cell.json', 'date-field.json', 'date-range-field.json', 'date-time-field.json', 'diff-change.json',
-  'diff-part.json', 'diff.json', 'dialog.json', 'drawer.json', 'editable-form.json', 'empty-state.json', 'excerpt.json', 'fact.json', 'field.json',
+  'diff-part.json', 'diff.json', 'dialog.json', 'disclosure-card.json', 'drawer.json', 'editable-form.json', 'empty-state.json', 'excerpt.json', 'fact.json', 'field.json',
   'field-group.json', 'form-card.json', 'form-line.json', 'form-section.json', 'grid.json', 'group-item.json', 'image.json', 'long-text-field.json', 'menu.json', 'multi-choice-field.json',
   'number-cell.json', 'number-field.json', 'pagination.json', 'plan.json', 'progress.json', 'quantity-field.json', 'queued-action.json', 'range-field.json', 'rich-code.json', 'rich-heading.json',
   'rich-link.json', 'rich-list.json', 'rich-paragraph.json', 'rich-quote.json', 'rich-span.json',
@@ -49,5 +49,5 @@ const CATALOG = [
   'tabs.json', 'text-cell.json', 'text.json', 'time-field.json', 'toast.json', 'toggle-field.json', 'tooltip.json', 'upload.json', 'yes-no-field.json',
 ];
 
-mughamOffline.serve(self, { version: 'queue-example-30', files: [...PAGE, ...EXAMPLES.map((name) => '../' + name),
+mughamOffline.serve(self, { version: 'queue-example-31', files: [...PAGE, ...EXAMPLES.map((name) => '../' + name),
   ...SRC.map((name) => '../../src/' + name), ...CATALOG.map((name) => '../../catalog/' + name)] });

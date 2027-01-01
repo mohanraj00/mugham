@@ -79,6 +79,14 @@ nextSteps.declaration = { empty: 'No step is necessary now.', steps: [
 ] };
 nextSteps.fill = { ...fill('step-list', { label: 'Tray steps', steps: ['label', 'soil'] }), slots: { authorship: ACTOR } };
 shell.append(nextSteps);
+
+// Only page code fills this card, so the page creates the element.
+const disclosure = document.createElement('mu-disclosure-card');
+disclosure.actions = { agree: { tool: 'garden.agree', arguments: { request: 'R-7' } }, decline: { tool: 'garden.decline', arguments: { request: 'R-7' } } };
+disclosure.fill = fill('disclosure-card', { purpose: 'Ask for a planting plan', destination: 'Planting plan service',
+  route: ['Garden relay', 'Planting plan service'], retention: '30 days', fields: [{ label: 'Region', form: 'generalized', value: 'North' },
+    { label: 'Tray label', form: 'exact', value: 'Basil' }, { label: 'Member number', form: 'token' }] });
+shell.append(disclosure);
 const approvals = mount('approval-queue', { label: 'Tray approvals', items: [
   { id: 'move', title: 'Move the Glass moss tray', summary: 'Put the tray on the east shelf.' },
 ] }, { parent: shell });

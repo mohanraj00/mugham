@@ -15,6 +15,8 @@ export class MuElement extends HTMLElement {
   static component = '';
   static styles = [];
   static focus = false;
+  // True for a component whose page fill belongs to one person. A session change then removes the fill.
+  static clearFillOnSessionChange = false;
 
   #fill = null;
   #actor = null;
@@ -42,6 +44,12 @@ export class MuElement extends HTMLElement {
       }
       onSessionChange(this, () => {
         this.#clean();
+        if (this.constructor.clearFillOnSessionChange) {
+          this.#fill = null;
+          delete this.dataset.state;
+          blank();
+          return null;
+        }
         // A refused element shows only its refusal.
         if (!this.#fill) return null;
         blank();

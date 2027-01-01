@@ -7,7 +7,7 @@ import { APPROVAL_MARK_CSS, approvalMark, badgeLabel } from '../primitives/badge
 import { ReadMoreElement, READ_MORE_CSS } from '../primitives/read-more.js';
 import { define as definePrimitives, FIELDS } from '../primitives/index.js';
 import { ActionState, BINDING_KEYS, bindingErrors, copyActionValue, isActionValue, isEditType } from '../actions/action.js';
-import { PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
+import { APPROVAL_CONTROL, BLOCK_ACTION, PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { fieldState, fieldStateKey, localFieldState, pageFieldState } from './field-state.js';
 import { BaseChoices, CHOICES_CSS, updateEntries, updateError } from './mounted-update.js';
 import { UpdateOrder } from '../update-order.js';
@@ -59,12 +59,14 @@ export { MuDataGrid } from './data-grid.js';
 import { MuUpload } from './upload.js';
 import { MuComparison } from './comparison.js';
 import { MuStepList } from './step-list.js';
+import { MuDisclosureCard } from './disclosure-card.js';
 import { onSessionChange, PERSON, sendAction, watchConnect } from '../session.js';
 import { FRESHNESS, FRESHNESS_CHANGED, heldReason, NOT_CURRENT_EDGE, setFreshness, stateText } from '../render/freshness.js';
 import { freshnessLine, freshnessSheet } from '../render/freshness-view.js';
 export { MuUpload } from './upload.js';
 export { MuComparison } from './comparison.js';
 export { MuStepList } from './step-list.js';
+export { MuDisclosureCard } from './disclosure-card.js';
 
 const FIELD_NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 const boundError = (name) => `data.sections: the read-only field ${name} does not show the bound value`;
@@ -198,8 +200,6 @@ function cardAuthorLine({ type, id, name }, messageActor) {
 
 // The key of the text of each state. A pending action never shows as done.
 const STATUS = { pending: 'action.pending', done: 'action.done', error: 'action.not_done' };
-const APPROVAL_CONTROL = Symbol('approval control');
-const BLOCK_ACTION = Symbol('block action');
 
 // Shared code for a component with one action. The application binds the tool with the action property
 // and gives the receipt with receipt(). The element sends a mu-action event with the request.
@@ -3677,7 +3677,8 @@ export function define(registry = customElements) {
     ['mu-empty-state', MuEmptyState], ['mu-skeleton', MuSkeleton], ['mu-badge', MuBadge], ['mu-avatar', MuAvatar],
     ['mu-service-status', MuServiceStatus],
     ['mu-excerpt', MuExcerpt], ['mu-table', MuTable], ['mu-status', MuStatus], ['mu-source-status', MuSourceStatus], ['mu-action-queue', MuActionQueue], ['mu-image', MuImage], ['mu-chart', MuChart],
-    ['mu-rich-text', MuRichText], ['mu-data-grid', MuDataGrid], ['mu-upload', MuUpload], ['mu-step-list', MuStepList]]) {
+    ['mu-rich-text', MuRichText], ['mu-data-grid', MuDataGrid], ['mu-upload', MuUpload], ['mu-step-list', MuStepList],
+    ['mu-disclosure-card', MuDisclosureCard]]) {
     if (!registry.get(name)) registry.define(name, watchConnect(element));
   }
 }

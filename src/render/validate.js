@@ -340,8 +340,12 @@ export function contractDiagnostics(contract, catalog) {
   if (contract.ai_content && !contract.slots?.authorship?.required) {
     errors.push(diagnostic('slots.authorship', 'missing-required', 'a contract with ai_content must declare a required authorship slot'));
   }
+  if (contract.page_only && (contract.ai_content || contract.field)) {
+    errors.push(diagnostic('page_only', 'conflicting-fields', 'a page-only contract must have ai_content false and no field key'));
+  }
   for (const [path, target] of references(contract)) {
     if (!own(catalog, target)) errors.push(diagnostic(path, 'unknown-component', `no contract has the name ${target}`));
+    else if (catalog[target].page_only) errors.push(diagnostic(path, 'conflicting-fields', `only page code can fill ${target}, so it cannot be in a different component`));
     else if (reaches(catalog, target, contract.name)) errors.push(diagnostic(path, 'recursive-contract', `the contract contains itself through ${target}`));
   }
   return errors;

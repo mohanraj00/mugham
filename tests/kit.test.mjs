@@ -356,6 +356,8 @@ function sampleData(contract) {
 }
 
 for (const [name, contract] of Object.entries(CATALOG)) {
+  // A page-only component has no schema for a model (tests/disclosure.test.mjs).
+  if (contract.page_only) continue;
   test(`${name} schemas accept valid data and refuse an extra field`, () => {
     const kit = createKit({ actor: ACTOR });
     const schema = toolSchema(name);

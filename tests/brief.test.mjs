@@ -10,7 +10,8 @@ import { BRAND, register } from '../src/render/registry.js';
 import { schemaErrors } from '../src/render/validate.js';
 
 const ACTOR = { type: 'agent', id: 'desk-helper' };
-const NAMES = Object.keys(CATALOG);
+// A model cannot fill a page-only component, so it has no brief (tests/disclosure.test.mjs).
+const NAMES = Object.keys(CATALOG).filter((name) => !CATALOG[name].page_only);
 const kit = createKit({ actor: ACTOR });
 // The instance check of the kit treats format as an annotation, so the test removes it.
 const accepts = (schema, value) => schemaErrors(value, JSON.parse(JSON.stringify(schema), (key, item) => (key === 'format' ? undefined : item))).length === 0;

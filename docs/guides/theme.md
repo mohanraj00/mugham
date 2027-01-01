@@ -302,6 +302,7 @@ From release 1.0.0, the declared parts and the exported parts are stable. A mino
 | `mu-dialog` | `body`\*, `close`\*, `copy`\*, `copy-status`\*, `details`\*, `dialog`\*, `freshness`\*, `freshness-open`\*, `freshness-replacement`\*, `icon`\*, `next`\*, `reason`\*, `title`\*, `tooltip`\* |
 | `mu-drawer` | `body`\*, `close`\*, `copy`\*, `copy-status`\*, `details`\*, `dialog`\*, `freshness`\*, `freshness-open`\*, `freshness-replacement`\*, `icon`\*, `next`\*, `reason`\*, `title`\*, `tooltip`\* |
 | `mu-diff` | `after`\*, `authorship`\*, `before`\*, `change`, `changes`, `citation`\*, `copy`\*, `copy-status`\*, `counts`, `details`\*, `diff`, `empty`, `kind`\*, `label`, `locator`\*, `next`\*, `open`\*, `part`, `provenance`\*, `reason`\*, `summary`, `title`, `value`, `version`\*, `versions` |
+| `mu-disclosure-card` | `action-button-button`, `action-button-cancel`\*, `action-button-copy`\*, `action-button-copy-status`\*, `action-button-exit`\*, `action-button-reference`\*, `action-button-retry`\*, `contract`\*, `contract-open`\*, `copy`\*, `copy-status`\*, `destination`\*, `details`\*, `field`\*, `fields`\*, `form`\*, `label`\*, `legend`\*, `next`\*, `reason`\*, `retention`\*, `route`\*, `span`\*, `state`\*, `text`\*, `value`\* |
 | `mu-editable-form` | `accept`\*, `answer`\*, `answer-state`\*, `authorship`\*, `base-changed`\*, `base-choices`\*, `base-keep`\*, `base-use`\*, `button`, `cancel`\*, `change`\*, `citation`\*, `confirm`\*, `copy`\*, `copy-status`\*, `details`\*, `exit`\*, `field-state`\*, `form`, `icon`\*, `locator`\*, `next`\*, `open`\*, `proposal`\*, `proposal-refuse`\*, `proposal-use`\*, `provenance`\*, `reason`\*, `reference`\*, `retry`\*, `show-form`\*, `skip`\*, `source`\*, `status`\*, `subject`\*, `tooltip`\*, `unit`\* |
 | `mu-empty-state` | `action`\*, `copy`\*, `copy-status`\*, `details`\*, `next`\*, `reason`\*, `text`\*, `title`\* |
 | `mu-excerpt` | `authorship`\*, `citation`\*, `copy`\*, `copy-status`\*, `details`\*, `excerpt`, `locator`\*, `mark`, `next`\*, `open`\*, `passage`, `provenance`\*, `read-more-content`\*, `read-more-toggle`\*, `reason`\*, `span` |
@@ -356,6 +357,13 @@ Use these names on the outer element. Each alias starts with the name of the inn
 | `mu-approval-queue` | `mu-action-button` | `exit` | `action-button-exit` |
 | `mu-approval-queue` | `mu-action-button` | `reference` | `action-button-reference` |
 | `mu-approval-queue` | `mu-action-button` | `retry` | `action-button-retry` |
+| `mu-disclosure-card` | `mu-action-button` | `button` | `action-button-button` |
+| `mu-disclosure-card` | `mu-action-button` | `cancel` | `action-button-cancel` |
+| `mu-disclosure-card` | `mu-action-button` | `copy` | `action-button-copy` |
+| `mu-disclosure-card` | `mu-action-button` | `copy-status` | `action-button-copy-status` |
+| `mu-disclosure-card` | `mu-action-button` | `exit` | `action-button-exit` |
+| `mu-disclosure-card` | `mu-action-button` | `reference` | `action-button-reference` |
+| `mu-disclosure-card` | `mu-action-button` | `retry` | `action-button-retry` |
 | `mu-card-grid` | `mu-card` | `status` | `card-status` |
 | `mu-card-grid` | `mu-card` | `title` | `card-title` |
 | `mu-card-grid` | `mu-card` | `toggle` | `card-toggle` |

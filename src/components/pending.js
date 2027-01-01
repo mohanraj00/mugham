@@ -25,3 +25,7 @@ export class ReceiptTimer {
     }
   }
 }
+
+// A component that owns an action button names its controls, gets its state and blocks it with these keys.
+export const APPROVAL_CONTROL = Symbol('approval control');
+export const BLOCK_ACTION = Symbol('block action');

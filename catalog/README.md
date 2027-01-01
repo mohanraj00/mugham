@@ -29,6 +29,7 @@ Each element that refuses a fill shows a short reason and the next step. Open `T
 | `action-button.json` | `mu-action-button` | component | A button for one action. |
 | `approval-queue.json` | `mu-approval-queue` | component | Agent proposals with state labels and actions to approve or reject each item. |
 | `step-list.json` | `mu-step-list` | component | The next steps in the order of the fill. The page declares the title, the state, the reason, the actor, the due date and the action of each step. A fill names only declared steps. |
+| `disclosure-card.json` | `mu-disclosure-card` | component | One request of the application before it goes, with its purpose, its destination, its route and the exact data. Only page code fills it. The person agrees or declines. |
 | `menu.json` | `mu-menu` | component | A button and a list of named choices. |
 | `tooltip.json` | `mu-tooltip` | primitive | Text that describes a control on hover or focus. |
 | `toast.json` | `mu-toast` | component | A live status message with an optional close button. |
@@ -714,6 +715,84 @@ These rules apply:
 9. A refused fill hides the list. The element keeps the button of each step, so a pending action keeps its key, and a later receipt is still valid. The next valid fill uses the same buttons.
 
 Each text of the declaration and of the fill shows as text. [The step list example](../examples/tables/next-steps.html) reads its list from a JSON file.
+
+## Disclosure card
+
+`mu-disclosure-card` shows one request of the application before it goes: why, to whom, on which route and with which data. The person agrees or declines. The element shows data and sends the decision. The API of the application records the agreement, decides and sends the request. The card never shows that the request went out.
+
+Only page code fills this component. Its contract has the key [`page_only`](schema/README.md#page-only-components), so a model cannot write what the person agrees to. An envelope with this component shows a refusal in the thread. A surface, `mount`, `describe`, `toolSchema` and `brief` refuse the name. Create the element in code, bind the two actions, and then set the fill. Do not give text of a model to this fill.
+
+```js
+const card = document.createElement('mu-disclosure-card');
+card.actions = {
+  agree: { tool: 'library.agree', arguments: { request: 'R-7' } },
+  decline: { tool: 'library.decline', arguments: { request: 'R-7' } },
+};
+card.fill = { component: 'disclosure-card', version: '1.0.0', data: {
+  purpose: 'Suggest books for the next visit',
+  destination: 'Book suggestions service',
+  route: ['Library relay', 'Book suggestions service'],
+  retention: '30 days',
+  fields: [
+    { label: 'Age group', form: 'generalized', value: '30 to 39' },
+    { label: 'Last loan', form: 'exact', value: 'The Night Garden' },
+    { label: 'Member number', form: 'token' },
+  ],
+} };
+```
+
+### The data of the disclosure card
+
+| Key | Value |
+|---|---|
+| `purpose` | Necessary. Why the request goes, 1 to 200 characters. It names the region. |
+| `destination` | Necessary. Who gets the request, 1 to 120 characters. |
+| `route` | Necessary. 1 to 6 hops in send order, each with a name of 1 to 120 characters. |
+| `retention` | Optional. How long the destination keeps the data, 1 to 200 characters. With no value, the card shows `Retention: not stated`. |
+| `contract_ref` | Optional. The name of the contract that the request follows, 1 to 120 characters. |
+| `contract_locator` | Optional, with `contract_ref`. An `https:` address of 2000 characters maximum, with no user name. It opens only after a click. |
+| `fields` | 1 to 50 fields, each with a `label`, a `form` and a `value`. `form` is `exact`, `generalized` or `token`. A `value` has 1 to 2000 characters. A `token` has no `value`, and each other form needs one. |
+| `text` | The exact text that goes, 1 to 20000 characters. |
+| `spans` | Optional, with `text`. 1 to 500 parts of the text that the application replaced, each with `start`, `end` and `form`. `start` and `end` count code points from 0, and `end` is after the part. The spans are in the order of the text and do not overlap. `form` is `generalized` or `token`. |
+
+A fill gives exactly one of `fields` and `text`. The card refuses a text with a half of a surrogate pair. Each value shows as text.
+
+### The decision
+
+1. `actions` needs the keys `agree` and `decline`, each with a `tool` and optional fixed `arguments`, and no other key. A value that breaks a rule causes a `TypeError`. With no actions, the card has the state `disabled` and no buttons.
+2. The element adds the argument `shown` to the two requests. It is the digest of the shown data. A binding that gives `shown` is refused. The API calculates the digest of the request that it will send, and it refuses a decision with a different digest.
+3. The digest needs a secure context, which is HTTPS or localhost. Without it, the buttons stay unavailable, and the card says why.
+4. Use `onAction(card, handler)` or `queueActions(card, queue)` on the card or on an ancestor. `Pending`, `Retry`, `Cancel` and the [freshness holds](../docs/contracts/freshness.md) follow the rules of [Actions](#actions). If a decision waits in the offline queue, the API must check it again when it comes.
+5. The card shows `Agreed` or `Declined` only after a receipt with `ok: true`. A receipt with `ok: false` shows `Not done` with its message, and the person can decide again. `card.decision` gives `none`, `pending`, `agreed`, `declined` or `not_done`.
+6. Each new fill and each new value of `actions` removes the decision from the card. The person must decide again. This also applies to a fill with the same data.
+7. While a decision is pending, the card keeps the shown data until the receipt or the cancel. Then it shows the newest fill, with the result of the earlier decision as text. A refusal of a new fill also waits.
+8. A session change removes the fill, the actions and the decision. The card does not show the fill again. Set the actions and a new fill for the next person.
+
+### The digest of the disclosure card
+
+`shown` is the SHA-256 of a JSON text in UTF-8, as 64 lowercase hexadecimal digits. The JSON text is an array with no space between its items. An optional value that the fill does not give is `null`.
+
+```text
+["mu-disclosure-card/1", purpose, destination, route, retention, contract_ref, contract_locator, "fields", [[label, form, value], ...]]
+["mu-disclosure-card/1", purpose, destination, route, retention, contract_ref, contract_locator, "text", text, [[start, end, form], ...]]
+```
+
+With no `spans`, the last item is an empty array. The text has the form of `JSON.stringify`: it writes each character as it is, apart from `"`, `\` and the control characters U+0000 to U+001F. In Python, this function gives the same digest:
+
+```python
+import hashlib, json
+
+def shown(data):
+    if 'fields' in data:
+        content = ['fields', [[item['label'], item['form'], item.get('value')] for item in data['fields']]]
+    else:
+        content = ['text', data['text'], [[span['start'], span['end'], span['form']] for span in data.get('spans', [])]]
+    values = [data['purpose'], data['destination'], data['route'], *(data.get(key) for key in ('retention', 'contract_ref', 'contract_locator'))]
+    text = json.dumps(['mu-disclosure-card/1', *values, *content], ensure_ascii=False, separators=(',', ':'))
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+```
+
+`tests/browser/disclosure-digests.json` has examples with their digests.
 
 ## Document block approval
 

@@ -128,7 +128,7 @@
           "path": "guides/gallery.html",
           "components": [
             "accordion", "action-button", "action-queue", "app-shell", "approval-queue", "avatar", "badge", "breadcrumbs", "button", "card", "card-grid", "chart", "choice-field", "citation", "comparison",
-            "data-grid", "date-field", "date-range-field", "date-time-field", "dialog", "diff", "drawer", "editable-form", "empty-state", "excerpt",
+            "data-grid", "date-field", "date-range-field", "date-time-field", "dialog", "diff", "disclosure-card", "drawer", "editable-form", "empty-state", "excerpt",
             "field", "form-card", "grid", "image", "long-text-field", "menu", "multi-choice-field", "number-field", "quantity-field",
             "pagination", "plan", "progress", "range-field", "rich-text", "rich-text-field", "run-steps", "select-field", "service-status", "skeleton", "source-status", "stack", "status", "step-list", "steps", "table", "tabs", "text",
             "time-field", "toast", "toggle-field", "tooltip", "upload", "yes-no-field", "field-group", "thread"

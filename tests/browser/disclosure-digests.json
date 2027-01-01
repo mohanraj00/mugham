@@ -1,0 +1,106 @@
+{
+ "note": "Digests of the disclosure card (catalog/README.md, \"The digest of the disclosure card\"). tests/test_disclosure.py and tests/disclosure.test.mjs calculate each digest. The data is synthetic.",
+ "cases": [
+  {
+   "name": "fields in each form",
+   "data": {
+    "purpose": "Suggest books for the next visit",
+    "destination": "Book suggestions service",
+    "route": [
+     "Library relay",
+     "Book suggestions service"
+    ],
+    "fields": [
+     {
+      "label": "Age group",
+      "form": "generalized",
+      "value": "30 to 39"
+     },
+     {
+      "label": "Last loan",
+      "form": "exact",
+      "value": "The Night Garden"
+     },
+     {
+      "label": "Member number",
+      "form": "token"
+     }
+    ]
+   },
+   "shown": "c1d17529dd8de2016233eb26c7758d7bd252531f30a03c9bdc567fb51eea2999"
+  },
+  {
+   "name": "each optional value",
+   "data": {
+    "purpose": "Suggest books for the next visit",
+    "destination": "Book suggestions service",
+    "route": [
+     "Library relay",
+     "Book suggestions service"
+    ],
+    "retention": "30 days",
+    "contract_ref": "Partner terms 2",
+    "contract_locator": "https://library.example/terms",
+    "fields": [
+     {
+      "label": "Branch",
+      "form": "exact",
+      "value": "North"
+     }
+    ]
+   },
+   "shown": "cd037c3533fe7899857f1aef6dbbacfe9aa7255f7219f831c25739f8b35422ed"
+  },
+  {
+   "name": "a text with no spans",
+   "data": {
+    "purpose": "Suggest books for the next visit",
+    "destination": "Book suggestions service",
+    "route": [
+     "Library relay",
+     "Book suggestions service"
+    ],
+    "text": "Which book is next?"
+   },
+   "shown": "b89391754dc878ae98ea6cbfc624b2e030cf3c9890b160d27f16605ccc1e67cd"
+  },
+  {
+   "name": "a text with spans after a character outside the basic plane",
+   "data": {
+    "purpose": "Suggest books for the next visit",
+    "destination": "Book suggestions service",
+    "route": [
+     "Library relay",
+     "Book suggestions service"
+    ],
+    "text": "\ud83d\udcda Ask [NAME] in the north.",
+    "spans": [
+     {
+      "start": 6,
+      "end": 12,
+      "form": "token"
+     },
+     {
+      "start": 20,
+      "end": 25,
+      "form": "generalized"
+     }
+    ]
+   },
+   "shown": "fd340c2e43016ce1a044981f21f39dc7571f27fd0452d634c9e0a139f753c8a2"
+  },
+  {
+   "name": "quotes, a backslash, line ends, a control character and other scripts",
+   "data": {
+    "purpose": "\u201cPlan\u201d \"A\"",
+    "destination": "Book suggestions service",
+    "route": [
+     "Library relay",
+     "Book suggestions service"
+    ],
+    "text": "one\\two\nthree\tfour\u0001 \u007f \u2028 \u0ba4\u0bae\u0bbf\u0bb4\u0bcd </script>"
+   },
+   "shown": "74313dabd3d22127c4fa8898ef0f45d59c30874d823624c672c972900b194a3d"
+  }
+ ]
+}

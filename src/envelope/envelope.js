@@ -192,6 +192,10 @@ function fallbackPart(type) {
 // A component part, or a refusal part if the fill validator refuses the fill.
 function componentPart(format, fill, path, catalog) {
   if (format !== FILL_FORMAT) return refusalPart([`${path}.format: must be ${FILL_FORMAT}`]);
+  // Each part of an envelope can come from a model. Only page code fills a page-only component.
+  if (typeof fill?.component === 'string' && own(catalog, fill.component) && catalog[fill.component].page_only) {
+    return refusalPart([`component: only page code can fill ${fill.component}`]);
+  }
   const errors = fillErrors(fill, catalog);
   if (errors.length) return refusalPart(errors);
   return { type: 'component', format: FILL_FORMAT, fill: structuredClone(fill) };
