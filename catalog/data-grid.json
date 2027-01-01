@@ -5,6 +5,9 @@
   "parts": [
     {"name": "authorship", "description": "Type and ID of the author, with a name when available.", "guardrail": true},
     {"name": "base-changed", "description": "Marker and new base value next to the draft.", "guardrail": true},
+    {"name": "base-choices", "description": "Group with the two choices after the base value of a draft changed.", "guardrail": true},
+    {"name": "base-keep", "description": "Button that keeps the draft and starts it from the new base value.", "guardrail": true},
+    {"name": "base-use", "description": "Button that removes the draft and shows the new base value.", "guardrail": true},
     {"name": "cancel", "description": "Button that cancels a pending edit.", "guardrail": true},
     {"name": "cell", "description": "One grid cell.", "guardrail": false},
     {"name": "changed", "description": "Marker for a cell that is proposed, changed, invalid, pending, stalled, refused or stale. Base has no marker.", "guardrail": true},

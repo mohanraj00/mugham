@@ -55,6 +55,43 @@ export function el(tag, attributes = {}, ...children) {
   return node;
 }
 
+// The controls of a shadow root that can have the focus. An element with its own shadow root can hold one.
+const CONTROLS = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]';
+const controlsOf = (root) => [...root.querySelectorAll('*')].filter((node) => node.shadowRoot || node.matches(CONTROLS));
+
+const scopeOf = (root, item) => (item === undefined ? root
+  : [...root.querySelectorAll('[data-item]')].find((node) => node.dataset.item === item));
+
+// The place of the focus in the shadow root of host and in each shadow root below it, or null.
+function focusPlace(host) {
+  const active = host.shadowRoot?.activeElement;
+  if (!active) return null;
+  const item = active.closest('[data-item]')?.dataset.item;
+  const range = ['INPUT', 'TEXTAREA'].includes(active.tagName) && active.selectionStart !== null
+    ? [active.selectionStart, active.selectionEnd === active.value.length ? Infinity : active.selectionEnd] : null;
+  return { item, index: controlsOf(scopeOf(host.shadowRoot, item)).indexOf(active), range, inner: focusPlace(active) };
+}
+
+function restoreFocus(host, { item, index, range, inner }) {
+  const scope = scopeOf(host.shadowRoot, item);
+  const next = scope && controlsOf(scope)[index];
+  if (next && inner && next.shadowRoot) {
+    restoreFocus(next, inner);
+    return;
+  }
+  // The item of the focus is gone. The add button takes the focus, so no key changes a different item.
+  (next ?? host.shadowRoot.querySelector('[part="add"]') ?? host).focus();
+  if (!host.shadowRoot.activeElement) host.focus();
+  else if (range && next?.selectionStart !== null && next?.setSelectionRange) next.setSelectionRange(range[0], Math.min(range[1], next.value.length));
+}
+
+// A function that puts the focus and the text selection back after a new render of host, or null if the focus is not in it.
+// An item with data-item is found by its ID, so the focus never moves to a different item.
+export function heldFocus(host) {
+  const place = focusPlace(host);
+  return place && (() => restoreFocus(host, place));
+}
+
 // A label inside a sentence is in lowercase in the plain English page. A translation and its English fallback keep their letters.
 export const inText = (label) => (typeof label === 'string' ? label.toLowerCase() : label);
 

@@ -13,7 +13,7 @@ const EXAMPLES = [
 const SRC = [
   'actions/follow-up.js',
   'actions/action.js', 'actions/service.js', 'components/chart.js', 'components/comparison.js', 'components/data-grid.js', 'components/dialog.js', 'components/field-state.js', 'components/image.js',
-  'components/index.js', 'components/navigation.js', 'components/page-states.js', 'components/panels.js', 'components/pending.js', 'components/popovers.js', 'components/progress.js', 'components/receipt.js', 'components/rich-text.js', 'components/run-steps.js', 'components/service-status.js', 'components/status.js', 'components/step-list.js',
+  'components/index.js', 'components/mounted-update.js', 'components/navigation.js', 'components/page-states.js', 'components/panels.js', 'components/pending.js', 'components/popovers.js', 'components/progress.js', 'components/receipt.js', 'components/rich-text.js', 'components/run-steps.js', 'components/service-status.js', 'components/status.js', 'components/step-list.js',
   'components/table.js', 'components/upload.js', 'envelope/envelope.js', 'envelope/run-steps-events.js', 'kit.js', 'narration/check.js',
   'offline/queue.js', 'offline/source.js', 'offline/typed-value.js', 'primitives/amount.js', 'primitives/badge.js', 'primitives/base.js', 'primitives/choice-list.js', 'primitives/date-time-fields.js', 'primitives/field-group.js',
   'primitives/fields.js', 'primitives/index.js',
@@ -22,7 +22,7 @@ const SRC = [
   'render/arrange.js', 'render/bind.js', 'render/brief.js', 'render/catalog.js', 'render/compose.js', 'render/diagnostics.js', 'render/dom.js', 'render/error-codes.json',
   'render/locator.js', 'render/range.js', 'render/registry.js', 'render/resolve.js',
   'render/rich-text-value.js', 'render/rich-text.js', 'render/rules.js', 'render/validate.js', 'styles/page.css', 'thread/index.js', 'tokens/tokens.css',
-  'observation.js',
+  'observation.js', 'update-order.js',
   'render/source.js',
   'render/source-view.js',
   'render/group.js',

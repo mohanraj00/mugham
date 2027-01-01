@@ -1,10 +1,10 @@
 // The base class of each primitive. It validates a fill against the contract before it renders.
 import { actorErrors, authorErrors, fillErrors } from '../render/validate.js';
-import { BOUND_CONTEXT, BOUND_VALUES, boundDiagnostics } from '../render/bind.js';
+import { BOUND_CONTEXT, BOUND_VALUES, REBIND, boundDiagnostics } from '../render/bind.js';
 import { errorTexts } from '../render/diagnostics.js';
 import { BRAND, CONTRACTS } from '../render/registry.js';
 import { GIVEN, PERSON, onSessionChange, sessionClearing, sessionGiven, sessionToken } from '../session.js';
-import { BASE, el, refusalDetails } from '../render/dom.js';
+import { BASE, el, heldFocus, refusalDetails } from '../render/dom.js';
 import { inReplay } from '../replay/mark.js';
 import { t } from '../locale.js';
 import { beginUIObservation } from '../observation.js';
@@ -128,6 +128,14 @@ export class MuElement extends HTMLElement {
       render?.('failed');
       throw error;
     }
+  }
+
+  // The page gave new bound values that agree with the fill. The focus stays.
+  [REBIND](context) {
+    const back = heldFocus(this);
+    this[BOUND_CONTEXT] = context;
+    this.fill = this.#fill;
+    back?.();
   }
 
   // The element keeps no data and shows the refusal as text. A subclass also calls it when its shown data stops

@@ -166,6 +166,33 @@ const typeIn = (input, value) => {
   end();
 }
 
+// The updates of the page.
+{
+  const { host, take, end } = observed();
+  const element = mount('editable-form', { title: 'Shelf', submit_label: 'Save', fields: [node('field', { name: 'shelf', label: 'Shelf', value: 'B-14' })] },
+    { parent: host, actor: AUTHOR, action: { tool: 'shelf.move', label: 'Save', title: 'Shelf', editable: { shelf: 'Shelf' } } });
+  const updates = async () => (await take()).filter((each) => each.startsWith('update/')).join();
+  let request = null;
+  element.addEventListener('mu-action', (event) => { request = event.detail; });
+  await take();
+  element.update({ shelf: { value: 'B-15' } }, 2);
+  let found = await updates();
+  check('update: an accepted update is applied', found === 'update/applied', found);
+  element.update({ shelf: { value: 'B-16' } }, 1);
+  element.update({ shelf: { value: 16 } }, 3);
+  found = await updates();
+  check('update: a late and a bad update', found === 'update/stale,update/refused', found);
+  typeIn(element.shadowRoot.querySelector('mu-field').shadowRoot.querySelector('input'), 'C-2');
+  element.shadowRoot.querySelector('form').requestSubmit();
+  element.update({ shelf: { value: 'C-3' } }, 3);
+  found = await updates();
+  check('update: a pending field defers the update', found === 'update/deferred', found);
+  element.receipt({ id: request.id, ok: true });
+  found = await updates();
+  check('update: the deferred update is applied after the receipt', found === 'update/applied', found);
+  end();
+}
+
 // The editable form: the page marks.
 {
   const { host, take, end } = observed();

@@ -335,9 +335,35 @@ These are the rules:
 3. **The place of a token.** A typed edit has its token in the key `base_revision` of the edit. In a typed `field-group`, each edit of the group has the token of the group. For a changed field with no edit type, the request has the map `base_revisions` from the field name to the token. A data grid gives the key of the column as the name. The request has the map only if it has an entry.
 4. **Only a changed field has a token.** An editable form also sends the values that the person did not change. The request has no token for them.
 5. **One token for one edit.** The token of an edit is the token that the field had when the person started the edit. In an editable form, an edit starts at the first change of the value. In a form card and a data grid, it starts when the person opens the editor. A later binding with a new token does not change the token of a started edit, and a field with no token at the start sends no token.
-6. **The end of an edit.** An edit ends if the person restores the value that the field had at the start of the edit or cancels the editor, after a new fill, and after a receipt with `ok: true` for the value. In a data grid, a new fill keeps the text of an open editor and each change with no good receipt. They keep their token too, because the person did not start them from the new value. After a refused receipt or a cancel of the request, the edit and its token stay. The next edit takes the token of the current binding. Thus, after a receipt, give the new token in a new binding.
+6. **The end of an edit.** An edit ends if the person restores the value that the field had at the start of the edit or cancels the editor, after a new fill, and after a receipt with `ok: true` for the value. In a data grid, a new fill keeps the text of an open editor and each change with no good receipt. They keep their token too, because the person did not start them from the new value. After a refused receipt or a cancel of the request, the edit and its token stay. The next edit takes the newest token of the page. Thus, after a receipt, give the new token in a new binding or in [an update](#updates-of-a-mounted-form).
 
 A retry keeps the token. The [offline queue](../docs/contracts/offline-queue.md) stores it with the action.
+
+### Updates of a mounted form
+
+The page can give new values to a mounted form, and each edit that the person started stays. A new fill removes the edits. Thus use this call for a value that changed on the server while a person reads or edits:
+
+```js
+const errors = form.update({ due_date: { value: '2027-03-08', revision: 'loan-L1-r5' } }, 12);
+```
+
+An `editable-form` and a `form-card` have `update(values, sequence)`. The map `values` goes from the field name to an object with the new `value` and the optional `revision`. The value has the form that the request sends, and an empty text removes the value. A field that is not in the map does not change. The call does not change the title, the labels, the fields, the binding or the `fill` property. These are the rules:
+
+1. **The order.** `sequence` is a safe integer of 1 or more, and the page increases it with each update. The element changes nothing for a sequence that is equal to or less than the sequence of its last accepted update. This is not an error. The sequence belongs to the element: a new fill or a new binding does not start it again, and a session change does.
+2. **All or nothing.** The call returns a list of errors, which is empty for an accepted or a late update. If one name, value or token is not valid, the element changes nothing and keeps its sequence. The value must agree with the contract of its field. In a form card, a read-only line can get a new value, and the rule of the bound values applies. A field that a person cannot edit takes no `revision`.
+3. **The value and its token change together.** After an update, the next edit of the field sends the new token. If the update gives no `revision`, the next edit sends no token. A new binding replaces the tokens of each earlier update. An accepted update of a field also removes the page marks `proposed` and `stale` of that field.
+4. **A field with no edit** shows the new value.
+5. **A field with an edit** keeps the text of the person, its state and its starting token. The kit compares the new value with the value at the start of the edit, and it never compares tokens:
+   - If the values are different, the field shows `Base changed` and `Now {value}`, with the two choices `Keep my choice` and `Use {value}`.
+   - If the values are equal, the person already saw this value. The edit stays and takes the new token.
+   - If the new value is equal to the text of the person, the edit ends, because there is no difference to send.
+6. **The two choices.** `Keep my choice` keeps the text, and the edit now starts from the new value and its token. `Use {value}` removes the edit and shows the new value. The kit sends nothing for a choice in a form. The person can also send the form with no choice. The request then has the old starting token, and the API decides. But if the text of the person is the old value again, the form asks for a choice before it sends.
+7. **A pending field** keeps its text and `Pending`. The element holds the newest update of the field until the receipt or the cancel, and then applies it by rules 4 and 5. After a receipt with `ok: true`, a held value that is different from the sent value shows as `Not current`, because the kit cannot know if it is older than the receipt. The next update removes that mark.
+8. **The focus** and an open editor stay. An open confirm step closes if the update changes a field, because the person did not confirm the new data.
+
+A new fill removes the edits and each held update, and it shows the values of the fill. An application that sends many new values uses only `update()`.
+
+The data grid has `grid.update(values, sequence)` with the same rules. [Its document](../src/components/data-grid.md#updates) gives the differences. For the bound values of a surface or a mount, see [the update of a bound value](../docs/contracts/tree.md#the-update-of-a-bound-value).
 
 ### Typed values
 

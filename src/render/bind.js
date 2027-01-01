@@ -14,6 +14,9 @@ export const BOUND_CONTEXT = Symbol('bound context');
 // binding. Without a context, it is not set.
 export const BOUND_VALUES = Symbol('bound values');
 
+// Shows the new values of a context in a mounted element that keeps its state.
+export const REBIND = Symbol('new bound values');
+
 export const MAX_VALUES = 100;
 export const MAX_MEANINGS = 20;
 const BINDING_NAME = /^[a-z][a-z0-9]*([_-][a-z0-9]+)*$/;

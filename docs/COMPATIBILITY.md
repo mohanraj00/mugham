@@ -60,6 +60,7 @@ A security fix can refuse an input that the kit accepted before. It can come in 
 ## Next release
 
 - **The revision token.** The binding key `revisions` is new for `editable-form`, `form-card` and `data-grid`. With it, an edit can have the key `base_revision`, and a request can have the map `base_revisions`. Compatible: a minor release can add a binding key, and a binding with no token gives the same request as in release 1.5.0. The offline queue keeps a request with a token in record version `3`. A kit of release 1.5.0 does not read that version. It shows such a record as unreadable and does not send it.
+- **The update of mounted values.** `element.update(values, sequence)` is new for `editable-form`, `form-card` and `data-grid`, with the parts `base-choices`, `base-keep` and `base-use` ([catalog rules](../catalog/README.md#updates-of-a-mounted-form)). `updateValues(values, sequence)` is new for a surface and for an element of `mount()` with bound values, and it is experimental, as the bound values are. Compatible: a page that never calls them gets the same view and the same requests as in release 1.5.0.
 
 ## Release 1.5.0
 
@@ -273,6 +274,7 @@ A more specific refusal sentence of one component is provisional.
 - The receipt `ok`, the optional `id`, `key`, `message` and `reference`, with at least one of `id` or `key`.
 - The typed edits `judgment`, `correction` and `override`.
 - The binding key `revisions`, the key `base_revision` of an edit and the map `base_revisions` of a request ([revision tokens](../catalog/README.md#revision-tokens)). A binding with no token gives the request of release 1.5.0.
+- The function `update(values, sequence)` of `editable-form`, `form-card` and `data-grid`, its error list, its order rule and the two choices of the person ([updates of a mounted form](../catalog/README.md#updates-of-a-mounted-form)). The texts of the errors are not stable.
 - The [typed values](../catalog/README.md#typed-values) and the edits of a [repeated group](../catalog/README.md#repeated-groups).
 - `data-state="pending"` and `data-wait` with the values `sent`, `queued` and `stalled`.
 - The events `mu-action`, `mu-action-cancel`, `mu-receipt`, `mu-edit`, `mu-open`, `mu-queue-step`, `mu-upload`, `mu-question-skip` and `mu-question-form`, with their `detail` keys.

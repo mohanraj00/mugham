@@ -75,6 +75,13 @@ async function stalled(host) {
   return at;
 }
 
+async function updated(host) {
+  const at = form(host);
+  need(at.element.update({ [fixture.field]: { value: fixture.next } }, 2).length === 0, 'the form accepts the update');
+  need(at.value() === String(fixture.next) && at.state() === 'base', '16 shows with no marker');
+  return at;
+}
+
 function result(host, freshness) {
   const card = mount('card', { title: fixture.title }, { parent: host, actor: AUTHOR });
   const button = mount('action-button', { label: 'Send the count' }, { parent: card, slot: 'actions', actor: AUTHOR,
@@ -149,6 +156,12 @@ const RUN = {
     const at = await sent(host);
     need(at.element.receipt({ key: fixture.request_key_marker, ok: true }) === false && at.element.dataset.state === 'pending'
       && at.state() === 'pending', 'a wrong key changes nothing');
+    return at.requests.length;
+  },
+  'fresh-update': async (host) => (await updated(host)).requests.length,
+  'stale-update': async (host) => {
+    const at = await updated(host);
+    need(at.element.update({ [fixture.field]: { value: fixture.initial } }, 1).length === 0 && at.value() === String(fixture.next), '16 stays visible');
     return at.requests.length;
   },
   'current-result': async (host) => {

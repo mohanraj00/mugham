@@ -543,6 +543,10 @@
    "placeholders": [],
    "plural": false
   },
+  "field.keep_choice": {
+   "placeholders": [],
+   "plural": false
+  },
   "field.maximum": {
    "placeholders": [],
    "plural": false
@@ -568,6 +572,10 @@
    "plural": false
   },
   "field.need_answer": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.need_choice": {
    "placeholders": [],
    "plural": false
   },
@@ -723,6 +731,16 @@
   },
   "field.unknown": {
    "placeholders": [],
+   "plural": false
+  },
+  "field.use_new": {
+   "placeholders": [],
+   "plural": false
+  },
+  "field.use_value": {
+   "placeholders": [
+    "value"
+   ],
    "plural": false
   },
   "field.yes": {
