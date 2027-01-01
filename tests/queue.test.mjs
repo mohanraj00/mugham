@@ -537,6 +537,78 @@ test('a version 3 typed form without a field refusal keeps the ordinary positive
   after.close();
 });
 
+// The expected records come from "What the queue stores" in docs/contracts/offline-queue.md (#355).
+test('a queued request keeps its revision tokens after a restart and for each try', async () => {
+  const action = new ActionState();
+  action.bind({ tool: 'library.update_loan', editable: { due_date: 'Due date', note: 'Note' }, typed: ['due_date'],
+    editor: { type: 'human', id: 'person-ana' } });
+  const request = action.start({ due_date: '2027-03-15', note: 'Call first' }, false, [{ field: 'due_date', type: 'judgment',
+    old_value: '2027-03-01', time: '2027-03-01T09:30:00.000Z', base_revision: 'loan-L1-r4' }], 'form', { note: 'note-L1-r2' });
+  const net = device({ answer: (_request, _context, count) => (count === 1 ? null : { ok: true }) });
+  net.online = false;
+  const before = await net.open();
+  before.perform(request);
+  await until(() => before.entries.length === 1, 'the record with tokens');
+  const [record] = await net.store.all();
+  assert.equal(record.version, 3);
+  assert.deepEqual(record.base_revisions, { note: 'note-L1-r2' });
+  assert.equal(record.edits[0].base_revision, 'loan-L1-r4');
+  before.close();
+
+  net.online = true;
+  const after = await net.open();
+  await until(() => after.entries[0]?.state === 'stalled', 'the first try with no receipt');
+  after.retry(request.key);
+  await until(() => net.sent.length === 2 && after.entries.length === 0, 'the second try');
+  for (const sent of net.sent) {
+    assert.equal(sent.key, request.key);
+    assert.deepEqual(sent.edits, request.edits);
+    assert.deepEqual(sent.base_revisions, request.base_revisions);
+  }
+  after.close();
+});
+
+test('the queue takes a token with no sent field list, and refuses a token that breaks a rule', async () => {
+  const net = device();
+  net.online = false;
+  const queue = await net.open();
+  const args = { note: 'Call first', row: 'b2', column: 'count', value: 12 };
+  const ask = (more) => ({ ...request(), arguments: args, ...more });
+  for (const map of [{ note: 'r-1' }, { count: 'r-1' }, { note: 'r'.repeat(128) }]) queue.perform(ask({ base_revisions: map }));
+  await until(() => queue.entries.length === 3, 'the valid maps');
+  const records = await net.store.all();
+  assert.ok(records.every((record) => record.version === 3 && !Object.hasOwn(record, 'sent_fields')));
+  const typed = { edits: [{ ...edit('Old', 'Call first'), base_revision: 'r-1' }] };
+  for (const map of [{}, [], null, 'r-1', { shelf: 'r-1' }, { note: '' }, { note: 7 }, { note: 'r'.repeat(129) }]) {
+    const receipt = await queue.perform(ask({ base_revisions: map }));
+    assert.equal(receipt.ok, false);
+    assert.equal(receipt.message, 'The revision tokens are not valid.', JSON.stringify(map));
+  }
+  assert.equal((await queue.perform(ask({ ...typed, base_revisions: { note: 'r-1' } }))).message, 'The revision tokens are not valid.');
+  assert.equal((await queue.perform(ask({ edits: [{ ...typed.edits[0], base_revision: '' }] }))).message, 'The edits are not valid.');
+  assert.equal(queue.entries.length, 3);
+  queue.close();
+});
+
+test('a record of version 1 or 2 with a token, and a version 3 record with no list and no token, are unreadable', async () => {
+  const good = { ...structuredClone(FIELD_REFUSAL_RECORDS.cases[0].record), base_revisions: { shelf: 'r-1' } };
+  const { sent_fields: list, ...bare } = good;
+  const { base_revisions: map, ...empty } = bare;
+  const typed = { ...empty, edits: [{ field: 'shelf', type: 'correction', old_value: 'A-1', new_value: 'C-2',
+    actor: { type: 'human', id: 'editor' }, time: '2026-11-25T12:00:00.000Z', base_revision: 'r-1' }] };
+  const cases = [[good, 'queued'], [bare, 'queued'], [typed, 'queued'], [empty, 'unreadable'], [{ ...bare, version: 1 }, 'unreadable'],
+    [{ ...typed, version: 1 }, 'unreadable'], [{ ...bare, base_revisions: { other: 'r-1' } }, 'unreadable']];
+  for (const [record, state] of cases) {
+    const store = memoryStore();
+    await store.put(record);
+    const queue = await openQueue({ send: async () => assert.fail('the offline fixture sent a request'), principal: record.principal,
+      store, online: () => false, events: new EventTarget(), locks: null });
+    assert.deepEqual(queue.entries.map((entry) => entry.state), [state], JSON.stringify(record));
+    queue.close();
+  }
+  assert.deepEqual([list, map], [['shelf'], { shelf: 'r-1' }]);
+});
+
 test('a legacy queued request cannot acquire a sent field address from its receipt', async () => {
   const net = device({ answer: (_request, _context, count) => count === 1
     ? { ok: false, fields: [{ field: 'tool_id', code: 'range', message: 'Wrong field.' }] }

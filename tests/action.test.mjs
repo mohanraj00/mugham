@@ -672,3 +672,85 @@ test('the edits of a group name the item, and the kit adds the new value and the
   assert.equal(refused({ field: 'members', item: 'm-2', op: 'remove', type: 'judgment', old_value: null, time: GROUP_TIME }), null);
   assert.equal(refused({ field: 'members', item: 'm-2', op: 'remove', type: 'judgment', old_value: 'Bo', time: GROUP_TIME }), null);
 });
+
+// The expected requests come from "Revision tokens" in catalog/README.md (#355).
+const REVISED = { ...TYPED, revisions: { due_date: 'loan-L1-r4', note: 'note-L1-r2' } };
+
+test('a binding gives a revision token only for an editable name, as a text of 1 to 128 characters', () => {
+  const words = ['revisions must map editable field names to a text of 1 to 128 characters'];
+  assert.deepEqual(bindingErrors(REVISED), []);
+  assert.deepEqual(bindingErrors({ ...REVISED, revisions: { note: '\u{1F600}'.repeat(128) } }), []);
+  for (const revisions of [{ shelf: 'r-1' }, { note: '' }, { note: 7 }, { note: null }, { note: 'r'.repeat(129) }, ['note'], 'r-1']) {
+    assert.deepEqual(bindingErrors({ ...REVISED, revisions }), words, JSON.stringify(revisions));
+  }
+  const action = new ActionState();
+  action.bind(REVISED);
+  assert.deepEqual({ ...action.revisions }, REVISED.revisions);
+  assert.ok(Object.isFrozen(action.revisions));
+});
+
+test('a request carries the token of a typed edit in the edit and the other tokens in a map, and a retry keeps them', () => {
+  const action = new ActionState();
+  action.bind(REVISED);
+  const time = '2027-03-01T09:30:00.000Z';
+  const edit = { field: 'due_date', type: 'judgment', old_value: '2027-03-01', time, base_revision: 'loan-L1-r4' };
+  const values = { due_date: '2027-03-15', note: 'Call first' };
+  const sent = action.start(values, false, [edit], 'form', { note: 'note-L1-r2' });
+  assert.deepEqual(sent.edits, [{ field: 'due_date', type: 'judgment', old_value: '2027-03-01', new_value: '2027-03-15',
+    actor: TYPED.editor, time, base_revision: 'loan-L1-r4' }]);
+  assert.deepEqual(sent.base_revisions, { note: 'note-L1-r2' });
+  assert.ok(Object.isFrozen(sent.base_revisions));
+  action.hold({ key: sent.key, wait: 'stalled' });
+  const again = action.retry();
+  assert.equal(again.key, sent.key);
+  assert.notEqual(again.id, sent.id);
+  assert.deepEqual(again.edits, sent.edits);
+  assert.deepEqual(again.base_revisions, sent.base_revisions);
+});
+
+test('a token with a wrong form or a wrong place makes no request', () => {
+  const time = '2027-03-01T09:30:00.000Z';
+  const edit = { field: 'due_date', type: 'judgment', old_value: '2027-03-01', time };
+  const values = { due_date: '2027-03-15', note: 'Call first' };
+  const start = (edits, revisions) => {
+    const action = new ActionState();
+    action.bind(REVISED);
+    return action.start(values, false, edits, 'form', revisions);
+  };
+  assert.ok(start([{ ...edit, base_revision: 'r'.repeat(128) }], { note: 'r-2' }));
+  for (const token of ['', 7, null, undefined, 'r'.repeat(129)]) {
+    assert.equal(start([{ ...edit, base_revision: token }]), null);
+    assert.equal(start([edit], { note: token }), null);
+  }
+  assert.equal(start([edit], { shelf: 'r-2' }), null);
+  // The token of a typed edit has one place only.
+  assert.equal(start([edit], { due_date: 'loan-L1-r4' }), null);
+});
+
+test('a request with no token has the keys of an earlier release', () => {
+  const action = new ActionState();
+  action.bind(TYPED);
+  const sent = action.start({ due_date: '2027-03-15' }, false,
+    [{ field: 'due_date', type: 'judgment', old_value: '2027-03-01', time: '2027-03-01T09:30:00.000Z' }], 'form');
+  assert.deepEqual(Object.keys(sent), ['id', 'key', 'tool', 'arguments', 'edits']);
+  assert.deepEqual(Object.keys(sent.edits[0]), ['field', 'type', 'old_value', 'new_value', 'actor', 'time']);
+});
+
+test('each edit of a repeated group can carry the token of the group', () => {
+  const action = new ActionState();
+  action.bind({ ...CLUB, revisions: { members: 'club-r3' } });
+  const token = { base_revision: 'club-r3' };
+  const added = 'item-0123456789abcdef0123456789abcdef';
+  const edits = [
+    { field: 'members', item: 'm-1', member: 'active', op: 'set', type: 'correction', old_value: true, time: GROUP_TIME, ...token },
+    { field: 'members', item: added, op: 'add', type: 'judgment', time: GROUP_TIME, ...token },
+    { field: 'members', item: 'm-2', op: 'remove', type: 'judgment', old_value: { name: 'Bo', active: true }, time: GROUP_TIME, ...token },
+  ];
+  const value = MEMBERS(MEMBER('m-1', 'Ana', false), MEMBER(added, 'Cy', true));
+  const bad = [{ ...edits[0], base_revision: '' }, edits[1], edits[2]];
+  assert.equal(action.start({ members: value }, false, bad), null);
+  const sent = action.start({ members: value }, false, edits);
+  assert.deepEqual(sent.edits.map((edit) => [edit.op, edit.base_revision]), [['set', 'club-r3'], ['add', 'club-r3'], ['remove', 'club-r3']]);
+  assert.equal(typedEditsError(sent.edits, sent.arguments), '');
+  assert.notEqual(typedEditsError(sent.edits, sent.arguments, { revisions: false }), '');
+});

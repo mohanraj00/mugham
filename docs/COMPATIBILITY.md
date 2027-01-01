@@ -57,6 +57,10 @@ A major release is necessary for these changes:
 
 A security fix can refuse an input that the kit accepted before. It can come in a patch release or a minor release. The changelog lists it under `Security`, with the steps for a consumer.
 
+## Next release
+
+- **The revision token.** The binding key `revisions` is new for `editable-form`, `form-card` and `data-grid`. With it, an edit can have the key `base_revision`, and a request can have the map `base_revisions`. Compatible: a minor release can add a binding key, and a binding with no token gives the same request as in release 1.5.0. The offline queue keeps a request with a token in record version `3`. A kit of release 1.5.0 does not read that version. It shows such a record as unreadable and does not send it.
+
 ## Release 1.5.0
 
 Release 1.5.0 is a minor release. It removes no stable item and gives no stable item a new name. It changes no value of `catalog/schema/defaults.json`, no `guardrail` value of an earlier part and no refusal text of a page with no locale. This list gives each change of the release.
@@ -268,6 +272,7 @@ A more specific refusal sentence of one component is provisional.
 - The rule that each try has a new `id` and the same `key`.
 - The receipt `ok`, the optional `id`, `key`, `message` and `reference`, with at least one of `id` or `key`.
 - The typed edits `judgment`, `correction` and `override`.
+- The binding key `revisions`, the key `base_revision` of an edit and the map `base_revisions` of a request ([revision tokens](../catalog/README.md#revision-tokens)). A binding with no token gives the request of release 1.5.0.
 - The [typed values](../catalog/README.md#typed-values) and the edits of a [repeated group](../catalog/README.md#repeated-groups).
 - `data-state="pending"` and `data-wait` with the values `sent`, `queued`, `stalled` and `unresolved`.
 - The events `mu-action`, `mu-action-cancel`, `mu-receipt`, `mu-edit`, `mu-open`, `mu-queue-step`, `mu-upload`, `mu-question-skip` and `mu-question-form`, with their `detail` keys.

@@ -88,6 +88,7 @@ The application binds the action with the `action` property. The binding has the
 | `title` | The title of the grid, 1 to 120 code points. It names the target of the fixed arguments. |
 | `rows` | Maps the key of each row that a person can edit to its label. 200 rows maximum. |
 | `columns` | Maps the key of each column that a person can edit to `{ label, type }`. A choice column also has `choices`. 30 columns maximum. |
+| `revisions` | Optional. Maps a row key of `rows` to a map from a column key of `columns` to the revision token of that cell, for example `{ rent: { jan: 'r-7' } }`. A cell can have no token. Give a token only for a value that the page gave or compared ([rule 1](../../catalog/README.md#revision-tokens)). |
 
 The grid has no action label, no confirm step and no typed edit, so it refuses a binding with a different key.
 
@@ -104,13 +105,14 @@ Each saved change is one action. The grid sends a `mu-action` event with the req
 { "id": "…", "key": "…", "tool": "budget.set_amount", "arguments": { "row": "rent", "column": "jan", "value": 1250, "budget_id": "B-2027" } }
 ```
 
+- If the page gave a revision token for the cell, the request has the map `base_revisions` with one entry: the column key and the token, for example `"base_revisions": { "jan": "r-7" }`. It is the token that the cell had when the person opened the editor. [Revision tokens](../../catalog/README.md#revision-tokens) gives the rules.
 - A save of the value that the cell shows sends no action unless the last action of that cell was canceled or rejected.
 - The changed cell shows the marker `Pending` until a receipt or a cancel. The state of the grid is `pending`.
 - One request is pending at a time. A change that a person saves during that time shows `Changed`. The next change goes out after a receipt or a cancel.
 - The application calls `grid.receipt({ id, ok, message, reference })`. With `ok` set to `true`, the marker goes away and the cell keeps the new value. The status below the grid shows `Done` with the row and column. With `ok` set to `false`, the cell shows `Not done` and the state of the grid is `error`. The status shows an optional message, and the optional reference has a copy control.
 - If the receipt is missing or invalid, the cell stays pending. The receipt must have the key of the pending action, the id of one of its tries, or both. If it has both, both must match. The value of `ok` must be `true` or `false`. The optional `message` and `reference` must be text of 200 and 80 characters maximum.
 - A save of the value from before the change removes the marker and sends no action. While a request of the same cell is pending, such a change waits for its result, because a receipt can confirm a different value. The last saved value is the value that stays.
-- A new binding removes each change of the old binding.
+- A new binding removes each change of the old binding. An open editor with the focus keeps its text and the token from its start.
 - A refused fill pauses saved changes and prevents retries. The grid can still accept a receipt for a request in progress. When a valid fill returns, the grid sends the saved changes that still agree with the fill and the binding.
 
 ### Pending actions
@@ -134,7 +136,7 @@ Cancel sends a cancelable `mu-action-cancel` event with `detail.key`. If a liste
 
 The page can mark an editable cell with `grid.mark({ row, column }, state, newValue)`. See [field state](field-state.md) for the closed state codes, the independent `base-changed` mark and the validation rules.
 
-The application sends each new value in a new fill, for example a new total after a change. The grid shows the new data and keeps the focus on the same cell. An open editor keeps its text. A cell with a change that has no receipt keeps its value and its marker. The data of the application replaces a value that a receipt confirmed.
+The application sends each new value in a new fill, for example a new total after a change. The grid shows the new data and keeps the focus on the same cell. An open editor keeps its text and its revision token. A cell with a change that has no receipt keeps its value and its marker. The data of the application replaces a value that a receipt confirmed.
 
 A new fill can make a cell read-only while its request is pending. The cell keeps its value and `Pending` until the receipt comes back. If the receipt has `ok` set to `false`, the cell shows `Not done` until the application sends new data, because a person cannot edit the cell. A change with no request does not stay on a cell that is now read-only, and no request has it.
 

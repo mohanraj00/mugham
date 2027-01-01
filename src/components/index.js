@@ -2,7 +2,7 @@
 import { MuElement } from '../primitives/base.js';
 import { beginFieldObservation, beginUIObservation } from '../observation.js';
 import { isLocalRefusal } from '../field-refusals.js';
-import { COMPACT, DRAFT, FieldElement } from '../primitives/fields.js';
+import { COMPACT, DRAFT, FieldElement, REBASE } from '../primitives/fields.js';
 import { APPROVAL_MARK_CSS, approvalMark, badgeLabel } from '../primitives/badge.js';
 import { ReadMoreElement, READ_MORE_CSS } from '../primitives/read-more.js';
 import { define as definePrimitives, FIELDS } from '../primitives/index.js';
@@ -367,7 +367,7 @@ class ActionElement extends MuElement {
 
   // The started function runs only for an accepted request, before the element sends the event.
   // If the binding has a confirm step, the element shows it first and sends the action only after a person confirms.
-  send(extra, started, edits) {
+  send(extra, started, edits, revisions) {
     if (this.dataset.state === 'refused' || !this.fill || this.#asking || this.#blocked) return;
     const state = this.#action.state;
     if (state !== 'default' && state !== 'error') return;
@@ -379,7 +379,7 @@ class ActionElement extends MuElement {
     }
     const confirm = this.#action.confirm;
     if (!confirm) {
-      this.#start(extra, started, false, edits);
+      this.#start(extra, started, false, edits, revisions);
       return;
     }
     const icons = this.#stepIcons('confirm');
@@ -399,7 +399,7 @@ class ActionElement extends MuElement {
     cancel.addEventListener('click', () => this.#close());
     accept.addEventListener('click', () => {
       this.#close(false);
-      this.#start(extra, started, true, edits);
+      this.#start(extra, started, true, edits, revisions);
     });
     step.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
@@ -429,9 +429,9 @@ class ActionElement extends MuElement {
     control.focus();
   }
 
-  #start(extra, started, confirmed, edits) {
+  #start(extra, started, confirmed, edits, revisions) {
     const fieldScope = ['editable-form', 'form-card'].includes(this.constructor.component) ? 'form' : undefined;
-    const request = this.#action.start(extra, confirmed, edits, fieldScope);
+    const request = this.#action.start(extra, confirmed, edits, fieldScope, revisions);
     if (!request) {
       this.#update();
       return;
@@ -1551,6 +1551,8 @@ export class MuEditableForm extends ActionElement {
   #fields = [];
   #sent = null;
   #sentValues = null;
+  // The edit types of the request, to find a type that the person changed while the request was pending.
+  #sentTypes = null;
   #fieldAnnouncement = null;
   #error = null;
   #controls = null;
@@ -1813,7 +1815,10 @@ export class MuEditableForm extends ActionElement {
         if (current) field.refusal = this.action.refusalOf(field.data.name);
       } else {
         field.baseValue = acknowledged;
+        // The same value with a new edit type is still an edit, and the next request sends it.
+        if (!current || JSON.stringify(field.node.editState ?? field.node.editType) === this.#sentTypes.get(field)) this.#acknowledge(field, acknowledged);
         if (current) {
+          field.start = null;
           field.pageState = 'base';
           field.baseChanged = undefined;
           field.refusal = null;
@@ -1830,6 +1835,16 @@ export class MuEditableForm extends ActionElement {
 
   canceled() {
     this.#sentValues = null;
+  }
+
+  // The value of a good receipt is the old value of the next typed edit. A group with a new item that the binding does not
+  // list keeps its earlier value, because no edit can change an item that the application does not bind.
+  #acknowledge(field, value) {
+    if (!field.data.typed) return;
+    const bound = this.action.groups?.[field.data.name]?.items;
+    if (bound && !value.items.every(({ id }) => bound.includes(id))) return;
+    field.initial = value;
+    field.node[REBASE]?.(value);
   }
 
   // A proposed answer to the question: { value, actor }, or null. Only page code gives it. The element shows it in its own
@@ -1971,6 +1986,7 @@ export class MuEditableForm extends ActionElement {
     this.#proposal = null;
     this.#question.tap = false;
     node[DRAFT](proposal.data);
+    this.#markStart(this.#fields[0]);
     node.focus();
     this.#submit();
   }
@@ -2067,21 +2083,35 @@ export class MuEditableForm extends ActionElement {
     const checked = this.#checked();
     observation?.(checked ? 'valid' : 'invalid');
     if (!checked) return;
-    const { values, sent, edits } = checked;
+    const { values, sent, edits, revisions } = checked;
     this.#error.textContent = '';
     const snapshot = this.#snapshot(values);
     this.send(values, () => {
       this.#sent = snapshot;
       this.#sentValues = values;
+      this.#sentTypes = new Map(this.#fields.map((field) => [field, JSON.stringify(field.node.editState ?? field.node.editType)]));
       for (const field of sent) {
         field.refusal = null;
         field.reason = '';
       }
       if (this.#fields.length === 1) this.#pending = { label: this.#fields[0].data.label, text: this.#answerText(values[this.#fields[0].data.name]) };
-    }, edits);
+    }, edits, revisions);
   }
 
-  // The values, the fields and the edits of a request, or null. With null, the form shows what is wrong.
+  // The token of an edit is the token that the field had at its first change. The value of the fill or of the last good
+  // receipt ends the edit.
+  #markStart(field) {
+    if (sameFieldValue(field.baseValue, field.node.value)) field.start = null;
+    else field.start ??= this.#revision(field);
+  }
+
+  // The token that the binding gives the field now, as { base_revision }, or an empty object.
+  #revision({ data: { name } }) {
+    const { revisions } = this.action;
+    return revisions && Object.hasOwn(revisions, name) ? { base_revision: revisions[name] } : {};
+  }
+
+  // The values, the fields, the edits and the revision tokens of a request, or null. With null, the form shows what is wrong.
   #checked() {
     const values = this.values();
     if (!Object.keys(values).length) {
@@ -2102,19 +2132,25 @@ export class MuEditableForm extends ActionElement {
         return null;
       }
     }
-    for (const { node, data, initial, editedAt } of sent) {
+    const revisions = {};
+    for (const field of sent) {
+      const { node, data, initial, editedAt } = field;
       const value = values[data.name];
-      if (!data.typed || sameFieldValue(initial, value)) continue;
+      const token = field.start ?? this.#revision(field);
+      if (!data.typed) {
+        if (token.base_revision !== undefined && !sameFieldValue(field.baseValue, value)) revisions[data.name] = token.base_revision;
+        continue;
+      }
+      if (sameFieldValue(initial, value)) continue;
       // A repeated group gives its own edits. A changed field of a saved item needs its edit type.
       if (typeof node.groupEdits === 'function') {
         if (node.needType()) {
-          const field = this.#fields.find((item) => item.node === node);
           field.reason = t('form.choose_type');
           this.#paintField(field);
           setText(this.#error, field.reason);
           return null;
         }
-        edits.push(...node.groupEdits());
+        edits.push(...node.groupEdits().map((edit) => ({ ...edit, ...token })));
         continue;
       }
       if (initial === undefined) {
@@ -2126,9 +2162,9 @@ export class MuEditableForm extends ActionElement {
         this.#showError(t('form.choose_type'), node, 'needType');
         return null;
       }
-      edits.push({ field: data.name, type, old_value: initial, time: editedAt ?? new Date().toISOString() });
+      edits.push({ field: data.name, type, old_value: initial, time: editedAt ?? new Date().toISOString(), ...token });
     }
-    return { values, sent, edits };
+    return { values, sent, edits, revisions };
   }
 
   render(data) {
@@ -2147,7 +2183,7 @@ export class MuEditableForm extends ActionElement {
       if (data.compact || data.question) node[COMPACT] = true;
       node.fill = Object.keys(slots).length ? { ...item, slots } : item;
       const value = node.value;
-      const field = { node, fill: item, component: item.component, data: item.data, initial: undefined, editedAt: null,
+      const field = { node, fill: item, component: item.component, data: item.data, initial: undefined, editedAt: null, start: null,
         baseValue: isActionValue(value) ? copyActionValue(value) : value, pageState: 'base', baseChanged: undefined,
         refusal: null, touched: false, reason: '', description: '',
         stateMarker: el('span', { class: 'field-mark', part: 'field-state' }),
@@ -2198,6 +2234,7 @@ export class MuEditableForm extends ActionElement {
         field.touched = true;
         field.reason = '';
         field.refusal = null;
+        this.#markStart(field);
         if (sameFieldValue(field.node.value, field.baseValue)) field.baseChanged = undefined;
       }
       this.reopen();
@@ -2269,7 +2306,7 @@ export class MuFormCard extends ActionElement {
   #lines = new Map();
   // The values that the application confirmed: the values of the fill, the computed values and the values of a done receipt.
   #base = Object.create(null);
-  // The changes that a person saved and the card did not send yet, by field name: { value, type, time }.
+  // The changes that a person saved and the card did not send yet, by field name: { value, type, time, start }.
   #changes = new Map();
   // The values of the pending request, and the changes when it started.
   #pending = null;
@@ -2594,7 +2631,10 @@ export class MuFormCard extends ActionElement {
       event.preventDefault();
       this.#save(name);
     });
-    line.editor = { node, reason, checked: false, typeReason: '' };
+    // The token of an edit is the token that the field had when the person first opened the editor.
+    const revisions = this.action.revisions;
+    const start = change?.start ?? (revisions && Object.hasOwn(revisions, name) ? { base_revision: revisions[name] } : {});
+    line.editor = { node, reason, checked: false, typeReason: '', start };
     node.addEventListener('mu-edit', () => {
       if (line.editor?.node !== node) return;
       line.editor.typeReason = '';
@@ -2625,7 +2665,7 @@ export class MuFormCard extends ActionElement {
         observation?.('invalid');
         return;
       }
-      this.#changes.set(name, { value, type: node.editType, time: node.editedAt });
+      this.#changes.set(name, { value, type: node.editType, time: node.editedAt, start: line.editor.start });
     }
     observation?.('valid');
     if (node.changed) {
@@ -2641,7 +2681,7 @@ export class MuFormCard extends ActionElement {
   // The edits of the typed fields that changed, without the new value and the actor. The action path adds them.
   #edits() {
     return [...this.#changes].filter(([name]) => this.#lines.get(name).field.data.typed)
-      .map(([name, change]) => ({ field: name, type: change.type, old_value: this.#base[name], time: change.time }));
+      .map(([name, change]) => ({ field: name, type: change.type, old_value: this.#base[name], time: change.time, ...change.start }));
   }
 
   render(data) {
@@ -2687,12 +2727,14 @@ export class MuFormCard extends ActionElement {
       const values = Object.fromEntries([...this.#changes].map(([name, change]) => [name, change.value]));
       const snapshot = this.#snapshot();
       const edits = this.action.typed?.length ? this.#edits() : undefined;
+      const revisions = Object.fromEntries([...this.#changes].filter(([name, { start }]) => !this.#lines.get(name).field.data.typed
+        && start.base_revision !== undefined).map(([name, { start }]) => [name, start.base_revision]));
       // Keep the values only for an accepted request. A refused submit does not change them.
       this.send(values, () => {
         this.#sent = snapshot;
         this.#pending = values;
         for (const name of Object.keys(values)) this.#lines.get(name).refusal = null;
-      }, edits);
+      }, edits, revisions);
     });
     // A new fill has new values. A receipt from before the fill does not confirm them, so the card can send again.
     this.reopen();

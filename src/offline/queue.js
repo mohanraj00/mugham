@@ -20,10 +20,11 @@ const ended = (record) => record.state === 'rejected' || record.state === 'stopp
 // it only for a request with a typed value (docs/contracts/offline-queue.md, "What the queue stores").
 const RECORD_VERSION = 1;
 const TYPED_VERSION = 2;
-// A version 3 record adds the submitted field snapshot and can keep a checked negative receipt list.
+// A version 3 record adds the submitted field snapshot and can keep a checked negative receipt list. It also keeps
+// the revision tokens of the edits.
 const FIELD_VERSION = 3;
 const REQUIRED_KEYS = ['key', 'principal', 'owner', 'order', 'tool', 'arguments', 'label', 'queued', 'tries', 'state', 'message'];
-const RECORD_KEYS = new Set([...REQUIRED_KEYS, 'version', 'edits', 'sent_fields', 'fields']);
+const RECORD_KEYS = new Set([...REQUIRED_KEYS, 'version', 'edits', 'base_revisions', 'sent_fields', 'fields']);
 const MAX_ACTIONS = 100;
 const MAX_ITEMS = 500;
 const MAX_TEXT = 160;
@@ -151,6 +152,33 @@ const EDIT_TYPES = Object.freeze(['judgment', 'correction', 'override']);
 const EDIT_KEYS = Object.freeze(['field', 'type', 'old_value', 'new_value', 'actor', 'time']);
 export const MAX_EDITS = 400;
 const MAX_EDITOR_ID = 128;
+const MAX_REVISION = 128;
+
+// An opaque revision token of the page (catalog/README.md, "Revision tokens"). The kit never reads its content.
+export const isRevision = (value) => shortText(value, MAX_REVISION) && value.length > 0;
+
+// True if an edit has the keys of its kind, with or without a revision token.
+function editKeys(edit, keys, revisions) {
+  const own = Object.keys(edit);
+  const extra = revisions && Object.hasOwn(edit, 'base_revision') ? 1 : 0;
+  return own.length === keys.length + extra && keys.every((key) => Object.hasOwn(edit, key));
+}
+
+// The one check of the map of revision tokens of a request. A grid request names its cell in its arguments, so its one
+// token has the key of the column. Give '' or the first error.
+export function baseRevisionsError(map, args, edits = []) {
+  if (!isPlain(map) || !isPlain(args)) return 'base_revisions: must be a map';
+  const entries = Object.entries(map);
+  if (!entries.length || entries.length > MAX_EDITS) return `base_revisions: must have 1 to ${MAX_EDITS} entries`;
+  const cell = ['row', 'column', 'value'].every((key) => Object.hasOwn(args, key)) ? args.column : undefined;
+  const typed = new Set(edits.map((edit) => edit.field));
+  for (const [field, token] of entries) {
+    if (!Object.hasOwn(args, field) && field !== cell) return `base_revisions.${field}: must name an argument of the request`;
+    if (typed.has(field)) return `base_revisions.${field}: the edit of the field has the token`;
+    if (!isRevision(token)) return `base_revisions.${field}: must be a text of 1 to ${MAX_REVISION} characters`;
+  }
+  return '';
+}
 
 export function isEditType(value) {
   return EDIT_TYPES.includes(value);
@@ -170,11 +198,12 @@ function sameData(first, second) {
 }
 
 // The one check of the typed edits of a request. The action path uses it for a new request. The queue uses it
-// for a request, for a stored record and before each try. An edit has the six keys of the catalog rules and no
-// other key. It names one argument of the request, one time, with an edit type, a person as the editor and a
+// for a request, for a stored record and before each try. An edit has the six keys of the catalog rules, an
+// optional revision token and no other key. It names one argument of the request, one time, with an edit type, a person as the editor and a
 // time. Its new value is the value of that argument, and it is not the old value. Give '' or the first error.
-// With typed set to false, as for a version 1 record, a typed value is not a value of an edit.
-export function typedEditsError(edits, args, { typed = true } = {}) {
+// With typed set to false, as for a version 1 record, a typed value is not a value of an edit. With revisions set to
+// false, as for a version 1 or 2 record, an edit has no revision token.
+export function typedEditsError(edits, args, { typed = true, revisions = true } = {}) {
   if (!Array.isArray(edits)) return 'edits: must be a list';
   if (edits.length > MAX_EDITS) return `edits: more than ${MAX_EDITS} items`;
   if (!isPlain(args)) return 'edits: the request has no arguments';
@@ -185,13 +214,15 @@ export function typedEditsError(edits, args, { typed = true } = {}) {
     const edit = edits[index];
     const at = `edits[${index}]`;
     if (!isPlain(edit)) return `${at}: must be an object`;
+    if (revisions && Object.hasOwn(edit, 'base_revision') && !isRevision(edit.base_revision)) {
+      return `${at}.base_revision: must be a text of 1 to ${MAX_REVISION} characters`;
+    }
     if (Object.hasOwn(edit, 'op')) {
-      const error = groupEditError(edit, at, args, typed, seen, added);
+      const error = groupEditError(edit, at, args, { typed, revisions }, seen, added);
       if (error) return error;
       continue;
     }
-    const keys = Object.keys(edit);
-    if (keys.length !== EDIT_KEYS.length || !EDIT_KEYS.every((key) => Object.hasOwn(edit, key))) {
+    if (!editKeys(edit, EDIT_KEYS, revisions)) {
       return `${at}: must have only the keys ${EDIT_KEYS.join(', ')}`;
     }
     const { field, type, old_value: old, new_value: next, actor, time } = edit;
@@ -232,10 +263,10 @@ const GROUP_EDIT_KEYS = Object.freeze({
 
 // One edit of a repeated group. It agrees with the list of the request: an added item is in the list, a removed
 // item is not, and the new value of a set is the value in the list. The type of an addition and a removal is judgment.
-function groupEditError(edit, at, args, typed, seen, added) {
+function groupEditError(edit, at, args, { typed, revisions }, seen, added) {
   const keys = Object.hasOwn(GROUP_EDIT_KEYS, edit.op) ? GROUP_EDIT_KEYS[edit.op] : null;
   if (!keys) return `${at}.op: must be one of ${Object.keys(GROUP_EDIT_KEYS).join(', ')}`;
-  if (Object.keys(edit).length !== keys.length || !keys.every((key) => Object.hasOwn(edit, key))) {
+  if (!editKeys(edit, keys, revisions)) {
     return `${at}: must have only the keys ${keys.join(', ')}`;
   }
   const { field, item, op, type } = edit;
@@ -280,13 +311,19 @@ function groupEditError(edit, at, args, typed, seen, added) {
 }
 
 // A deep copy of the typed edits of a request with these arguments, or null if an edit breaks a rule.
-function editsOf(edits, args, typed) {
-  if (typedEditsError(edits, args, { typed })) return null;
+function editsOf(edits, args, rules) {
+  if (typedEditsError(edits, args, rules)) return null;
   return edits.map(copyEdit);
 }
 
-// A copy of one checked edit, with the keys of its operation in the order of the catalog rules.
+// A copy of one checked edit, with the keys of its operation in the order of the catalog rules. The token is last.
 export function copyEdit(edit) {
+  const copy = copyEditContent(edit);
+  if (Object.hasOwn(edit, 'base_revision')) copy.base_revision = edit.base_revision;
+  return copy;
+}
+
+function copyEditContent(edit) {
   const actor = { type: edit.actor.type, id: edit.actor.id };
   if (!Object.hasOwn(edit, 'op')) {
     return { field: edit.field, type: edit.type, old_value: copyValue(edit.old_value), new_value: copyValue(edit.new_value), actor, time: edit.time };
@@ -309,13 +346,15 @@ function checkedRecord(record) {
   }
   const fieldVersion = record.version === FIELD_VERSION;
   const typed = record.version === TYPED_VERSION || fieldVersion;
+  const rules = { typed, revisions: fieldVersion };
   const sentProperty = Object.getOwnPropertyDescriptor(record, 'sent_fields');
   const fieldsProperty = Object.getOwnPropertyDescriptor(record, 'fields');
   if (fieldVersion) {
-    if (!sentProperty || !Object.hasOwn(sentProperty, 'value') || (fieldsProperty && !Object.hasOwn(fieldsProperty, 'value'))) {
+    if ((sentProperty && !Object.hasOwn(sentProperty, 'value')) || (!sentProperty && fieldsProperty)
+      || (fieldsProperty && !Object.hasOwn(fieldsProperty, 'value'))) {
       return { error: INVALID_RECORD };
     }
-  } else if (sentProperty || fieldsProperty) return { error: INVALID_RECORD };
+  } else if (sentProperty || fieldsProperty || Object.hasOwn(record, 'base_revisions')) return { error: INVALID_RECORD };
   const { key, principal, owner, order, tool, arguments: args, label, queued, tries, state, message } = record;
   if (!isKey(key)) return { error: 'The request has no valid key.' };
   if (typeof tool !== 'string' || tool.length > 80 || !TOOL.test(tool)) return { error: 'The tool name is not valid.' };
@@ -323,8 +362,12 @@ function checkedRecord(record) {
   const secret = Object.keys(args).find((name) => CREDENTIAL.test(name));
   if (secret !== undefined) return { error: `The queue does not keep the argument ${secret.slice(0, 40)}. Its name looks like a credential.` };
   const hasEdits = Object.hasOwn(record, 'edits');
-  const edits = hasEdits ? editsOf(record.edits, args, typed) : undefined;
+  const edits = hasEdits ? editsOf(record.edits, args, rules) : undefined;
   if (edits === null) return { error: 'The edits are not valid.' };
+  const hasRevisions = Object.hasOwn(record, 'base_revisions');
+  if (hasRevisions && baseRevisionsError(record.base_revisions, args, edits)) return { error: 'The revision tokens are not valid.' };
+  // A version 3 record has the sent fields, a revision token or both.
+  if (fieldVersion && !sentProperty && !hasRevision(record)) return { error: INVALID_RECORD };
   const nested = groupCredential(args, edits);
   if (nested) return { error: `The queue does not keep the field ${nested.member.slice(0, 40)} of the argument ${nested.field.slice(0, 40)}. Its name looks like a credential.` };
   // The queue writes a version 2 record only for a typed value, so a version 2 record with none is not valid.
@@ -334,8 +377,9 @@ function checkedRecord(record) {
     || typeof queued !== 'string' || !ISO_TIME.test(queued) || !Number.isFinite(Date.parse(queued))
     || !STATES.includes(state) || !shortText(message, MAX_MESSAGE)
     || ((state === 'unresolved' || state === 'stopped') && !message)) return { error: INVALID_RECORD };
-  const copy = { ...record, arguments: copyArgs(args), ...(hasEdits ? { edits } : {}) };
-  if (!fieldVersion) {
+  const copy = { ...record, arguments: copyArgs(args), ...(hasEdits ? { edits } : {}),
+    ...(hasRevisions ? { base_revisions: { ...record.base_revisions } } : {}) };
+  if (!sentProperty) {
     if (JSON.stringify(copy).length > MAX_RECORD) return { error: 'The action is too large for the queue.' };
     return { record: copy };
   }
@@ -380,17 +424,23 @@ function hasTypedValue(args, edits = []) {
   return Object.values(args).some(isTypedValue) || edits.some((edit) => isTypedValue(edit.old_value) || isTypedValue(edit.new_value));
 }
 
+// True if a request or a record has a revision token.
+function hasRevision({ edits, base_revisions: map }) {
+  return map !== undefined || (Array.isArray(edits) && edits.some((edit) => isPlain(edit) && Object.hasOwn(edit, 'base_revision')));
+}
+
 // Makes the record from selected fields. Nothing else from the request goes into the store.
 function recordOf(request, label, { principal, owner, order, queued }) {
   if (!isPlain(request)) return { error: 'The request is not valid.' };
-  const { id, key, tool, arguments: args = {}, edits } = request;
+  const { id, key, tool, arguments: args = {}, edits, base_revisions: revisions } = request;
   if (typeof id !== 'string' || !ID.test(id)) return { error: 'The request has no valid id.' };
   const sent = sentFieldAddresses(request);
-  const version = sent.length ? FIELD_VERSION
+  const version = sent.length || hasRevision(request) ? FIELD_VERSION
     : isPlain(args) && hasTypedValue(args, Array.isArray(edits) ? edits.filter(isPlain) : []) ? TYPED_VERSION : RECORD_VERSION;
   const record = { version, key, principal, owner, order, tool, arguments: args,
     label: (typeof label === 'string' && label ? label : typeof tool === 'string' ? tool : '').slice(0, MAX_LABEL),
     queued, tries: 0, state: 'queued', message: '', ...(edits === undefined ? {} : { edits }),
+    ...(revisions === undefined ? {} : { base_revisions: revisions }),
     ...(sent.length ? { sent_fields: sent } : {}) };
   return checkedRecord(record);
 }
@@ -1017,10 +1067,11 @@ export class ActionQueue {
       }
       // Keep the link schemes that passed the check when the queue took the record.
       const typed = record.version === TYPED_VERSION || record.version === FIELD_VERSION;
-      const edits = record.edits ? editsOf(record.edits, record.arguments, typed) : undefined;
+      const edits = record.edits ? editsOf(record.edits, record.arguments, { typed, revisions: record.version === FIELD_VERSION }) : undefined;
       const request = Object.freeze({ id: crypto.randomUUID(), key: record.key, tool: record.tool,
-        arguments: copyArgs(record.arguments), ...(edits ? { edits: Object.freeze(edits) } : {}) });
-      const snapshot = record.version !== FIELD_VERSION || bindReceiptFields(request, record.sent_fields);
+        arguments: copyArgs(record.arguments), ...(edits ? { edits: Object.freeze(edits) } : {}),
+        ...(record.base_revisions ? { base_revisions: Object.freeze({ ...record.base_revisions }) } : {}) });
+      const snapshot = !record.sent_fields || bindReceiptFields(request, record.sent_fields);
       const receipt = edits === null || !validArguments(record.arguments, typed) || !snapshot ? null : await this.#try(request, record.queued);
       if (receipt === UNSENT) {
         // The queue closed or waits, so the request did not leave the device. The record stays for
