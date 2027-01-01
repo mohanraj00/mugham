@@ -373,6 +373,11 @@ for (const [name, options, before, expected] of [
 let presses = 0;
 const target = mount('button', { label: 'Keyboard target' }, { parent: document.getElementById('keyboard') });
 target.addEventListener('click', () => { presses += 1; });
+// The checks moved the focus. Put the Tab start point before the keyboard target.
+const keyboardStart = document.createElement('span');
+keyboardStart.tabIndex = -1;
+target.before(keyboardStart);
+keyboardStart.focus();
 window.muPresses = () => presses;
 window.muMeasure = (smoke) => measureWorkload(stage, smoke);
 window.muChecks = { mode, results };

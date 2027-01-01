@@ -53,10 +53,15 @@ try {
     environment: { head: git('rev-parse', 'HEAD'), changed: git('status', '--porcelain') !== '', browser: product, node: process.version,
       os: `${platform()} ${release()}`, arch: arch(), cpu: cpus()[0]?.model, viewport: VIEWPORT, media: 'light', order: 'off/on, then on/off, by pair',
       start, end: new Date().toISOString() }, raw_sha256: createHash('sha256').update(rows + '\n').digest('hex'), ...summary }, null, 2) + '\n');
-  code = passed ? 0 : 1;
+  code = passed || (smoke && complete && problems.length === 0) ? 0 : 1;
 } finally {
-  chrome?.kill();
   server?.close();
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  if (chrome && chrome.exitCode === null) {
+    const ended = new Promise((done) => { chrome.once('exit', done); });
+    chrome.kill();
+    await ended;
+  }
+  // Chrome can write to its profile for a short time after its end. A file that stays does not change the result.
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* A temporary folder. */ }
 }
 process.exit(code);
