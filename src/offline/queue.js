@@ -55,10 +55,18 @@ const TOO_OLD_AFTER_TRY = 'The action waited too long. The device does not send 
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 // The result of a try that did not leave the device, because the queue closed first or its session does not agree now.
 const UNSENT = Symbol('unsent');
-// The number of passes and of writes of a new action that run now, in all queues of this page.
+// The number of passes, of writes of a new action and of removals that run now, in all queues of this page.
 let active = 0;
-// True while a queue of this page stores or sends an action. src/offline/update.js does not load the page again in that time.
+// True while a queue of this page stores, sends or removes an action. src/offline/update.js does not load the page again in that time.
 export const isActive = () => active > 0;
+const busy = async (work) => {
+  active += 1;
+  try {
+    return await work();
+  } finally {
+    active -= 1;
+  }
+};
 
 const isPlain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
   && [Object.prototype, null].includes(Object.getPrototypeOf(value));
@@ -736,12 +744,14 @@ export class ActionQueue {
   // Removes each action with no try in flight, for example when a person signs out. An action with a try in
   // flight stays until its receipt comes back. Returns a promise of the number of removed actions. The promise
   // settles after the store removed the records.
-  async clear() {
-    // An action that perform still writes to the store is in the list after this wait.
-    await this.#adds;
-    const waiting = this.#list.filter((record) => record.state !== 'sent' && !this.#leaving.has(record.key));
-    const removed = await Promise.all(waiting.map((record) => this.#withdraw(record)));
-    return removed.filter(Boolean).length;
+  clear() {
+    return busy(async () => {
+      // An action that perform still writes to the store is in the list after this wait.
+      await this.#adds;
+      const waiting = this.#list.filter((record) => record.state !== 'sent' && !this.#leaving.has(record.key));
+      const removed = await Promise.all(waiting.map((record) => this.#withdraw(record)));
+      return removed.filter(Boolean).length;
+    });
   }
 
   // Removes a rejected or stopped action, or starts removal of an unreadable entry.
@@ -750,7 +760,7 @@ export class ActionQueue {
     if (unreadable) {
       if (unreadable.dismissing) return false;
       unreadable.dismissing = true;
-      void this.#dismissUnreadable(key, unreadable);
+      void busy(() => this.#dismissUnreadable(key, unreadable));
       return true;
     }
     const record = this.#find(key);
@@ -816,7 +826,7 @@ export class ActionQueue {
     this.#stuck.delete(key);
     let removed = true;
     try {
-      await this.#store.remove(key);
+      await busy(() => this.#store.remove(key));
     } catch {
       removed = false;
     }
@@ -848,7 +858,7 @@ export class ActionQueue {
   #drop(record) {
     this.#list = this.#list.filter((item) => item !== record);
     this.#gone.add(record.key);
-    return this.#store.remove(record.key).catch(() => {});
+    return busy(() => this.#store.remove(record.key)).catch(() => {});
   }
 
   // The state and the message that the page shows for a record. Offline, an action waits for a connection. Online,

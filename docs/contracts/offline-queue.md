@@ -313,14 +313,14 @@ const { ok, reason } = await update.apply({ check: () => !form.hasEdits });
 | `applying` | An earlier `apply()` still runs. The state does not change. |
 | `closed` | The application closed the helper. |
 | `check` | `check` did not give `true`, or it threw an error. |
-| `active` | An offline queue of this page stores or sends an action now. |
+| `active` | An offline queue of this page stores, sends or removes an action now. |
 | `superseded` | A newer version came in the place of this one. The helper reports the newer version as `waiting`. |
 | `timeout` | The worker did not take control in 10 seconds, for example because its file uses an earlier release of the kit, or because the page is not in the scope of the worker. |
 
 ### The rules
 
 1. **One report for each new worker.** The helper reports `waiting` one time for each new worker. It also reports a worker that waits at the start. The first worker of an application is no update, so it gives no report.
-2. **The guard.** `apply()` first looks at the queues of the page. While a queue stores or sends an action, `apply()` refuses, so a reload does not cut an action in the middle. Then it calls `check`, which can give a promise. Only the value `true` permits the reload. With no `check`, only the queues count.
+2. **The guard.** `apply()` first looks at the queues of the page. While a queue stores, sends or removes an action, `apply()` refuses, so a reload does not cut an action or its cancel in the middle. Then it calls `check`, which can give a promise. Only the value `true` permits the reload. With no `check`, only the queues count.
 3. **The guard runs two times.** The page can change while the new worker takes control. Thus the helper runs the guard again immediately before the reload. If the guard then refuses, the page stays, and the new worker already controls it. The next `apply()` loads the page again. It activates a worker only if a newer one waits.
 4. **The application knows its own work.** The helper does not know a form with edits, an action that the page sends with no queue, or a queue with `memoryStore()`, which loses its waiting actions at a reload. Give a `check` for these.
 5. **One reload.** One `apply()` calls `reload` one time at most. A different new worker that comes during the reload waits for a new call of `apply()` on the new page.

@@ -115,10 +115,11 @@ export function watchUpdate(registration, { onState, reload = () => globalThis.l
     const refused = await refusal(check);
     if (refused) return refused;
     if (worker) {
-      if (worker.state === 'redundant') return 'superseded';
       found = worker;
       const version = await askVersion(worker);
       if (signal.aborted) return 'closed';
+      // A newer worker can replace this one while the check runs or while the helper waits for the version.
+      if (worker.state === 'redundant') return 'superseded';
       set('applying', version);
       // A different tab can apply the update while the check runs.
       const failed = worker === current ? '' : await activate(worker);
