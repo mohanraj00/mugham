@@ -59,7 +59,7 @@ function uploadFile(name) {
   }
   return join(uploadFolder, name);
 }
-const SERVED = ['src', 'catalog', 'examples', join('tests', 'browser')];
+const SERVED = ['src', 'catalog', 'examples', join('tests', 'browser'), 'conformance'];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const MODES = {
   light: [{ name: 'prefers-color-scheme', value: 'light' }],
@@ -70,6 +70,7 @@ const MODES = {
 };
 // Each check page, and the roles and names that its accessibility tree must have in light mode.
 const PAGES = {
+  'tests/browser/action-cases.html': [['button', 'Keyboard target']],
   'tests/browser/read-more.html': [['button', 'Keyboard target'], ['button', 'Read more'],
     ['StaticText', 'Synthetic notes describe the east path and the small gate. '.repeat(16)
       + 'Last searchable sentence. Search target rich-text.']],

@@ -61,6 +61,8 @@ files = TestEntry(bundle.build.ROOT, ['src', 'catalog'])
 Path(sys.argv[1]).write_text(bundle.javascript(files), encoding='utf-8')
 `, out, `
 export { arrangeDiagnostics, arrangeErrors } from './render/arrange.js';
+export { ActionState } from './actions/action.js';
+export { typedEditsError } from './offline/queue.js';
 export { composeDiagnostics } from './render/compose.js';
 export { digestOf } from './render/digest.js';
 export { contractDiagnostics, contractErrors, fillDiagnostics } from './render/validate.js';
@@ -68,7 +70,7 @@ export { resolveContract, resolveContractDiagnostics } from './render/resolve.js
 `]);
   const result = JSON.parse(run(python, ['-B', 'conformance/run.py', '--kit', '.', '--bundle', out, '--codes', '--full-text']));
   assert.equal(result.passed, true);
-  assert.deepEqual(result.skipped, {});
+  assert.deepEqual(Object.keys(result.skipped), ['action']);
 });
 
 test('module scopes and inline-safe literals keep their values', async (t) => {
