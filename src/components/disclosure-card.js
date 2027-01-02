@@ -7,7 +7,7 @@ import { el, setText, sheet, textNodes } from '../render/dom.js';
 import { bindingErrors } from '../actions/action.js';
 import { PERSON, watchConnect } from '../session.js';
 import { openLocator, safeLocator } from '../render/locator.js';
-import { APPROVAL_CONTROL, BLOCK_ACTION } from './pending.js';
+import { APPROVAL_CONTROL, BLOCK_ACTION, decisionView } from './pending.js';
 
 export const SERIALIZATION = 'mu-disclosure-card/1';
 const ACTION_KEYS = ['tool', 'arguments'];
@@ -145,7 +145,9 @@ export class MuDisclosureCard extends MuElement {
   #data = null;
   #view = null;
   #buttons = null;
-  #states = {};
+  // The last report of each button, and the kind of the newest decision.
+  #reports = {};
+  #last = null;
   // A fill, a refusal or new actions that came while a decision is pending. They apply after its end.
   #later = null;
   // A digest of earlier data must not bind the buttons of newer data.
@@ -155,7 +157,7 @@ export class MuDisclosureCard extends MuElement {
     this.#round += 1;
     for (const button of Object.values(this.#buttons ?? {})) button[PERSON]();
     this.#actions = this.#data = this.#view = this.#buttons = this.#later = null;
-    this.#states = {};
+    this.#reports = {};
     delete this.dataset.decision;
   }
 
@@ -180,7 +182,7 @@ export class MuDisclosureCard extends MuElement {
   }
 
   get #busy() {
-    return Object.values(this.#states).includes('pending');
+    return Object.values(this.#reports).some(({ state }) => state === 'pending');
   }
 
   // Each action checks the id and the key of its own request.
@@ -206,7 +208,7 @@ export class MuDisclosureCard extends MuElement {
     }
     this.#round += 1;
     this.#data = this.#view = this.#buttons = null;
-    this.#states = {};
+    this.#reports = {};
     delete this.dataset.decision;
     super.refuse(errors);
   }
@@ -222,7 +224,7 @@ export class MuDisclosureCard extends MuElement {
     this.#round += 1;
     this.#data = data;
     this.#later = null;
-    this.#states = {};
+    this.#reports = {};
     delete this.dataset.decision;
     this.dataset.state = 'disabled';
     const label = el('p', { part: 'label', id: 'label', tabindex: '-1' }, data.purpose);
@@ -301,14 +303,12 @@ export class MuDisclosureCard extends MuElement {
 
   #changed(button, kind, state, words, outcome) {
     if (this.#buttons?.[kind] !== button || state === 'disabled') return;
-    const ended = this.#states[kind] === 'pending' && state !== 'pending';
-    this.#states[kind] = state;
-    const second = kind === 'agree' ? 'decline' : 'agree';
-    // The button that the person did not use also reports a change, for example of the freshness. The card keeps its decision.
-    if (['pending', 'done'].includes(this.#states[second])) return;
-    this.#buttons[second][BLOCK_ACTION](state === 'pending' || state === 'done');
-    // The second button must not hide the result of the first one.
-    if (state === 'default' && !words.length && this.dataset.state === 'error') return;
+    const before = this.#reports[kind]?.state;
+    this.#reports[kind] = { state, words, outcome };
+    if (state !== before && state !== 'default') this.#last = kind;
+    ({ kind, state, words, outcome } = decisionView(this.#reports, this.#last));
+    for (const [name, control] of Object.entries(this.#buttons)) control[BLOCK_ACTION](name !== kind && (state === 'pending' || state === 'done'));
+    const ended = before === 'pending' && state !== 'pending';
     const { result, state: decision } = DECISIONS[kind];
     this.dataset.state = state;
     if (state === 'done') {
@@ -325,7 +325,7 @@ export class MuDisclosureCard extends MuElement {
     const later = this.#later;
     if (!later || this.#busy) return;
     this.#later = null;
-    this.#states = {};
+    this.#reports = {};
     if (later.errors) this.refuse(later.errors);
     else this.#show(later.data, t('disclosure.changed', { result: words.join('') }));
   }

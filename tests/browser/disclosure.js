@@ -239,6 +239,26 @@ async function run() {
     card.receipt({ id: sent[0].id, key: sent[0].key, ok: true });
     const done = first === 'agree' ? ['agreed', 'done', 'Agreed'] : ['declined', 'done', 'Declined'];
     same(`a change of the view keeps the result: ${first}`, change(), [done, done, [false, false]]);
+    card.fill = fillOf(DATA);
+    await wait();
+    parts[first]().click();
+    card.receipt({ id: sent[1].id, ok: false, message: 'The request changed.' });
+    const refused = ['not_done', 'error', 'Not done: The request changed.'];
+    same(`a change of the view keeps a refused decision and adds its reason: ${first}`, change(),
+      [['not_done', 'error', refused[2] + ' Not permitted: The page gave a state that this kit does not know.'], refused, [true, true]]);
+    const hold = (tool) => setFreshness(place, { state: 'needs_check', reason: 'The list changed', stated: '2031-05-02', blocked: [tool] }, () => {});
+    for (const tool of ['library.agree', 'library.decline']) {
+      hold(tool);
+      same(`a hold of one button keeps a refused decision and gives the reason: ${first}, ${tool}`, [card.decision, status(), enabled()],
+        ['not_done', refused[2] + ' Not permitted: The list changed', [tool !== 'library.agree', tool !== 'library.decline']]);
+    }
+    setFreshness(place, null, () => {});
+    card.fill = fillOf(DATA);
+    await wait();
+    for (const tool of ['library.agree', 'library.decline']) {
+      hold(tool);
+      same(`a hold of one button gives the reason: ${first}, ${tool}`, [card.decision, status()], ['none', 'Not permitted: The list changed']);
+    }
   }
   stage.replaceChildren();
   // The shared runner presses this button, and it reads the card in the accessibility tree.

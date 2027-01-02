@@ -7,7 +7,7 @@ import { APPROVAL_MARK_CSS, approvalMark, badgeLabel } from '../primitives/badge
 import { ReadMoreElement, READ_MORE_CSS } from '../primitives/read-more.js';
 import { define as definePrimitives, FIELDS } from '../primitives/index.js';
 import { ActionState, BINDING_KEYS, bindingErrors, canRetry, copyActionValue, isActionValue, isEditType } from '../actions/action.js';
-import { APPROVAL_CONTROL, BLOCK_ACTION, PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
+import { APPROVAL_CONTROL, BLOCK_ACTION, decisionView, PATIENCE, patienceOf, ReceiptTimer } from './pending.js';
 import { fieldState, fieldStateKey, localFieldState, pageFieldState } from './field-state.js';
 import { BaseChoices, CHOICES_CSS, updateEntries, updateError } from './mounted-update.js';
 import { UpdateOrder } from '../update-order.js';
@@ -776,7 +776,8 @@ export class MuApprovalQueue extends MuElement {
     for (const [kind, binding] of bindings) entry.actions[kind].action = binding;
     entry.bound = this.#snapshot(entry.proposal);
     entry.row.dataset.state = 'default';
-    entry.state.replaceChildren(badgeLabel(t('approval.awaiting')));
+    const { words } = decisionView(entry.reports, null);
+    entry.state.replaceChildren(badgeLabel(words.length ? words : t('approval.awaiting')));
   }
 
   // Each action checks the id and key of its own request.
@@ -897,7 +898,7 @@ export class MuApprovalQueue extends MuElement {
     const state = el('p', { part: 'state' }, badgeLabel(t('approval.unavailable')));
     const controls = el('div', { class: 'decisions' });
     const row = el('li', { part: 'item', 'data-state': 'disabled' }, context, title, summary, state, controls);
-    const entry = { row, context, title, summary, state, actions: {}, views: {}, names: [], bound: null, proposal: null };
+    const entry = { row, context, title, summary, state, actions: {}, reports: {}, last: null, names: [], bound: null, proposal: null };
     for (const [kind, { label }] of Object.entries(DECISIONS)) {
       const child = document.createElement('mu-action-button');
       child.setAttribute('exportparts', 'button: action-button-button, accept: action-button-accept, cancel: action-button-cancel, confirm: action-button-confirm, copy: action-button-copy, copy-status: action-button-copy-status, exit: action-button-exit, reference: action-button-reference, retry: action-button-retry');
@@ -925,14 +926,12 @@ export class MuApprovalQueue extends MuElement {
 
   // words has the texts of the state with the outcome of the action, and outcome has only the texts of the outcome.
   #changed(entry, kind, state, words, outcome) {
-    entry.views[kind] = { state, words };
+    if (state !== entry.reports[kind]?.state && state !== 'default') entry.last = kind;
+    entry.reports[kind] = { state, words, outcome };
     if (!entry.bound) return;
-    const other = kind === 'approve' ? 'reject' : 'approve';
-    // The button that the person did not use also reports a change, for example of the freshness. The row keeps its decision.
-    if (['confirm', 'pending', 'done'].includes(entry.views[other]?.state)) return;
-    entry.actions[other][BLOCK_ACTION](state === 'confirm' || state === 'pending' || state === 'done');
-    if (state === 'default' && !words.length && entry.views[other].state === 'error') {
-      ({ state, words } = entry.views[other]);
+    ({ kind, state, words, outcome } = decisionView(entry.reports, entry.last));
+    for (const [name, control] of Object.entries(entry.actions)) {
+      control[BLOCK_ACTION](name !== kind && (state === 'confirm' || state === 'pending' || state === 'done'));
     }
     const { confirm, result } = DECISIONS[kind];
     if (state === 'confirm') words = [t(confirm)];

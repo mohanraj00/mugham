@@ -3060,6 +3060,35 @@ check('observer: a malformed fill shows refusal and only fixed observations', in
     setFreshness(place, null, () => {});
     check('approval queue: a change of the freshness keeps the result: ' + kind, before.startsWith('done|') && before.includes(result)
       && held === before && done() === before, JSON.stringify([before, held, done()]));
+    again.remove();
+    const failed = kitMount('approval-queue', proposal, { parent: place, actor: AUTHOR });
+    failed.bind(item.id, { approve: decision('garden.approve_move'), reject: decision('garden.reject_move') });
+    failed.addEventListener('mu-action', (event) => requests.push(event.detail));
+    const refusal = failed.shadowRoot.querySelectorAll('mu-action-button')[index].shadowRoot;
+    const words = () => failed.shadowRoot.querySelector('[part="item"]').dataset.state + '|' + failed.shadowRoot.querySelector('[part="state"]').textContent;
+    const texts = [];
+    for (const tool of ['garden.approve_move', 'garden.reject_move']) {
+      setFreshness(place, { state: 'needs_check', reason: 'The shelf changed', stated: '2031-05-02', blocked: [tool] }, () => {});
+      texts.push(words());
+    }
+    check('approval queue: a hold of one button gives the reason: ' + kind, texts.every((text) => text === 'default|Not permitted: The shelf changed'), JSON.stringify(texts));
+    failed.fill = outer('approval-queue', { ...proposal, items: [{ ...item, summary: 'Put the tray on the west shelf.' }] });
+    failed.bind(item.id, { approve: decision('garden.approve_move'), reject: decision('garden.reject_move') });
+    check('approval queue: a binding in a held view gives the reason: ' + kind, words() === 'default|Not permitted: The shelf changed', words());
+    setFreshness(place, null, () => {});
+    refusal.querySelector('[part="button"]').click();
+    refusal.querySelector('[part="accept"]').click();
+    failed.receipt({ id: requests[2]?.id, ok: false, message: 'The shelf is full.' });
+    const after = [words()];
+    for (const tool of ['garden.approve_move', 'garden.reject_move']) {
+      setFreshness(place, { state: 'needs_check', reason: 'The shelf changed', stated: '2031-05-02', blocked: [tool] }, () => {});
+      after.push(words());
+    }
+    setFreshness(place, null, () => {});
+    after.push(words());
+    const full = 'error|Not done: The shelf is full.';
+    check('approval queue: a change of the freshness keeps a refused decision and adds its reason: ' + kind,
+      JSON.stringify(after) === JSON.stringify([full, full + ' Not permitted: The shelf changed', full + ' Not permitted: The shelf changed', full]), JSON.stringify(after));
     place.remove();
     await observationTick();
   }

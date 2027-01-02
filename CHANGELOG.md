@@ -20,7 +20,7 @@ Each release has an entry. The newest entry is first. From release 1.0.0, an ent
 
 ### Fixed
 
-- The approval queue keeps a pending decision and a result when the freshness of its view changes. Before, the row showed `Awaiting decision` again, and a new fill could then lose the receipt of the pending decision (#364).
+- The approval queue keeps a pending decision, a result and a refused decision when the freshness of its view changes. Before, the row could show `Awaiting decision` again, and a new fill could then lose the receipt of the pending decision. If only one of the two buttons is on hold, the row now gives the reason each time (#364).
 - The catalog README gives the limit of a `field`, which is 2000 characters and not 200 (#361).
 - After a receipt with `ok: true`, the received value is the old value of the next typed edit in `editable-form`. Before, a later request repeated the earlier edit, and a change back to the value of the fill went out with no edit (#355).
 
