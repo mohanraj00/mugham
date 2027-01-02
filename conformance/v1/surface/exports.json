@@ -18,7 +18,11 @@
    "validateReplay"
   ],
   "src/mugham.js": [
-   "observeUI"
+   "observeUI",
+   "watchUpdate"
+  ],
+  "src/offline/update.js": [
+   "watchUpdate"
   ]
  },
  "functions": {

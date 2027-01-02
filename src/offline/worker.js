@@ -50,6 +50,15 @@
       })());
     });
 
+    // The messages of src/offline/update.js. The worker ignores a page outside the scope of the registration.
+    // This check stops a mistake. It is not a security boundary between the pages of one origin.
+    scope.addEventListener('message', (event) => {
+      const { data, source, ports } = event;
+      if (source?.type !== 'window' || !source.url.startsWith(place)) return;
+      if (data?.type === 'mugham-version') ports[0]?.postMessage({ version });
+      if (data?.type === 'mugham-activate') event.waitUntil(scope.skipWaiting());
+    });
+
     // Only a GET request of a listed file gets an answer from the worker: the network first, then the cache.
     // Each other request goes to the network as usual.
     scope.addEventListener('fetch', (event) => {

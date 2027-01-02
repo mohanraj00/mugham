@@ -307,6 +307,8 @@ The number value of a revision is provisional. Compare two revisions only for eq
 - The limits: 100 actions, 200000 characters for each record and the credential name guard.
 - The service worker function `serve(self, { version, files })`.
 
+The update helper `watchUpdate`, its states, its reasons and its two messages to the worker are experimental. A minor release can change or remove them.
+
 [The offline queue contract](contracts/offline-queue.md) gives the rules.
 
 ### The data source

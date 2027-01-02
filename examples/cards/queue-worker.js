@@ -15,7 +15,7 @@ const SRC = [
   'actions/action.js', 'actions/service.js', 'components/chart.js', 'components/comparison.js', 'components/data-grid.js', 'components/dialog.js', 'components/field-state.js', 'components/image.js',
   'components/index.js', 'components/mounted-update.js', 'components/navigation.js', 'components/page-states.js', 'components/panels.js', 'components/pending.js', 'components/popovers.js', 'components/progress.js', 'components/receipt.js', 'components/rich-text.js', 'components/run-steps.js', 'components/service-status.js', 'components/status.js', 'components/step-list.js',
   'components/table.js', 'components/upload.js', 'envelope/envelope.js', 'envelope/run-steps-events.js', 'kit.js', 'narration/check.js',
-  'offline/queue.js', 'offline/source.js', 'offline/typed-value.js', 'primitives/amount.js', 'primitives/badge.js', 'primitives/base.js', 'primitives/choice-list.js', 'primitives/date-time-fields.js', 'primitives/field-group.js',
+  'offline/queue.js', 'offline/source.js', 'offline/typed-value.js', 'offline/update.js', 'primitives/amount.js', 'primitives/badge.js', 'primitives/base.js', 'primitives/choice-list.js', 'primitives/date-time-fields.js', 'primitives/field-group.js',
   'primitives/fields.js', 'primitives/index.js',
   'primitives/multi-choice-field.js',
   'primitives/range-field.js', 'primitives/read-more.js', 'primitives/rich-text-field-edit.js', 'primitives/rich-text-field-model.js', 'primitives/rich-text-field.js', 'primitives/select-field.js', 'primitives/typed-fields.js',

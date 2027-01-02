@@ -262,9 +262,79 @@ These rules apply:
 - The worker reads each file with no credentials: no cookie, no HTTP sign-in and no client certificate. If the server gives an error or a redirect for a file, for example to a sign-in page, the install fails. Thus the cache holds only an answer that the server gives to each person. It never holds a page or data that the server makes for one signed-in person, so a second person on the device cannot get them.
 - List only files that are the same for each person. An application whose files need a sign-in cannot keep them with this worker.
 - On activate, the worker removes each older cache of its own scope and takes the open pages. It does not touch the cache of a different scope, so two applications on one origin can each have a worker.
-- A new worker with a new version waits until the pages of the old worker close, as each service worker does. The application decides if it calls `skipWaiting()`.
+- A new worker with a new version waits until the pages of the old worker close, as each service worker does. The application decides if it calls `skipWaiting()`. [The update helper](#the-update-helper) lets a page select the moment.
+- The worker answers the two messages of [the update helper](#the-update-helper), and no other message.
 - For a `GET` request of a listed URL, the worker asks the network first. If the network fails, it gives the file from the cache.
 - A request to the network goes out as the page made it, with its credentials. The worker does not keep that answer.
 - The worker does not answer other requests. Thus it keeps no API response and no action. A request with a different method, a different origin or a URL that is not on the list goes to the network as usual.
+
+## The update helper
+
+`watchUpdate(registration, options)` of `src/offline/update.js` finds a new version of the application files and loads the page again when the application says so. The package entry `mugham` also exports it. The helper does not register a worker and renders nothing. It never activates a worker and never loads the page again before a call of `apply()`.
+
+```js
+import { watchUpdate } from 'mugham';
+
+const registration = await navigator.serviceWorker.register('worker.js');
+const update = watchUpdate(registration, { onState: ({ state, version }) => showNotice(state, version) });
+// Later, for example after the person saved the form:
+const { ok, reason } = await update.apply({ check: () => !form.hasEdits });
+```
+
+### The options and the result
+
+| Option | Value |
+|---|---|
+| `onState` | Necessary. A function that gets each report: `{ state, version, reason }`. |
+| `reload` | Optional. A function that loads the page again. The default is `location.reload()`. |
+| `container` | Optional. The object that gives `controller` and the event `controllerchange`. The default is `navigator.serviceWorker`. |
+
+| Item of the result | Value |
+|---|---|
+| `state`, `version`, `reason` | The values of the newest state. |
+| `apply({ check })` | Asks for the reload. It gives a promise of `{ ok, reason }`. |
+| `close()` | Stops the helper. It sends no more reports, and `apply()` gives `ok: false` with the reason `closed`. |
+
+### The states
+
+| State | Meaning |
+|---|---|
+| `none` | No new version waits. This is the state at the start. |
+| `waiting` | A new worker is installed and waits. `version` is the version that it gives to `serve`. If the worker gives no version in one second, `version` is an empty text. |
+| `applying` | `apply()` passed the guard, and the page waits for the new worker or for the reload. |
+| `refused` | `apply()` did not load the page again. `reason` gives the cause. The application can call `apply()` again. |
+| `replaced` | A new worker controls the page, and the page is still the old one. This occurs when a different tab applied the update. The application decides if it calls `apply()` or shows a notice. |
+
+`reason` is an empty text in each state other than `refused`. The result of `apply()` has `ok: true` only if the helper called `reload`. If not, it has one of these reasons:
+
+| Reason | Cause |
+|---|---|
+| `none` | No new version waits. The state does not change. |
+| `applying` | An earlier `apply()` still runs. The state does not change. |
+| `closed` | The application closed the helper. |
+| `check` | `check` did not give `true`, or it threw an error. |
+| `active` | An offline queue of this page stores, sends or removes an action now. |
+| `superseded` | A newer version came in the place of this one. The helper reports the newer version as `waiting`. |
+| `timeout` | The worker did not take control in 10 seconds, for example because its file uses an earlier release of the kit, or because the page is not in the scope of the worker. |
+
+### The rules
+
+1. **One report for each new worker.** The helper reports `waiting` one time for each new worker. It also reports a worker that waits at the start. The first worker of an application is no update, so it gives no report.
+2. **The guard.** `apply()` first looks at the queues of the page. While a queue stores, sends or removes an action, `apply()` refuses, so a reload does not cut an action or its cancel in the middle. Then it calls `check`, which can give a promise. Only the value `true` permits the reload. With no `check`, only the queues count.
+3. **The guard runs two times.** The page can change while the new worker takes control. Thus the helper runs the guard again immediately before the reload. If the guard then refuses, the page stays, and the new worker already controls it. The next `apply()` loads the page again. It activates a worker only if a newer one waits.
+4. **The application knows its own work.** The helper does not know a form with edits, an action that the page sends with no queue, or a queue with `memoryStore()`, which loses its waiting actions at a reload. Give a `check` for these.
+5. **One reload.** One `apply()` calls `reload` one time at most. A different new worker that comes during the reload waits for a new call of `apply()` on the new page.
+6. **Each tab.** When the new worker takes control, each other page that the old worker controlled reports `replaced`. The helper never loads those pages again on its own.
+
+### The messages to the worker
+
+The page sends these messages to the waiting worker. Each message has a port for the answer.
+
+| Message | Result |
+|---|---|
+| `{ type: 'mugham-version' }` | The worker answers `{ version }`. |
+| `{ type: 'mugham-activate' }` | The worker calls `skipWaiting()`. It gives no answer. |
+
+The worker does a message only if the sender is a page whose URL is in the scope of its registration. It ignores each other message. This check stops a mistake. It is not a security boundary: a page of the same origin can load a page of the scope in a frame, and that page can activate the worker. Thus give each application that you do not trust its own origin.
 
 The web app manifest, the icons and the install prompt belong to the application.
