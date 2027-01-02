@@ -928,6 +928,8 @@ export class MuApprovalQueue extends MuElement {
     entry.views[kind] = { state, words };
     if (!entry.bound) return;
     const other = kind === 'approve' ? 'reject' : 'approve';
+    // The button that the person did not use also reports a change, for example of the freshness. The row keeps its decision.
+    if (['confirm', 'pending', 'done'].includes(entry.views[other]?.state)) return;
     entry.actions[other][BLOCK_ACTION](state === 'confirm' || state === 'pending' || state === 'done');
     if (state === 'default' && !words.length && entry.views[other].state === 'error') {
       ({ state, words } = entry.views[other]);

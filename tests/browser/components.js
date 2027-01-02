@@ -5,6 +5,7 @@ import { declareSourceKinds, mount as kitMount, observeUI, onAction } from '../.
 import { refuseAction } from '../../src/actions/action.js';
 import { indexedDbStore, openQueue, queueFill } from '../../src/offline/queue.js';
 import { CATALOG } from '../../src/render/catalog.js';
+import { setFreshness } from '../../src/render/freshness.js';
 import { showsRefusal } from './refusal.js';
 import { waitFor } from './wait.js';
 
@@ -3010,6 +3011,57 @@ check('observer: a malformed fill shows refusal and only fixed observations', in
         && hasObservation('receipt', 'done') && !hasObservation('receipt', 'ignored'))
       && !hasObservation('receipt', 'refused') && !JSON.stringify(observationRecords).includes('synthetic-marker'));
     queue.remove();
+  }
+
+  // A change of the freshness updates both buttons of a row. The button that the person did not use keeps the row as it is.
+  for (const [index, kind, result] of [[0, 'approve', 'Approved'], [1, 'reject', 'Rejected']]) {
+    const item = { id: 'move', title: 'Move the tray', summary: 'Put the tray on the east shelf.' };
+    const proposal = { label: 'Tray approvals', items: [item] };
+    const place = document.createElement('div');
+    observationHost.append(place);
+    const queue = kitMount('approval-queue', proposal, { parent: place, actor: AUTHOR });
+    const decision = (tool) => ({ tool, arguments: { tray: 'B1' }, confirm: { message: 'Is the decision correct?', label: 'Confirm' } });
+    queue.bind(item.id, { approve: decision('garden.approve_move'), reject: decision('garden.reject_move') });
+    const requests = [];
+    queue.addEventListener('mu-action', (event) => requests.push(event.detail));
+    const row = queue.shadowRoot.querySelector('[part="item"]');
+    const shown = () => [row.dataset.state, row.querySelector('[part="state"]').textContent, row.querySelector('[part="summary"]').textContent].join('|');
+    const change = () => {
+      try { setFreshness(place, { state: 'wrong' }, () => {}); } catch { /* The state is now unknown. */ }
+      const held = shown();
+      setFreshness(place, null, () => {});
+      return [held, shown()];
+    };
+    const used = queue.shadowRoot.querySelectorAll('mu-action-button')[index].shadowRoot;
+    used.querySelector('[part="button"]').click();
+    used.querySelector('[part="accept"]').click();
+    const pending = shown();
+    const during = change();
+    check('approval queue: a change of the freshness keeps a pending decision: ' + kind, pending === 'pending|Pending|' + item.summary
+      && during.every((text) => text === pending), JSON.stringify([pending, during]));
+    queue.fill = outer('approval-queue', { ...proposal, items: [{ ...item, summary: 'Put the tray on the west shelf.' }] });
+    const kept = shown();
+    const accepted = queue.receipt({ id: requests[0]?.id, ok: true });
+    check('approval queue: a new fill after that change does not lose the receipt: ' + kind, kept === pending && accepted === true
+      && queue.shadowRoot.querySelector('[part="announcement"]').textContent.includes(result), JSON.stringify([kept, accepted]));
+    queue.remove();
+    const again = kitMount('approval-queue', proposal, { parent: place, actor: AUTHOR });
+    again.bind(item.id, { approve: decision('garden.approve_move'), reject: decision('garden.reject_move') });
+    again.addEventListener('mu-action', (event) => requests.push(event.detail));
+    const last = again.shadowRoot.querySelectorAll('mu-action-button')[index].shadowRoot;
+    last.querySelector('[part="button"]').click();
+    last.querySelector('[part="accept"]').click();
+    again.receipt({ id: requests[1]?.id, ok: true });
+    const line = again.shadowRoot.querySelector('[part="item"]');
+    const done = () => line.dataset.state + '|' + line.querySelector('[part="state"]').textContent;
+    const before = done();
+    try { setFreshness(place, { state: 'wrong' }, () => {}); } catch { /* The state is now unknown. */ }
+    const held = done();
+    setFreshness(place, null, () => {});
+    check('approval queue: a change of the freshness keeps the result: ' + kind, before.startsWith('done|') && before.includes(result)
+      && held === before && done() === before, JSON.stringify([before, held, done()]));
+    place.remove();
+    await observationTick();
   }
 
   observationRecords.length = 0;
