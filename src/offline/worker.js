@@ -50,7 +50,8 @@
       })());
     });
 
-    // The messages of src/offline/update.js. Only a page in the scope of the registration can ask for them.
+    // The messages of src/offline/update.js. The worker ignores a page outside the scope of the registration.
+    // This check stops a mistake. It is not a security boundary between the pages of one origin.
     scope.addEventListener('message', (event) => {
       const { data, source, ports } = event;
       if (source?.type !== 'window' || !source.url.startsWith(place)) return;
