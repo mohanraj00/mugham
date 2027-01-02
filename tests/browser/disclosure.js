@@ -222,6 +222,24 @@ async function run() {
     setFreshness(place, null, () => {});
     same('the hold ends with its state', [enabled(), status()], [[true, true], 'Waiting for your decision']);
   }
+  for (const first of ['agree', 'decline']) {
+    const place = document.createElement('div');
+    stage.append(place);
+    const parts = await cardOf(DATA, { place });
+    const { card, sent, enabled, status } = parts;
+    const change = () => {
+      try { setFreshness(place, { state: 'wrong' }, () => {}); } catch { /* The state is now unknown. */ }
+      const held = [card.decision, card.dataset.state, status()];
+      setFreshness(place, null, () => {});
+      return [held, [card.decision, card.dataset.state, status()], enabled()];
+    };
+    parts[first]().click();
+    const pending = [card.decision, card.dataset.state, status()];
+    same(`a change of the view keeps a pending decision: ${first}`, change(), [pending, pending, [false, false]]);
+    card.receipt({ id: sent[0].id, key: sent[0].key, ok: true });
+    const done = first === 'agree' ? ['agreed', 'done', 'Agreed'] : ['declined', 'done', 'Declined'];
+    same(`a change of the view keeps the result: ${first}`, change(), [done, done, [false, false]]);
+  }
   stage.replaceChildren();
   // The shared runner presses this button, and it reads the card in the accessibility tree.
   const keyboard = document.querySelector('#keyboard');

@@ -303,8 +303,10 @@ export class MuDisclosureCard extends MuElement {
     if (this.#buttons?.[kind] !== button || state === 'disabled') return;
     const ended = this.#states[kind] === 'pending' && state !== 'pending';
     this.#states[kind] = state;
-    const other = this.#buttons[kind === 'agree' ? 'decline' : 'agree'];
-    other[BLOCK_ACTION](state === 'pending' || state === 'done');
+    const second = kind === 'agree' ? 'decline' : 'agree';
+    // The button that the person did not use also reports a change, for example of the freshness. The card keeps its decision.
+    if (['pending', 'done'].includes(this.#states[second])) return;
+    this.#buttons[second][BLOCK_ACTION](state === 'pending' || state === 'done');
     // The second button must not hide the result of the first one.
     if (state === 'default' && !words.length && this.dataset.state === 'error') return;
     const { result, state: decision } = DECISIONS[kind];
