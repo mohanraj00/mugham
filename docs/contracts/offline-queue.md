@@ -335,6 +335,6 @@ The page sends these messages to the waiting worker. Each message has a port for
 | `{ type: 'mugham-version' }` | The worker answers `{ version }`. |
 | `{ type: 'mugham-activate' }` | The worker calls `skipWaiting()`. It gives no answer. |
 
-The worker does a message only if the sender is a page whose URL is in the scope of its registration. It ignores each other message. A page of the same origin and outside the scope thus cannot activate the worker.
+The worker does a message only if the sender is a page whose URL is in the scope of its registration. It ignores each other message. This check stops a mistake. It is not a security boundary: a page of the same origin can load a page of the scope in a frame, and that page can activate the worker. Thus give each application that you do not trust its own origin.
 
 The web app manifest, the icons and the install prompt belong to the application.

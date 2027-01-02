@@ -49,6 +49,10 @@ export async function updateChecks(session, base, { evaluate, newPage, open, sle
     await sleep(500);
     found = await first.read();
     check('the worker ignores the activation message from a page outside its scope', sent && found.worker === '41' && found.reports.length === 1, found);
+    const moved = await outside.run(`(history.replaceState(null, '', '/${UPDATE_PAGE}'), navigator.serviceWorker.getRegistration()).then(({ waiting }) => { waiting.postMessage({ type: 'mugham-activate' }); return location.pathname; })`);
+    await sleep(500);
+    found = await first.read();
+    check('a page outside the scope that only changes its URL in the history cannot activate the worker', moved === `/${UPDATE_PAGE}` && found.worker === '41' && found.reports.length === 1, found);
 
     await first.run('muUpdate.apply({ check: () => false })');
     found = await first.until((value) => value.results.length === 1);
