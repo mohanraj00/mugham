@@ -15,11 +15,11 @@ The actions and unreadable entries of the offline queue, each with its state as 
 - actions: required, list of fills of queued-action, at most 100 items
 - recovery: optional, list of fills of queued-action, at most 100 items
 
-queued-action 1.0.0
-One entry in the offline queue, with its state as text. The state is queued, sent, stalled, rejected or unreadable. No state is done.
+queued-action 1.1.0
+One entry in the offline queue, with its state as text. The state is queued, sent, stalled, unresolved, stopped, rejected or unreadable. No state is done.
 - key: required, text, 1 to 128 characters
 - label: required, text, 1 to 120 characters
-- state: required, one of queued, sent, stalled, rejected, unreadable
+- state: required, one of queued, sent, stalled, unresolved, stopped, rejected, unreadable
 - tries: optional, integer, at least 0
 - message: optional, text, 1 to 200 characters
 - queued: optional, text, 1 to 40 characters

@@ -141,6 +141,51 @@ test('a queue that sends an action refuses the reload, also if the send starts d
   queue.close();
 });
 
+test('a queue that removes an action refuses the reload until the store removed it', async () => {
+  for (const way of ['cancel', 'clear', 'dismiss']) {
+    const store = memoryStore();
+    let end;
+    const remove = store.remove.bind(store);
+    store.remove = async (key) => { await new Promise((done) => { end = done; }); return remove(key); };
+    let online = false;
+    const queue = await openQueue({ principal: 'person-ana', store, locks: null, events: null, online: () => online,
+      send: async (request) => ({ id: request.id, key: request.key, ok: false, message: 'No.' }) });
+    const key = crypto.randomUUID();
+    const action = queue.perform({ id: crypto.randomUUID(), key, tool: 'shop.order', arguments: { item: 'kite' } });
+    await settled();
+    if (way === 'dismiss') {
+      online = true;
+      queue.flush();
+      await action;
+      await settled();
+    }
+    const self = page();
+    self.control(new Worker('42'));
+    await settled();
+    const removed = queue[way](key);
+    assert.deepEqual(await self.update.apply(), { ok: false, reason: 'active' }, way);
+    assert.deepEqual([self.reloads, (await store.all()).length], [0, 1], way);
+    await settled();
+    end();
+    await removed;
+    await settled();
+    assert.deepEqual([await self.update.apply(), self.reloads], [{ ok: true, reason: '' }, 1], way);
+    queue.close();
+  }
+});
+
+test('a worker that a newer one replaces while the helper asks its version is not activated', async () => {
+  const slow = new Worker('');
+  const self = page({ waiting: slow });
+  const applied = self.update.apply();
+  await settled();
+  self.install(new Worker('43'));
+  assert.deepEqual(await applied, { ok: false, reason: 'superseded' });
+  await settled();
+  assert.ok(!slow.messages.includes('mugham-activate'));
+  assert.deepEqual([self.reloads, self.reports], [0, ['refused,43,superseded', 'waiting,43,']]);
+});
+
 test('a newer version in the place of the applied one refuses and gives a new report', async () => {
   const self = page({ waiting: new Worker('42') });
   await settled();

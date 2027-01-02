@@ -249,12 +249,14 @@ function updateRow(entry, step) {
   // action is busy, the step keeps the same button, so a new binding applies at the first fill after the end.
   const key = JSON.stringify(step.action ?? null);
   if (key === entry.actionKey || busy(entry)) return;
+  const before = entry.button?.action;
   entry.button?.remove();
   entry.button = null;
   entry.actionKey = key;
   if (step.action) {
     const button = document.createElement('mu-action-button');
     button.action = step.action;
+    button.action.keepStop(before);
     button.fill = buttonFill(step.action);
     entry.button = button;
     entry.action.append(button);

@@ -24,6 +24,12 @@
    ],
    "plural": false
   },
+  "action.confirm_stopped": {
+   "placeholders": [
+    "reason"
+   ],
+   "plural": false
+  },
   "action.done": {
    "placeholders": [],
    "plural": false
@@ -58,6 +64,10 @@
    "placeholders": [],
    "plural": false
   },
+  "action.send_again": {
+   "placeholders": [],
+   "plural": false
+  },
   "action.service": {
    "placeholders": [
     "service"
@@ -76,6 +86,10 @@
     "message",
     "state"
    ],
+   "plural": false
+  },
+  "action.stopped": {
+   "placeholders": [],
    "plural": false
   },
   "action.unconfirmed": {
