@@ -387,6 +387,11 @@
    "kind": "component",
    "version": "1.0.0"
   },
+  "disclosure-card": {
+   "fields": {},
+   "kind": "component",
+   "version": "1.0.0"
+  },
   "drawer": {
    "fields": {},
    "kind": "component",
@@ -856,7 +861,7 @@
  "digest": {
   "algorithm": "SHA-256",
   "serialization": "RFC 8785",
-  "value": "6bdaae304545408f02404ef2861ae80bca219a2654d12912a8606d777d5c34d2"
+  "value": "687484b943bc507fae36775ab3e9ec32da9f61aaeae51e00aa9b1aecd952fba0"
  },
  "format": 1,
  "kit": "1.6.0"

@@ -466,6 +466,121 @@
    ],
    "plural": false
   },
+  "disclosure.agree": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.agreed": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.changed": {
+   "placeholders": [
+    "result"
+   ],
+   "plural": false
+  },
+  "disclosure.contract": {
+   "placeholders": [
+    "name"
+   ],
+   "plural": false
+  },
+  "disclosure.decline": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.declined": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.destination": {
+   "placeholders": [
+    "destination"
+   ],
+   "plural": false
+  },
+  "disclosure.exact": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.fields": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.generalized": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.generalized_start": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.hop": {
+   "placeholders": [
+    "count",
+    "number"
+   ],
+   "plural": false
+  },
+  "disclosure.insecure": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.legend": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.no_actions": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.no_retention": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.no_value": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.open": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.preparing": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.retention": {
+   "placeholders": [
+    "retention"
+   ],
+   "plural": false
+  },
+  "disclosure.route": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.span_end": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.text": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.token": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.token_start": {
+   "placeholders": [],
+   "plural": false
+  },
+  "disclosure.waiting": {
+   "placeholders": [],
+   "plural": false
+  },
   "field.amount": {
    "placeholders": [
     "mark"

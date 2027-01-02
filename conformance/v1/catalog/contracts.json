@@ -78,6 +78,36 @@
         "forced_colors": true,
         "reduced_motion": true
       }
+    },
+    "loan-note": {
+      "format": 2,
+      "name": "loan-note",
+      "version": "1.0.0",
+      "kind": "component",
+      "description": "A note about a loan.",
+      "ai_content": false,
+      "page_only": true,
+      "data": {
+        "note": {
+          "type": "text",
+          "label": "Note",
+          "required": true,
+          "max_length": 80
+        }
+      },
+      "states": [
+        "default"
+      ],
+      "tokens": [
+        "color.text",
+        "type.body"
+      ],
+      "accessibility": {
+        "role": "none",
+        "keyboard": [],
+        "forced_colors": true,
+        "reduced_motion": true
+      }
     }
   },
   "cases": [
@@ -1086,6 +1116,13 @@
     {"name": "a currency code in small letters", "since": "1.3.0", "contract": {"format": 2, "name": "loan-fee", "version": "1.0.0", "kind": "component", "description": "The fee of a loan.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"fee": {"type": "number", "label": "Fee", "required": true, "format": "currency", "currency": "eur"}}, "states": ["default"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "none", "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.fee.currency: does not agree with the pattern ^[A-Z]{3}$"], "errorCodes": ["invalid-format"]},
     {"name": "a currency code with a line end", "since": "1.3.0", "contract": {"format": 2, "name": "loan-fee", "version": "1.0.0", "kind": "component", "description": "The fee of a loan.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"fee": {"type": "number", "label": "Fee", "required": true, "format": "currency", "currency": "EUR\n"}}, "states": ["default"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "none", "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.fee.currency: does not agree with the pattern ^[A-Z]{3}$"], "errorCodes": ["invalid-format"]},
     {"name": "an unknown number format", "since": "1.3.0", "contract": {"format": 2, "name": "loan-fee", "version": "1.0.0", "kind": "component", "description": "The fee of a loan.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"fee": {"type": "number", "label": "Fee", "required": true, "format": "money"}}, "states": ["default"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "none", "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.fee.format: must be one of \"number\", \"percent\", \"currency\""], "errorCodes": ["not-allowed-value"]},
-    {"name": "a date field with an unknown format", "since": "1.3.0", "contract": {"format": 2, "name": "loan-fee", "version": "1.0.0", "kind": "component", "description": "The fee of a loan.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"due": {"type": "date", "label": "Due", "required": true, "format": "money"}}, "states": ["default"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "none", "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.due.format: must be \"date\""], "errorCodes": ["not-allowed-value"]}
+    {"name": "a date field with an unknown format", "since": "1.3.0", "contract": {"format": 2, "name": "loan-fee", "version": "1.0.0", "kind": "component", "description": "The fee of a loan.", "ai_content": true, "slots": {"authorship": {"required": true}}, "data": {"due": {"type": "date", "label": "Due", "required": true, "format": "money"}}, "states": ["default"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "none", "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.due.format: must be \"date\""], "errorCodes": ["not-allowed-value"]},
+    {"name": "a page-only contract with no model content", "since": "1.6.0", "contract": {"format": 2, "name": "loan-slip", "version": "1.0.0", "kind": "component", "description": "A note about a loan.", "ai_content": false, "page_only": true, "data": {"note": {"type": "text", "label": "Note", "required": true, "max_length": 80}}, "states": ["default"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "none", "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": [], "errorCodes": []},
+    {"name": "a page-only contract with model content", "since": "1.6.0", "contract": {"format": 2, "name": "loan-slip", "version": "1.0.0", "kind": "component", "description": "A note about a loan.", "ai_content": true, "page_only": true, "slots": {"authorship": {"required": true}}, "data": {"note": {"type": "text", "label": "Note", "required": true, "max_length": 80}}, "states": ["default"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "none", "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["page_only: a page-only contract must have ai_content false and no field key"], "errorCodes": ["conflicting-fields"]},
+    {"name": "a page-only contract that is a field", "since": "1.6.0", "contract": {"format": 2, "name": "loan-slip", "version": "1.0.0", "kind": "component", "description": "A note about a loan.", "ai_content": false, "page_only": true, "field": true, "data": {"note": {"type": "text", "label": "Note", "required": true, "max_length": 80}}, "states": ["default"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "none", "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["page_only: a page-only contract must have ai_content false and no field key"], "errorCodes": ["conflicting-fields"]},
+    {"name": "a page-only key with the value false", "since": "1.6.0", "contract": {"format": 2, "name": "loan-slip", "version": "1.0.0", "kind": "component", "description": "A note about a loan.", "ai_content": false, "page_only": false, "data": {"note": {"type": "text", "label": "Note", "required": true, "max_length": 80}}, "states": ["default"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "none", "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["page_only: must be true"], "errorCodes": ["not-allowed-value"]},
+    {"name": "a field that refers to a page-only contract", "since": "1.6.0", "contract": {"format": 2, "name": "loan-slip", "version": "1.0.0", "kind": "component", "description": "A note about a loan.", "ai_content": false, "data": {"note": {"type": "component", "label": "Note", "required": true, "name": "loan-note"}}, "states": ["default"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "none", "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.note: only page code can fill loan-note, so it cannot be in a different component"], "errorCodes": ["conflicting-fields"]},
+    {"name": "a text field with the longest limit", "since": "1.6.0", "contract": {"format": 2, "name": "loan-slip", "version": "1.0.0", "kind": "component", "description": "A note about a loan.", "ai_content": false, "data": {"note": {"type": "text", "label": "Note", "required": true, "max_length": 20000}}, "states": ["default"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "none", "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": [], "errorCodes": []},
+    {"name": "a text field with a limit that is too long", "since": "1.6.0", "contract": {"format": 2, "name": "loan-slip", "version": "1.0.0", "kind": "component", "description": "A note about a loan.", "ai_content": false, "data": {"note": {"type": "text", "label": "Note", "required": true, "max_length": 20001}}, "states": ["default"], "tokens": ["color.text", "type.body"], "accessibility": {"role": "none", "keyboard": [], "forced_colors": true, "reduced_motion": true}}, "errors": ["data.note.max_length: more than the maximum 20000"], "errorCodes": ["out-of-range"]}
   ]
 }

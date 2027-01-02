@@ -55,6 +55,9 @@ VALID = {
                                                    'tool_name': 'catalog.search', 'tool_result': 'One match'}]},
     'plan': {'label': 'Research plan', 'tasks': [{'id': 'search', 'name': 'Find a book', 'state': 'in_progress'}]},
     'step-list': {'label': 'Next steps', 'steps': ['members', 'rules', 'deposit']},
+    'disclosure-card': {'purpose': 'Suggest books for the next visit', 'destination': 'Book suggestions service',
+                        'route': ['Library relay', 'Book suggestions service'],
+                        'fields': [{'label': 'Last loan', 'form': 'exact', 'value': 'The Night Garden'}]},
     'progress': {'label': 'Member progress', 'maximum': 3, 'value': 1.5},
     'empty-state': {'title': 'No loans found', 'text': 'Try another search.'},
     'skeleton': {'label': 'Loading loans', 'lines': 3},
@@ -678,6 +681,8 @@ class CatalogContractTest(unittest.TestCase):
                             data['choices'] = [value]
                         if name == 'comparison-cell' and key == 'missing':
                             data = {key: value}
+                        if name == 'disclosure-card' and key == 'text':
+                            del data['fields']
                         reason = formats.get(name, {}).get(key)
                         expected = ['data.%s: %s' % (key, reason)] if reason else []
                         self.assertEqual(catalog.fill_errors(outer(name, data), CATALOG), expected)

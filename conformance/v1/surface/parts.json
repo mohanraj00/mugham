@@ -411,6 +411,34 @@
    "version": true,
    "versions": false
   },
+  "mu-disclosure-card": {
+   "action-button-button": false,
+   "action-button-cancel": true,
+   "action-button-copy": true,
+   "action-button-copy-status": true,
+   "action-button-exit": true,
+   "action-button-reference": true,
+   "action-button-retry": true,
+   "contract": true,
+   "contract-open": true,
+   "copy": true,
+   "copy-status": true,
+   "destination": true,
+   "details": true,
+   "field": true,
+   "fields": true,
+   "form": true,
+   "label": true,
+   "legend": true,
+   "next": true,
+   "reason": true,
+   "retention": true,
+   "route": true,
+   "span": true,
+   "state": true,
+   "text": true,
+   "value": true
+  },
   "mu-drawer": {
    "body": true,
    "close": true,
@@ -1147,6 +1175,48 @@
   },
   {
    "outer": "mu-approval-queue",
+   "inner": "mu-action-button",
+   "part": "retry",
+   "name": "action-button-retry"
+  },
+  {
+   "outer": "mu-disclosure-card",
+   "inner": "mu-action-button",
+   "part": "button",
+   "name": "action-button-button"
+  },
+  {
+   "outer": "mu-disclosure-card",
+   "inner": "mu-action-button",
+   "part": "cancel",
+   "name": "action-button-cancel"
+  },
+  {
+   "outer": "mu-disclosure-card",
+   "inner": "mu-action-button",
+   "part": "copy",
+   "name": "action-button-copy"
+  },
+  {
+   "outer": "mu-disclosure-card",
+   "inner": "mu-action-button",
+   "part": "copy-status",
+   "name": "action-button-copy-status"
+  },
+  {
+   "outer": "mu-disclosure-card",
+   "inner": "mu-action-button",
+   "part": "exit",
+   "name": "action-button-exit"
+  },
+  {
+   "outer": "mu-disclosure-card",
+   "inner": "mu-action-button",
+   "part": "reference",
+   "name": "action-button-reference"
+  },
+  {
+   "outer": "mu-disclosure-card",
    "inner": "mu-action-button",
    "part": "retry",
    "name": "action-button-retry"

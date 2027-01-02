@@ -398,12 +398,16 @@ def contract_errors(contract, filename=None, catalog=None, invalid=()):
                 errors.append('exactly_one[%d][%d]: the field %s must be optional' % (index, item, name))
     if contract['ai_content'] and not contract.get('slots', {}).get('authorship', {}).get('required'):
         errors.append('slots.authorship: a contract with ai_content must declare a required authorship slot')
+    if contract.get('page_only') and (contract['ai_content'] or contract.get('field')):
+        errors.append('page_only: a page-only contract must have ai_content false and no field key')
     if catalog is not None:
         for path, target in references(contract):
             if target in invalid:
                 errors.append('%s: no valid contract has the name %s' % (path, target))
             elif target not in catalog:
                 errors.append('%s: no contract has the name %s' % (path, target))
+            elif catalog[target].get('page_only'):
+                errors.append('%s: only page code can fill %s, so it cannot be in a different component' % (path, target))
             elif reaches(catalog, target, contract['name']):
                 errors.append('%s: the contract contains itself through %s' % (path, target))
     return errors

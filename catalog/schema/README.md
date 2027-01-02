@@ -27,6 +27,7 @@ A contract is one JSON file in `catalog/`, for example `catalog/card.json`. The 
 | `deprecated` | Optional. A text that marks the component as deprecated and names its replacement. See "Deprecation marks". |
 | `field` | Optional. Use `true` if the component follows the [field protocol](../../docs/guides/contracts.md#field-protocol). An absent flag or `false` leaves the component out of an editable form. |
 | `ai_content` | `true` if the component can show content from a model. Then the contract must declare a required authorship slot. |
+| `page_only` | Optional. Use `true` if only page code can fill the component. See "Page-only components". |
 | `slots` | Optional. The provenance slots: `authorship`, `citation` or the two. Each slot has the `required` key. See "Slots". |
 | `parts` | Optional. The part names that a page can use in `::part()` rules. See "Parts". |
 | `data` | The data fields. Each field has a type, a label and the `required` key. |
@@ -137,6 +138,10 @@ Only the outer fill has slots. A component field takes the slots of its outer fi
 
 A contract with `ai_content` set to `true` must declare the authorship slot with `required` set to `true`. Thus a fill of such a component always names the actor of its content.
 
+### Page-only components
+
+A contract with `page_only` set to `true` has data that a model must never write, for example the data that a person agrees to. The kit refuses such a component in each place that takes model output: a part of an envelope, a region or an area of a surface, and `mount`. `describe`, `toolSchema` and `brief` give no schema and no text for it. Page code creates the element and sets its fill. `validateFill` still checks the data against the contract, and its result does not say who wrote the fill.
+
 ### Rules in tools/catalog.py
 
 1. The `name` agrees with the file name.
@@ -150,6 +155,7 @@ A contract with `ai_content` set to `true` must declare the authorship slot with
 9. Each part name occurs only once in a contract.
 10. A field with `model_text` set to `false` declares `bind`.
 11. Only a top-level field declares `bind`, and its type is `text`, `number`, `integer`, `number-or-pair`, `boolean`, `date`, `enum`, or `list` with items of the type `text`, `date` or `number`. Its `label` names a different top-level `text` field of the contract, which does not declare `bind`. That label field is not in an `exactly_one` group, and no other `bind` names it. A `bind` with `label_of` has no `label`.
+12. A contract with `page_only` has `ai_content` set to `false` and no `field` key, and no other contract refers to it.
 
 ## Short form (format 3)
 
@@ -168,6 +174,7 @@ The resolvers are `resolve` in `tools/catalog.py` and `resolveContract` in `src/
 | `version` | `1.0.0` | A stated value replaces the default. |
 | `kind` | `component` | A stated value replaces the default. |
 | `ai_content` | `true` | A stated value replaces the default. |
+| `page_only` | Absent. | A stated `true` stays in the full form. |
 | `slots` | The `authorship` slot with `required` set to `true`. | Only a contract with `ai_content` set to `true` gets the default slot. A stated slot adds to the default slot. A stated `authorship` slot replaces it. |
 | `states` | `["default"]` | A stated list replaces the default list. If each item has the `+` mark, the items extend the default list. |
 | `tokens` | `["color.text", "color.border", "type.body"]` | The same as `states`. |

@@ -78,6 +78,8 @@ export function declarationErrors(declaration, catalog) {
         allow.forEach((name, item) => {
           if (typeof name !== 'string' || !own(catalog, name)) {
             errors.push(`${path}.allow[${item}]: no contract has the name ${shown(name)}`);
+          } else if (catalog[name].page_only) {
+            errors.push(`${path}.allow[${item}]: only page code can fill ${name}, so a model cannot arrange it`);
           } else if (catalog[name].ai_content !== true && !BOUND_TEXT.has(name)) {
             // A component with no model content shows its text as content of the page, with no actor. A model
             // cannot arrange it.

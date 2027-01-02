@@ -513,6 +513,61 @@
    }
   },
   {
+   "name": "a component that only page code can fill shows as a refusal",
+   "since": "1.6.0",
+   "schema": true,
+   "envelope": {
+    "envelope": 1,
+    "agui": "1.0",
+    "threadId": "t-1",
+    "messageId": "m-1",
+    "role": "assistant",
+    "actor": {
+     "type": "agent",
+     "id": "agent-check"
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "component",
+      "format": 2,
+      "fill": {
+       "component": "disclosure-card",
+       "version": "1.0.0",
+       "data": {
+        "purpose": "Suggest a book",
+        "destination": "Book service",
+        "route": [
+         "Book service"
+        ],
+        "text": "Which book is next?"
+       }
+      }
+     }
+    ]
+   },
+   "result": {
+    "envelope": 1,
+    "agui": "1.0",
+    "threadId": "t-1",
+    "messageId": "m-1",
+    "role": "assistant",
+    "actor": {
+     "type": "agent",
+     "id": "agent-check"
+    },
+    "state": "final",
+    "parts": [
+     {
+      "type": "refusal",
+      "errors": [
+       "component: only page code can fill disclosure-card"
+      ]
+     }
+    ]
+   }
+  },
+  {
    "name": "a component part of fill format 1 shows as a refusal",
    "since": "1.0.0",
    "schema": false,

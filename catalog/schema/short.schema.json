@@ -13,6 +13,7 @@
     "description": {"type": "string", "minLength": 1, "maxLength": 300},
     "deprecated": {"$ref": "#/$defs/deprecated"},
     "ai_content": {"type": "boolean"},
+    "page_only": {"const": true},
     "field": {"type": "boolean"},
     "slots": {
       "type": "object",
@@ -174,7 +175,7 @@
         "model_text": {"type": "boolean"},
         "bind": {"$ref": "#/$defs/bind"},
         "min_length": {"type": "integer", "minimum": 0, "maximum": 10000},
-        "max_length": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "max_length": {"type": "integer", "minimum": 1, "maximum": 20000},
         "size": {"$ref": "#/$defs/size"}
       }
     },

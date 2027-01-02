@@ -37,6 +37,7 @@ export function nodeProblem(name, catalog) {
   if (PART_CONTRACTS.has(name)) {
     return `${name} has no element of its own, so it cannot be a node. Use it in ${fieldsWith(name, catalog).join(' or ')}`;
   }
+  if (catalog[name].page_only) return `only page code can fill ${name}, so a model cannot compose it`;
   return catalog[name].ai_content !== true && !BOUND_TEXT.has(name) && !isLayout(name)
     ? `${name} has no model content, so a model cannot compose it` : null;
 }

@@ -74,6 +74,7 @@ export function resolveContractDiagnostics(contract, { defaults = DEFAULTS, chec
     description: contract.description,
     ...(own(contract, 'deprecated') ? { deprecated: contract.deprecated } : {}),
     ai_content: aiContent,
+    ...(own(contract, 'page_only') ? { page_only: contract.page_only } : {}),
     ...(own(contract, 'field') ? { field: contract.field } : {}),
     slots: { ...(aiContent ? base.slots : {}), ...stated(contract, 'slots', {}) },
     ...(own(contract, 'parts') ? { parts: contract.parts } : {}),

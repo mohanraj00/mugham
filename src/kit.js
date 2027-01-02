@@ -24,6 +24,13 @@ function contractOf(name) {
   return contract;
 }
 
+// The contract of a component that a model can fill. The schema helpers and mount() also serve model output.
+function modelContractOf(name) {
+  const contract = contractOf(name);
+  if (contract.page_only) throw new TypeError(`component: only page code can fill ${name}. Create its element and set its fill`);
+  return contract;
+}
+
 function actorOf(actor) {
   return { type: actor.type, id: actor.id, ...(Object.hasOwn(actor, 'name') ? { name: actor.name } : {}) };
 }
@@ -54,6 +61,7 @@ export function createKit({ actor } = {}) {
 // values and bound give the values that the page bound for this fill (docs/contracts/tree.md, "The meaning of a bound
 // value"). The element keeps a frozen copy of them, and it checks each later fill against that copy too.
 export function mount(name, data, { values, bound, ...options } = {}) {
+  modelContractOf(name);
   const context = contextOf(values, bound, CONTRACTS, 'mount');
   const element = mountFill(name, data, options, context);
   if (context) {
@@ -810,7 +818,7 @@ function fillSchema(contract, reference, outer, context) {
 }
 
 function exportSchema(name, outer, { values, bound } = {}) {
-  const contract = contractOf(name);
+  const contract = modelContractOf(name);
   const context = contextOf(values, bound, CONTRACTS, outer ? 'toolSchema' : 'describe');
   const definitions = new Map();
   const reference = (target) => {
@@ -835,7 +843,7 @@ export function toolSchema(name, options) {
 }
 
 export function brief(names, options) {
-  return briefText(names, options, contractOf, VIEW_SCHEMAS);
+  return briefText(names, options, modelContractOf, VIEW_SCHEMAS);
 }
 
 // The locale of the kit and its text table (#316).
